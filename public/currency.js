@@ -50,7 +50,7 @@ export function spend(s,cost) {
   return true
 }
 
-const yields = {monster:1,tree:1,ore:1,chest:4,guardian:9,vault:12,moon:0}
+const yields = {monster:1,tree:1,ore:1,chest:1,guardian:5,vault:6,moon:0}
 export function earnMoney(game,source) {
   const {s} = game
   if (typeof source !== 'string' || !Object.hasOwn(yields,source)) return ''

@@ -7,8 +7,8 @@ import { sortie, advance, proceed, collect, vault, plates, walls, gate } from '.
 export const shipNames = ['Moth', 'Kestrel', 'Sunbell']
 const fleet = [
   { role:'Postal shuttle', coin:0, crystal:0, plume:['#5c5ce3','#57deff','#adfffa'] },
-  { role:'Sky racer', coin:55, crystal:1, plume:['#da3f46','#ff9236','#ffdb63'] },
-  { role:'Solar clipper', coin:110, crystal:3, plume:['#964fd1','#fa6ac0','#ffc1ed'] },
+  { role:'Sky racer', coin:155, crystal:4, plume:['#da3f46','#ff9236','#ffdb63'] },
+  { role:'Solar clipper', coin:365, crystal:9, plume:['#964fd1','#fa6ac0','#ffc1ed'] },
 ]
 
 // Keep the cockpit, engines, landing struts and cargo bay in the same sockets
@@ -630,7 +630,7 @@ export function flight(game,done){
         const image=boarding?corsair(0):lost?vessel(index):actor('chest',1)
         const detail=boarding?'Cross the upper relay, then the lower one. Reach the chest behind the energy gate.':
           lost?'Your courier is safe. Retry this stage or land without the treasure.':
-          '+'+run.prize.coin+' crowns  ·  +1 Dark Matter'
+          '+'+run.prize.coin+' crowns  ·  +'+run.prize.darkMatter+' Dark Matter'
         const controls=node('div','actions')
         const go=node('button','action primary',boarding?'Board':lost?'Retry':'Land')
         go.onclick=accept

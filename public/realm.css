@@ -1,0 +1,46 @@
+#world{container-type:size}
+#energy{display:flex;width:100%;gap:3px;margin:-3px 0}
+#energy span{flex:1;background:#23172f;height:7px;box-shadow:0 2px #160f2580;padding:1px 2px 2px}
+#energy i{display:block;height:100%;background:#a5ec6d}
+#energy span+span i{background:#9eafff}
+#guard.guarding{border-color:#b6ffe7;box-shadow:0 0 12px #61f5ef}
+#scene{cursor:crosshair}
+.dispatch{display:flex;align-items:center;gap:14px;padding:13px;border:2px solid #aa7288;box-shadow:0 3px #20152b,inset 0 0 0 3px #362139;border-radius:6px;background:linear-gradient(105deg,#572e4b,#2a1e3d 72%);margin:10px 0 14px}
+.dispatchArt{width:64px;flex-shrink:0;display:grid;place-items:center;background:radial-gradient(#ffe69d4d,transparent 71%)}
+.dispatchArt canvas{width:58px;animation:eventFloat 3s ease-in-out infinite}
+@keyframes eventFloat{50%{transform:translateY(-3px)}}
+.dispatch strong{font:30px var(--font);color:var(--gold);text-shadow:var(--shadow)}
+.dispatchTime,.recipeLine,.complete{color:#8ce4ce;font-size:19px}
+.dispatch .action{margin-left:auto;white-space:nowrap}
+.skyline{width:100%;display:block;border:2px solid #8e6077;border-radius:5px}
+.realms .row .actions{max-width:45%;justify-content:end}
+.realms .row .desc{margin:4px 0}
+.orderError{position:sticky;z-index:2;top:0;padding:6px 12px;background:#643349;color:#ffe4a3;border:2px solid #de896a}
+@container(max-width:840px){
+  #nav button.menu{width:34px;height:34px}
+  .dispatch{gap:7px;padding:9px}
+  .dispatch strong{font-size:23px}
+  .dispatchArt{width:44px}
+  .dispatchArt canvas{width:42px}
+  .realms .action,.realms .tabs button{padding:5px 8px;min-height:32px;font-size:18px}
+}
+@container(max-height:500px){
+  #energy{margin:-4px 0}
+  #energy span{height:5px;padding:1px}
+  #vitals{gap:5px}
+}
+@container(max-width:705px){
+  #nav button.menu{width:30px;height:30px}
+  #nav{gap:2px}
+  .realms .row .actions{max-width:40%}
+}
+@media (prefers-reduced-motion:reduce){.dispatchArt canvas{animation:none}}
+
+.realms>.tabs:first-child{gap:4px;display:grid;grid-template-columns:repeat(6,auto)}
+.realms>.tabs:first-child button{padding-inline:5px;font-size:19px}
+@container(max-width:670px){
+  .realms>.tabs:first-child{grid-template-columns:repeat(3,1fr)}
+}
+@container(max-height:500px){
+  #toast{bottom:auto;top:24%;font-size:18px;padding:4px 9px}
+}

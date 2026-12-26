@@ -1,3 +1,10 @@
+import * as mates from './companions.js'
+import {populateCamp,useCamp,tickCamp} from './build.js'
+import {spaceColonies} from './space.js'
+import {initScarcity,findRare} from './scarcity.js'
+import * as adv from './adventure.js'
+import {initBook,rank,train} from './professions.js'
+import {workTick,advanceWorld,initRealms,domainInfo,tickWorld,refreshSite,eventKill,siteAction} from './realms.js'
 import {updateNight} from './night.js'
 import {gravityAt,walkingSpeed,dodgeTime,operate} from './orbit.js'
 import {initMoney,earnMoney} from './currency.js'
@@ -14,7 +21,7 @@ import {contract} from './contracts.js'
 import {initGear,stats,dropGear} from './gear.js'
 import {talk,roam} from './town.js'
 import {trophies,impact,windUp} from './bosses.js'
-import {initFishing,fish,cook} from './fishing.js'
+import {initFishing,fish,cook,fishPrompt,fishingTick} from './fishing.js'
 import {discover} from './wilds.js'
 import {landscape} from './art/continents.js'
 
@@ -64,9 +71,9 @@ export function expandWorld(old){
   Object.assign(s,{i:0,j:0,x:0,y:-42,inside:''})
   return s
 }
-export const maxHP=s=>45+s.level*5+15*(s.upgrades?.medbay||0)
+export const maxHP=s=>45+s.level*5+3*Math.min(5,s.workshop?.lining||0)+15*(s.upgrades?.medbay||0)
 export const nextXP=s=>55+s.level*25
-export const skillLevel=n=>1+Math.floor(Math.sqrt(n/24))
+export const skillLevel=n=>Math.min(99,1+Math.floor(Math.sqrt(n/24)))
 export const sameZone=(z,s)=>z.key===zoneKey(s.r,s.i,s.j,s.inside)
 
 export class Game{
@@ -74,6 +81,7 @@ export class Game{
     initCrown(state);initMoney(state);initUpgrades(state)
     initGear(state)
     initFishing(state)
+    initScarcity(state);initBook(state);mates.initCompanions(state);adv.initAdventure(state);initRealms(state)
     state.continent=state.continent===true
     state.waystones??={}
     state.chops??={}
@@ -87,6 +95,13 @@ export class Game{
     this.stride=9;this.foot=0;this.wet=0
     this.loadArea(false)
     if(state.hp<=0)this.fallen=.5
+  }
+  rank(id){return rank(this.s,id)}
+  train(id,n){train(this.s,id,n)}
+  advanceWorld(){advanceWorld(this)}
+  domain(){return {...domainInfo(this.s),colonies:spaceColonies(this.s)}}
+  canRest(){
+    return !this.fallen&&!this.victory&&!this.zone.objects.some(o=>!o.gone&&monsters.includes(o.kind)&&distance(o,this.s)<(o.boss?290:this.zone.type==='harbor'?56:98))
   }
   get gravity(){return gravityAt(this.s)}
   get w(){return worlds[this.s.r]}
@@ -105,8 +120,8 @@ export class Game{
     if(!this.zones.has(key)){
       const z=generate(s.seed,s.r,i,j,inside,s.continent,landscape)
       for(const o of z.objects){
-        if(o.kind==='tree'){
-          o.hardness=4+((o.x^o.y^o.v^z.seed)&1)
+        if(o.kind==='tree'||o.kind==='ore'){
+          o.hardness=o.kind==='ore'?3:4+((o.x^o.y^o.v^z.seed)&1)
           o.cuts=Math.max(0,Math.min(o.hardness-1,Number(s.chops[o.id])||0))
         }
         if(o.kind==='letter'&&this.p.letter)o.gone=true
@@ -117,6 +132,8 @@ export class Game{
       }
       if(s.camps[key])z.objects.push({...s.camps[key],kind:'fire',placed:true,id:key+'@camp'})
       populateEstate(s,z)
+      refreshSite(this,z)
+      populateCamp(s,z)
       this.zones.set(key,z)
     }
     return this.zones.get(key)
@@ -127,7 +144,7 @@ export class Game{
     const fresh=!s.seen[this.zone.key]
     s.seen[this.zone.key]=true
     if(s.continent&&!s.inside&&!s.i&&!s.j)s.waystones[this.zone.key]={i:0,j:0,r:s.r,x:0,y:-42,name:this.w.name}
-    if(!s.inside&&this.isPinnedHere())s.pin=null
+    if(!s.inside&&this.isPinnedHere()&&(!s.pin.dispatch||!this.zone.objects.some(o=>o.story)))s.pin=null
     this.fx=[];this.hurt=1.2;this.flashUntil=0;this.swing=null;this.dash=0;this.wet=0
     for(const enemy of this.zone.objects)if(enemy.boss||enemy.champion){enemy.nextWave=null;enemy.warning=null}
     for(const [k,z] of this.zones)if(z.r!==s.r||Math.abs(s.i-z.i)>2||Math.abs(s.j-z.j)>2)this.zones.delete(k)
@@ -170,6 +187,10 @@ export class Game{
     if(this.zone.shop)return this.zone.objects.find(o=>o.exit)
     if(this.zone.depth)return this.zone.objects.find(o=>o.deeper||o.vault&&!o.v)
     if(s.pin?.r===s.r&&!s.inside&&!this.isPinnedHere())return {x:(s.pin.i-s.i)*W,y:(s.pin.j-s.j)*H,pin:true}
+    if(!s.inside&&s.pin?.dispatch&&this.isPinnedHere()){
+      const marker=this.zone.objects.find(o=>o.story&&!o.gone)
+      if(marker)return {...marker,pin:true}
+    }
     if(!pos)return null
     if(s.inside)return this.zone.objects.find(o=>!o.gone&&(s.inside===kind?o.kind==='shrine':kind==='guardian'&&s.inside==='dungeon'?o.boss:o.exit))
     const [i,j]=pos
@@ -201,15 +222,20 @@ export class Game{
   }
   get nearby(){
     const s=this.s
-    return this.zone.objects.filter(o=>!o.gone&&!monsters.includes(o.kind)&&!props.includes(o.kind)&&!['stump','rock','peak'].includes(o.kind)&&
+    return this.zone.objects.filter(o=>!o.gone&&!monsters.includes(o.kind)&&(!props.includes(o.kind)||o.caravan)&&!['stump','rock','peak'].includes(o.kind)&&
       (!o.doorway||s.y>=o.y-10)&&distance(s,o)<(o.doorway?45:(solid[o.kind]||6)+29))
       .sort((a,b)=>(distance(s,a)-(solid[a.kind]||6)*.6)-(distance(s,b)-(solid[b.kind]||6)*.6))[0]
   }
   get action(){
     const o=this.nearby
-    if(this.ground==='water'&&(!o||resources.includes(o.kind)))return 'Cast a line'
+    if(!o&&mates.companionPrompt(this))return mates.companionPrompt(this)
+    if(!o||this.ground==='water'&&resources.includes(o.kind)){
+      const cast=fishPrompt(this)
+      if(cast)return cast
+    }
     if(!o)return ''
     if(o.prompt)return o.prompt
+    if(o.kind==='ore')return 'Mine  ·  '+o.cuts+' / 3'
     if(o.kind==='tree')return 'Chop  ·  '+o.cuts+' / '+o.hardness
     if(o.doorway)return 'Enter '+titles[o.kind]
     if(o.exhibit)return 'Look closer'
@@ -231,42 +257,55 @@ export class Game{
   gather(o){
     const type=o.kind, s=this.s
     if(o.gone||!resources.includes(type))return
-    if(type==='tree'){
+    if(o.story)return
+    if(type==='tree'||type==='ore'){
       if(this.cd>0)return
       this.cd=.39
-      this.gesture('axe',o,.36)
+      this.gesture(type==='tree'?'axe':'pick',o,.36)
       const side=s.x<o.x?1:-1
       o.shake=this.time+.23
       this.fx.push({x:o.x,y:o.y-7,chips:true,side,life:.36,ttl:.36})
       s.chops[o.id]=++o.cuts
       if(o.cuts<o.hardness){
-        this.sound('chop');this.emit('save');return
+        this.sound(type==='tree'?'chop':'mine');this.emit('save');return
       }
       delete s.chops[o.id]
-      this.fx.push({x:o.x,y:o.y,fall:true,v:o.v,side,life:.83,ttl:.83})
-      this.sound('timber')
-    }else if(type==='ore')this.gesture('pick',o,.35)
+      if(type==='tree')this.fx.push({x:o.x,y:o.y,fall:true,v:o.v,side,life:.83,ttl:.83})
+      if(type==='tree')this.sound('timber')
+    }
+    if(!['tree','ore'].includes(type)){
+      this.gesture('axe',o,.23)
+      this.fx.push({x:o.x,y:o.y-5,nova:12,color:'#adffc8',life:.32,ttl:.32})
+    }
     const id=({tree:'wood',log:'wood',ore:'ore',shroom:'shroom',bush:'flower',cactus:'flower',flower:'flower'})[type]
     const skill=id==='wood'?'wood':id==='ore'?'ore':'gather'
-    const amount=(type==='tree'?3:type==='ore'||type==='shroom'?2:1)+Math.floor((skillLevel(s.skill[skill])-1)/2)+(stats(s)[id]||0)
+    const amount=(type==='tree'?3:type==='ore'?2:1)+Math.min(3,Math.floor((skillLevel(s.skill[skill])-1)/5))+Math.min(3,stats(s)[id]||0)
+    const mineral=type==='ore'||type==='tree'
+    if(mineral)s.drops.harvest++
+    const aether=type==='ore'&&((o.x^o.y^this.zone.seed)&3)===0
     this.gain(id,amount)
-    if(type==='ore')this.gain('crystal',1)
+    if(aether)this.gain('crystal',1)
     this.mark(o)
     if(type==='tree')o.kind='stump'
     else o.gone=true
-    this.pop(o,'+'+amount+' '+items[id]+(id==='ore'?'  +1 Aether':'')+' '+earnMoney(this,type));this.xp(8,skill)
+    this.pop(o,'+'+amount+' '+items[id]+(aether?'  +1 Aether':'')+' '+(mineral&&s.drops.harvest%4===0?earnMoney(this,type):''));this.xp(8,skill)
     this.sound(skill==='wood'?'chop':skill==='ore'?'mine':'loot')
     this.strike(o.x,o.y)
-    const drop=dropGear(s,type)
+    const drop=[findRare(this,type),dropGear(s,type)].filter(Boolean).join(" · ")
     if(drop)this.emit('toast',drop)
     this.emit('save')
   }
   dialog(title,body,buttons){this.emit('dialog',{title,body,buttons})}
-  use(){
-    const s=this.s,p=this.p,w=this.w,o=this.nearby
-    if(this.ground==='water'&&(!o||resources.includes(o.kind)))return fish(this)
+  use(preferred){
+    const s=this.s,p=this.p,w=this.w,o=preferred||this.nearby
+    if(preferred&&(o.gone||!this.zone.objects.includes(o)||distance(s,o)>(o.doorway?45:(solid[o.kind]||6)+29)||o.doorway&&s.y<o.y-10))return
+    if(!o&&mates.companionPrompt(this))return mates.meetCompanion(this)
+    if(!preferred&&(!o||this.ground==='water'&&resources.includes(o.kind))&&fishPrompt(this))return fish(this)
+    if(o?.camp&&o.kind!=='fire')return useCamp(this,o)
+    if(o?.caravan)return this.emit('panel','trade')
     if(!o){this.emit('toast','Move closer to an object');return}
     const k=o.kind
+    if(o.story||o.relief)return siteAction(this,o)
     if(o.role||o.station)return operate(this,o)
     if(o.doorway){
       s.threshold={x:o.x,y:o.y+21,r:s.r,i:s.i,j:s.j}
@@ -316,13 +355,13 @@ export class Game{
     else if(k==='chest'){
       if(o.v)return this.emit('toast','This chest is empty')
       const scanner=s.upgrades.scanner,local=earnMoney(this,o.vault?'vault':'chest')
-      o.v=1;this.mark(o);this.gain('coin',18+8*scanner);this.gain('potion',1);this.gain('crystal',1+scanner)
+      o.v=1;this.mark(o);this.gain('coin',7+3*scanner);this.gain('potion',1);this.gain('crystal',1+scanner)
       this.sound('level');this.xp(12)
-      let msg=(18+8*scanner)+' crowns  ·  1 tonic  ·  '+(1+scanner)+' aether\n'+local+'\n'+dropGear(s,'chest')
+      let msg=(7+3*scanner)+' crowns  ·  1 tonic  ·  '+(1+scanner)+' aether\n'+local+'\n'+dropGear(s,'chest')
       const treasure={scanner,local,gear:[s.armory.owned[0].id],vault:o.vault}
       if(o.vault){
-        this.gain('coin',120);this.xp(135,'combat')
-        msg+='\nVault cleared  ·  120 bonus crowns\n'+dropGear(s,'guardian')
+        this.gain('coin',60);treasure.rare=findRare(this,'vault');this.xp(135,'combat')
+        msg+='\nVault cleared  ·  60 bonus crowns\n'+dropGear(s,'guardian')
         treasure.gear.push(s.armory.owned[0].id)
         this.p.vaults=(this.p.vaults||0)+1
       }
@@ -334,7 +373,7 @@ export class Game{
       this.emit('dialog',{title:'Treasure found',body:msg,treasure})
     }else if(k==='fire'){
       this.s.respawn={i:s.i,j:s.j,r:s.r,x:o.x,y:o.y+6,inside:s.inside}
-      s.hp=this.max;s.minutes+=120;this.hurt=3
+      s.hp=this.max;s.minutes+=120;this.hurt=3;adv.rest(this)
       this.emit('toast','Rested  ·  Camp checkpoint saved');this.sound('heal')
       if(s.fishing.held.some(n=>n>0))this.dialog('By the fire','You feel rested. Your checkpoint is set.',[['Cook a meal',()=>cook(this)],['Continue',()=>{}]])
     }else if(k==='letter'){
@@ -407,6 +446,7 @@ export class Game{
       updateNight(this,0)
     }else if(id==='potion')this.gain(id,1)
     else s.gear[id]=(s.gear[id]||0)+1
+    if(id!=='fire')this.train(id==='potion'?'alchemy':id==='warp'?'engineering':'smithing',15)
     this.xp(15,id==='fire'?'fire':'craft');this.sound('mine')
     this.emit('toast',id==='fire'?'Camp lit  ·  Checkpoint saved':id==='blade'?weapons[s.gear.blade]+' equipped':recipe.title+'  ·  Complete')
     this.emit('save')
@@ -429,19 +469,21 @@ export class Game{
       s.slot=slot;return
     }
     const id=slot===3?'potion':'shroom'
-    if(s.hp>=this.max)return this.emit('toast','Health is full')
+    if(s.hp>=this.max&&(id!=='shroom'||!s.adventure.hunger))return this.emit('toast','Health is full')
     if(!s.bag[id])return this.emit('toast','No '+items[id]+' left')
+    if(id==='shroom')adv.nourish(this,20)
     this.gain(id,-1);this.heal(Math.min(this.max-s.hp,id==='potion'?36:14));this.emit('save')
   }
-  attack(){
+  attack(preferred){
     if(this.cd>0)return
     const s=this.s, bow=s.slot===6,style=s.slot===0?s.style:'sword'
     const range=bow?122:style==='gun'?139:style==='staff'?109:39
     const near=this.zone.objects.filter(o=>!o.gone&&distance(o,s)<range+(o.boss?10:0)).sort((a,b)=>distance(s,a)-distance(s,b))
-    const tool=near.find(o=>s.slot===1?['tree','log'].includes(o.kind):s.slot===2&&o.kind==='ore')
-    if(tool){this.gather(tool);this.cd=Math.max(.31,this.cd);return}
+    const tool=near.find(o=>!o.story&&(s.slot===1?['tree','log'].includes(o.kind):s.slot===2&&o.kind==='ore'))
+    if(!preferred&&tool){this.gather(tool);this.cd=Math.max(.31,this.cd);return}
     this.cd=bow?.55:style==='gun'?.24:style==='staff'?.63:.31
-    const enemy=near.find(o=>monsters.includes(o.kind))
+    const enemy=preferred&&near.includes(preferred)&&monsters.includes(preferred.kind)?preferred:adv.target(this,near)
+    if(enemy&&!adv.spend(this,bow?'bow':style))return
     this.gesture(bow?'bow':s.slot===1?'axe':s.slot===2?'pick':style,enemy,this.cd*.92)
     const [dx,dy]=this.face
     this.strike(enemy?.x??s.x+dx*range*.72,enemy?.y??s.y+dy*range*.72,bow||style!=='sword'&&style)
@@ -457,7 +499,7 @@ export class Game{
     }
   }
   damage(style,bow=false){
-    const s=this.s,b=stats(s),bonus=skillLevel(s.mastery[style])-1,boost=this.blessing?.attack||0
+    const s=this.s,b=stats(s),bonus=skillLevel(s.mastery[style])-1,boost=(this.blessing?.attack||0)+Math.min(s.workshop.rune,4)
     if(bow)return boost+9+s.level*2+b.gun
     if(style==='gun')return boost+5+s.level+bonus+Math.ceil(b.gun*.65)
     if(style==='staff')return boost+13+2*s.level+bonus*2+b.magic
@@ -477,6 +519,7 @@ export class Game{
     const radius={sword:69,gun:158,staff:125}[style]
     const targets=this.zone.objects.filter(o=>monsters.includes(o.kind)&&!o.gone&&distance(s,o)<radius).sort((a,b)=>distance(a,s)-distance(b,s))
     if(!targets.length)return this.emit('toast','No foes in range')
+    if(!adv.spend(this,style,true))return
     this.specialCD=s.upgrades.core>=3?2.5:5;this.cd=.4
     this.gesture(style,targets[0],.4)
     const color={sword:'#ffe078',gun:'#ff845e',staff:'#83f8ff'}[style]
@@ -508,10 +551,20 @@ export class Game{
       damage+=3
       this.fx.push({x:enemy.x,y:enemy.y-8,nova:13,color:'#ff8245',ttl:.3,life:.3})
     }
+    const tools=s.workshop
+    if(tools.focus){damage+=4;tools.focus--}
+    if((style==='gun'||s.slot===6)&&tools.quiver){
+      if(!s.arrows)s.arrows=10
+      damage+=5
+      if(--s.arrows<=0)tools.quiver--
+    }
+    damage=adv.outgoing(this,enemy,damage,style)
     enemy.hp-=damage;enemy.hit=.16;enemy.alert=this.time+3.4
     this.pop(enemy,'−'+damage,'#fffada')
     if(enemy.hp>0)return
-    if(!enemy.nightborn)this.mark(enemy)
+    if(enemy.incident)eventKill(this,enemy)
+    else if(!enemy.nightborn)this.mark(enemy)
+    this.train('hunting',10)
     enemy.gone=true;s.kills++
     const ttl=enemy.kind==='guardian'?.82:.55
     this.fx.push({defeat:enemy.kind,x:enemy.x,y:enemy.y,v:enemy.v,dir:enemy.facing||0,life:ttl,ttl})
@@ -519,9 +572,11 @@ export class Game{
     if(enemy.warning)enemy.warning.life=0
     if(s.progress[0].boss&&s.hp<this.max)this.heal(Math.min(4,this.max-s.hp))
     this.xp(enemy.boss?100:18,'combat')
-    this.gain('coin',enemy.boss?65:6);this.sound('loot')
-    const gain=earnMoney(this,enemy.boss?'guardian':'monster')
+    this.gain('coin',enemy.boss?35:2);this.sound('loot')
+    const gain=enemy.boss?earnMoney(this,'guardian'):s.kills%4===0?earnMoney(this,'monster'):''
     if(gain)this.pop({...enemy,y:enemy.y-14},gain,'#aaf4dc')
+    const rare=findRare(this,enemy.boss?'guardian':enemy.nightborn?'night':'')
+    if(rare)this.pop({...enemy,y:enemy.y-28},rare,'#fff291')
     const drop=dropGear(s,enemy.boss?'guardian':'monster')
     if(enemy.boss){
       this.p.boss=true;this.gain('crystal',3);s.hp=this.max
@@ -529,12 +584,13 @@ export class Game{
       const trophy=trophies[s.r]
       this.victory={time:.84,title:this.w.sigil,body:this.w.victory+'\n\n'+trophy.name+' acquired  ·  '+trophy.power+'\n\n'+drop}
       this.emit('freeze')
-    }else if(s.kills%3===0){this.gain('potion',1);this.emit('toast','Loot  ·  6 crowns and a tonic')}
+    }else if(s.kills%7===0){this.gain('potion',1);this.emit('toast','Loot  ·  2 crowns and a tonic')}
     else if(drop)this.emit('toast',drop)
     this.emit('save')
   }
   dodge(){
     if(this.dashCD>0)return
+    if(!adv.spend(this,'dodge'))return
     this.dash=dodgeTime(this.gravity);this.dashCD=1.1;this.hurt=Math.max(.35,this.dash,this.hurt);this.sound('bow')
   }
   move(x,y){
@@ -568,7 +624,7 @@ export class Game{
       return
     }
     if(!walkable(Math.floor(x),Math.floor(y),z.seed,z.inside,z))return
-    for(const o of z.objects){
+    if(!mates.flying(this))for(const o of z.objects){
       const size=solid[o.kind]
       if(o.gone||!size||o.exit)continue
       const d=(a,b)=>Math.hypot(a-o.x,(b-o.y+size*.3)*1.6)
@@ -594,7 +650,7 @@ export class Game{
       if(this.fallen<=0){
         this.fallen=0
         const camp=s.respawn?.r===s.r?s.respawn:{i:0,j:0,x:0,y:-42,inside:''}
-        s.hp=this.max
+        s.hp=this.max;adv.rest(this)
         this.jump(camp.i,camp.j,camp.x,camp.y,camp.inside)
         this.hurt=4
         this.dialog('Back by the fire','Moth’s bell calls you back to safety. Your belongings are intact. Try a stronger weapon, or dodge with Shift.')
@@ -602,6 +658,11 @@ export class Game{
       }
       return
     }
+    tickWorld(this)
+    workTick(s,dt)
+    fishingTick(this,dt)
+    mates.tickCompanions(this,dt)
+    if(adv.tickAdventure(this,dt))return
     const length=Math.hypot(x,y)
     this.walking=length>0||this.dash>0
     if(length>0){
@@ -610,7 +671,7 @@ export class Game{
     }
     if(this.walking){
       const beforeX=s.x,beforeY=s.y
-      const step=dt*(this.blessing?.speed||1)*(this.dash>0?225:walkingSpeed(this.gravity)*(s.gear.boots?95/77:1)*(this.ground==='water'?.72:1))
+      const step=dt*mates.rideSpeed(this)*adv.pace(this)*(this.blessing?.speed||1)*(this.dash>0?225:walkingSpeed(this.gravity)*(s.gear.boots?95/77:1)*(this.ground==='water'?.72:1))
       this.move(s.x+this.face[0]*step,s.y)
       this.move(s.x,s.y+this.face[1]*step)
       if(z!==this.zone)return
@@ -629,16 +690,18 @@ export class Game{
       }
     }
     updateNight(this,dt)
+    tickCamp(this)
     if(attack)this.attack()
     if(this.victory)return
-    if(advanceBolts(this,dt)&&this.takeHit(8))return
+    if(advanceBolts(this,dt)&&this.takeHit(8,'bolt'))return
     for(const e of z.objects){
+      if(e.gone)continue
       if(e.resident){
         if(!e.guest)roam(this,e,dt)
         else e.facing=s.x<e.x?3:1
         continue
       }
-      if(e.gone||!monsters.includes(e.kind))continue
+      if(!monsters.includes(e.kind))continue
       if(e.stunned>0){e.stunned-=dt;if(!e.boss&&!e.champion){e.hit=0;e.state=e.pose="";continue}}
       if(e.boss&&!this.p.dungeon)continue
       e.hit=Math.max(0,(e.hit||0)-dt)
@@ -646,7 +709,7 @@ export class Game{
       const guard=e.boss||e.champion
       if(!guard){
         const rushed=steer(this,e,dt)
-        if((rushed||dist<12)&&this.takeHit((rushed?8:5)+(e.kind==='demon'?3:0)))return
+        if((rushed||dist<12)&&this.takeHit((rushed?8:5)+(e.kind==='demon'?3:0),e))return
         continue
       }
       if(dist>23&&dist<290&&!e.warning&&!(e.stunned>0)){
@@ -656,11 +719,14 @@ export class Game{
       }
       if(this.time>(e.nextWave??(e.nextWave=this.time+1.6)))windUp(this,e)
       const wave=impact(this,e)
-      if((dist<25||wave)&&this.takeHit(wave?18:10))return
+      if((dist<25||wave)&&this.takeHit(wave?18:10,e))return
     }
   }
-  takeHit(base){
+  takeHit(base,source){
     if(this.hurt)return false
+    base=adv.incoming(this,base,source)
+    if(!base)return false
+    if(this.s.workshop.ward){base=Math.ceil(base*.5);this.s.workshop.ward--}
     const s=this.s,z=this.zone
     this.hurt=1.05;this.flashUntil=this.time+.45
     const loss=Math.ceil((base+s.r*2+Math.floor(z.depth/2))*(s.gear.shield?.7:1)*Math.max(.15,1-stats(s).defense-(this.blessing?.defense||0)))

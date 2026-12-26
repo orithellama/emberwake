@@ -1,3 +1,4 @@
+import {rares,rareCost,missingRare,consumeRare} from './scarcity.js'
 import { icon } from './art/icons.js'
 import { hash, random } from './world.js'
 import { worlds } from './lore.js'
@@ -29,12 +30,12 @@ const slots = [
   { id: 'axe', label: 'Axe', stat: 'wood', forms: ['Hatchet', 'Axe', 'Splitter', 'Broad Axe', 'Labrys'] },
 ]
 
-const tiers = [
-  { name: 'Common', color: '#ffedca', level: 1, cost: 1, coin: 5, crystal: 0 },
-  { name: 'Fine', color: '#9cf3b0', level: 2, cost: 2, coin: 9, crystal: 0 },
-  { name: 'Rare', color: '#86dbff', level: 3, cost: 3, coin: 18, crystal: 1 },
-  { name: 'Epic', color: '#efacff', level: 5, cost: 5, coin: 30, crystal: 2 },
-  { name: 'Legendary', color: '#ffca61', level: 8, cost: 8, coin: 48, crystal: 3 },
+export const tiers = [
+  { name: 'Common', color: '#ffedca', level: 1, cost: 1, coin: 8, crystal: 0 },
+  { name: 'Fine', color: '#9cf3b0', level: 2, cost: 2, coin: 22, crystal: 0 },
+  { name: 'Rare', color: '#86dbff', level: 3, cost: 5, coin: 52, crystal: 2 },
+  { name: 'Epic', color: '#efacff', level: 5, cost: 9, coin: 125, crystal: 4 },
+  { name: 'Legendary', color: '#ffca61', level: 8, cost: 16, coin: 280, crystal: 8 },
 ]
 
 const runes = [
@@ -114,7 +115,7 @@ function receive(a, id) {
   a.owned.unshift(record)
 }
 
-const sources = { tree: .06, ore: .08, monster: .27, chest: 1, guardian: 1 }
+const sources = { tree: .018, ore: .026, monster: .085, chest: 1, guardian: 1 }
 export function dropGear(s, source) {
   if (!Object.hasOwn(sources, source)) return ''
   const a = s.armory ?? initGear(s)
@@ -122,13 +123,13 @@ export function dropGear(s, source) {
   const harvest = source === 'tree' || source === 'ore'
   const material = 3 * s.r + (source === 'tree' ? 0 : source === 'ore' ? 1 :
     source === 'guardian' || source === 'monster' ? 2 : Math.floor(rng() * 3))
-  const quantity = source === 'guardian' ? 3 : source === 'chest' ? 2 : source === 'monster' && rng() > .5 ? 0 : 1
+  const quantity = source === 'guardian' ? 3 : source === 'chest' ? 2 : source === 'monster' && rng() > .18 ? 0 : 1
   a.stock[material] += quantity
   const loot = quantity ? [`+${quantity} ${materials[material].name}`] : []
   if (rng() < sources[source]) {
     const roll = rng()
-    const tier = source === 'guardian' ? (roll < .15 ? 4 : roll < .6 ? 3 : 2) :
-      roll < .012 ? 4 : roll < .075 ? 3 : roll < .25 ? 2 : roll < .52 ? 1 : 0
+    const tier = source === 'guardian' ? (roll < .025 ? 4 : roll < .26 ? 3 : 2) :
+      roll < .0008 ? 4 : roll < .008 ? 3 : roll < .10 ? 2 : roll < .37 ? 1 : 0
     const slot = harvest ? slots.findIndex(o => o.id === (source === 'tree' ? 'axe' : 'pick')) : Math.floor(rng() * slots.length)
     const id = design(material, slot, tier, Math.floor(rng() * runes.length))
     receive(a, id)
@@ -152,6 +153,8 @@ function forgeBlock(s, item) {
   if (s.level < item.level) return `Requires level ${item.level}`
   const price = tiers[item.tier]
   if (s.armory.stock[item.material] < price.cost) return `Need more ${materials[item.material].name}`
+  const missing=missingRare(s,rareCost(item.tier))
+  if(missing)return 'Need '+rares[missing].name
   if (s.bag.coin < price.coin) return 'Need more crowns'
   if (s.bag.crystal < price.crystal) return 'Need more aether'
   return ''
@@ -167,10 +170,12 @@ export function forge(game, id) {
   const s = game.s, item = gearInfo(id)
   if (forgeBlock(s, item)) return false
   const price = tiers[item.tier]
+  consumeRare(s,rareCost(item.tier))
   s.armory.stock[item.material] -= price.cost
   game.gain('coin', -price.coin)
   game.gain('crystal', -price.crystal)
   receive(s.armory, id)
+  game.train?.('smithing',16+item.tier*8)
   game.xp(12 + item.tier * 6, 'craft')
   game.sound('mine')
   return commit(game, 'Forged · ' + item.name)
@@ -284,6 +289,7 @@ export function gearPanel(game, body, show) {
     body.append(fields, card(item))
     const cost = [`${material.name} ${a.stock[view.material]}/${price.cost}`, `Crowns ${s.bag.coin}/${price.coin}`]
     if (price.crystal) cost.push(`Aether ${s.bag.crystal}/${price.crystal}`)
+    for(const [k,n] of Object.entries(rareCost(item.tier)))cost.push(rares[k].name+' '+s.drops[k]+'/'+n)
     const blocked = forgeBlock(s, item)
     const make = button(blocked || 'Forge · +' + (12 + item.tier * 6) + ' craft XP', () => {
       if (forge(game, item.id)) update({ tab: 'Pack', page: 0, filter: 0, order: 0, detail: item.id })

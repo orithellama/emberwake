@@ -55,7 +55,8 @@ try{
   await page.locator('dialog').waitFor({state:'hidden'})
   if(await page.locator('#category').isVisible())await page.selectOption('#category','Planets')
   else await page.click('[data-cat="Planets"]')
-  assert.equal(await page.locator('.card').count(),5)
+  assert.equal(await page.locator('.card').count(),catalogue.filter(p=>p.category==='Planets').length)
+  assert.equal(await page.locator('[data-id^="space-survey-"]').count(),3)
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   assert.deepEqual(errors,[])
 }finally{

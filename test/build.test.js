@@ -1,0 +1,186 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game, newGame } from '../public/game.js'
+import { buildIssue, placeCamp, packCamp, tickCamp, populateCamp, useCamp, buildPages } from '../public/build.js'
+import { nightState } from '../public/night.js'
+import { landscape } from '../public/art/continents.js'
+import { monsters } from '../public/world.js'
+import { setReturn } from '../public/homestead.js'
+
+function game(state){
+  const g=new Game(state||newGame(21),(type,value)=>{if(type==='dialog')g.prompt=value})
+  if(!state)for(const k of Object.keys(g.s.bag))g.s.bag[k]=24
+  return g
+}
+function spot(g,type) {
+  for(let d=38;d<120;d+=8)for(let a=0;a<6.28;a+=.28){
+    const x=Math.round(g.s.x+Math.cos(a)*d),y=Math.round(g.s.y+Math.sin(a)*d)
+    if(!buildIssue(g,type,x,y))return {x,y}
+  }
+  assert.fail('No spot for '+type)
+}
+function build(g,type){
+  const {x,y}=spot(g,type)
+  assert.equal(placeCamp(g,type,x,y,true),'')
+  return g.zone.objects.find(o=>o.camp&&o.x===x&&o.y===y)
+}
+function pick(g,label){
+  const item=g.prompt.buttons.find(([name])=>name.startsWith(label))
+  assert.ok(item,label+' in '+g.prompt.title)
+  item[1]()
+  return item[1]
+}
+function approach(g,o){
+  Object.assign(g.s,{x:o.x,y:o.y+6})
+  useCamp(g,o)
+}
+
+test('build checks enforce geometry and cost before spending, including in an outdoor town',()=>{
+  const g=game()
+  const clear=spot(g,'tent'),{x,y}=clear
+  assert.ok(buildIssue(g,'tent',x+600,y))
+  assert.ok(buildIssue(g,'tent',.4,0))
+  assert.ok(buildIssue(g,'constructor',x,y))
+  assert.ok(buildIssue(g,'tent',0,-93))
+  const npc={x:x+23,y,kind:'villager'}
+  g.zone.objects.push(npc)
+  assert.match(buildIssue(g,'tent',x,y),/people/)
+  npc.gone=true
+  g.s.bag.flower=1
+  assert.match(placeCamp(g,'tent',x,y),/sunleaf/)
+  assert.equal(g.s.bag.wood,24)
+  g.s.bag.flower=2
+  assert.equal(placeCamp(g,'tent',x,y,true),'')
+  assert.equal(g.s.bag.wood,19)
+  assert.equal(g.s.bag.flower,0)
+  assert.ok(placeCamp(g,'fire',x,y))
+  assert.equal(g.s.outposts.length,1)
+  g.jump(0,0,0,0,'cave')
+  assert.match(buildIssue(g,'fire',x,y),/outdoors/)
+  assert.ok(!g.zone.objects.some(o=>o.camp))
+})
+
+test('building on a lake or bridge fails even though the game lets pilots wade or cross',()=>{
+  const g=game()
+  for(let i=1;i<=16;i++){
+    const z=g.at(i,0)
+    for(let x=-190;x<=190;x+=16)for(let y=-180;y<=180;y+=16){
+      if(!['water','wood'].includes(landscape(z,x,y)))continue
+      g.jump(i,0,x+40,y)
+      g.zone.objects=[]
+      assert.match(buildIssue(g,'fire',x,y),/land|bridge/)
+      return
+    }
+  }
+  assert.fail('No water on test route')
+})
+
+test('multiple campfires survive area rebuilds, use existing shelter rules and are packed once',()=>{
+  const g=game()
+  const a=build(g,'fire'),b=build(g,'fire')
+  assert.equal(g.s.bag.wood,20)
+  assert.equal(g.s.camps[g.zone.key].x,b.x)
+  const next=game(structuredClone(g.s))
+  populateCamp(next.s,next.zone)
+  const fires=next.zone.objects.filter(o=>o.kind==='fire'&&o.camp)
+  assert.equal(fires.length,2)
+  assert.deepEqual(fires.map(o=>o.id),[a.id,b.id])
+  assert.ok(fires.every(o=>o.camp.flip))
+  assert.ok(!next.zone.objects.some(o=>o.placed))
+  next.s.minutes=1290
+  Object.assign(next.s,{x:fires[1].x,y:fires[1].y+6,hp:3})
+  assert.equal(nightState(next).fire,1)
+  next.use()
+  assert.equal(next.s.hp,next.max)
+  assert.equal(packCamp(next,fires[1]),'')
+  assert.ok(packCamp(next,fires[1]))
+  assert.equal(next.s.bag.wood,21)
+  assert.equal(next.s.respawn,null)
+  assert.equal(next.s.camps[next.zone.key].x,a.x)
+  assert.ok(setReturn(next,next.zone.key))
+  assert.ok(next.s.respawn)
+  Object.assign(next.s,{x:fires[0].x,y:fires[0].y+6})
+  assert.equal(packCamp(next,fires[0]),'')
+  assert.equal(next.s.respawn,null)
+  assert.equal(next.s.camps[next.zone.key],undefined)
+})
+
+test('supply chests preserve deposits, refund on packing and reject repeated stale transfers',()=>{
+  const g=game(),o=build(g,'chest')
+  approach(g,o)
+  pick(g,'Heartwood')
+  const deposit=pick(g,'Store 20')
+  deposit()
+  assert.equal(g.s.bag.wood,0)
+  const next=game(structuredClone(g.s))
+  const chest=next.zone.objects.find(o=>o.camp)
+  approach(next,chest)
+  pick(next,'Heartwood')
+  const action=pick(next,'Take 1')
+  assert.equal(next.s.bag.wood,1)
+  assert.equal(packCamp(next,chest),'')
+  action()
+  assert.equal(next.s.bag.wood,22)
+  assert.equal(next.s.bag.ore,23)
+})
+
+test('sunleaf snares affect an ordinary foe once and must be reset before the next trigger',()=>{
+  const g=game(),o=build(g,'snare')
+  const foe={kind:'demon',x:o.x,y:o.y,hp:20,stunned:-.02}
+  const champion={...foe,champion:true}
+  g.zone.objects.push(champion,foe)
+  tickCamp(g)
+  assert.equal(foe.stunned,4)
+  assert.equal(champion.stunned,-.02)
+  foe.stunned=0
+  tickCamp(g)
+  assert.equal(foe.stunned,0)
+  approach(g,o)
+  pick(g,'Arm')
+  assert.equal(g.s.bag.flower,22)
+  tickCamp(g)
+  assert.equal(foe.stunned,4)
+  assert.equal(o.camp.armed,false)
+})
+
+test('tent sleep, drying and honing use the game clock and consume supplies exactly once',()=>{
+  const g=game()
+  const tent=build(g,'tent'),rack=build(g,'rack'),bench=build(g,'bench')
+  for(const o of g.zone.objects)if(monsters.includes(o.kind))o.gone=true
+  g.s.minutes=1345
+  g.s.hp=5
+  approach(g,tent)
+  const sleep=pick(g,'Sleep')
+  sleep()
+  assert.equal(g.s.minutes,1800)
+  assert.equal(g.s.bag.shroom,23)
+  assert.equal(g.s.hp,g.max)
+  approach(g,rack)
+  pick(g,'Dry 2')
+  assert.equal(rack.camp.ready,1920)
+  g.s.minutes+=120;g.s.hp=2
+  approach(g,rack)
+  const eat=pick(g,'Eat')
+  eat()
+  assert.equal(g.s.hp,24)
+  assert.equal(g.s.bag.shroom,21)
+  approach(g,bench)
+  pick(g,'Hone')
+  assert.equal(g.blessing.attack,2)
+  g.s.minutes+=61
+  assert.equal(g.blessing,null)
+})
+
+test('imported structures have bounded state, valid coordinates and no unexpected runtime properties',()=>{
+  const state=newGame(21),base={r:0,i:0,j:0,x:110,y:80,type:'chest'}
+  state.outposts=[{...base,type:'constructor'},{...base,i:1e12},{...base,x:281},{...base,kind:'guardian',doorway:true,stash:{coin:100000,wood:40,ore:3}},base]
+  const g=game(state)
+  assert.equal(g.s.outposts.length,1)
+  const o=g.zone.objects.find(o=>o.camp)
+  assert.equal(o.kind,'camp')
+  assert.ok(!o.doorway)
+  assert.equal(o.camp.stash.coin,undefined)
+  assert.equal(o.camp.stash.wood,40)
+  assert.equal(o.camp.stash.ore,0)
+  assert.equal(buildPages().length,7)
+})

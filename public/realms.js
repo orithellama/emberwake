@@ -1,0 +1,445 @@
+import {areaAt,layout,hash,monsters,solid,distance,W,H} from './world.js'
+import {worlds} from './lore.js'
+import {transfer,afford,rank,describe} from './professions.js'
+
+export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
+const val=(v,alt=0,max=1e6,min=0)=>Number.isSafeInteger(v)?clamp(v,min,max):alt
+const resources=Object.keys(goods)
+const day=s=>Math.floor(s.minutes/1440)
+export const season=s=>Math.floor(s.minutes/720)
+const names=['Glass','Amber','Dusk','Wind','Stone','Acorn','Silver','Dawn','Sage','Moss','Storm','Hawk']
+const factions=['Orchard Pact','Furnace League','Choir of Glass','Quiet Court']
+const opposite=['Gilt Company','Ash Corsairs','Cloudbreakers','Pale Banner']
+export const incidents=[
+  ['Meteor fall','ore','Excavate a fallen star for ore and aether before the collectors arrive.'],
+  ['The empty throne','king','A blade struck the regent. Rescue the witness and end the succession war.'],
+  ['Rift breach','portal','Defeat the creatures spilling from the breach and seal the portal.'],
+  ['Pirate blockade','ship','Smash the raiders guarding their transmitter. The blockade interrupts deliveries and orbital travel.'],
+  ['Buried court','shrine','Wake a city under the valley by following the three tones on its bell.'],
+  ['Black sun bazaar','market','A traveling broker opens a hidden stall during the eclipse. Rare goods change hands here.'],
+  ['The Orchard Reaver','guardian','Intercept the wandering titan before it reaches the next settlement.'],
+]
+export const stages=['Camp','Homestead','Village','Town','City','Kingdom','Civilization']
+export const works=[
+  {id:'farm',name:'Cropland',art:'flower',cost:{wood:3,flower:1},requires:1,detail:'Plant crops and raise livestock.'},
+  {id:'barn',name:'Cattle barn',art:'house',cost:{wood:6,ore:2},requires:1,detail:'Raise cattle for hides and rations. Requires cropland.'},
+  {id:'depot',name:'Caravan depot',art:'bag',cost:{planks:3,coin:14},requires:2,detail:'Start trade routes and hire workers.'},
+  {id:'barracks',name:'Barracks',art:'sword',cost:{ore:6,coin:18},requires:2,detail:'Recruit guards to defend the settlement.'},
+  {id:'wall',name:'City walls',art:'shield',cost:{planks:8,ore:4},requires:3,detail:'Raise defense by 12 and unlock the citadel.'},
+  {id:'keep',name:'Citadel',art:'relic',cost:{parts:5,coin:60,ore:8},requires:4,detail:'Form a kingdom, recruit armies and negotiate as a sovereign.'},
+  {id:'port',name:'Spaceport',art:'warp',cost:{parts:8,crystal:6,coin:90},requires:5,detail:'Build fleet ships and provision orbital expeditions.'},
+]
+const tier=(s,r,d)=>{
+  const plots=s.estates?.[r]?.plots?.length||0
+  return !plots?0:d.port&&d.fleet?6:d.keep?5:plots>=7&&d.wall?4:plots>=5?3:plots>=3?2:1
+}
+function settlementSites(seed,r){
+  const g=layout(seed,r,true)
+  const list=[[...g.city,worlds[r].town],[...g.village,worlds[r].village],[0,-1,['Rosegate','Ashgate','Frostgate','Dusk Gate'][r]]]
+  // Discover the four principal frontier boroughs independently of visit order.
+  for(let n=9;n<=16&&list.length<7;n++)for(let i=-n;i<=n&&list.length<7;i++){
+    for(const j of [n,-n]){
+      if(list.length===7)break
+      if(['borough','hamlet'].includes(areaAt(seed,r,i,j,true)))
+        list.push([i,j,names[hash(seed,r,i,j)%names.length]+[' Ford',' Hollow',' Ridge',' Vale'][list.length-3]])
+    }
+  }
+  return list
+}
+function domain(raw){
+  const d={
+    sheared:val(raw?.sheared,-1,1e9,-1),workers:val(raw?.workers,0,20),guard:val(raw?.guard,0,30),army:val(raw?.army,0,40),
+    tax:val(raw?.tax,10,30),treasury:val(raw?.treasury),crop:val(raw?.crop,0,1e10),
+    cattle:val(raw?.cattle,0,10),morale:val(raw?.morale,72,100),fleet:val(raw?.fleet,0,12),
+    routes:Array.isArray(raw?.routes)?[...new Set(raw.routes.filter(v=>Number.isInteger(v)&&v>=0&&v<7))]:[],
+    storage:Object.fromEntries(resources.map(k=>[k,val(raw?.storage?.[k])])),
+    stock:val(raw?.stock,0,200),losses:val(raw?.losses)
+  }
+  for(const w of works)d[w.id]=raw?.[w.id]===true
+  return d
+}
+export function initRealms(s){
+  // Sleep, instant travel and menus move the calendar, never the payday clock.
+  if(!Number.isFinite(s.workMinutes)||s.workMinutes<0)s.workMinutes=s.minutes
+  const saved=s.realms,beat=Math.floor(s.minutes/180)
+  s.realms=worlds.map((w,r)=>{
+    const a=saved?.[r]
+    const sites=settlementSites(s.seed,r).map(([i,j,name],k)=>{
+      const p=a?.sites?.[k],focus=['potion','ore','wood','crystal','flower','shroom','ore'][k]
+      return {i,j,name,focus,pop:val(p?.pop,k===0?480:k<3?220:115,850),health:val(p?.health,90,100),
+        stock:Object.fromEntries(resources.map(id=>[id,val(p?.stock?.[id],id===focus?42:19+hash(s.seed,r,k,id.length)%8,96)]))}
+    })
+    const memory={}
+    for(const [id,p] of Object.entries(a?.memory||{}).slice(-180)){
+      if(!/^\d+$/.test(id))continue
+      memory[id]={trust:val(p?.trust,0,8,-8),last:val(p?.last,-1,1e9,-1),act:val(p?.act,0,5),hired:p?.hired===true}
+    }
+    const news=Array.isArray(a?.news)?a.news.slice(0,20).filter(v=>Number.isSafeInteger(v?.at)&&typeof v.line==='string').map(v=>({at:v.at,line:v.line.slice(0,160)})):[]
+    const realm={sites,news,memory,d:domain(a?.d),name:factions[r],rival:opposite[r],
+      rep:val(a?.rep,0,100,-100),war:!!a?.war,pact:val(a?.pact,0,1e9),balance:val(a?.balance,0,80,-80),
+      beat:val(a?.beat,beat,beat,Math.max(0,beat-112)),last:val(a?.last,-1,1e9,-1),
+      helped:val(a?.helped),reign:val(a?.reign),taken:val(a?.taken),cleared:val(a?.cleared,0,7),
+      tone:val(a?.tone,0,2),arrival:val(a?.arrival,-1,1e9,-1)}
+    if(!news.length)announce(realm,beat,w.village+' miners are selling star ore. '+w.town+' is looking for tonic shipments.')
+    return realm
+  })
+}
+function announce(a,beat,line){
+  a.news.unshift({at:beat*180,line})
+  if(a.news.length>20)a.news.length=20
+}
+export const realm=s=>s.realms[s.r]
+export function nearestSite(s,r=s.r,i=s.i,j=s.j){
+  const a=s.realms[r]
+  let best=Infinity,site
+  for(const p of a.sites){
+    const dist=(i-p.i)**2+(j-p.j)**2
+    if(dist<best){site=p;best=dist}
+  }
+  return site
+}
+function incidentAt(s,r,n){
+  const a=s.realms[r],kind=(n+2*r)%incidents.length
+  const p=a.sites[3+hash(s.seed,r,n)%Math.max(1,a.sites.length-3)]||a.sites[1]
+  const [name,art,desc]=incidents[kind]
+  const [i,j]=kind===0?[1,0]:kind===1?layout(s.seed,r,true).city:kind===2?[0,1]:kind===3?[1,-1]:kind===4?[-1,0]:kind===5?layout(s.seed,r,true).village:[p.i,p.j]
+  return {kind,name,art,desc,i,j,n,threat:p,count:kind===2||kind===3?3:kind===6?1:0,ends:(n+1)*720,done:a.last===n}
+}
+export const incident=s=>incidentAt(s,s.r,season(s))
+export function domainInfo(s){
+  const a=realm(s),d=a.d,e=incident(s)
+  return {tier:tier(s,s.r,d),spaceport:d.port,fleet:d.fleet,blockade:e.kind===3&&!e.done,
+    defense:12*Number(d.wall)+d.guard*3+d.army*2+Math.min(12,s.workshop.sentinel*2)}
+}
+function advanceRealm(s,r,a,beat){
+  const d=a.d,n=Math.floor(beat/4),event=incidentAt(s,r,n)
+  if(beat%4===0){
+    const old=incidentAt(s,r,n-1)
+    if(!old.done){
+      if(old.kind===6){
+        old.threat.health=0
+        announce(a,beat,'The Reaver razed '+old.threat.name+'. Survivors need rebuilding supplies.')
+      }
+      if(old.kind===2){
+        const mine=a.sites[1]
+        mine.health=Math.max(15,mine.health-42);mine.stock.ore=1
+        announce(a,beat,'The rift cut off the mines. Ore is scarce in '+mine.name+'.')
+      }
+      if(old.kind===1)a.reign++
+    }
+    a.tone=a.cleared=0
+    if(event.kind===1){
+      a.war=true;a.pact=0;a.balance=-16
+      announce(a,beat,'The regent has fallen. '+a.rival+' contested the throne. War has begun.')
+    }
+    announce(a,beat,event.name+' reported near '+event.i+', '+(-event.j)+'.')
+  }
+  const blockade=event.kind===3&&!event.done
+  const roll=hash(s.seed,r,beat,226)
+  if(a.war){
+    a.balance=clamp(a.balance+(roll%15)-8+Math.floor(d.army/3),-80,80)
+    if(Math.abs(a.balance)>=42||beat%14===0&&roll%3===0){
+      announce(a,beat,(a.balance>=0?a.name:a.rival)+' won the border war. A truce has been signed.')
+      d.treasury=clamp(d.treasury+(a.balance>=0?35:-25),0,1e6)
+      a.war=false;a.pact=beat+5;a.balance=0
+    }
+  }else if(a.pact<=beat&&roll%33===0){
+    a.war=true
+    announce(a,beat,a.rival+' declared war over a customs dispute.')
+  }
+  for(let k=0;k<a.sites.length;k++){
+    const p=a.sites[k],local=hash(s.seed,r,k,beat,33)
+    const attack=(a.war&&local%4===0)||local%31===0
+    const prev=p.health
+    if(p.health||k<3)p.health=clamp(p.health+(attack?-22:2),k<3?15:0,100)
+    if(prev>0&&!p.health)announce(a,beat,p.name+' fell to raiders. Its market is closed.')
+    p.pop=clamp(p.pop+(p.health>75?2:p.health>=45?0:-4),p.health?20:0,k?320:850)
+    for(const id of resources){
+      const produced=p.health>0?Math.floor((id===p.focus?8:3)*p.health/90):0
+      const demand=1+hash(local,id.charCodeAt(0),id.length)%4+(a.war&&['ore','potion'].includes(id)?1:0)
+      p.stock[id]=clamp(p.stock[id]+produced-demand,0,96)
+    }
+  }
+  if(!blockade){
+    // The same cargo that moves along the road leaves the source market.
+    const from=a.sites[beat%a.sites.length],to=a.sites[(beat+1)%a.sites.length],key=from.focus
+    if(from.health&&to.health){
+      const qty=Math.min(9,from.stock[key],96-to.stock[key])
+      from.stock[key]-=qty;to.stock[key]+=qty
+    }
+  }
+  if(!s.estates?.[r])return
+  const defense=12*Number(d.wall)+d.guard*3+d.army*2+Math.min(12,s.workshop.sentinel*2)
+  const raid=a.war&&roll%3===0
+  if(raid&&defense<10+roll%18){
+    const loss=Math.min(d.treasury,12+roll%21)
+    d.treasury-=loss;d.losses+=loss
+    d.morale=Math.max(0,d.morale-10)
+    announce(a,beat,'Raiders took '+loss+' crowns from your treasury. Reinforce the walls.')
+  }
+  d.morale=clamp(d.morale+(d.tax<=10?3:d.tax>20?-5:0),0,100)
+}
+// At most one payroll crossing in a simulation frame. Inventory deliveries
+// and shipping costs advance on the same clock, including while piloting.
+export function workTick(s,dt){
+  if(!Number.isFinite(s.workMinutes)||!s.realms)return
+  const before=Math.floor(s.workMinutes/180)
+  s.workMinutes+=dt*2
+  const beat=Math.floor(s.workMinutes/180)
+  if(beat<=before)return
+  for(const [r,a] of s.realms.entries())if(s.estates?.[r])payroll(s,r,a,beat)
+}
+function payroll(s,r,a,beat){
+  const d=a.d,event=incidentAt(s,r,season(s)),blockade=event.kind===3&&!event.done
+  const earn=Math.floor((s.estates[r].plots.length+d.workers)*d.tax*d.morale/5000)
+  let trade=0
+  if(!blockade&&d.depot){
+    for(const k of d.routes){
+      const dest=a.sites[k]
+      if(!dest?.health||!d.stock)continue
+      const price=Math.ceil(3+8/(1+dest.stock.wood/8))
+      d.stock--;dest.stock.wood=Math.min(96,dest.stock.wood+1);trade+=price
+    }
+  }
+  if(d.cattle&&beat%2===0&&d.storage.shroom<30&&d.storage.flower<35){
+    d.storage.shroom=Math.min(40,d.storage.shroom+d.cattle)
+    d.storage.flower=Math.min(40,d.storage.flower+Math.ceil(d.cattle/2))
+  }
+  if(d.workers&&d.morale>=30&&d.storage.ore<40)d.storage.ore=Math.min(40,d.storage.ore+Math.ceil(d.workers/5))
+  d.treasury=clamp(d.treasury+trade+earn+d.fleet*2-Math.floor((d.army+d.guard)/3),0,1e6)
+}
+export function advanceWorld(g){
+  const {s}=g,beat=Math.floor(s.minutes/180)
+  let changed=false
+  s.realms.forEach((a,r)=>{
+    // Limit catch-up to the most recent two weeks in a hand-edited save.
+    for(let b=Math.max(beat-111,a.beat+1);b<=beat;b++){
+      advanceRealm(s,r,a,b)
+      a.beat=b;changed=true
+    }
+  })
+  if(s.pin?.dispatch&&s.pin.season!==season(s))s.pin=null
+  if(changed){
+    for(const z of g.zones.values())refreshSite(g,z)
+    if(beat%4===0)g.emit('toast',incident(s).name+'  ·  See Realm')
+  }
+}
+export function price(s,key,site=nearestSite(s)){
+  if(!Object.hasOwn(goods,key))return null
+  const a=realm(s)
+  const local=(1+(90-site.health)/165)*(a.war?1.18:1)*(domainInfo(s).blockade?1.28:1)
+  const favor=clamp(a.rep/600+(rank(s,'diplomacy')-1)*.003,-.12,.18)
+  const base=goods[key]*local*clamp(1.7-site.stock[key]*.03,.62,1.7)
+  const buy=Math.max(2,Math.ceil(base*(1-favor)))
+  return {buy,sell:Math.min(buy-1,Math.max(1,Math.floor(base*(.55+favor/2))))}
+}
+export function trade(game,key,buy){
+  const s=game.s,p=nearestSite(s),quote=price(s,key,p)
+  if(!quote||!p.health)return 'Market closed.'
+  if((buy&&!p.stock[key])||(!buy&&p.stock[key]>=96))return buy?'Sold out.':'Storehouse full.'
+  if(!transfer(s,buy?{coin:quote.buy}:{[key]:1},buy?{[key]:1}:{coin:quote.sell}))return 'Insufficient funds or supplies.'
+  p.stock[key]+=buy?-1:1
+  game.train('diplomacy',2);game.sound('loot');game.emit('save')
+  return ''
+}
+
+
+export function refreshSite(game,z){
+  const s=game.s
+  if(z.inside||!z.continent||s.r!==z.r)return
+  const p=realm(s).sites.find(o=>o.i===z.i&&o.j===z.j)
+  const e=incident(s)
+  if(!p&&z.eventSeason===e.n&&!e.done)return
+  z.eventSeason=e.n
+  z.objects=z.objects.filter(o=>!o.incident)
+  if(p){
+    for(const o of z.objects){
+      if(o.resident||o.doorway||o.kind==='market'||o.merchant||o.smith){
+        if(!p.health&&!o.gone){o.ruined=true;o.gone=true}
+        if(p.health&&o.ruined){o.gone=false;o.ruined=false}
+      }
+    }
+    const ruins=z.objects.filter(o=>o.ruined&&o.doorway)
+    for(const o of ruins)z.objects.push({kind:'stump',x:o.x,y:o.y,id:o.id+'/ruin',incident:true,ruin:true})
+    if(!p.health)z.objects.push({kind:'sign',x:18,y:47,id:z.key+'relief',incident:true,relief:true,prompt:'Rebuild '+p.name})
+    if(p.health>=98&&p.pop>=150)z.objects.push({kind:'villager',x:42,y:-35,homeX:42,homeY:-35,id:z.key+'settler',resident:3,incident:true,v:2})
+  }
+  if(e.done||e.i!==z.i||e.j!==z.j)return
+  function spot(x,y){
+    for(let i=0;i<80;i++){
+      const u=Math.round(x+Math.sin(i*2.35)*i*2),v=Math.round(y+Math.cos(i*2.35)*i*2)
+      if(Math.abs(u)>248||Math.abs(v)>185)continue
+      if(z.objects.every(o=>o.gone||distance(o,{x:u,y:v})>30+(solid[o.kind]||0)))return {x:u,y:v}
+    }
+    return {x,y}
+  }
+  const mark=spot(43,74)
+  z.objects.push({...mark,kind:['ore','guard','shrine','relay','shrine','market','sign'][e.kind],v:2,id:z.key+'@event',incident:true,story:true,prompt:e.name})
+  for(let i=0;i<e.count;i++){
+    if(realm(s).cleared&(1<<i))continue
+    const {x,y}=spot(-80+82*i,-51),hp=(e.kind===6?175:33)+s.r*13
+    z.objects.push({kind:e.kind===6?'guardian':e.kind===2?'wraith':'demon',x,y,v:s.r,hp,max:hp,homeX:x,homeY:y,phase:i+1,
+      id:z.key+'@foe'+i,incident:true,raider:i,champion:e.kind===6})
+  }
+}
+export function eventKill(game,o){
+  const a=realm(game.s)
+  a.cleared|=1<<o.raider
+  if(a.cleared===(1<<incident(game.s).count)-1)game.emit('toast','Site secure · Interact with the marker')
+}
+export function siteAction(game,o){
+  const {s}=game,a=realm(s),e=incident(s)
+  if(o.relief)return game.emit('panel','council')
+  if(!o.story||e.done||e.i!==s.i||e.j!==s.j)return
+  const finish=()=>{
+    if(incident(s).done||season(s)!==e.n)return
+    if(e.count&&a.cleared!==(1<<e.count)-1)return game.dialog(e.name,'Clear all raiders to recover the site.')
+    if(e.kind===1){a.war=false;a.balance=0;a.pact=a.beat+9}
+    if(e.kind===5&&!transfer(s,{coin:15}))return game.dialog(e.name,'Bring 15 crowns for the eclipse chest.')
+    const prize=[{ore:5,crystal:3},{coin:55},{crystal:6},{coin:70,parts:3},{coin:48,chart:2},{rune:1,essence:3},{coin:90,ore:6}][e.kind]
+    transfer(s,{},prize)
+    if(s.pin?.r===s.r&&s.pin.dispatch)s.pin=null
+    a.last=e.n;a.helped++;a.rep=Math.min(100,a.rep+9)
+    if(e.kind===4){
+      e.threat.health=100;e.threat.pop=Math.max(150,e.threat.pop)
+      e.threat.stock.crystal=60
+      for(const z of game.zones.values())if(z.i===e.threat.i&&z.j===e.threat.j)refreshSite(game,z)
+    }
+    game.train([0,4].includes(e.kind)?'archaeology':'diplomacy',42)
+    game.xp(28);game.sound('level')
+    announce(a,a.beat,'The courier resolved '+e.name+'. '+(e.kind===4?e.threat.name+' has reopened.':'Reputation +9.'))
+    refreshSite(game,game.zone)
+    game.emit('save')
+    game.dialog(e.name,(e.kind===4?'The city below wakes. Its crystal markets reopen in '+e.threat.name+'.\n':'')+'Recovered '+describe(prize)+' · +9 standing')
+  }
+  if(e.kind===4){
+    const tones=['High','Middle','Low'],order=[2,0,1]
+    return game.dialog(e.name,'The inscription reads “roots, crown, trunk.”\n'+a.tone+' / 3 bells tuned.',tones.map((v,i)=>[v,()=>{
+      a.tone=order[a.tone]===i?a.tone+1:0
+      game.sound(a.tone?'ui':'hurt')
+      if(a.tone===3){a.tone=0;finish()}else siteAction(game,o)
+    }]))
+  }
+  game.dialog(e.name,e.desc+'\n'+(e.count?'Defeat the marked enemies first. ':'')+
+    (e.kind===5?'Pay 15 crowns for a rune and 3 essence.':''),[[['Excavate','Escort witness','Close portal','Cut signal','Ring','Buy chest','Save the town'][e.kind],finish],['Later',()=>{}]])
+}
+
+// Caravans operate at world scale. Only the active stretch of road has a
+// rendered wagon. Travel time and stocks continue through sleeps and jobs.
+export function caravan(s){
+  const a=realm(s),n=a.sites.length,b=a.beat+1
+  const from=a.sites[b%n],to=a.sites[(b+1)%n]
+  if(!from.health||!to.health||domainInfo(s).blockade)return null
+  const t=clamp(s.minutes/180-a.beat,0,1)
+  const dx=to.i-from.i,dy=to.j-from.j,frac=Math.abs(dx*W)/(Math.abs(dx*W)+Math.abs(dy*H))
+  const u=frac?Math.min(1,t/frac):1,v=frac<1?Math.max(0,(t-frac)/(1-frac)):1
+  return {x:(from.i+u*dx)*W+18,y:(from.j+v*dy)*H+22,from,to,progress:t}
+}
+export function tickWorld(g){
+  const s=g.s
+  if(realm(s).beat!==Math.floor(s.minutes/180))advanceWorld(g)
+  if(s.inside||!s.continent)return
+  const z=g.zone,c=caravan(s)
+  let car=z.objects.find(o=>o.caravan)
+  const x=c?.x-s.i*W,y=c?.y-s.j*H
+  if(!c||Math.abs(x)>W/2||Math.abs(y)>H/2){
+    if(car)car.gone=true
+    return
+  }
+  if(!car){
+    car={kind:'wagon',v:s.r,caravan:true,merchant:true,id:z.key+'@coach'}
+    z.objects.push(car)
+  }
+  Object.assign(car,{x,y,gone:false,prompt:'Trade · '+c.from.name+' → '+c.to.name})
+}
+export function directive(g,action,index=0){
+  const {s}=g,a=realm(s),d=a.d,p=a.sites[index],tierNow=tier(s,s.r,d),t=s.estates[s.r]
+  const atHome=t&&s.i===t.i&&s.j===t.j
+  const activeSite=p&&p.i===s.i&&p.j===s.j
+  const project=works.find(w=>w.id===action)
+  let log=''
+  if(!g.canRest())return 'Leave combat first.'
+  if(project){
+    if(!atHome||s.inside)return 'Return to your settlement outdoors.'
+    if(tierNow<project.requires||d[action]||action==='barn'&&!d.farm)return 'Check settlement requirements.'
+    if(action==='port'&&!s.drops.starheart)return 'Find a Starheart in a vault or by mining.'
+    if(!transfer(s,project.cost))return 'Need '+describe(project.cost)
+    if(action==='port')s.drops.starheart--
+    d[action]=true;g.train('construction',45)
+    log=t.name+' completed the '+project.name+'.'
+  }else if(action==='relief'){
+    if(!p||p.health>=100)return 'Already thriving.'
+    const cost=activeSite?{wood:3,ore:1}:{wood:4,ore:2,coin:8}
+    if(!transfer(s,cost))return 'Need '+describe(cost)
+    p.health=Math.min(100,p.health+48);p.pop+=25;p.stock.ore=Math.min(96,p.stock.ore+18)
+    a.rep=clamp(a.rep+6,-100,100)
+    for(const z of g.zones.values())if(z.i===p.i&&z.j===p.j)refreshSite(g,z)
+    log='Relief reached '+p.name+'. The ore market received fresh stock.'
+  }else if(action==='treaty'){
+    if(!a.war&&a.pact>a.beat)return 'The treaty still holds.'
+    if(!transfer(s,{coin:d.keep?10:25}))return 'Insufficient crowns.'
+    a.war=false;a.pact=a.beat+12;a.balance=0;a.rep=clamp(a.rep+8,-100,100)
+    log=a.rival+' signed a 36-hour truce.'
+  }else if(action==='war'){
+    if(!d.keep||a.war||a.pact>a.beat||!d.army)return 'Requires an army, a citadel and no treaty.'
+    a.war=true;a.balance=5;log='Your army marched against '+a.rival+'.'
+  }else if(action==='march'){
+    if(!d.army||!a.war||!transfer(s,{rations:2}))return 'Requires an army at war and 2 rations.'
+    a.balance+=5+d.army;d.army-=1;s.minutes+=180
+    log='Your army advanced. One soldier stayed behind to defend the pass.'
+  }else if(action==='aid'){
+    if(!a.war||!transfer(s,{ore:3}))return 'Requires 3 ore and an active war.'
+    a.balance+=10;log='The militia received your weapons.'
+  }else if(action==='wait'){
+    if(s.inside&& !g.zone.shop&&!g.zone.cabin)return 'Step outside or find a bed.'
+    if(!transfer(s,{rations:1}))return 'A long rest needs one ration.'
+    s.minutes+=180
+  }else if(!t)return 'Build your first house in the wilderness.'
+  else if(action==='tax')d.tax=d.tax>=30?0:d.tax+5
+  else if(action==='ledger'){
+    if(!atHome)return 'Collect from your settlement.'
+    const gain={...d.storage,coin:d.treasury}
+    d.treasury=0;for(const k of resources)d.storage[k]=0
+    transfer(s,{},gain);log='Collected '+describe(Object.fromEntries(Object.entries(gain).filter(([,n])=>n)))+'.'
+  }else if(action==='deposit'||action==='withdraw'){
+    if(!atHome||!Object.hasOwn(goods,index))return 'Store goods at home.'
+    const deposit=action==='deposit',amount=deposit?Math.min(5,s.bag[index]):Math.min(5,d.storage[index])
+    if(amount===0)return 'No stock available.'
+    d.storage[index]+=deposit?amount:-amount;g.gain(index,deposit?-amount:amount)
+  }else if(action==='route'){
+    if(!d.depot||!p)return 'Build a caravan depot first.'
+    if(d.routes.includes(index))d.routes=d.routes.filter(i=>i!==index)
+    else{
+      if(!transfer(s,{coin:9}))return 'Route contract costs 9 crowns.'
+      d.routes.push(index)
+    }
+  }else if(action==='stock'){
+    if(!d.depot||d.stock>195||!transfer(s,{wood:5}))return 'Need 5 wood and storage at your depot.'
+    d.stock+=5
+  }else if(action==='sow'){
+    if(!d.farm||d.crop||!atHome||!transfer(s,{seed:1}))return 'At home, plant one seed in your empty field.'
+    d.crop=Math.floor(s.minutes)+360;g.train('farming',15)
+  }else if(action==='harvest'){
+    if(!atHome||!d.crop||d.crop>s.minutes)return 'Return when crops are ready.'
+    d.crop=0;const qty=4+Math.floor(rank(s,'farming')/3)
+    transfer(s,{},{rations:qty,flower:qty,seed:1});g.train('farming',28)
+    log='Harvested '+qty+' rations, '+qty+' sunleaf and seed.'
+  }else if(action==='shear'){
+    if(!atHome||!d.cattle||d.sheared===day(s))return 'Tend your animals at home once a day.'
+    d.sheared=day(s)
+    transfer(s,{},{hide:d.cattle,rations:d.cattle*2});g.train('farming',22)
+  }else{
+    const options={workers:[2,20,{coin:8}],guard:[2,30,{coin:10,ore:1}],army:[5,40,{coin:14,rations:2}],fleet:[5,12,{pilot:1,parts:3,coin:30}],cattle:[1,10,{rations:2,coin:8}]}
+    if(!Object.hasOwn(options,action))return 'Unknown order.'
+    const [stage,limit,cost]=options[action]
+    if(stage>tierNow||d[action]>=limit||action==='cattle'&&!d.barn||action==='guard'&&!d.barracks||action==='fleet'&&!d.port)return 'Check requirements and capacity.'
+    if(!transfer(s,cost))return 'Need '+describe(cost)
+    d[action]++
+  }
+  if(log)announce(a,a.beat,log)
+  if(action!=='wait'&&action!=='deposit'&&action!=='withdraw'&&action!=='ledger'&&action!=='tax'&&action!=='route')g.train('diplomacy',8)
+  advanceWorld(g)
+  g.sound('ui');g.emit('save')
+  return ''
+}

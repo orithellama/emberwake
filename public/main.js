@@ -1,3 +1,11 @@
+import {realmPanel} from './realm-panel.js'
+import {supplies} from './professions.js'
+import {rares,rareArt} from './scarcity.js'
+import {adventurePanel,guard,sneak} from './adventure.js'
+import * as mates from './companions.js'
+import {startBuild,endBuild,drawBuild} from './build.js'
+import {exploreSpace} from './space.js'
+import {pointTo,follow,cancelPath} from './path.js'
 import {phonePanel,receiveCopy} from './mobile.js'
 import {nightState,nightRules} from './night.js'
 import {friends} from './friends.js'
@@ -82,6 +90,7 @@ function toast(msg){
   timer=setTimeout(()=>$('#toast').textContent='',2500)
 }
 function release(){
+  if(game)cancelPath(game)
   cutting=null
   keys.clear();attacking=false;axis=[0,0];stickId=null
   $('#joystick span').style.transform=''
@@ -110,8 +119,9 @@ function event(type,value){
 function setupHUD(){
   for(const n of document.querySelectorAll('[data-icon]'))n.replaceChildren(icon(n.dataset.icon))
   for(const n of document.querySelectorAll('[data-panel]'))n.onclick=()=>openPanel(n.dataset.panel)
+  $('#guard').append(el('small','','R'))
   const nav=$('#nav')
-  for(const [name,img,label,k] of [['inventory','bag','Backpack','B'],['journal','book','Journal','J'],['map','map','World map','M'],['friends','portal','Friends','P'],['settings','gear','Settings','Esc']]){
+  for(const [name,img,label,k] of [['realm','crown','Realm','L'],['inventory','bag','Backpack','B'],['journal','book','Journal','J'],['map','map','World map','M'],['friends','portal','Friends','P'],['settings','gear','Settings','Esc']]){
     const b=describe(btn('',()=>openPanel(name),'menu'),label+' ('+k+')')
     b.append(icon(img),el('small','',k));nav.append(b)
   }
@@ -133,6 +143,9 @@ function buildBar(){
 function hud(){
   const s=game.s
   const label=(id,text)=>{const a=$(id);if(a.textContent!==String(text))a.textContent=text}
+  $('#energy span:first-child i').style.width=s.adventure.stamina+'%'
+  $('#energy span:last-child i').style.width=s.adventure.mana+'%'
+  $('#guard').classList.toggle('guarding',game.guardUntil>game.time)
   label('#level','Lv. '+s.level);label('#coin',s.bag.coin);label('#crystal',s.bag.crystal)
   label('#location',areaName(game.zone))
   $('#hud').classList.toggle('indoors',!!game.zone.shop||!!game.zone.cabin)
@@ -142,17 +155,17 @@ function hud(){
   const buff=game.blessing?game.blessing.name+' · '+Math.ceil(game.blessing.until-s.minutes)+'m':''
   const warning=night.safe?(night.hunt&&night.fire===1?'Firelight':''):
     game.exposed>=nightRules.grace?'Night hunt · Seek fire':'Demons in '+Math.ceil(nightRules.grace-(game.exposed||0))+'s · Fire costs 2 wood'
-  label('#buff',warning||buff)
+  label('#buff',warning||buff||(s.adventure.stealth?'Sneaking':''))
   $('#buff').classList.toggle('danger',!night.safe)
   const sun=$('#clock i'),kind=hour>=6&&hour<19?'sun':'moon'
   if(sun.dataset.icon!==kind){sun.dataset.icon=kind;sun.replaceChildren(icon(kind))}
-  const pinned=s.pin?.r===s.r&&!s.inside&&!game.isPinnedHere()
-  label('#quest b',pinned?'Following pin':'The Lost Letters')
-  label('#objective',pinned?'Pin  ·  '+s.pin.i+', '+(-s.pin.j):game.goal()[0])
+  const pinned=s.pin?.r===s.r&&!s.inside&&(!game.isPinnedHere()||s.pin.dispatch)
+  label('#quest b',pinned?s.pin.dispatch?'Dispatch':'Following pin':'The Lost Letters')
+  label('#objective',pinned&&s.pin.dispatch&&game.isPinnedHere()?'Find the mint diamond':pinned?'Pin  ·  '+s.pin.i+', '+(-s.pin.j):game.goal()[0])
   const boss=game.zone.objects.find(o=>!o.gone&&(o.champion||o.boss&&game.p.dungeon))
   $('#bossBar').hidden=!boss
   if(boss){
-    label('#bossBar span',(boss.champion?'Vault sentinel':game.w.boss)+'  ·  '+(boss.warning?trophies[s.r].attack:boss.hp+' / '+boss.max))
+    label('#bossBar span',(boss.incident?'Orchard Reaver':boss.champion?'Vault sentinel':game.w.boss)+'  ·  '+(boss.warning?trophies[s.r].attack:boss.hp+' / '+boss.max))
     $('#bossBar i').style.width=100*boss.hp/boss.max+'%'
   }
   $('#xp i').style.width=(s.xp/nextXP(s)*100)+'%'
@@ -192,6 +205,8 @@ function hud(){
   if(landing.hidden)updateMini(game)
 }
 function shell(title,id){
+  clearTimeout(timer);$('#toast').textContent=''
+  if(game.building)endBuild()
   release();modal.hidden=false;panelName=id
   const h=el('header'),body=el('section','body')
   const heading=el('h2','',title);heading.id='heading'
@@ -206,7 +221,8 @@ function dialog({title,body,buttons,treasure}){
     $('#heading').classList.add('title')
     $('#heading').prepend(actor('chest',1))
     const goods=el('div','goods')
-    const gains=[['coin',(18+8*treasure.scanner+(treasure.vault?120:0))+' crowns'],['potion','1 tonic'],['crystal',(1+treasure.scanner)+' aether'],['coin',treasure.local]]
+    const gains=[['coin',(7+3*treasure.scanner+(treasure.vault?60:0))+' crowns'],['potion','1 tonic'],['crystal',(1+treasure.scanner)+' aether'],['coin',treasure.local]]
+    if(treasure.rare)gains.push(['star',treasure.rare])
     const loot=treasure.gear.map(gearInfo)
     loot.forEach((item,i)=>gains.push([i?'star':'ore',(i?'3 ':'2 ')+materials[item.material].name]))
     for(const [name,text] of gains){
@@ -245,7 +261,18 @@ function tabs(body,entries){
   for(const [id,title] of entries)n.append(btn(title,()=>openPanel(id),id===panelName?'current':''))
   body.append(n)
 }
-const titles={mobile:'Move to mobile',friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'The Lost Letters',letters:'Postbag',settings:'Emberwake',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide'}
+function build(){
+  close();startBuild(game,view)
+}
+function launch(){
+  if(!game.canRest()||game.s.inside&&!game.zone.cabin){
+    dialog({title:'Launch from safety',body:'Go outdoors or board your ship and move away from enemies before takeoff.'})
+    return
+  }
+  close();inFlight=true
+  exploreSpace(game,()=>{inFlight=false;release();game.advanceWorld();save()})
+}
+const titles={realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:'Move to mobile',friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'The Lost Letters',letters:'Postbag',settings:'Emberwake',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide'}
 function openPanel(id){
   const s=game.s, w=game.w
   const body=shell(({hangar:'Ship hangar',fish:'Fishing & cooking',ship:shipNames[s.shipIndex]+'  ·  Warp deck'})[id]||titles[id],id)
@@ -254,17 +281,25 @@ function openPanel(id){
   const action=(label,fn,main=false)=>btn(label,fn,main?'action primary':'action')
   const inventory=[['inventory','Items'],['armory','Gear'],['craft','Craft'],['skills','Skills'],['relics','Relics'],['fish','Fish'],['hangar','Ships'],['money','Wallet'],['estate','Town']]
   if(inventory.some(([k])=>k===id))tabs(body,inventory)
+  if(['realm','domain','council','professions','trade'].includes(id))realmPanel(id,game,body,{el,row,tabs,action,show:openPanel,close,build,launch})
+  if(id==='companions')mates.companionPanel(game,body,()=>openPanel('companions'),close)
+  if(id==='adventure')adventurePanel(game,body,()=>openPanel('adventure'),close)
   if(id==='armory')gearPanel(game,body,()=>openPanel('armory'))
-  if(id==='fish')fishPanel(game,body,()=>openPanel('fish'))
+  if(id==='fish')fishPanel(game,body,()=>openPanel('fish'),close)
   if(id==='hangar'){
     const bar=el('div','actions')
-    bar.append(action('Ship upgrades',()=>openPanel('upgrades'),true))
+    bar.append(action('Free flight',launch,true),action('Ship upgrades',()=>openPanel('upgrades'),true))
     if(!s.inside&&s.upgrades.core)bar.append(action('Board remotely',()=>{close();game.board()}))
     body.append(bar)
     hangar(game,body,()=>openPanel('hangar'))
   }
   if(id==='upgrades')upgradePanel(game,body,()=>openPanel('upgrades'))
-  if(id==='estate')estatePanel(game,body,()=>openPanel('estate'),close)
+  if(id==='estate'){
+    const bar=el('div','actions')
+    bar.append(action('Build mode',build,true),action('My domain',()=>openPanel('domain')))
+    body.append(bar)
+    estatePanel(game,body,()=>openPanel('estate'),close)
+  }
   if(id==='money')moneyPanel(game,body,()=>openPanel('money'))
   if(id==='friends')party.panel(body)
   if(id==='mobile')phonePanel(body,hasSave&&!party.connected?game.s:null,()=>openPanel('mobile'))
@@ -277,6 +312,16 @@ function openPanel(id){
     const actions=el('div','actions')
     for(const [index,name] of [[3,'Drink tonic'],[4,'Eat shroom']])actions.append(action(name,()=>{game.hot(index);close()}))
     body.append(actions)
+    actions.append(action('Build mode',build,true),action('Realm',()=>openPanel('realm')),action('Survival',()=>openPanel('adventure')))
+    const stores=supplies(s)
+    if(stores.length||Object.keys(rares).some(id=>s.drops[id])){
+      title('Workshop & rare finds')
+      for(const [id,r] of Object.entries(rares))if(s.drops[id]){
+        const n=row('',r.name+' × '+s.drops[id],r.source)
+        n.prepend(rareArt(id));body.append(n)
+      }
+      for(const o of stores)body.append(row(o.art,o.name+' × '+o.n,o.use))
+    }
     title('Equipment')
     for(const [type,name,special] of [['sword',weapons[s.gear.blade],'Whirlwind'],['gun','Pulse pistol','Barrage'],['staff','Arc staff','Starfall']]){
       body.append(row(type,name,game.damage(type)+' damage · '+special,action(s.style===type?'Ready':'Select',()=>{s.style=type;s.slot=0;close()})))
@@ -285,6 +330,7 @@ function openPanel(id){
     for(const k of ['bow','shield','boots','warp'])if(s.gear[k])body.append(row(k,recipes.find(o=>o.id===k).title,'Equipped'))
   }
   if(id==='skills'){
+    body.append(action('Professions',()=>openPanel('professions'),true),action('Survival',()=>openPanel('adventure')))
     title('Courier  ·  Level '+s.level)
     say(s.hp+' / '+game.max+' HP   ·   '+s.xp+' / '+nextXP(s)+' XP   ·   '+s.kills+' foes slain')
     for(const [k,name] of [['sword','Swordsmanship'],['gun','Marksmanship'],['staff','Magic']]){
@@ -296,7 +342,7 @@ function openPanel(id){
       body.append(row(['sword','axe','pick','fire','hammer','shroom'][i],skills[k]+'  ·  Lv. '+lv,n+' / '+(lv*lv*24)+' XP'))
     })
     for(const [name,pts] of [['Fishing',s.fishing.xp],['Cooking',s.fishing.cooking]])body.append(row(name==='Fishing'?'fish':'fire',name+'  ·  Lv. '+skillLevel(pts),pts+' XP'))
-    say('Every second gathering level adds one extra resource per harvest. Each courier level raises damage and health.')
+    say('Every five gathering levels adds one extra resource, up to three extra. Each courier level raises damage and health.')
   }
   if(id==='craft'){
     for(const rec of recipes){
@@ -350,21 +396,10 @@ function openPanel(id){
     relics.forEach((v,i)=>body.append(row('relic',s.relics.includes(i)?v.name:'Unknown relic',s.relics.includes(i)?v.description:worlds[Math.floor(i/3)].name)))
   }
   if(id==='map')mapPanel(game,body,close)
-  if(id==='trade'){
-    say(w.merchant)
-    body.append(action('Currency exchange',()=>openPanel('money')))
-    title(s.bag.coin+' crowns')
-    for(const [k,amount] of Object.entries({wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14})){
-      const trade=(qty,price)=>{
-        if(s.bag[k]+qty<0||s.bag.coin+price<0)return toast('Insufficient funds or supplies')
-        game.gain(k,qty);game.gain('coin',price);play('loot');save();openPanel('trade')
-      }
-      const buttons=el('div','actions')
-      buttons.append(action('Buy '+amount,()=>trade(1,-amount)),action('Sell '+Math.floor(amount/2),()=>trade(-1,Math.floor(amount/2))))
-      body.append(row(k,items[k]+' × '+s.bag[k],'',buttons))
-    }
+  if(id==='ship'){
+    body.append(action('Free flight',launch,true))
+    galaxyPanel(game,body,close)
   }
-  if(id==='ship')galaxyPanel(game,body,close)
   if(id==='settings'){
     title('The Lost Letters')
     const q=view.quality
@@ -413,12 +448,13 @@ function openPanel(id){
   }
   if(id==='controls'){
     title('Explore')
+    say('Press Z for Build mode. Click or tap to walk. Select a person, object or enemy to approach and interact, harvest or fight. Move manually to stop. Open Realm with L to track events, train professions, build camps and launch into free flight.')
     say('Take the north road from your ship to reach town. Approach a shop door and press E to step inside. Talk to the shopkeeper at the back. The south exit leads back outside.')
-    say('Wade into a pool and use E to cast a line. Cook your catch by a campfire. Find your tackle, fleet and guardian trophies in the backpack.')
+    say('Tap water or use E by the shore to cast up to three lines. Leave them to fish while you travel. Cook your catch by a campfire. Find your tackle, fleet and guardian trophies in the backpack.')
     say('Move with WASD, arrow keys or the left thumbstick. Follow the gold arrow to the next objective. Press E or tap the action prompt near a person, treasure, tree or doorway.')
     title('Survive')
-    say('Hold Space, the left mouse button or the sword button to attack nearby foes. Shift or the boots button dodges. Hold E or the action prompt for four or five chops to fell a tree. You can also equip an axe or pickaxe and hold attack.')
-    say('Q cycles between blade, pulse pistol and arc staff. F unleashes Whirlwind, Barrage or Starfall. T teleports you forward. On touchscreens, tap the three ability icons. Open Gear in your backpack to equip or forge new items.')
+    say('R guards and parries. V toggles sneaking. X opens survival and spells. Hold Space or the sword button to attack nearby foes. Shift or the boots button dodges. Hold E or the action prompt for four or five chops to fell a tree. You can also equip an axe or pickaxe and hold attack.')
+    say('Q cycles between blade, pulse pistol and arc staff. F unleashes Whirlwind, Barrage or Starfall. T teleports you forward. On touchscreens, tap the ability icons. Open Gear in your backpack to equip or forge new items.')
     say('Night hunters appear in the wild after 12 seconds outside firelight, from 20:00 until 05:00. Light a fire with 2 heartwood using slot 6. Stay near it or return to a settlement to banish them.')
     title('Travel')
     say('At the helm, select a planet. Steer between comets with WASD, hold Space to shoot and use Shift to dash. On a phone, use the flight stick, Fire and Dash. Disable all three ships, board, cross both relays and reach the treasury.')
@@ -514,9 +550,9 @@ function audio(){
   mix(s.muted,document.hidden,s.r,s.inside,landing.hidden&&game.zone.objects.some(o=>o.kind==='fire'&&distance(s,o)<54))
   ambience(landing.hidden?weather(s):'off',game.time,landing.hidden&&game.ground==='water')
 }
-const shortcuts={p:'friends',u:'estate',b:'inventory',i:'inventory',g:'armory',j:'journal',m:'map',c:'craft',k:'skills',escape:'settings',h:'controls'}
+const shortcuts={l:'realm',x:'adventure',p:'friends',u:'estate',b:'inventory',i:'inventory',g:'armory',j:'journal',m:'map',c:'craft',k:'skills',escape:'settings',h:'controls'}
 window.addEventListener('keydown',e=>{
-  if(inFlight||game.fallen||game.victory)return
+  if(inFlight||game.building||game.fallen||game.victory)return
   if(e.ctrlKey||e.altKey||e.metaKey)return
   const k=e.key.toLowerCase()
   if((k===' '||k.startsWith('arrow'))&&modal.hidden&&landing.hidden)e.preventDefault()
@@ -535,6 +571,10 @@ window.addEventListener('keydown',e=>{
   }
   if(!modal.hidden)return
   keys.add(k)
+  if(['e',' ','shift','t','f'].includes(k))cancelPath(game)
+  if(k==='r')guard(game)
+  if(k==='v')sneak(game)
+  if(k==='z')build()
   if(k==='e')interact()
   if(k===' ')game.attack()
   if(k==='shift')game.dodge()
@@ -554,14 +594,15 @@ window.addEventListener('pointerdown',unlock,{capture:true})
 modal.addEventListener('click',e=>{if(e.target===modal)close()})
 function interact(){
   const o=game.nearby
-  if(o?.kind==='tree'&&game.ground!=='water')cutting=o
+  if(!o?.story&&(o?.kind==='tree'||o?.kind==='ore')&&game.ground!=='water')cutting=o
   game.use()
 }
 for(const b of [$('#use'),$('#prompt')]){
   let chopped=false
   b.onpointerdown=e=>{
     chopped=false
-    if(game.nearby?.kind!=='tree'||game.ground==='water')return
+    cancelPath(game)
+    if(!['tree','ore'].includes(game.nearby?.kind)||game.ground==='water')return
     chopped=true
     b.setPointerCapture(e.pointerId)
     interact()
@@ -569,19 +610,23 @@ for(const b of [$('#use'),$('#prompt')]){
   b.onpointercancel=b.onlostpointercapture=b.onpointerup=()=>{cutting=null}
   b.onclick=e=>{if(!chopped||!e.detail)game.use();chopped=false}
 }
+$('#guard').onclick=()=>guard(game)
 $('#dodge').onclick=()=>game.dodge()
 $('#switch').onclick=()=>game.changeStyle()
 $('#blink').onclick=()=>game.blink()
 $('#special').onclick=()=>game.special()
-for(const n of [$('#scene'),$('#attack')]){
-  n.onpointerdown=e=>{
-    if(!modal.hidden||e.button!==0)return
-    n.setPointerCapture(e.pointerId)
-    if(n.id==='scene'&&e.pointerType==='touch'&&game.action){game.use();return}
-    attacking=true;game.attack()
-  }
-  n.onlostpointercapture=n.onpointerup=n.onpointercancel=()=>{attacking=false}
+$('#scene').onpointerdown=e=>{
+  if(!modal.hidden||!landing.hidden||game.fallen||game.victory||game.building||inFlight||e.button!==0||!e.isPrimary||!view.list)return
+  cutting=null
+  pointTo(game,...view.pick(game,e))
 }
+const attackButton=$('#attack')
+attackButton.onpointerdown=e=>{
+  if(!modal.hidden||e.button!==0)return
+  cancelPath(game);attackButton.setPointerCapture(e.pointerId)
+  attacking=true;game.attack()
+}
+attackButton.onlostpointercapture=attackButton.onpointerup=attackButton.onpointercancel=()=>{attacking=false}
 const stick=$('#joystick')
 stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stickId=e.pointerId;stick.onpointermove(e)}
 stick.onpointermove=e=>{
@@ -623,15 +668,20 @@ function animate(now){
   prev=now
   if(modal.hidden){
     if(cutting){
-      if(game.nearby!==cutting||cutting.kind!=='tree')cutting=null
+      if(game.nearby!==cutting||!['ore','tree'].includes(cutting.kind)||cutting.gone)cutting=null
       else if(!game.cd)game.gather(cutting)
     }
     const held=(k,alt)=>Number(keys.has(k)||keys.has(alt))
-    game.tick(dt,axis[0]+held('d','arrowright')-held('a','arrowleft'),axis[1]+held('s','arrowdown')-held('w','arrowup'),attacking||keys.has(' '))
+    let x=axis[0]+held('d','arrowright')-held('a','arrowleft')
+    let y=axis[1]+held('s','arrowdown')-held('w','arrowup')
+    if(x||y||game.fallen||game.victory||game.building)cancelPath(game)
+    else [x,y]=follow(game,dt)
+    if(modal.hidden&&!inFlight)game.tick(dt,x,y,attacking||keys.has(' '))
     $('#hud').inert=!!(game.fallen||game.victory)
   }
   if(now-lastHUD>90){hud();lastHUD=now}
   view.render(game)
+  if(game.building)drawBuild(game,view)
 }
 $('#loading').hidden=true
 requestAnimationFrame(animate)

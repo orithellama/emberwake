@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
+import { createFrontier } from './frontier.js'
 
 const code=()=>randomBytes(24).toString('base64url')
 const digest=b=>createHash('sha256').update(b).digest()
@@ -45,6 +46,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
     if(who.events.length>50)who.events.shift()
   }
   const hidden=(p,q)=>p.blocked.includes(q.id)||q.blocked.includes(p.id)
+  const frontier=createFrontier({dir,seed,now,records,hidden})
   const online=p=>p.login&&p.last>now()-15000
   function take(key,cap,ms){
     let bucket=rates.get(key)
@@ -55,7 +57,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
     if(!data||typeof data!=='object')reject(400,'Expected an object')
     for(const [key,c] of pending)if(c.until<=now())pending.delete(key)
     for(const [key,c] of rates)if(c.end<=now())rates.delete(key)
-    for(const [key,p] of sessions)if(p.last<now()-60000){sessions.delete(key);p.login=null;p.pos=null}
+    for(const [key,p] of sessions)if(p.last<now()-60000){sessions.delete(key);p.login=null;p.pos=null;frontier.leave(p.id)}
     if(rates.size>4096)reject(503,'Server busy')
     take('ip:'+ip,250,1000)
     const {op}=data
@@ -82,7 +84,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
       if(!records.has(id)&&records.size>=512)reject(403,'Server roster full.')
       if([...sessions.values()].filter(p=>online(p)&&p.id!==id).length>=16)reject(403,'Server full.')
       const p=records.get(id)||{id,friends:[],blocked:[],requests:[],events:[]}
-      if(p.login)sessions.delete(p.login)
+      if(p.login){sessions.delete(p.login);frontier.leave(p.id)}
       p.requests??=[]
       Object.assign(p,{name,login:code(),last:now(),pos:null})
       records.set(id,p);sessions.set(p.login,p);save()
@@ -92,14 +94,19 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
     if(!p)reject(401,'Session expired. Join again.')
     p.last=now()
     take('player:'+p.id,18,1000)
-    if(op==='leave'){sessions.delete(token);p.login=null;p.pos=null;return {}}
+    if(op==='leave'){sessions.delete(token);p.login=null;p.pos=null;frontier.leave(p.id);return {}}
+    if(op==='frontier'){
+      if(data.command)take('frontier:'+p.id,8,1000)
+      return frontier.handle(p,data)
+    }
     if(op==='sync'){
       p.pos=position(data.pos)
       if(Array.isArray(data.ack))p.events=p.events.filter(e=>!data.ack.slice(0,50).includes(e.id))
       const players=[]
       for(const q of records.values()){
         if(q.id===p.id||hidden(p,q)||(!online(q)&&!p.friends.includes(q.id)))continue
-        players.push({id:q.id,name:q.name,online:!!online(q),pos:online(q)?q.pos:null,
+        const shared=frontier.active(q.id)
+        players.push({id:q.id,name:q.name,online:!!online(q),pos:online(q)&&!shared?q.pos:null,shared,
           friend:p.friends.includes(q.id),incoming:p.requests.includes(q.id),sent:!!q.requests?.includes(p.id)})
       }
       return {players,events:p.events,blocked:p.blocked.map(id=>({id,name:records.get(id)?.name||'Player'}))}
@@ -138,6 +145,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
       return {}
     }
     if(op==='pulse'){
+      if(frontier.active(p.id)||frontier.active(q.id))reject(409,'Both pilots must be in the campaign.')
       const a=p.pos,b=q.pos
       if(!a||!b||a.r!==b.r||a.inside!==b.inside||a.i!==b.i||a.j!==b.j||Math.hypot(a.x-b.x,a.y-b.y)>90)
         reject(409,'Move within 90 steps of your friend.')

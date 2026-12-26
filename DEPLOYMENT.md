@@ -18,6 +18,8 @@ npm run friends
 
 Open [the friends server](http://127.0.0.1:4283/) and choose **Friends**. Enter a name and the invite printed in the terminal. Test with two different browser profiles or one regular and one private window. **P** opens the roster. A second tab with the same identity replaces its previous login.
 
+Choose **Friends → Enter frontier** on each client to join the same host-managed village. Each pilot starts with a separate frontier inventory. Campaign saves and solo exports remain local. The host stores shared pilot inventories, guilds, listings, projects, territory owners and raid state in `.friends/frontier-SEED.json` alongside the roster. Stop the host before backing up or restoring both files. Use one server process per data directory. Keep the same seed and origin when resuming.
+
 For other devices, use a dedicated HTTPS origin that all clients can resolve and a certificate they trust. Keep the service on a trusted private network, restrict inbound access, and run as an unprivileged user. Example for a POSIX shell with your own host name and TLS files
 
 ```sh
@@ -36,7 +38,7 @@ Give friends the exact origin without a trailing slash and privately share the i
 | `EMBER_ORIGIN` | Loopback URL | Exact scheme, host and non-default port used by players |
 | `EMBER_CERT`, `EMBER_KEY` | Unset | Paths to the certificate chain and matching private key |
 
-The server reads process environment variables directly. Keep the working directory writable for `.friends/`. Restrict access to roster files. No database or external identity provider is required. See [security and privacy](SECURITY.md).
+The server reads process environment variables directly. Keep the working directory writable for `.friends/`. Restrict access to roster and frontier files. No database or external identity provider is required. See [security and privacy](SECURITY.md).
 
 ## Static build for future hosting
 
@@ -49,4 +51,4 @@ A static host serves solo play and the wiki. Friends requires the Node server an
 
 ## Release packaging
 
-Run `npm run package` on a system with the `zip` command. It rebuilds the game and writes a portable ZIP and SHA-256 checksum under `release/`. Check with `shasum -a 256 -c Emberwake-v1.3.0.zip.sha256` in that directory. Extract to a clean directory, launch `node server.js`, verify the wiki and check two private co-op profiles before distributing. Keep release notes in `docs/releases/`.
+Run `npm run package` on a system with the `zip` command. It rebuilds the game and writes a portable ZIP and SHA-256 checksum under `release/`. Check with `shasum -a 256 -c Emberwake-v2.0.0.zip.sha256` in that directory. Extract to a clean directory, launch `node server.js`, verify the wiki and check two private co-op profiles before distributing. Keep release notes in `docs/releases/`.

@@ -1,7 +1,15 @@
+import {companionPages} from './companions.js'
+import {professionPages} from './professions.js'
+import {realmPages} from './realm-panel.js'
+import {spacePages} from './space.js'
+import {sharedPages} from './shared.js'
+import {adventurePages} from './adventure.js'
+import {buildPages} from './build.js'
+import {rares,rareCost,rarePages} from './scarcity.js'
 import { worlds } from './lore.js'
 import { gravityAt, walkingSpeed, dodgeTime } from './orbit.js'
 import { currencyNames } from './currency.js'
-import { gearCount, gearInfo, materials } from './gear.js'
+import { gearCount, gearInfo, materials, tiers } from './gear.js'
 import { itemPages } from './wiki-items.js'
 import { worldPages } from './wiki-world.js'
 import { flightPages } from './dogfight.js'
@@ -42,8 +50,8 @@ function gearPage(id) {
   const g = gearInfo(id), mat = materials[g.material], realm = worlds[g.realm].name
   const lines = {}
   for (const [k,v] of Object.entries(g.bonus)) lines[stats[k]] = '+'+(k==='defense'? Math.round(v*100)+'%' : v)
-  const [stock,coins,aether] = [[1,5,0],[2,9,0],[3,18,1],[5,30,2],[8,48,3]][g.tier]
-  const bill = stock+' '+mat.name+' · '+coins+' crowns'+(aether ? ' · '+aether+' aether' : '')
+  const {cost:stock,coin:coins,crystal:aether}=tiers[g.tier]
+  const bill = stock+' '+mat.name+' · '+coins+' crowns'+(aether ? ' · '+aether+' aether' : '')+Object.entries(rareCost(g.tier)).map(([id,n])=>' · '+n+' '+rares[id].name).join('')
   return {
     id:'gear-'+id, name:g.name, category:'Gear', art:['gear',id], description:mat.lore,
     stats:{Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,...lines,Forge:bill,'Crafting XP':12+g.tier*6,Salvage:Math.max(1,Math.floor(stock/2))+' '+mat.name},
@@ -66,7 +74,7 @@ export function guidePages() {
   const time=minutes=>String(minutes/60).padStart(2,'0')+':00'
   add('start','Getting started & controls',['entity','hero',0,0],
     'Walk north from Moth to find a town. Approach a door and interact to go inside. The shopkeeper waits at the back. Leave by the south door. Follow the gold arrow to Nell’s first letter.',
-    {Move:'WASD, arrows or left stick',Interact:'E or tap the prompt',Attack:'Space, left click or sword',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
+    {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or sword',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
     'Hold the action button by a tree to keep chopping. Gather two heartwood before nightfall.',
     ['guide-night','guide-combat','quest-letters'])
   add('night','Day and night',['icon','moon'],
@@ -80,7 +88,7 @@ export function guidePages() {
     'Rest to restore health, advance two hours and set a checkpoint. Your next crafted fire in this area replaces the last one.',
     ['recipe-fire','creature-demon','guide-respawn'])
   add('combat','Weapons & special powers',['icon','sword'],
-    'Use Q or tap the weapon icon to cycle blade, pulse pistol and arc staff. Hold attack to strike the nearest foe. Use F or the star when enemies group together.',
+    'Use Q or tap the weapon icon to cycle blade, pulse pistol and arc staff. Face a foe and hold attack or click it to pursue. Use F or the star when enemies group together.',
     {Blade:'Whirlwind · 69 px',Pistol:'Barrage · 158 px',Staff:'Starfall · 125 px','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Blink:'T or portal'},
     'Land hits to gain mastery in that style. A guardian trophy stays active after you leave its realm.',
     ['skill-sword','skill-gun','skill-staff','guide-powers'])
@@ -90,23 +98,23 @@ export function guidePages() {
     'Check the timer beneath the clock. Find the four guardian powers in the Keepsakes tab.',
     ['trophy-0','trophy-1','trophy-2','trophy-3'])
   add('potions','Potions, food & healing',['icon','potion'],
-    'Brew a tonic in Craft with two glowshrooms and one sunleaf. Drink it from quick slot 4. In a hurry, eat a raw glowshroom with slot 5. Tonics and food only work when you are hurt.',
+    'Brew a tonic in Craft with two glowshrooms and one sunleaf. Drink it from quick slot 4. In a hurry, eat a raw glowshroom with slot 5. Tonics restore missing health. Meals can also relieve hunger at full health.',
     {Tonic:'36 HP',Glowshroom:'14 HP','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 sunleaf'},
     'Bring a fresh catch to a fire, cook it and open Fish → Meals to eat. At Cooking level 2 add a leaf and a mushroom for glow stew.',
     ['item-potion','recipe-potion','item-shroom','meal-4'])
   add('gear','Gear, forging & salvage',['gear',1999],
-    'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. The preview shows bonuses and the minimum level. Forging spends your stock and crowns. Rare and higher tiers also cost aether.',
+    'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. The preview shows bonuses and the minimum level. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
     {Designs:gearCount,Slots:slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
     'Equip one piece per slot. Salvage a spare copy for its original material. A trader’s seal increases the contents of matching forge crates.',
     ['place-forge','guide-money','guide-combat'])
   add('money','Wallet & exchange',['specimen','currency','bloom'],
-    'Felling trees, mining, defeating monsters and opening chests earn local currency. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
+    'Every fourth timber or ore harvest and every fourth kill earns local currency. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
     {Mints:5,'Lot sizes':'1, 5 or 10','Trader seal':'Better selling rates','Crate bonus':'+50% with a seal'},
     'Check the wallet in a backpack, market or ship. Guardians, expedition caches and the Vesper still yield Dark Matter.',
     ['place-still','currency-darkMatter','station-money'])
   add('housing','Housing & town building',['entity','house',1,0],
     'Find dry wilderness away from landmarks. Stand south of your plot, open Town with U and build a house. Your first home registers a waystone and a return point. Move to a fresh plot for each addition.',
-    {House:'6 heartwood · 2 star ore · 10 crowns',Limit:'1 town per realm','Town size':'Up to 10 plots',Income:'Every 6 game hours',Storage:'4 deliveries per business'},
+    {House:'6 heartwood · 2 star ore · 10 crowns',Limit:'1 town per realm','Town size':'Up to 10 plots',Income:'Every 3 minutes of active play',Storage:'4 deliveries per business'},
     'Build a well to open the garden and inn. A market unlocks the forge. Return to town and open Ledger to collect supplies or sleep inside your house.',
     ['place-homestead','place-garden','guide-respawn'])
   add('respawn','Respawn & checkpoints',['entity','shrine',0,0],
@@ -144,7 +152,7 @@ const featured = [
   'fish-11','place-inn','currency-darkMatter','planet-vesper','creature-slime','place-homestead',
 ]
 function createCatalogue() {
-  const pages = [...planetPages(),...guidePages(),...flightPages(),...worldPages(),...itemPages(),...Array.from({length:gearCount},(_,i)=>gearPage(i))]
+  const pages = [...planetPages(),...guidePages(),...flightPages(),...worldPages(),...itemPages(),...rarePages(),...realmPages(),...professionPages(),...spacePages(),...adventurePages(),...buildPages(),...sharedPages(),...companionPages(),...Array.from({length:gearCount},(_,i)=>gearPage(i))]
   const lookup = new Map(pages.map(page=>[page.id,page]))
   const highlights = featured.map(id=>lookup.get(id)).filter(Boolean)
   const first = new Set(highlights)

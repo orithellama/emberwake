@@ -1,4 +1,4 @@
-# Play Emberwake v1.3.0
+# Play Emberwake v2.0.0
 
 You need Node.js 22 or newer. This download contains the game, Three.js and the font, illustrated wiki and player identity modules. There is no dependency installation step.
 
@@ -7,7 +7,15 @@ You need Node.js 22 or newer. This download contains the game, Three.js and the 
 3. Run `node server.js`. Keep that terminal open.
 4. Visit [http://127.0.0.1:4281](http://127.0.0.1:4281/) and choose **New Game**.
 
-Walk north from the ship to visit town. Use **WASD** or the arrow keys to move. Press **E** to interact, **Space** to attack, **J** for the journal and **M** for the map. **H** opens the full field guide.
+Click or tap the ground to walk. Select a person, door, chest, tree, ore vein or enemy to approach and act automatically. Move manually to stop. Walk north from the ship to visit town. Use **WASD** or the arrow keys to move. Press **E** to interact, **Space** to attack, **J** for the journal and **M** for the map. **H** opens the full field guide.
+
+## Try the new systems
+
+1. Tap water or press **E** on the bank to set a line. Repeat up to three times. The rods stay behind. A bite waits for you, even across a save. Check **Backpack → Fish → Lines** and click a ready rod to collect it.
+2. Open **Realm** with **L** or the crown. Select **Build mode** or press **Z**. Choose a structure, aim over dry ground and use **Place**. On a phone you can tap the spot twice. Turn or dismantle from the same toolbar.
+3. Choose **Dispatch** and pin an event. Visit **Council** for trade and conflict, **Domain** to improve a settlement, **Professions** for workshops or **Companions** to tame, recruit, train and ride.
+4. Use **X** for Survival, **R** for a timed guard and **V** to sneak. Choose a staff element in Spells. Hit with another element within four seconds to trigger a reaction.
+5. Choose **Free flight** outdoors in safety. Use **Chart** for autopilot, **Ship** for crew, decor and fleet orders, and **E** to dock. Watch your fuel and engine. Choose **Return** to resume the campaign.
 
 ## Move to mobile
 
@@ -25,7 +33,9 @@ Approach the ship and press **E** to enter. Walk north to the helm. After the fi
 
 Open **Wiki** for equipment, potions, special powers, monster tactics and planets. Use **Friends** on a private host to join a shared seed. To host one on this computer, run `node server.js --friends` and open the printed address. Read [the setup guide](DEPLOYMENT.md) for HTTPS on other devices.
 
-Progress stays in that browser at that address. Use **Settings → Export** before clearing browser data or changing devices. Import your JSON save from Settings. Nothing syncs automatically.
+Choose **Friends → Enter frontier** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
+
+Campaign progress stays in that browser at that address. Use **Settings → Export** before clearing browser data or changing devices. Import your JSON save from Settings. Nothing syncs automatically.
 
 [Source and controls](https://github.com/orithellama/emberwake) · [Report a problem](https://github.com/orithellama/emberwake/issues/new/choose)
 

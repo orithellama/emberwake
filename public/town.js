@@ -1,3 +1,5 @@
+import {hire} from './companions.js'
+import {realm,nearestSite} from './realms.js'
 import { W, H, hash, distance, solid } from './world.js'
 import { weather } from './climate.js'
 
@@ -12,7 +14,7 @@ const people = [
   {
     names: ['Luma', 'Reed'], trade: 'Ferryman', work: 'Hauling cargo', sites: ['ship', 'market'], speed: 19,
     line: 'I once carried a wedding party across a flooded meadow. The groom got seasick before we left the gate.',
-    tips: ['Wade into a pool and cast a handline. A spring rod gives you another chance when a fish slips the hook.', 'Every realm has four local fish. Sell the extras from your pack or take them to the fire.'],
+    tips: ['Set three lines by the bank. Come back when you see a bite.', 'Every realm has four local fish. Sell the extras from your pack or take them to the fire.'],
     nell: 'She booked a seat for a sack of pears. Said they bruised easily. She stood the whole way.',
     call: 'Last load!',
   },
@@ -136,8 +138,10 @@ function profile(game, e) {
   const index = objects.indexOf(e)
   const duplicate = objects.slice(0, index).some(o => o.resident === e.resident)
   const id = hash(game.zone.seed, e.resident, index)
+  const homes=objects.filter(o=>o.kind==='house'&&!o.gone)
+  const home=homes[id%homes.length]
   const p = {
-    id, person, name: person.names[duplicate ? 1 : 0], homeX: e.homeX ?? e.x, homeY: e.homeY ?? e.y,
+    id, address:home?'door '+(homes.indexOf(home)+1):'the travelers’ lodge', person, name: person.names[duplicate ? 1 : 0], homeX: home?.x ?? e.homeX ?? e.x, homeY: home?home.y+19:e.homeY ?? e.y,
     next: 0, nextCall: 0, near: false, route: [], trip: 0,
   }
   residents.set(e, p)
@@ -193,7 +197,7 @@ export function roam(game, e, dt) {
   e.walking = false
   if (d < 80 && now >= map.nextCall && now >= p.nextCall) {
     const greeting = d < 32 && !p.near
-    const phrase = greeting ? 'Courier!' : e.activity === 'Sheltering' ? 'Under here!' :
+    const phrase = greeting ? ((s.realms&&realm(s).memory[p.id]?.trust<0)?'Keep away!':'Courier!') : e.activity === 'Sheltering' ? 'Under here!' :
       e.activity === p.person.work ? p.person.call : e.activity === 'At market' ? 'How much?' : ''
     if (phrase) {
       game.pop(e, phrase, '#fff3bb')
@@ -225,7 +229,8 @@ export function roam(game, e, dt) {
 }
 
 export function talk(game, e) {
-  const { person, name } = profile(game, e)
+  const citizen=profile(game,e)
+  const { person, name } = citizen
   const s = game.s, p = game.p
   const title = name + ' · ' + person.trade
   const hour = s.minutes % 1440 / 60
@@ -248,11 +253,54 @@ export function talk(game, e) {
   function advice(index) {
     game.dialog(title, person.tips[index], [['Another tip', () => advice(1 - index)], ['Ask more', menu], goodbye])
   }
+  function affairs(){
+    const a=realm(s),id=citizen.id,day=Math.floor(s.minutes/1440)
+    const memory=a.memory[id]??={trust:0,last:-1,act:0,hired:false}
+    const town=nearestSite(s)
+    const options=[]
+    const finish=(change,trust,act,text)=>{
+      a.rep=Math.min(100,Math.max(-100,a.rep+change))
+      memory.last=day;memory.act=act;memory.trust=Math.max(-8,Math.min(8,trust))
+      game.train(act===2?'stealth':'diplomacy',12)
+      game.emit('save')
+      answer(text+'\nStanding '+(change>0?'+':'')+change+' · Trust '+memory.trust)
+    }
+    const news=a.news[0]
+    const story=memory.hired?'I’m on your crew. Find me in Companions.':
+      memory.trust<0?memory.act===3?'I called you a friend. Then you sold our names.':'I saw you take those coins.':
+      memory.trust>0?'That sunleaf you brought helped my whole household.':'My family could use sunleaf for the fever.'
+    if(!memory.hired&&memory.last!==day){
+      if(memory.trust<0)options.push(['Make amends · 12 crowns',()=>{
+        if(s.bag.coin<12)return answer('My family is still out of pocket.')
+        game.gain('coin',-12)
+        finish(3,0,4,'You’ve made good on the debt. We can start over.')
+      }])
+      else{
+        options.push(['Give sunleaf',()=>{
+          if(!s.bag.flower)return answer('Look for yellow flowers in the meadows.')
+          game.gain('flower',-1)
+          finish(2,memory.trust+1,1,'I’ll steep these tonight. Thank you, Courier.')
+        }])
+        options.push([memory.trust>=2?'Betray family · 9 crowns':'Steal purse · 3 crowns',()=>{
+          const betrayed=memory.trust>=2
+          game.gain('coin',betrayed?9:3)
+          finish(betrayed?-18:-8, -3, betrayed?3:2, betrayed?'You sold our names to the collectors. I’ll warn the market.':'You stole my purse! The merchants will hear about this.')
+        }])
+      }
+    }
+    if(!memory.hired&&memory.trust>=2)options.push(['Recruit · 32 crowns',()=>{
+      if(hire(game,citizen)){memory.hired=true;game.emit('save')}
+    }])
+    options.push(['Local news',()=>answer(news?.line||local[s.r])],['Back',menu])
+    game.dialog(title,story+'\nI live at '+citizen.address+' near '+town.name+'.\nTrust '+memory.trust+' · '+a.name+' standing '+a.rep+
+      (memory.hired?'':memory.last===day?'\nVisit again tomorrow.':'\nTwo favors earn a chance to recruit me.'),options)
+  }
   function menu() {
     game.dialog(title, `${time}, Courier. ${hello} ${after}`, [
       ['Your story', () => answer(person.line)],
       ['Any advice?', () => advice(tip)],
       ['About Nell', () => answer(note)],
+      ...(s.realms?[['Family & favors',affairs]]:[]),
       goodbye,
     ])
   }

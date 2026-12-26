@@ -1,3 +1,4 @@
+import {rares} from './scarcity.js'
 import { worlds } from './lore.js'
 import { trophies } from './bosses.js'
 import { areaName } from './world.js'
@@ -31,11 +32,11 @@ function creatures(add){
   for(const [kind,name,base,difficulty,source,range,delay,rest,text] of species){
     const stats={Difficulty:difficulty,HP:worlds.map((_,r)=>base+11*r).join(' / '),Realms:regions,
       Attack:kind==='wraith'?'Bolt':'Rush',Range:range+' px',Warning:delay+' s',Recovery:rest+' s',
-      Contact:kind==='demon'?8:5,Hit:kind==='demon'?11:8,Reward:'18 Combat XP and 6 crowns'}
+      Contact:kind==='demon'?8:5,Hit:kind==='demon'?11:8,Reward:'18 Combat XP and 2 crowns'}
     add('creature-'+kind,name,'Creatures',sprite(kind),source,text,stats)
   }
   add('creature-night-demon','Night demon','Creatures',sprite('demon',3,3),'Exposed wilderness in every realm · '+huntingHours,
-    'A violet flash marks a hunter rising in the dark. Dodge its rush or step within '+nightRules.shelter+' pixels of a campfire to dispel the pack. Towns, landing sites, homesteads and interiors also end the hunt. Only nightborn demons vanish in firelight.',
+    'A violet flash marks a hunter rising in the dark. Dodge its rush or step within '+nightRules.shelter+' pixels of a campfire to dispel the pack. Towns, landing sites, homesteads and interiors also end the hunt. A deployed generator also provides shelter. Every fourth night the blood moon calls up to five faster hunters with 16 extra HP.',
     {Difficulty:'High',HP:worlds.map((_,r)=>46+11*r).join(' / '),Realms:regions,
       Dusk:clock(nightRules.dusk),Hunt:huntingHours,Sunrise:clock(nightRules.sunrise),
       'First hunter':nightRules.grace+' seconds of exposure',Interval:nightRules.interval+' seconds',Limit:nightRules.limit,
@@ -57,12 +58,12 @@ function creatures(add){
       const strategy=sentinel?'Clear the final expedition floor to claim its cache.':'Find the letter in '+world.village+' and solve both seals to wake this guardian.'
       const bonus=r*2+(sentinel?2:0)
       const stats={Difficulty:sentinel?'Elite sentinel':'Realm guardian',HP:116+72*r+(sentinel?90:0),
-        Attack:t.attack,Contact:10+bonus,Blast:18+bonus,Warning:'1.15 s',
-        Interval:'3.75 s, falling to 2.8 s below 38% HP',
-        Reward:sentinel?'6 crowns and 18 Combat XP. The vault cache pays separately.':world.sigil+' and '+t.name}
+        Attack:t.attack,Contact:10+bonus,Blast:18+bonus,Warning:'1.15 s, then 0.92 s in phase III',
+        Interval:'3.75 s, then 2.9 s below 68% HP and 2.25 s below 33% HP',
+        Reward:sentinel?'2 crowns and 18 Combat XP. The vault cache pays separately.':world.sigil+' and '+t.name}
       if(!sentinel)stats.Power=t.power
       add((sentinel?'sentinel-':'guardian-')+r,name,'Creatures',sprite('guardian',r,r),world.name+' · '+location,
-        strategy+' '+attacks[r]+' '+t.cue,stats)
+        strategy+' '+attacks[r]+' '+t.cue+' Shatter armor with a parry counter or combine a frost spell with fire.',stats)
     }
   })
 }
@@ -130,12 +131,12 @@ function buildingsAndFacilities(add){
     ['still','Vacuum still','relay','Vesper · Northwest of the plaza','Draw a vial of Dark Matter from the still. Each realm has its own collection day.','1 Dark Matter per day'],
     ['spire','Vesper skyline','spire','Edges of the lunar plaza','Read the transmission reflected in the windows. The towers surround the still, relay and dock.','6 viewing points'],
     ['exchange','Lunar exchange','shrine','Vesper · Southeast plaza','Compare exchange rates, order forge stock or sign up for better prices. Your ship also has an exchange.','Regional currencies and Dark Matter'],
-    ['fire','Campfire','fire','Settlements, landing sites and expedition floors 2 and 4','Stand within '+nightRules.shelter+' pixels to dispel night demons. Ordinary monsters still attack. Rest for two hours to restore health and set your checkpoint, or bring a fresh fish to cook.','2 heartwood · Firelight reaches '+nightRules.reach+' pixels'],
+    ['fire','Campfire','fire','Settlements, landing sites and expedition floors 2 and 4','Stand within '+nightRules.shelter+' pixels to dispel night demons. Ordinary monsters still attack. Rest for two hours to restore health, stamina and mana and set your checkpoint. Bring a fresh fish to cook.','2 heartwood · Firelight reaches '+nightRules.reach+' pixels'],
     ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to register it on the map. Travel between discovered locations in the same realm from a safe spot outdoors.','28 XP on discovery'],
     ['seal','Shrine seal','shrine','Echo Cavern and the Sealed Vault','Read the village letter before trying the first lock. Each wrong answer reveals a hint.','25 XP per seal'],
-    ['chest','Treasure chest','chest','Wilderness, dungeons and landing sites','Inspect a chest to collect supplies and gear. A ship scanner improves each future haul. The three story chests in each realm also hold keepsakes.','18 crowns, 1 tonic, 1 aether and 12 XP before bonuses'],
+    ['chest','Treasure chest','chest','Wilderness, dungeons and landing sites','Inspect a chest to collect supplies and gear. A ship scanner improves each future haul. The three story chests in each realm also hold keepsakes.','7 crowns, 1 tonic, 1 aether and 12 XP before bonuses'],
     ['homestead','Homestead','house','Open, dry wilderness','Start with a house to set a return point and a waystone. Add shops and facilities until your settlement reaches ten plots.','6 heartwood, 2 star ore and 10 crowns'],
-    ['garden','Homestead garden','garden','Home plot after building a well','Return to your settlement to gather produce. Each plot accrues one harvest every six hours and stores up to four.','2 sunleaf and 2 glowshrooms per harvest'],
+    ['garden','Homestead garden','garden','Home plot after building a well','Return to your settlement to gather produce. Each plot accrues one harvest every three minutes of active play and stores up to four.','2 sunleaf and 2 glowshrooms per harvest'],
   ]
   for(const [id,name,kind,where,text,note] of facilities)add('place-'+id,name,'Places',sprite(kind,id==='still'?1:0),where,text,{Details:note})
 }
@@ -168,7 +169,7 @@ function geography(add){
       {Letter:world.letter.title,Contract:['Pip','Orra','Kit','Rue'][r],Nearby:'West Orchard and East Farmlands'},r)
     place('expedition-'+r,mine(r),'dungeon',world.name+' · Quarries and ruins',
       'Descend five floors, clearing the monsters on each landing. Check the sides for a chest on every level. Look for an extra cache behind the sentinel.',
-      {Sentinel:mine(r)+' Sentinel',Campfires:'B2 and B4',Cache:'120 bonus crowns and 135 Combat XP'},r)
+      {Sentinel:mine(r)+' Sentinel',Campfires:'B2 and B4',Cache:'60 bonus crowns and 135 Combat XP'},r)
   })
   const districts=[
     ['fort','Northgate','gate','North of the capital','Train at the guild, take the sigil to the statue or ask a scout for a map pin.'],
@@ -211,29 +212,29 @@ function gathering(add){
   const nodes=[
     ['tree','Heartwood tree','wood','3 heartwood','Forest, landing sites and rural streets','Chop four or five times to bring the tree down. Your cuts persist if you step away.'],
     ['log','Fallen log','wood','1 heartwood','Forest, coasts and wrecks','Pick up loose timber in one action. Two logs are enough for a campfire.'],
-    ['ore','Star ore deposit','ore','2 star ore and 1 aether','Quarries, caves, Vesper and highlands','Use the pickaxe on a bright vein. Mining bonuses increase ore while each vein gives one aether.'],
-    ['shroom','Glowshroom patch','gather','2 glowshrooms','Forest, wetlands and caves','Collect a pair of luminous caps. Eat one to recover 14 HP or brew a tonic with sunleaf.'],
+    ['ore','Star ore deposit','ore','2 star ore and a 25% chance of aether','Quarries, caves, Vesper and highlands','Use the pickaxe on a bright vein. Three strikes break the vein.'],
+    ['shroom','Glowshroom patch','gather','1 glowshroom','Forest, wetlands and caves','Collect a luminous cap. Eat one to recover 14 HP or brew a tonic with sunleaf.'],
     ['bush','Sunleaf bush','gather','1 sunleaf','Forest, coast and wetlands','Gather the low brush when the nearby flowers have already been picked.'],
     ['cactus','Cactus','gather','1 sunleaf','Desert and badlands','Break off a fleshy leaf for the chapel or a tonic. One plant supplies the base of either remedy.'],
     ['flower','Sunleaf flower','gather','1 sunleaf','Meadow, forest and landing sites','The bright petals mark a useful herb. Keep one for the bakery’s kitchen order or the royal archive.'],
   ]
   for(const [key,name,skill,yieldText,source,detail] of nodes){
-    add('node-'+key,name,'Gathering',sprite(key),source,detail,{Harvest:yieldText,Skill:skills[skill],Experience:'8 XP',Bonus:'One extra primary resource at levels 3, 5, 7 and so on'})
+    add('node-'+key,name,'Gathering',sprite(key),source,detail,{Harvest:yieldText,Skill:skills[skill],Experience:'8 XP',Bonus:'Bonus yield starts at level 6'})
   }
   add('node-water','Fishing water','Gathering',icon('fish'),'Shallow pools and shorelines',
-    'Stand in water and use the cast prompt. Read the surface to choose a spot, then respond to the bite. A better rod gives one retry.',
+    'Cast up to three lines from shore or in water. Track them in Backpack → Fish → Lines while you explore. Press E or tap the action prompt near a ready rod or float to collect.',
     {Species:'4 per realm',Catch:'1 fish per successful cast',Movement:'72% walking speed'})
 }
 
 function skillsAndMoves(add){
   const methods={
     combat:['sword','Defeat monsters and finish guild patrols. Combat skill and individual weapon mastery increase separately.','18 per regular foe, 100 per guardian','Signal the patrol at a watchpost'],
-    wood:['axe','Chop trees or collect fallen logs. Each odd level from three onward adds one heartwood per harvest.','8 per harvest','Replace the broken axle at a caravan'],
-    ore:['pick','Break a star ore vein to collect metal and aether. Additional ore starts at level three.','8 per deposit','Open the shipwreck hatch'],
+    wood:['axe','Chop trees or collect fallen logs. Higher levels yield more timber.','8 per harvest','Replace the broken axle at a caravan'],
+    ore:['pick','Break a star ore vein to collect metal and aether. Additional ore starts at level six.','8 per deposit','Open the shipwreck hatch'],
     fire:['fire','Craft a campfire from two heartwood before the nightly hunt begins at '+clock(nightRules.hunt)+'. Stay within '+nightRules.shelter+' pixels of the fire to keep night demons away.','15 per new fire','Light the sanctuary hearth'],
     craft:['hammer','Brew tonics, repair Moth and build a settlement. The library’s daily reading prize also grants experience.','15 per kit recipe, 20 per building','Repair observatory gears or inspect the fair cups'],
-    gather:['shroom','Pick flowers and glowshrooms or gather from bushes and cacti. Level three adds one extra resource each time.','8 per harvest','Read the flowers at a graveyard'],
-    fish:['fish','Cast in water and follow two clues to land a catch. Experience improves your chances of hooking rarer fish.','8 to 20 per fish','Follow the shoal at an oasis'],
+    gather:['shroom','Pick flowers and glowshrooms or gather from bushes and cacti. Level six adds one extra resource each time.','8 per harvest','Read the flowers at a graveyard'],
+    fish:['fish','Tap water or use E by the shore. Set up to three lines and return after a bite. Experience, bait and a spring rod attract rarer fish.','8 to 20 per fish','Follow the shoal at an oasis'],
     cooking:['fire','Prepare a fresh catch at a campfire. Rare fish make more filling meals. Practice with the bakery’s daily kitchen order.','12 to 24 per meal','Add one glowshroom and one sunleaf for glow stew'],
   }
   for(const [id,[image,detail,xp,perk]] of Object.entries(methods)){
@@ -241,13 +242,13 @@ function skillsAndMoves(add){
     add('skill-'+id,name,'Skills',icon(image),'Backpack · Skills',detail,{Training:xp,'Level 2':perk,'XP thresholds':'24, 96, 216, 384 for levels 2–5'})
   }
   const styles=[
-    ['sword','Swordsmanship','Whirlwind',39,0.31,69,12,'Strike a tight group after its rush. Temper the blade to increase its damage.'],
+    ['sword','Swordsmanship','Whirlwind',39,0.31,69,12,'Face the target before you swing. Sneak up behind an unaware foe for a backstab, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
     ['gun','Marksmanship','Barrage',139,0.24,158,4,'The pistol fires quickly and has the longest reach. Barrage prioritizes the nearest four targets.'],
     ['staff','Magic','Starfall',109,0.63,125,12,'Arc staff hits can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
   ]
   for(const [id,name,special,range,cd,radius,n,detail] of styles){
     add('skill-'+id,name,'Skills',icon(id),'Backpack · Equipped weapon',detail,{
-      Mastery:'2 XP per damaging hit',Reach:range+' px',Interval:cd+' s',Special:special,
+      Mastery:'3 XP per damaging hit',Cost:id==='staff'?'7 mana':id==='gun'?'2 stamina':'4 stamina',Reach:range+' px',Interval:cd+' s',Special:special,
       Radius:radius+' px',Targets:n,Damage:id==='gun'?'5× on special':'2.5× on special',Cooldown:'5 seconds, 2.5 with a tier 3 warp core'})
   }
   add('skill-blink','Blink','Skills',icon('portal'),'Movement ability',
@@ -255,7 +256,7 @@ function skillsAndMoves(add){
     {Distance:'72–108 px',Protection:'0.5 s',Recovery:'4 s or 2 s with Heron Plume'})
   add('skill-dodge','Dodge roll','Skills',icon('boots'),'Movement ability',
     'Move across the warning line just before an enemy rushes. Low gravity extends a roll, so leave room on the other side.',
-    {Recovery:'1.1 s',Protection:'At least 0.35 s',Duration:'0.16 s at normal gravity'})
+    {Cost:'16 stamina',Recovery:'1.1 s',Protection:'At least 0.35 s',Duration:'0.16 s at normal gravity'})
   add('skill-heal','Healing pulse','Skills',icon('heart'),'Friends · Heal pair',
     'Send a healing pulse to a nearby online friend. Both pilots recover missing health if still standing.',
     {Healing:'Up to 12 HP each',Mode:'Cooperative play',Range:'90 steps in the same area',Cooldown:'30 s'})
@@ -267,8 +268,8 @@ function skillsAndMoves(add){
 function ships(add){
   const hulls=[
     ['Postal shuttle','Your starting ship','Nell’s red mailship came home carrying a cracked bell. Repair the drive after earning the Seed Sigil to fly between worlds.'],
-    ['Sky racer','55 crowns and 1 aether','Long teal vanes sweep above a compact cockpit. The racer retains your cabin, cargo and engineering upgrades.'],
-    ['Solar clipper','110 crowns and 3 aether','A brass collector curls around the violet hull. Switching to this ship changes your silhouette on the ground and in flight.'],
+    ['Sky racer','155 crowns and 4 aether','Long teal vanes sweep above a compact cockpit. The racer retains your cabin, cargo and engineering upgrades.'],
+    ['Solar clipper','365 crowns and 9 aether','A brass collector curls around the violet hull. Switching to this ship changes your silhouette on the ground and in flight.'],
   ]
   shipNames.forEach((name,i)=>{
     const [type,price,description]=hulls[i]
@@ -288,8 +289,8 @@ function ships(add){
   }
   for(const [key,path] of Object.entries(upgradePaths)){
     const stats={}
-    path.costs.forEach(({money,parts},index)=>{
-      const price=Object.entries({...money,...parts}).map(([id,n])=>n+' '+(currencyNames[id]||items[id])).join(' · ')
+    path.costs.forEach(({money,parts,rare},index)=>{
+      const price=Object.entries({...money,...parts,...rare}).map(([id,n])=>n+' '+(currencyNames[id]||items[id]||rares[id].name)).join(' · ')
       stats['Tier '+(index+1)]=path.effect(index+1)+' '+price
     })
     add('upgrade-'+key,path.name,'Ships',icon(path.icon),'Cabin · Engineering',
@@ -328,7 +329,7 @@ function quests(add){
     {Stamps:discoveries.length,Sites:discoveries.map(d=>d[1]).join(', '),Reward:'24 XP in each weapon mastery'})
   quest('expedition','The buried roads',sprite('dungeon'),'Quarries and ruins',
     'Descend five floors, defeating the patrol on each level. The final cache stays shut until the sentinel and its host are gone.',
-    {Floors:5,Reward:'135 Combat XP, 120 extra crowns and a second gear drop',Difficulty:'High'})
+    {Floors:5,Reward:'135 Combat XP, 60 extra crowns and a second gear drop',Difficulty:'High'})
   quest('patrol','Guild patrol',sprite('guild'),'Couriers’ Guild',
     'Sign before hunting. All realms count toward the total, so you can also complete Orra’s patrol on the same journey.',
     {Quota:'4, 5, 6 or 7 by realm',Reward:'30, 38, 46 or 54 crowns and 24 Combat XP',Limit:'One payment per realm a day'})

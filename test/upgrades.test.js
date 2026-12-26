@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
 import { initMoney } from '../public/currency.js'
-import { initUpgrades, installUpgrade } from '../public/upgrades.js'
+import { initUpgrades, installUpgrade, upgradePaths } from '../public/upgrades.js'
 
 function pilot(){
   const s=newGame(34)
@@ -46,13 +46,18 @@ test('a stale quote or a missing component never charges either wallet or consum
 
 test('all twelve installations persist across hull changes and save loads',()=>{
   const {game,s,saves}=pilot()
-  for(const id of Object.keys(s.bag))s.bag[id]=500
+  for(const id of Object.keys(s.bag))s.bag[id]=1000
   for(const id of Object.keys(s.money))s.money[id]=10
   s.fleet=[0,1,2]
   s.hp=22
   for(const key of ['engine','medbay','scanner','core']){
     for(let i=0;i<3;i++){
       s.shipIndex=i
+      const rare=upgradePaths[key].costs[i].rare
+      if(rare){
+        assert.equal(installUpgrade(game,key,i),false)
+        Object.assign(s.drops,rare)
+      }
       assert.equal(installUpgrade(game,key,i),true)
       assert.equal(installUpgrade(game,key,i),false)
     }
@@ -63,5 +68,5 @@ test('all twelve installations persist across hull changes and save loads',()=>{
   assert.deepEqual(initUpgrades(saved),{engine:3,medbay:3,scanner:3,core:3})
   assert.equal(saved.hp,67)
   assert.equal(saved.money.darkMatter,6)
-  assert.equal(saved.bag.coin,500-(14+26+45+16+28+42+20+32+50+24+35+55))
+  assert.equal(saved.bag.coin,1000-Object.values(upgradePaths).flatMap(path=>path.costs).reduce((sum,c)=>sum+c.money.coin,0))
 })

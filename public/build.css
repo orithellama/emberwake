@@ -1,0 +1,37 @@
+#world:has(.buildMode) #hud{visibility:hidden}
+.buildMode{position:absolute;inset:0;z-index:2;touch-action:none;cursor:crosshair;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:var(--pad);pointer-events:auto}
+.buildMode .frame{display:flex;align-items:center;gap:12px;padding:10px 12px;cursor:default}
+.buildMode button{height:46px;min-width:52px;padding-inline:12px;background:#1e152d;box-shadow:inset 0 0 0 2px #6b526d,0 3px #160e1f;border-radius:4px;font-size:22px}
+.buildMode button[aria-pressed=true],.buildMode .campDone{background:#694656;color:var(--gold);box-shadow:inset 0 0 0 2px #ffbd68,0 3px #160e1f}
+.buildMode .campPlace{background:#225656;color:#9ffbd7;box-shadow:inset 0 0 0 2px #65cbba,0 3px #160e1f}
+.buildMode .campPlace:disabled{background:#372840;color:#b292ac;box-shadow:inset 0 0 0 2px #755475,0 3px #160e1f}
+.buildMode .campPlan{width:56px;position:relative;padding-inline:2px}
+.campPlan canvas{max-height:88%;max-width:90%}
+.campPlan small{position:absolute;left:4px;bottom:2px;font-size:16px;color:var(--gold)}
+.campTitle{color:var(--gold);font-size:28px}
+.campHeader>canvas{width:32px}
+.campCost,.campCost span{display:flex;align-items:center;gap:6px;color:var(--mint)}
+.campCost{gap:12px}
+.campCost .short{color:#ffa299}
+.campCost canvas{width:26px}
+.campCost small{font-size:18px}
+.campTray{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}
+.campStatus{background:#24162ef2;padding:5px 14px;box-shadow:0 2px #140b1e;border-radius:4px;font-size:21px;text-align:center;pointer-events:none}
+@media (max-width:850px),(max-height:490px),(pointer:coarse){
+  .buildMode{padding:9px 5px}
+  .buildMode .frame{gap:5px;padding:7px}
+  .buildMode button{height:35px;font-size:18px;min-width:36px;padding-inline:7px}
+  .buildMode .campPlan{width:40px;padding-inline:2px}
+  .campPlan small{display:none}
+  .campHeader>canvas,.campCost canvas{width:21px}
+  .campTitle{font-size:21px}
+  .campCost{gap:6px}
+  .campCost span,.campCost small{font-size:17px;gap:3px}
+  .campTray{gap:4px}
+  .campStatus{font-size:17px;padding:3px 7px}
+}
+@media (max-width:540px) and (pointer:fine),(max-width:540px) and (orientation:landscape),(max-height:540px) and (orientation:portrait) and (pointer:coarse){
+  .buildMode .campPlans{max-width:305px;justify-content:center;flex-wrap:wrap}
+  .buildMode .campHeader{flex-wrap:wrap;justify-content:center}
+  .campHeader>canvas{display:none}
+}

@@ -9,15 +9,15 @@ const supplies = {
   wood: [4,'Split heartwood holds a warm coal all night. Save some for a campfire before a long expedition.',
     'Chop a tree in four or five strokes, pick up a log or visit a market.',{Tree:'3 base',Log:'1 base',Skill:'Woodcutting'}],
   ore: [9,'A silver vein runs through each piece. Smiths use it for tools, starplate and ship parts.',
-    'Mine ore deposits outdoors or underground. Also sold at markets.',{Deposit:'2 base + 1 aether',Skill:'Mining'}],
+    'Mine ore deposits outdoors or underground. Also sold at markets.',{Deposit:'2 base, three strikes',Skill:'Mining'}],
   crystal: [16,'A bright shard of condensed starlight. Keep one for the warp drive and another for the forge.',
-    'Mine star ore, open a chest, solve the daily library riddle or defeat a guardian.',{Deposit:1,Guardian:3}],
+    'Mine star ore, open a chest, solve the daily library riddle or defeat a guardian.',{Deposit:'25%',Guardian:3}],
   shroom: [4,'Soft caps that glow through a coat pocket. Eat one in a pinch or save two for a tonic.',
-    'Gather clusters in the wild, grow them in a garden or buy them at market.',{Healing:'14 HP',Cluster:'2 base',Slot:5}],
+    'Gather clusters in the wild, grow them in a garden or buy them at market.',{Healing:'14 HP',Cluster:'1 base',Slot:5}],
   flower: [5,'These leaves hold the heat of the afternoon. Mix one into glow stew or bring one to a chapel to heal.',
-    'Gather flowers, bushes or cacti. Gardens produce sunleaf every six game hours.',{Plant:'1 base',Skill:'Foraging'}],
+    'Gather flowers, bushes or cacti. Gardens produce sunleaf every three minutes of active play.',{Plant:'1 base',Skill:'Foraging'}],
   potion: [14,'A corked bottle of concentrated mushroom broth. A quick drink can turn a losing fight.',
-    'Brew a tonic, open chests, buy one at market or defeat every third foe.',{Healing:'36 HP',Slot:4}],
+    'Brew a tonic, open chests, buy one at market or defeat every seventh foe.',{Healing:'36 HP',Slot:4}],
 }
 const recipeNotes = {
   potion: ['Turn two bright caps and a leaf into one portable dose.',{Output:'1 tonic'}],
@@ -40,11 +40,11 @@ const sigilUses = [
 ]
 const namedTools = [
   ['axe','Axe','A short-handled axe for cutting heartwood. Hold the action button by a tree to keep swinging.',{Slot:2,Skill:'Woodcutting'}],
-  ['pick','Pickaxe','Crack star ore to collect metal and an aether shard in one stroke.',{Slot:3,Skill:'Mining'}],
+  ['pick','Pickaxe','Crack star ore to collect metal in three strikes with a chance for aether.',{Slot:3,Skill:'Mining'}],
   ['gun','Pulse pistol','Fast shots at long range. Barrage strikes up to four foes for five times normal damage.',
-    {Range:'139 px',Interval:'0.24 s',Special:'Barrage'}],
-  ['staff','Arc staff','Lightning arcs to a nearby second enemy for half damage. Starfall briefly stuns its targets.',
-    {Range:'109 px',Interval:'0.63 s',Special:'Starfall'}],
+    {Range:'139 px',Interval:'0.24 s',Special:'Barrage',Stamina:'2 per shot · 20 per special'}],
+  ['staff','Arc staff','An arc jumps to a nearby second enemy for half damage. Combine elements within four seconds on the same target to trigger a reaction.',
+    {Range:'109 px',Interval:'0.63 s',Special:'Starfall',Mana:'7 per cast · 24 per special'}],
 ]
 const caseItems = [
   ['seal','Royal seal','relic','A warm wax seal bearing Orren’s crest. Show it to the captain outside the palace.','Accept the king’s errand in any capital.'],
@@ -68,7 +68,7 @@ export function itemPages() {
     pages.push({id,name,category,description,stats,art,source})
   }
   for (const [id,[buy,description,source,details]] of Object.entries(supplies)) {
-    add('item-'+id,items[id],'Supplies',description,{...details,Buy:buy+' crowns',Sell:Math.floor(buy/2)+' crowns'},
+    add('item-'+id,items[id],'Supplies',description,{...details,'Base value':buy+' crowns',Market:'Varies with local stock and relations'},
       pic(id==='flower'?'sun':id),source)
   }
   for (const r of recipes) {
@@ -91,7 +91,7 @@ export function itemPages() {
   }
 
   add('currency-coin',currencyNames.coin,'Currency','The common mint used in every market. Spend crowns on supplies, gear, local services and exchange orders.',
-    {Starting:24,Monster:6,Guardian:65},specimen('currency','coin'),'Sell goods or fish, finish jobs, open chests or defeat enemies.')
+    {Starting:24,Monster:2,Guardian:35},specimen('currency','coin'),'Sell goods or fish, finish jobs, open chests or defeat enemies.')
   for (const [r,[id,info]] of Object.entries(traders).entries()) {
     const name = currencyNames[id], region = worlds[r]?.name || 'Vesper', lunar = id === 'darkMatter'
     const sealed = rates({tradeSeals:[id]},id).sell
@@ -107,27 +107,27 @@ export function itemPages() {
   }
   for (const [i,m] of materials.entries()) {
     const region = worlds[Math.floor(i/3)].name
-    const action = ['Chop trees','Mine star ore','Defeat monsters and guardians'][i%3]
+    const action = ['Chop trees (regional yield every fourth harvest)','Mine star ore (regional yield every fourth harvest)','Defeat monsters and guardians'][i%3]
     add('material-'+i,m.name,'Materials',m.lore,{Realm:region,Trait:traits[m.trait],Use:'Armory forge'},
       specimen('material',i),action+' in '+region+'. Also found in chests, matching forge crates and salvaged gear.')
   }
 
-  add('fishing-line','Handline','Fishing','Read the wake, then respond to the tension on the line. Sell a catch or cook it over a fire.',
-    {Cost:'Free',Stages:2},pic('fish'),'Wade into water and use the action button. Every courier carries a line.')
-  add('fishing-rod','Spring rod','Fishing','A spring in the grip lets the float recover from one mistake per cast. It also improves the odds of rare catches.',
-    {Cost:'3 heartwood · 1 star ore',Retries:1,Experience:'12 Crafting XP'},pic('fish'),'Backpack → Fish → Catch. Craft once to equip automatically.')
+  add('fishing-line','Handline','Fishing','Leave three lines fishing while you explore. Each holds one catch until you return to its rod or float. Use Backpack → Fish → Lines to find or pin a rod.',
+    {Cost:'Free',Lines:3,Wait:'34–77 seconds per plain hook'},pic('fish'),'Step to the shore or wade in. Press E or tap nearby water. Add glowshrooms or trail bait to improve the odds.')
+  add('fishing-rod','Spring rod','Fishing','The spring keeps the float steady. Fish bite 20% sooner and rare catches become more likely.',
+    {Cost:'3 heartwood · 1 star ore',Speed:'20% faster',Experience:'12 Crafting XP'},pic('fish'),'Backpack → Fish → Catch. Craft once to equip automatically.')
   for (const [i,[name,length,text]] of fishGuide.entries()) {
     const region = worlds[Math.floor(i/4)].name, k = i%4
     add('fish-'+i,name,'Fishing',text,
       {Realm:region,Rarity:fishRarity[k],Length:Math.round(length*.75)+'–'+Math.round(length*1.4)+' cm',
         Sell:fishValue[k]+' crowns',Cooking:dishes[k][0],Experience:(8+4*k)+' Fishing XP'},
-      specimen('fish',i),'Cast a line in '+region+'. Read both water and line clues to land the catch.')
+      specimen('fish',i),'Cast a line in '+region+'. Return to a bobbing float after a bite and use the action prompt.')
   }
   for (const [i,[name,hp]] of dishes.entries()) {
     const stew = i===4
     add('meal-'+i,name,'Fishing','A packed meal that restores up to '+hp+' HP. Eat it from Backpack → Fish → Meals.',
       {Ingredients:stew ? '1 fish · 1 glowshroom · 1 sunleaf' : '1 '+fishRarity[i].toLowerCase()+' fish',
-        Healing:hp+' HP',Cooking:stew?'Level 2':'Level 1',Experience:(12+i*3)+' Cooking XP'},
+        Healing:hp+' HP',Hunger:'−'+(35+i*10),Cooking:stew?'Level 2':'Level 1',Experience:(12+i*3)+' Cooking XP'},
       specimen('meal',i),stew ? 'Cook by a campfire or buy a pot from a bakery for 12 crowns.' : 'Cook a matching catch beside a campfire.')
   }
 

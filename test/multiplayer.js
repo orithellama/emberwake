@@ -164,7 +164,7 @@ async function check(browser,root){
 const root=await mkdtemp(join(tmpdir(),'emberwake-party-'))
 let browser,server
 try{
-  server=fork(new URL('../server.js',import.meta.url),['--friends'],{
+  server=fork(process.env.GAME_SERVER||new URL('../server.js',import.meta.url),['--friends'],{
     cwd:root,silent:true,
     env:{PORT:String(port),EMBER_SEED:String(seed),EMBER_INVITE:invite}
   })

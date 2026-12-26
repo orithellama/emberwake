@@ -1,3 +1,6 @@
+import {enterFrontier} from './shared.js'
+export {sharedPages} from './shared.js'
+
 // Private keys live in this browser profile, separately from exportable saves.
 // The host receives a public key and a signature for a single login only.
 async function identity(){
@@ -90,6 +93,7 @@ export function friends({current,onJoin,onLeave,show,toast}){
   function leave(){
     const prev=session
     if(!prev)return
+    prev.frontier?.()
     session=null;renderRoster=null;peer=null;history.clear()
     clearTimeout(prev.timer)
     rpc({op:'leave'},prev.token).catch(()=>{})
@@ -212,13 +216,13 @@ export function friends({current,onJoin,onLeave,show,toast}){
       if(!s.players.length)roster.append(n('p','Waiting for another pilot. Share the invitation from the host terminal privately.'))
       for(const p of s.players){
         const row=n('div','','row'),actions=n('div','','actions')
-        const where=p.pos?' · '+(p.pos.inside||'Surface')+' '+p.pos.i+', '+(-p.pos.j):' · Offline'
+        const where=p.shared?' · Shared frontier':p.pos?' · '+(p.pos.inside||'Surface')+' '+p.pos.i+', '+(-p.pos.j):' · Offline'
         const who=n('div',p.name+(p.friend?' ★':''),'info')
         who.append(n('div',p.id.slice(0,8)+where,'desc'))
         const add=(name,op)=>actions.append(element(name,()=>action(op,p.id)))
         if(p.friend){
           actions.append(element('Chat',()=>{peer=p.id;show()},true))
-          if(p.online)add('Heal pair','pulse')
+          if(p.online&&!p.shared)add('Heal pair','pulse')
           add('Remove','remove')
         }else if(p.incoming){add('Accept','accept');add('Decline','decline')}
         else if(p.sent)actions.append(n('span','Sent','desc'))
@@ -235,7 +239,15 @@ export function friends({current,onJoin,onLeave,show,toast}){
       form.onsubmit=e=>{e.preventDefault();if(entry.value.trim())action('message',peer,entry.value.trim())}
       body.append(element('‹ Friends',()=>{peer=null;show()}),n('h3',s.players.find(p=>p.id===peer)?.name||'Chat'),chat,form,
         n('div','Online friends only. The host can read messages. This chat clears on disconnect.','desc'))
-    }else body.append(roster)
+    }else body.append(element('Enter frontier',()=>{
+      if(s!==session)return
+      renderRoster=null
+      s.frontier?.()
+      s.frontier=enterFrontier(body,data=>rpc(data,s.token),()=>{
+        s.frontier=null
+        if(s===session)show()
+      })
+    },true),n('div','A shared village, raid, shops and optional PvP. The host saves this pilot separately.','desc'),roster)
     paint()
     renderRoster={root:body,update:paint}
   }

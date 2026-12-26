@@ -10,13 +10,13 @@ const plans = {
   house:   { name:'House', cost:[6,2,10], worker:5, help:'Your own bed, a waystone and a safe return point.' },
   well:    { name:'Well', cost:[2,3,6], worker:2, help:'Draw ore from the well. Opens the inn and garden.' },
   garden:  { name:'Garden', cost:[3,0,4], worker:3, needs:'well', yield:{flower:2,shroom:2}, help:'Grow 2 sunleaf and 2 glowshrooms.' },
-  market:  { name:'Market', cost:[5,1,14], worker:1, yield:{coin:7}, help:'Trade supplies with traveling merchants.' },
-  forge:   { name:'Forge', cost:[4,5,18], worker:7, needs:'market', yield:{ore:1,coin:4}, help:'Temper weapons and collect 1 star ore.' },
-  bakery:  { name:'Bakery', cost:[6,2,16], worker:5, needs:'garden', yield:{coin:6}, help:'Pack stew and buy moon buns.' },
-  inn:     { name:'Inn', cost:[8,3,22], worker:4, needs:'well', yield:{coin:9}, help:'Welcome guests for supper and a bed.' },
+  market:  { name:'Market', cost:[5,1,14], worker:1, yield:{coin:2}, help:'Trade supplies with traveling merchants.' },
+  forge:   { name:'Forge', cost:[4,5,18], worker:7, needs:'market', yield:{ore:1,coin:1}, help:'Temper weapons and collect 1 star ore.' },
+  bakery:  { name:'Bakery', cost:[6,2,16], worker:5, needs:'garden', yield:{coin:2}, help:'Pack stew and buy moon buns.' },
+  inn:     { name:'Inn', cost:[8,3,22], worker:4, needs:'well', yield:{coin:3}, help:'Welcome guests for supper and a bed.' },
   chapel:  { name:'Chapel', cost:[6,4,20], worker:2, needs:'inn', yield:{potion:1}, help:'Receive a ward and collect 1 tonic.' },
   library: { name:'Library', cost:[8,2,24], worker:6, needs:'bakery', yield:{crystal:1}, help:'Solve riddles and collect 1 aether.' },
-  guild:   { name:'Guild', cost:[8,6,36], worker:4, needs:'forge', yield:{coin:12}, help:'Train, sign patrols and collect guild dues.' },
+  guild:   { name:'Guild', cost:[8,6,36], worker:4, needs:'forge', yield:{coin:4}, help:'Train, sign patrols and collect guild dues.' },
 }
 const names = ['Willow Post','Goldfinch','Bellflower','Lark Vale','Hearthpine','Fox Hollow','Lantern Hill','Mossbank','Gilded Glen','Applewick','Copper Vale','Morningstar']
 const units = {wood:'heartwood',ore:'star ore',coin:'crowns',flower:'sunleaf',shroom:'glowshrooms',potion:'tonics',crystal:'aether'}
@@ -31,7 +31,7 @@ const title = t => ['Homestead','Hamlet','Village','Town','Borough'][[1,3,5,8,10
 const has = (t,kind) => t?.plots.some(p => p.kind === kind)
 const ready = (t,kind) => kind === 'house' ? !t : has(t,plans[kind].needs || 'house')
 const extent = kind => ['garden','well'].includes(kind) ? 25 : kind === 'house' || kind === 'market' ? 39 : 47
-const now = s => Math.max(0, Math.floor(s.minutes))
+const now = s => Math.max(0, Math.floor(s.workMinutes??s.minutes))
 const position = (r,t) => ({r,i:t.i,j:t.j,x:t.plots[0].x,y:t.plots[0].y+22,inside:''})
 const dry = (z,x,y) => !['wood','water'].includes(landscape(z,x,y))
 
@@ -121,7 +121,7 @@ function site(game,kind) {
   for (const dy of [32,48,68,88]) for (const dx of [0,-18,18,-36,36,-56,56]) {
     const p = {kind,x:Math.round(s.x)+dx,y:Math.round(s.y)-dy,last:now(s)}
     if (!fits(z,town?.plots || [],p)) continue
-    if (z.objects.some(o => !o.gone && ['chest','peak','fire'].includes(o.kind) &&
+    if (z.objects.some(o => !o.gone && (o.camp || ['chest','peak','fire'].includes(o.kind)) &&
       Math.abs(o.x-p.x)<extent(kind)+24 && Math.abs(o.y-p.y)<62)) continue
     return p
   }
@@ -148,6 +148,7 @@ export function buildEstate(game,kind) {
     s.respawn = position(s.r,town)
     s.waystones[next.key] = {...s.respawn,name:town.name}
   }
+  game.train?.('construction',32)
   game.xp(20,'craft')
   game.sound('level')
   game.emit('save')
@@ -269,7 +270,7 @@ export function estatePanel(game,body,show,close) {
     const collect = button('Collect',()=>{collectEstate(game);show()},true)
     collect.disabled = !local || !Object.keys(total).length
     body.append(row(icon('coin'),'Town stores',labels(total) || 'Nothing ready yet',collect))
-    body.append(el('small','', 'Each business produces every six game hours. Stores hold four deliveries. Collect in town.'))
+    body.append(el('small','', 'Each business produces every three minutes of active play. Stores hold four deliveries. Collect in town.'))
     if (local && s.inside === 'room-house') {
       body.append(button('Sleep at home',()=>{
         s.minutes += 480

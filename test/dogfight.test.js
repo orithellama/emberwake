@@ -92,7 +92,7 @@ test('players can win both stages by ordinary controls at phone and desktop fram
       assert.equal(collect(b,game),false)
       assert.equal(saves.length,1)
       const saved=JSON.parse(saves[0])
-      assert.equal(saved.bag.coin-before,75+r*10)
+      assert.equal(saved.bag.coin-before,34+r*5)
       assert.equal(saved.money.darkMatter,1)
       assert.equal(saved.hp,50)
     }

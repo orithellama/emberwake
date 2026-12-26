@@ -27,7 +27,7 @@ test('normal loot pays the correct mint and exceptional sources yield Dark Matte
   for (let r=0;r<4;r++) {
     s.r = r
     for (const source of ['tree','ore','monster','chest','guardian','vault','moon']) assert.ok(earnMoney({s},source))
-    assert.equal(funds(s,ids[r]),28)
+    assert.equal(funds(s,ids[r]),15)
   }
   assert.equal(funds(s,'darkMatter'),16)
   assert.equal(funds(s,'coin'),1000)

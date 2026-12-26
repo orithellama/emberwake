@@ -32,6 +32,15 @@ test('all planets and the moon report the same movement values as the game', () 
   assert.equal(pages.at(-1).name,'Vesper')
 })
 
+test('the three survey worlds have distinct gravity, speed and colony exports',()=>{
+  const surveys=catalogue.filter(v=>v.category==='Planets'&&v.id.startsWith('space-survey-'))
+  assert.equal(surveys.length,3)
+  assert.equal(new Set(surveys.map(p=>p.stats.Export)).size,3)
+  for(const p of surveys){
+    assert.equal(p.stats['Walking speed'],Math.round(82/Math.sqrt(parseFloat(p.stats.Gravity)))+' px/s')
+  }
+})
+
 test('pagination spans every gear record exactly once and clamps invalid pages', () => {
   const query = {category:'Gear'}
   const {pages,count} = searchCatalogue(query)

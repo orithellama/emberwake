@@ -10,6 +10,39 @@ const rules=nightRules
 const clamp=n=>Math.min(1,Math.max(0,n))
 const daylight={darkness:0,fire:0,distance:Infinity,lights:[],safe:true,hunt:false}
 
+// Count from sunset, rather than midnight, so a blood moon cannot change
+// halfway through the same watch. The first is on the fourth evening.
+export function bloodMoon(s){
+  const m=s.minutes%1440
+  return !s.inside&&(m>=rules.hunt||m<rules.dawn)&&Math.floor((s.minutes-rules.dusk)/1440)%4===3
+}
+
+export function generatorPoint(s){
+  const e=s.adventure?.generator
+  if(!e||s.r!==e.r||s.inside!==e.inside)return null
+  if(s.inside&&(e.i!==s.i||e.j!==s.j))return null
+  const x=e.x-s.x+(e.i-s.i)*W,y=e.y-s.y+(e.j-s.j)*H
+  return {x,y,d:Math.hypot(x,y)}
+}
+
+export function fireDistance(game,lights){
+  const {s,zone}=game
+  // Use world coordinates so a fire continues to work across a streaming edge.
+  const reach=lights?rules.reach:rules.shelter
+  let nearest=Infinity
+  for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
+    if((di||dj)&&(s.inside||!s.continent||Math.abs(di*W-s.x)>W/2+reach||Math.abs(dj*H-s.y)>H/2+reach))continue
+    const z=di||dj?game.at(s.i+di,s.j+dj):zone
+    for(const o of z.objects){
+      if(o.kind!=='fire'||o.gone)continue
+      const x=o.x+di*W-s.x,y=o.y+dj*H-s.y
+      if(lights)lights.push({x,y})
+      nearest=Math.min(nearest,Math.hypot(x,y))
+    }
+  }
+  return nearest
+}
+
 export function nightState(game){
   const {s,zone}=game
   const m=s.minutes%1440
@@ -18,22 +51,18 @@ export function nightState(game){
     clamp((rules.sunrise-m)/(rules.sunrise-rules.dawn))
   const hunt=m>=rules.hunt||m<rules.dawn
   const town=zone.type==='harbor'||wards.includes(zone.type)||zone.estateName
-  // Use world coordinates so a fire continues to work across a streaming edge.
   const lights=[]
-  let nearest=Infinity
-  for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
-    if((di||dj)&&(!s.continent||Math.abs(di*W-s.x)>W/2+rules.reach||Math.abs(dj*H-s.y)>H/2+rules.reach))continue
-    const z=di||dj?game.at(s.i+di,s.j+dj):zone
-    for(const o of z.objects){
-      if(o.kind!=='fire'||o.gone)continue
-      const x=o.x+di*W-s.x,y=o.y+dj*H-s.y
-      lights.push({x,y})
-      nearest=Math.min(nearest,Math.hypot(x,y))
-    }
+  let nearest=fireDistance(game,lights)
+  const generator=generatorPoint(s)
+  if(generator&&generator.d<440){
+    lights.push(generator)
+    nearest=Math.min(nearest,generator.d)
   }
   const fire=clamp((rules.reach-nearest)/(rules.reach-rules.shelter))
-  return {darkness:phase*(.30+(town?.20:.70)*(1-fire)),fire,distance:nearest,lights,
-    safe:!hunt||!!town||nearest<=rules.shelter,hunt}
+  const carried=s.adventure?.light==='lantern'?.4:s.adventure?.torch>0?.23:0
+  const blood=bloodMoon(s)
+  return {darkness:phase*(.30+(town?.20:.70)*(1-fire)*(1-carried)),fire,distance:nearest,lights,
+    safe:!hunt||!!town||nearest<=rules.shelter,hunt,blood}
 }
 
 function summon(game){
@@ -44,12 +73,13 @@ function summon(game){
     const x=Math.round(s.x+Math.cos(a)*radius),y=Math.round(s.y+Math.sin(a)*radius)
     if(!walkable(x,y,z.seed,'',z)||Math.abs(x)>W/2-12||Math.abs(y)>H/2-12)continue
     if(z.objects.some(o=>!o.gone&&distance(o,{x,y})<(o.kind==='fire'?rules.shelter:(solid[o.kind]||5)+8)))continue
-    const hp=46+s.r*11
-    z.objects.push({kind:'demon',nightborn:true,x,y,v:s.r,hp,max:hp,homeX:x,homeY:y,phase,
+    const blood=bloodMoon(s)
+    const hp=46+s.r*11+(blood?16:0)
+    z.objects.push({kind:'demon',nightborn:true,blood,x,y,v:s.r,hp,max:hp,homeX:x,homeY:y,phase,
       id:z.key+'@night'+time,alert:time+10,ready:time+1})
     game.fx.push({x,y:y-10,nova:41,color:'#b978ff',ttl:.72,life:.72})
     game.sound('staff')
-    game.emit('toast','Night demon  ·  Seek firelight')
+    game.emit('toast',blood?'Blood moon hunter  ·  Find shelter':'Night demon  ·  Seek firelight')
     return true
   }
   return false
@@ -76,10 +106,10 @@ export function updateNight(game,dt){
     return
   }
   if(!game.exposed){
-    game.nextHunt=rules.grace
-    game.emit('toast','Darkness gathers  ·  Light a fire with 2 wood')
+    game.nextHunt=n.blood?8:rules.grace
+    game.emit('toast',n.blood?'Blood moon  ·  Hunters gather faster':'Darkness gathers  ·  Light a fire with 2 wood')
   }
   game.exposed=(game.exposed||0)+dt
-  if(alive<rules.limit&&game.exposed>=game.nextHunt)
-    game.nextHunt=game.exposed+(summon(game)?rules.interval:1)
+  if(alive<(n.blood?5:rules.limit)&&game.exposed>=game.nextHunt)
+    game.nextHunt=game.exposed+(summon(game)?n.blood?9:rules.interval:1)
 }

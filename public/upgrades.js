@@ -1,3 +1,4 @@
+import {rares,missingRare,consumeRare} from './scarcity.js'
 import { icon } from './art/icons.js'
 import { canPay, spend, currencyNames, funds } from './currency.js'
 
@@ -9,7 +10,7 @@ export const upgradePaths = {
     costs:[
       {money:{coin:14}, parts:{ore:2}},
       {money:{coin:26,bloom:3}, parts:{ore:3}},
-      {money:{coin:45,darkMatter:1}, parts:{crystal:3}},
+      {money:{coin:145,darkMatter:1}, parts:{crystal:4}, rare:{starheart:1}},
     ],
   },
   medbay: {
@@ -18,16 +19,16 @@ export const upgradePaths = {
     costs:[
       {money:{coin:16}, parts:{shroom:2}},
       {money:{coin:28,hellfire:2}, parts:{flower:2}},
-      {money:{coin:42,darkMatter:1}, parts:{potion:2}},
+      {money:{coin:92,darkMatter:1}, parts:{potion:2}},
     ],
   },
   scanner: {
     name:'Salvage scanner', icon:'compass', tint:'#ffda69',
-    effect:t=>'Find '+(8*t)+' extra crowns and '+t+' extra aether per chest.',
+    effect:t=>'Find '+(3*t)+' extra crowns and '+t+' extra aether per chest.',
     costs:[
       {money:{coin:20}, parts:{crystal:1}},
       {money:{coin:32,halo:2}, parts:{wood:4}},
-      {money:{coin:50,darkMatter:1}, parts:{ore:5}},
+      {money:{coin:150,darkMatter:1}, parts:{ore:6}, rare:{resin:1}},
     ],
   },
   core: {
@@ -40,7 +41,7 @@ export const upgradePaths = {
     costs:[
       {money:{coin:24}, parts:{crystal:2}},
       {money:{coin:35,darkGold:1}, parts:{crystal:3}},
-      {money:{coin:55,darkMatter:1}, parts:{crystal:4}},
+      {money:{coin:180,darkMatter:1}, parts:{crystal:6}, rare:{pearl:1}},
     ],
   },
 }
@@ -57,7 +58,7 @@ export function initUpgrades(s) {
 }
 
 function affordable(s,cost) {
-  return canPay(s,cost.money) && Object.entries(cost.parts).every(([id,n])=>s.bag[id]>=n)
+  return !missingRare(s,cost.rare||{}) && canPay(s,cost.money) && Object.entries(cost.parts).every(([id,n])=>s.bag[id]>=n)
 }
 
 // The button quotes exactly one tier. A second tap cannot pay for the next one.
@@ -67,6 +68,8 @@ export function installUpgrade(game,key,tier) {
   const cost=upgradePaths[key].costs[tier]
   if(!cost || !affordable(s,cost) || !spend(s,cost.money))return false
   for(const [id,n] of Object.entries(cost.parts))game.gain(id,-n)
+  consumeRare(s,cost.rare||{})
+  game.train?.('engineering',18+12*tier)
   s.upgrades[key]++
   if(key==='medbay' && s.hp>0)s.hp+=15
   game.sound('level')
@@ -113,6 +116,7 @@ function price(s,cost) {
     if(have<n)label.style.color='#ff9f91'
     line.append(label)
   }
+  for(const [id,n] of Object.entries(cost.rare||{}))line.append(el('span','',rares[id].name+' '+s.drops[id]+'/'+n))
   return line
 }
 

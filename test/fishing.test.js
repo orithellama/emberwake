@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
-import { initFishing, fish, cook, fishPanel } from '../public/fishing.js'
+import { initFishing, fish, cook, fishPanel, fishPrompt, fishingTick, paintFishing, fishValue } from '../public/fishing.js'
+
+import { surfaceAt } from '../public/art/terrain.js'
 
 function play(state = newGame(21)) {
   const session = {}
@@ -21,53 +23,118 @@ function play(state = newGame(21)) {
   return session
 }
 
-test('a handline can land catches in all four landing pools with distinct, persistent records', () => {
-  const v = play()
-  const g = v.game
-  fish(g)
-  assert.equal(g.s.fishing.casts, 0)
-  // Follow the four consecutive wakes and bites for this seeded voyage.
-  const route = [
-    ['The rocks', 'Reel in'], ['The reeds', 'Reel in'],
-    ['The reeds', 'Give slack'], ['The reeds', 'Wait'],
-  ]
-  route.forEach(([place, bite], realm) => {
+test('a handline lands catches in all four landing pools with distinct, persistent records and no dialogs',()=>{
+  const v=play(),g=v.game
+  assert.equal(fish(g),false)
+  for(let realm=0;realm<4;realm++){
     v.pool(realm)
-    assert.equal(g.ground, 'water')
-    fish(g)
-    v.choose(place)
-    const hook = v.dialog.buttons.find(([label]) => label === bite)[1]
-    hook()
-    hook()
-    const start = realm * 4
-    const f = g.s.fishing
-    assert.equal(f.held.slice(start, start + 4).reduce((a, n) => a + n), 1)
-    assert.ok(f.best.slice(start, start + 4).some(n => n > 0))
-  })
-  const loaded = play(JSON.parse(v.save)).game
-  assert.deepEqual(loaded.s.fishing, g.s.fishing)
-  assert.equal(loaded.s.fishing.casts, 4)
-  assert.ok(loaded.s.fishing.xp >= 32)
+    assert.equal(g.ground,'water')
+    assert.match(fishPrompt(g),/Cast a line/)
+    assert.equal(fish(g),true)
+    const f=g.s.fishing
+    assert.ok(!f.held.slice(realm*4,realm*4+4).some(Boolean))
+    assert.ok(f.lines[0].remaining>=34&&f.lines[0].remaining<=77)
+    fishingTick(g,78)
+    assert.match(fishPrompt(g),/Collect/)
+    assert.equal(fish(g),true)
+    const start=realm*4
+    assert.equal(f.held.slice(start,start+4).reduce((a,n)=>a+n),1)
+    assert.ok(f.best.slice(start,start+4).some(n=>n>0))
+    assert.ok(!v.dialog)
+  }
+  const loaded=play(JSON.parse(v.save)).game
+  assert.deepEqual(loaded.s.fishing,g.s.fishing)
+  assert.equal(loaded.s.fishing.casts,4)
+  assert.ok(loaded.s.fishing.xp>=32)
+  assert.deepEqual(fishValue,[1,2,4,9])
 })
 
-test('a failed cast gives no fish or XP, and the spring rod allows exactly one retry', () => {
-  const v = play()
+test('three independent lines wait offscreen, persist through reload and hold exactly one fish each',()=>{
+  const v=play(),g=v.game
   v.pool(0)
-  const saved = JSON.parse(v.save)
-  fish(v.game)
-  v.choose('The middle')
-  assert.equal(v.dialog.title, 'Slipped away')
-  assert.equal(v.game.s.fishing.xp, 0)
-  assert.ok(!v.game.s.fishing.held.some(Boolean))
-  saved.fishing.rod = true
-  const rod = play(saved)
-  fish(rod.game)
-  rod.choose('The middle')
-  assert.match(rod.dialog.body, /Try again/)
-  rod.choose('The rocks')
-  rod.choose('Give slack')
-  assert.equal(rod.dialog.title, 'Slipped away')
-  assert.ok(!rod.game.s.fishing.held.some(Boolean))
+  const f=g.s.fishing
+  for(let i=0;i<3;i++)assert.equal(fish(g),true)
+  assert.equal(fish(g),false)
+  assert.equal(f.casts,3)
+  assert.equal(new Set(f.lines.map(l=>l.tx+','+l.ty)).size,3)
+  const z=g.zone
+  for(const l of f.lines)assert.equal(surfaceAt(l.tx,l.ty,z.seed,z.r,z.inside,true,z),'water')
+  fishingTick(g,10)
+  const partial=JSON.parse(JSON.stringify(g.s))
+  const v2=play(partial),g2=v2.game
+  assert.deepEqual(g2.s.fishing.lines,f.lines)
+  v2.pool(1)
+  fishingTick(g2,5000)
+  assert.ok(g2.s.fishing.lines.every(l=>!l.remaining))
+  assert.equal(fish(g2),false)
+  assert.equal(g2.s.fishing.xp,0)
+  const v3=play(JSON.parse(v2.save)),g3=v3.game
+  v3.pool(0)
+  for(let i=0;i<3;i++){
+    assert.match(fishPrompt(g3),/Collect/)
+    assert.ok(fish(g3))
+  }
+  const q=g3.s.fishing
+  assert.equal(q.lines.length,0)
+  assert.equal(q.held.reduce((n,a)=>a+n),3)
+  fishingTick(g3,100000)
+  assert.equal(q.held.reduce((n,a)=>a+n),3)
+  assert.match(fishPrompt(g3),/Cast/)
+})
+test('point casts require nearby water, work from shore and snapshot bait, skill and rod upgrades',()=>{
+  const v=play(),g=v.game
+  v.pool(0)
+  while(g.ground==='water')g.s.x++
+  assert.notEqual(g.ground,'water')
+  assert.match(fishPrompt(g),/Cast/)
+  const f=g.s.fishing
+  f.bait='shroom';f.rod=true
+  const caps=g.s.bag.shroom
+  assert.equal(fish(g,{x:g.s.x,y:g.s.y}),false)
+  assert.equal(fish(g,{x:180,y:50}),false)
+  assert.equal(fish(g,{x:NaN,y:30}),false)
+  assert.equal(g.s.bag.shroom,caps)
+  assert.ok(fish(g,{x:63,y:58}))
+  assert.equal(g.s.bag.shroom,caps-1)
+  const l=f.lines[0]
+  assert.deepEqual([l.tx,l.ty,l.bait,l.rod,l.rank],[63,58,'shroom',true,1])
+  assert.ok(l.remaining<57)
+  f.bait='bait';g.s.workshop.bait=1
+  assert.ok(fish(g))
+  assert.equal(g.s.workshop.bait,0)
+  assert.equal(f.bait,'bare')
+  fishingTick(g,110)
+  assert.ok(fish(g,{x:63,y:58}))
+  assert.equal(f.lines[0].n,2)
+})
+test('malformed saves drop duplicate, invalid and distant line records',()=>{
+  const v=play(),g=v.game
+  v.pool(0);fish(g)
+  const f=g.s.fishing,l=f.lines[0]
+  f.casts=3
+  f.lines=[l,{...l},{...l,n:3,cast:3,tx:1200}]
+  f.track=3;f.bait='constructor'
+  initFishing(g.s)
+  assert.deepEqual(g.s.fishing.lines,[l])
+  assert.equal(g.s.fishing.track,null)
+  assert.equal(g.s.fishing.bait,'bare')
+})
+test('the animation paints the cast, waiting lure, splashes, and catch without generating loot',()=>{
+  const v=play(),g=v.game
+  let draws=0
+  const canvas=new Proxy({canvas:{width:640,height:380}},{get(o,key){return o[key]??(()=>draws++)}})
+  v.pool(0);fish(g)
+  for(const dt of [.1,.5,10,90]){
+    const count=draws
+    fishingTick(g,dt);paintFishing(canvas,g,300,155)
+    assert.ok(draws>count)
+    assert.ok(g.s.fishing.held.every(n=>n===0))
+  }
+  fish(g)
+  assert.ok(g.landed)
+  paintFishing(canvas,g,300,155)
+  g.time+=1;paintFishing(canvas,g,300,155)
+  assert.equal(g.landed,null)
 })
 
 test('cooking needs a fire, consumes exactly one fish per meal and unlocks herb stew at level two', () => {

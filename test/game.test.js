@@ -32,12 +32,13 @@ function use(game, kind, condition) {
   game.move(target.x, target.y + (target.exit ? -9 : 12))
   assert.equal(game.nearby?.id, target.id, `Could not reach ${kind} in ${game.zone.key}`)
   game.use()
-  if(kind==='tree'){
-    for(let n=0;n<5&&target.kind==='tree';n++){
+  if(kind==='tree'||kind==='ore'){
+    for(let n=0;n<5&&!target.gone&&target.kind===kind;n++){
       for(let f=0;f<25;f++)game.tick(1/60)
       game.use()
     }
-    assert.equal(target.kind,'stump')
+    if(kind==='tree')assert.equal(target.kind,'stump')
+    else assert.ok(target.gone)
   }
   return target
 }

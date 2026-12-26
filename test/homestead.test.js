@@ -76,19 +76,21 @@ test('full settlement earns per building with a four-cycle cap, local collection
   assert.equal(g.zone.objects.filter(o=>o.resident).length,10)
   assert.equal(new Set(structures(g).map(o=>o.id)).size,structures(g).length)
   assert.deepEqual(collectEstate(g),{})
-  g.s.minutes += 360
-  const earnings = {coin:38,ore:1,flower:2,shroom:2,potion:1,crystal:1}
+  g.s.minutes += 1440
+  assert.deepEqual(collectEstate(g),{},'Sleeping a day cannot mint a delivery')
+  g.s.workMinutes += 360
+  const earnings = {coin:12,ore:1,flower:2,shroom:2,potion:1,crystal:1}
   g.jump(0,0)
   assert.deepEqual(collectEstate(g),{})
   g.travel(g.s.waystones[zoneKey(0,-1,0)])
   assert.deepEqual(collectEstate(g),earnings)
   const again = reload(g)
   assert.deepEqual(collectEstate(again),{})
-  again.s.minutes += 360*99+350
+  again.s.workMinutes += 360*99+350
   const coin = again.s.bag.coin
-  assert.equal(collectEstate(again).coin,152)
-  assert.equal(again.s.bag.coin,coin+152)
-  again.s.minutes += 10
+  assert.equal(collectEstate(again).coin,48)
+  assert.equal(again.s.bag.coin,coin+48)
+  again.s.workMinutes += 10
   assert.deepEqual(collectEstate(again),earnings)
 })
 

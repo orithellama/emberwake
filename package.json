@@ -1,6 +1,6 @@
 {
   "name": "emberwake",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "A procedurally generated pixel RPG with optional private co-op among the stars.",
@@ -27,7 +27,10 @@
     "test:wiki": "node test/guide-browser.js",
     "test:mobile": "node test/mobile-browser.js",
     "test:flight": "node test/flight-browser.js",
-    "test:friends": "node test/multiplayer.js"
+    "test:friends": "node test/multiplayer.js",
+    "test:frontier": "node test/frontier-browser.js",
+    "test:space": "node test/space-browser.js",
+    "test:expansion": "node test/expansion-browser.js"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.2.0",

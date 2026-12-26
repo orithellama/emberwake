@@ -5,6 +5,33 @@ export const trophies=[
   {name:'Lowbell Chime',icon:'relic',power:'Survive one fatal blow each day with half health.',attack:'Black tide',cue:'Stand close to the guardian or get beyond the outer ring.'},
 ]
 
+// Breakable plating absorbs a finite part of each hit. The remaining force
+// always reaches the guardian and an overpowered strike carries through.
+export function crackArmor(game,boss,force,shatter=false){
+  if(boss.plating==null){
+    boss.plating=boss.maxPlate=Math.ceil(boss.max*.28+game.s.level*3+game.s.gear.blade*11)
+    boss.stage=1
+  }
+  if(!boss.warning&&boss.nextWave==null)windUp(game,boss)
+  const blocked=Math.min(boss.plating,Math.floor(force*(shatter?.22:.68)))
+  if(boss.plating>0){
+    boss.plating=Math.max(0,boss.plating-blocked-(shatter?Math.ceil(force*.74):0))
+    if(!boss.plating){
+      game.sound('mine')
+      game.pop({...boss,y:boss.y-13},'Armor shattered','#ffcf69')
+      game.fx.push({x:boss.x,y:boss.y-14,nova:35,ttl:.52,life:.52,color:'#ffc866'})
+    }
+  }
+  const left=boss.hp-force+blocked
+  const stage=left<boss.max*.33?3:left<boss.max*.68?2:1
+  if(left>0&&stage>boss.stage){
+    boss.stage=stage
+    game.emit('toast',stage===2?'Phase II  ·  Split attack':'Phase III  ·  Frenzy')
+    if(!boss.warning)boss.nextWave=Math.min(boss.nextWave,game.time+.4)
+  }
+  return force-blocked
+}
+
 // The same circles and rectangles drive the danger indicators and the hit test.
 // Their positions are fixed at the start of the wind-up, even if the boss moves.
 export function windUp(game,boss){
@@ -15,11 +42,19 @@ export function windUp(game,boss){
   if(r===1)zones=[{x:dx,y:dy,w:190,h:15},{x:dx,y:dy,w:15,h:150}]
   if(r===2)zones=[{x:s.x,y:s.y,r:39},{x:s.x-50,y:s.y-34,r:23},{x:s.x+50,y:s.y+34,r:23}]
   if(r===3)zones=[{x:dx,y:dy,r:125,inside:36}]
-  const ttl=1.15
+  // Middle phase adds a new danger zone. Frenzy shortens the gap between
+  // attacks while retaining a safe route out of every telegraph.
+  if(boss.stage>=2){
+    if(r===0)zones.push({x:s.x,y:s.y,r:25})
+    if(r===1)zones.push({x:s.x,y:s.y,r:21})
+    if(r===2)zones.push({x:dx,y:dy,r:32})
+    if(r===3)zones.push({x:dx,y:dy,r:13})
+  }
+  const ttl=boss.stage===3?.92:1.15
   const effect={x:dx,y:dy,zones,life:ttl,ttl}
   game.fx.push(effect)
   boss.warning=effect
-  boss.nextWave=game.time+(boss.hp<boss.max*.38?2.8:3.75)
+  boss.nextWave=game.time+(boss.stage===3?2.25:boss.stage===2?2.9:3.75)
   game.sound('bow')
 }
 export function impact(game,boss){

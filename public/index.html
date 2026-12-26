@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./maps.css">
 <link rel="stylesheet" href="./flight.css">
+<link rel="stylesheet" href="./space.css">
+<link rel="stylesheet" href="./realm.css">
 </head>
 <body>
 <main id="world">
@@ -21,6 +23,7 @@
       <span id="vitals">
         <span id="hearts"></span>
         <span id="xp" class="meter"><i></i></span>
+        <span id="energy" title="Stamina and mana"><span><i></i></span><span><i></i></span></span>
         <span id="wallet"><i data-icon="coin"></i><span id="coin"></span><i data-icon="crystal"></i><span id="crystal"></span></span>
       </span>
     </button>
@@ -33,6 +36,7 @@
     <button id="quest" data-panel="journal"><i data-icon="mail"></i><span><b>The Lost Letters</b><span id="objective"></span></span></button>
     <div id="hotbar"></div>
     <div id="combat">
+      <button id="guard" class="menu" aria-label="Guard and parry" title="R · Guard and parry" data-icon="shield"></button>
       <button id="switch" class="menu" aria-label="Change weapon" title="Q · Change weapon"><small>Q</small></button>
       <button id="special" class="menu" aria-label="Special attack" title="F · Special attack"><small>F</small></button>
       <button id="blink" class="menu" aria-label="Teleport" title="T · Teleport forward"><small>T</small></button>
@@ -58,7 +62,7 @@
     </div>
     <button id="titleSound" class="menu" aria-label="Toggle sound"></button>
     <nav id="links"><button id="titleFriends">Friends</button><a href="./wiki.html" target="_blank" rel="noopener">Wiki ↗</a></nav>
-    <span id="version">v1.3</span>
+    <span id="version">v2.0</span>
   </section>
   <div id="modal" hidden><section id="panel" class="frame" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
   <div id="toast" role="status"></div>

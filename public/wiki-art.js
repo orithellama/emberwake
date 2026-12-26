@@ -1,3 +1,5 @@
+import {companionArt} from './companions.js'
+import {rareArt} from './scarcity.js'
 import {actor} from './art/actors.js'
 import {scenery} from './art/scenery.js'
 import {peak} from './art/mountains.js'
@@ -19,6 +21,8 @@ const aliases={
 }
 export function wikiArt(kind,variant=0,realm=0){
   const k=String(kind).toLowerCase()
+  if(k.startsWith('companion-'))return companionArt(k.slice(10))
+  if(k.startsWith('rare-'))return rareArt(k.slice(5))
   if(Object.hasOwn(currencies,kind))return specimen('currency',kind)
   if(['moth','kestrel','sunbell'].includes(k))return vessel(['moth','kestrel','sunbell'].indexOf(k),1)
   const id=aliases[k]||k,v=variant&3,r=realm&3

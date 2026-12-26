@@ -20,7 +20,9 @@ The host and other connected players can see a pilot's name, player ID, position
 
 Authentication uses [ML-DSA-65](https://csrc.nist.gov/pubs/fips/204/final) signatures through [@noble/post-quantum](https://github.com/paulmillr/noble-post-quantum). An invited browser signs a 30-second single-use challenge bound to the server origin, player ID and name. The host verifies the signature and issues a random session token held in memory. Idle sessions expire after 60 seconds. Keep HTTPS enabled to protect messages and tokens in transit. The post-quantum signature covers the login only. There is no end-to-end message encryption or guarantee of post-quantum transport security.
 
-The host checks origin and host, limits requests and body sizes, validates inputs, checks friend and block lists, and enforces a proximity check and cooldown for healing. These limits suit small private games. Player movement and progression come from each client. A modified client can misreport them. Keep valuable assets and competitive play off these servers.
+The host checks origin and host, limits requests and body sizes, validates inputs, checks friend and block lists, and enforces a proximity check and cooldown for healing. These limits suit small private games. On the campaign map, movement and progression come from each client. A modified client can misreport them.
+
+In **Shared Frontier**, the host handles movement, combat, inventory, guilds, trading and settlement actions. The host saves shared state in `.friends/frontier-SEED.json`. Treat this file as private alongside the roster. Campaign exports exclude it. The host controls the files and can change the world. Joining a guild or listing goods makes some activity visible to other pilots. Keep valuable assets and competitive play off these servers.
 
 ## Reporting an issue
 

@@ -11,7 +11,7 @@ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const closed=(x,y,r,w)=>x>w.x-r&&x<w.x+w.w+r&&y>w.y-r&&y<w.y+w.h+r
 const escortHP=7, flagshipHP=20, droneHP=3
-const purse=75
+const purse=34
 
 export function sortie(realm,seed=1,deck=false) {
   const foes=deck ?
@@ -25,7 +25,7 @@ export function sortie(realm,seed=1,deck=false) {
     pilot:{x:deck?42:66,y:110,vx:0,vy:0,dir:1,cd:0,immune:0,dash:0,dashCD:0,hp:deck?5:8,max:deck?5:8},
     foes,bolts:[],bursts:[],sounds:[],cometCount:0,nextRock:.8,lit:[false,false],
     comets:deck?[]:[{x:179,y:56,vx:-90,vy:6,r:8},{x:353,y:168,vx:-120,vy:-9,r:10}],
-    prize:{coin:purse+realm*10,darkMatter:1},claimed:false,
+    prize:{coin:purse+realm*5,darkMatter:1},claimed:false,
   }
 }
 
@@ -43,6 +43,9 @@ export function collect(b,game){
   if(b.phase!=='treasure'||b.claimed)return false
   b.claimed=true
   const s=game.s
+  const day=Math.floor(s.minutes/1440)
+  if(s.drops?.raidDay===day)b.prize={coin:4,darkMatter:0}
+  if(s.drops)s.drops.raidDay=day
   s.bag.coin=Math.min(1e9,s.bag.coin+b.prize.coin)
   s.money.darkMatter=Math.min(1e9,s.money.darkMatter+b.prize.darkMatter)
   game.sound('loot')
@@ -238,8 +241,8 @@ export function flightPages(){
       {HP:droneHP,Patrol:'3 drones',Damage:'1 suit point per hit',Speed:'65 px/s per bolt',Interval:'2.45 seconds',Suit:'5 health on entry'},
       ['flight-board','flight-treasury']),
     page('treasury','Pirate treasury','Treasures',['entity','chest',0,1],
-      'The gold chest is behind the energy gate on the far right of the pirate deck. Each captured ship pays once. Landing without boarding leaves the treasure behind.',
-      {Crowns:purse+'–'+(purse+30)+' by destination','Dark Matter':1},
+      'The gold chest is behind the energy gate on the far right of the pirate deck. The first capture each day pays in full. Later raids pay just four crowns. Landing without boarding leaves the treasure behind.',
+      {Crowns:purse+'–'+(purse+15)+' by destination','Dark Matter':1},
       ['flight-board','flight-drone','currency-darkMatter']),
   ]
 }

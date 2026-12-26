@@ -32,15 +32,21 @@ export function steer(game,e,dt){
   const toX=s.x-e.x,toY=s.y-e.y
   const ux=toX/(d||1),uy=toY/(d||1)
   const harbor=game.zone.type==='harbor',anger=e.alert>t
-  const active=d<(harbor?56:anger?198:e.kind==='wraith'?133:113)
-  e.facing=toX>0?1:3
+  const sneaking=s.adventure?.stealth&&!anger&&!e.nightborn
+  const rear=(e.lookX??(e.facing===3?-1:1))*ux+(e.lookY||0)*uy<-.15
+  const active=d<(sneaking?(rear?11:35):harbor?56:anger?198:e.kind==='wraith'?133:113)
+  // An unaware sentry looks along its patrol, rather than tracking a
+  // hidden courier behind it. The same vector is used by backstabs.
+  if(active){
+    e.lookX=ux;e.lookY=uy;e.facing=toX>0?1:3
+  }
   e.lift=0
   if(e.state==='windup'){
     e.pose='windup'
     if(t<e.until)return false
     const a=e.aim
     if(e.kind==='wraith'){
-      game.fx.push({bolt:true,x:e.x,y:e.y-9,dx:a.x,dy:a.y,ttl:1.65,life:1.65})
+      game.fx.push({bolt:true,x:e.x,y:e.y-9,dx:a.x,dy:a.y,ttl:1.65,life:1.65,caster:e})
       e.state='wait';e.until=t+p.rest;e.pose=''
       game.sound('staff')
     }else{
@@ -77,12 +83,13 @@ export function steer(game,e,dt){
     e.state='windup';e.until=t+p.delay;e.pose='windup'
     return false
   }
-  const pace=dt*(active?34+s.r*2.7:11)
+  const pace=dt*(active?34+s.r*2.7:11)*(e.blood?1.18:1)*(e.chilledUntil>t?.52:1)
   let dx=ux,dy=uy
   if(!active){
     const a=t*.66+e.phase
     dx=e.homeX-e.x+Math.cos(a)*21;dy=e.homeY-e.y+Math.sin(a*1.35)*13
     const n=Math.max(Math.hypot(dx,dy),1);dx/=n;dy/=n
+    e.lookX=dx;e.lookY=dy;e.facing=dx<0?3:1
   }else if(e.state==='wait'){
     if(e.kind==='bat'||e.kind==='wraith'){
       const side=e.phase<3?-1:1,back=d<(e.kind==='bat'?48:69)?-.83:.14
@@ -101,6 +108,7 @@ export function advanceBolts(game,dt){
     if(!fx.bolt||fx.life<=0)continue
     fx.x+=fx.dx*dt*105;fx.y+=fx.dy*dt*105
     if(Math.hypot(fx.x-game.s.x,fx.y+9-game.s.y)<11){
+      game.lastBolt=fx
       fx.life=0
       hit=true
     }

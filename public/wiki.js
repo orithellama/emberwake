@@ -1,3 +1,4 @@
+import {globe} from './space.js'
 import { catalogue, categories, byId, slots, rarities, searchCatalogue } from './catalogue.js'
 import { icon } from './art/icons.js'
 import { actor } from './art/actors.js'
@@ -26,6 +27,7 @@ function canvas(width,height,cls='') {
 // Each globe has a different surface, including lava seams in Cinderdeep
 // and crater rims on Vesper. Paint both sides of the orbit around the disk.
 function planet(which) {
+  if(which>=5)return globe(which-5,413)
   const c=canvas(94,74), g=c.getContext('2d')
   const palette = [
     '221633 304164 276981 319eac 58dac4 9df3cf d6ffe0',

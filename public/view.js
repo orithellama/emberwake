@@ -1,3 +1,9 @@
+import {paintCompanions} from './companions.js'
+import {paintAdventure} from './adventure.js'
+import {paintFishing} from './fishing.js'
+import {pathFX,overlayTarget} from './path.js'
+import {campArt} from './build.js'
+import {cabinStyle,decorateCabin} from './space.js'
 import {nightState,nightRules} from './night.js'
 import {facades,titles} from './districts.js'
 import {townscape} from './art/townscape.js'
@@ -262,6 +268,32 @@ export class View{
     }
     return this.tiles.get(k)
   }
+  pick(game,e){
+    const b=this.layer.getBoundingClientRect()
+    const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)').matches
+    const px=(portrait?(e.clientY-b.top)/b.height:(e.clientX-b.left)/b.width)*this.w
+    const py=(portrait?(b.right-e.clientX)/b.width:(e.clientY-b.top)/b.height)*this.h
+    const x=px-this.ox,y=py-this.oy,{s}=game
+    const i=s.inside?0:Math.floor((x+W/2)/W),j=s.inside?0:Math.floor((y+H/2)/H)
+    const cell=i||j?game.at(s.i+i,s.j+j):game.zone
+    const point={x:x-i*W,y:y-j*H}
+    const overlay=overlayTarget(game,point,cell)
+    if(overlay)return overlay
+    // Select the frontmost painted pixel. Transparent corners of tall roofs
+    // and treetops should leave the street behind them selectable.
+    let near=null,dist=e.pointerType==='touch'?8:4
+    for(let n=(this.list?.length||0)-1;n>=0;n--){
+      const item=this.list[n],{o,image}=item
+      if(!item.cell||o.gone||o.kind==='peer')continue
+      const u=Math.floor(px-item.x+Math.floor(image.width/2)),v=Math.floor(py-item.y+image.height-(item.bob||0))
+      if(u>=0&&v>=0&&u<image.width&&v<image.height&&image.getContext('2d').getImageData(u,v,1,1).data[3]>15)
+        return [{x:o.x,y:o.y},o,item.cell]
+      const d=Math.hypot(px-item.x,py-item.y+5)
+      if(d<dist){near=[{x:o.x,y:o.y},o,item.cell];dist=d}
+    }
+    const station=cell.objects.find(o=>!o.gone&&['console','door','display'].includes(o.kind)&&Math.hypot(point.x-o.x,point.y-o.y+7)<20)
+    return station?[point,station,cell]:near||[point,null,cell]
+  }
   render(game){
     const {w,h,stage,g}=this, s=game.s,t=game.time,z=game.zone
     const roomView=z.shop||z.cabin
@@ -279,8 +311,12 @@ export class View{
     const list=[]
     if(roomView){
       const f=Math.floor(t*4)%4
-      const key=z.cabin?['cabin',s.shipIndex,f].join('/'):['interior',z.shop,s.r,f].join('/')
-      if(!cache.has(key))cache.set(key,z.cabin?cabin(s.shipIndex,f):room(z.shop,s.r,f))
+      const key=z.cabin?['cabin',s.shipIndex,f,cabinStyle(s)].join('/'):['interior',z.shop,s.r,f].join('/')
+      if(!cache.has(key)){
+        const art=z.cabin?cabin(s.shipIndex,f):room(z.shop,s.r,f)
+        if(z.cabin)decorateCabin(art.getContext('2d'),s,art.width/2,art.height/2,f)
+        cache.set(key,art)
+      }
       const bgKey=z.cabin?'space':'backdrop'
       if(!cache.has(bgKey)){
         const bg=makeCanvas(1024,840),ctx=bg.getContext('2d')
@@ -319,6 +355,7 @@ export class View{
           list.push({o,x:round(a+o.x),y:round(b+o.y),cell})
       }
     }
+    this.list=list
     nearbyPilots(game,list,ox,oy,w,h)
     if(!game.fallen)list.push({o:{kind:'hero',v:s.gear.blade},x:round(ox+s.x),y:round(oy+s.y)})
     list.sort((a,b)=>a.y-b.y)
@@ -344,7 +381,7 @@ export class View{
       if(o.lift)item.y-=round(o.lift)
       if(o.shake>t)item.x+=round(Math.sin((o.shake-t)*52)*2)
       if(o.walking){f=Math.floor(t*9)%4;item.y-=f%2}
-      item.image=art(o.kind,o.kind==='ship'&&!o.encounter?s.shipIndex:o.v||0,f,dir,s.inside?4:s.r,pose)
+      item.image=o.camp?campArt(o,f,t):art(o.kind,o.kind==='ship'&&!o.encounter?s.shipIndex:o.v||0,f,dir,s.inside?4:s.r,pose)
       if((o.doorway||overhead.includes(o.kind))&&Math.abs(x-ox-s.x)<item.image.width*.46&&y>=oy+s.y&&y<oy+s.y+item.image.height-10){
         const original=item.image
         if(!cache.has(original)){
@@ -371,10 +408,10 @@ export class View{
       grad.addColorStop(0,color);grad.addColorStop(1,'transparent')
       g.fillStyle=grad;g.fillRect(x-size,y-size,size*2,size*2)
     }
+    const cx=ox+s.x,cy=oy+s.y
     const light=nightState(game),night=light.darkness
     if(!roomView&&!z.moon&&(night||s.inside)){
       rect(0,0,w,h,'rgba(12,10,42,'+(s.inside?.18:night*.88)+')')
-      const cx=ox+s.x,cy=oy+s.y
       g.globalCompositeOperation='destination-out'
       // The courier carries just enough light to spot the next few steps.
       glow(cx,cy-8,s.inside?95:118-46*night,'#fff')
@@ -390,6 +427,7 @@ export class View{
       // A warm pool near the flame, then a short gradient to the cold sky.
       for(const {x,y} of light.lights)glow(cx+x,cy+y-6,106+4*Math.sin(t*6),'#ff83283d')
     }
+    paintAdventure(g,game,w,h,ox,oy)
     const nearest=game.nearby
     if(z.shop){
       this.text('▼  Exit',ox,oy+105,'#ffe7a4',13)
@@ -404,8 +442,17 @@ export class View{
     }else if(!z.moon){
       wildlife(g,game,w,h,ox,oy,this.quality)
     }
+    paintCompanions(g,game,ox,oy)
+    paintFishing(g,game,ox,oy)
+    pathFX(g,game,ox,oy)
     const inquiry=['king','guard','archive','archive','lunar','relay','lunar','king'][s.crown?.stage??0]
     for(const {o,x,y,image,cell} of list){
+      if(o.story||o.relief){
+        const top=y-image.height-7+Math.sin(t*3)*2
+        glow(x,top,15,'#96fcdf60')
+        this.text('◆',x,top,'#72ffdb',11)
+        if(cell===z&&Math.hypot(x-cx,y-cy)<100)this.text(o.prompt,x,top-12,'#b3ffea',13)
+      }
       if(o.nightborn){
         glow(x,y-13,25+2*Math.sin(t*8),'#fc46744c')
         for(let i=0;i<4;i++){
@@ -441,7 +488,7 @@ export class View{
         }
         if(o.doorway&&o===nearest)this.text(titles[o.kind],x,y-image.height-5,'#ffebbb',13)
       }
-      if(o.kind==='tree'&&o.cuts&&cell===z){
+      if((o.kind==='tree'||o.kind==='ore')&&o.cuts&&cell===z){
         const xx=x-o.hardness*3,yy=y-image.height-3
         rect(xx-1,yy-1,o.hardness*6+1,5,'#251935')
         for(let i=0;i<o.hardness;i++)rect(xx+i*6,yy,5,3,i<o.cuts?'#ffcd79':'#665471')
