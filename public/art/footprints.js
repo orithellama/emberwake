@@ -15,7 +15,8 @@ export function footprint(o){
   if(kind==='crates')return [16,25]
   if(kind==='hay')return [16,20]
   if(kind==='garden')return [23,24]
-  if(kind==='flowers')return [18,12]
+  if(kind==='fence')return [23,17]
+  if(kind==='flowers')return [12,15]
   if(!['tree','rock','ore','bush','shroom','log','stump','cactus','flower'].includes(kind))return
   const [width,height]=spriteSize(kind,o.v)
   return [Math.ceil(width/2)+(kind==='tree'?4:1),height]

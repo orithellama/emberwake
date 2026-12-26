@@ -1,5 +1,6 @@
+import {hitsBase,occupiedBase} from './obstacles.js'
 import * as mates from './companions.js'
-import {populateCamp,useCamp,tickCamp} from './build.js'
+import {populateCamp,useCamp,tickCamp,quickFire} from './build.js'
 import {spaceColonies} from './space.js'
 import {initScarcity,findRare} from './scarcity.js'
 import * as adv from './adventure.js'
@@ -23,7 +24,7 @@ import {talk,roam} from './town.js'
 import {trophies,impact,windUp} from './bosses.js'
 import {initFishing,fish,cook,fishPrompt,fishingTick} from './fishing.js'
 import {discover} from './wilds.js'
-import {landscape,riverDepth,waterKind} from './art/continents.js'
+import {landscape,riverDepth,terrainBlock,waterKind} from './art/continents.js'
 import {puddleAt} from './art/environment.js'
 
 export const skills={combat:'Combat',wood:'Woodcutting',ore:'Mining',fire:'Firemaking',craft:'Crafting',gather:'Herbalism'}
@@ -79,16 +80,15 @@ const fieldSkills={wood:'woodcutting',ore:'mining',gather:'herbalism'}
 const weaponSkills={sword:'swordsmanship',gun:'archery',staff:'magic'}
 export const sameZone=(z,s)=>z.key===zoneKey(s.r,s.i,s.j,s.inside)
 
-// A pre-river save, old checkpoint or waystone may now be underwater.
+// An old save, checkpoint or waystone can intersect water or a rock wall.
 // Search outward within the same cell, keeping the player's world and
 // progress intact. Prefer a bank with room to move around the landing.
-function recoverBank(s,z){
+function recoverGround(s,z){
   let shallows
   const tryPoint=(x,y)=>{
     if(x<=-W/2+3||y<=-H/2+3||x>=W/2-3||y>=H/2-3)return
-    const depth=riverDepth(z,x,y)
-    if(depth===2||z.objects.some(o=>!o.gone&&solid[o.kind]&&Math.hypot(o.x-x,o.y-y)<solid[o.kind]+5))return
-    if(depth===1){shallows??={x,y};return}
+    if(terrainBlock(z,x,y)||occupiedBase(z,x,y,5))return
+    if(riverDepth(z,x,y)===1){shallows??={x,y};return}
     s.x=x;s.y=y
     return true
   }
@@ -100,23 +100,6 @@ function recoverBank(s,z){
     if(shallows&&r>=48)break
   }
   if(shallows)Object.assign(s,shallows)
-}
-
-// Use the nearest point of a swept step in the same elliptical space as
-// tap navigation. A courier already inside a base can always back out.
-function hitsBase(zone,fromX,fromY,x,y,sweep){
-  const dx=x-fromX,dy=(y-fromY)*1.6,len=dx*dx+dy*dy
-  for(const o of zone.objects){
-    const r=solid[o.kind]
-    if(o.gone||!r||o.exit)continue
-    const u=fromX-o.x,v=(fromY-o.y+r*.3)*1.6
-    if(Math.abs(u)>r+Math.abs(dx)||Math.abs(v)>r+Math.abs(dy))continue
-    const t=sweep&&len?Math.max(0,Math.min(1,-(u*dx+v*dy)/len)):1
-    if(t<=0)continue
-    const a=u+t*dx,b=v+t*dy
-    if(a*a+b*b<Math.min(r*r,u*u+v*v))return true
-  }
-  return false
 }
 
 export class Game{
@@ -176,7 +159,7 @@ export class Game{
   at(i,j,inside=''){
     const s=this.s,key=zoneKey(s.r,i,j,inside)
     if(!this.zones.has(key)){
-      const z=generate(s.seed,s.r,i,j,inside,s.continent,landscape)
+      const z=generate(s.seed,s.r,i,j,inside,s.continent,landscape,s.chops)
       for(const o of z.objects){
         if(o.kind==='tree'||o.kind==='ore'){
           o.hardness=o.kind==='ore'?3:4+((o.x^o.y^o.v^z.seed)&1)
@@ -198,8 +181,10 @@ export class Game{
   }
   loadArea(announce=true){
     const s=this.s
+    this.blockedUntil=0
     this.current=this.at(s.i,s.j,s.inside)
-    if(!mates.flying(this)&&riverDepth(this.current,s.x,s.y)===2)recoverBank(s,this.current)
+    if(!mates.flying(this)&&(terrainBlock(this.current,s.x,s.y)||
+      !announce&&s.continent&&!s.inside&&occupiedBase(this.current,s.x,s.y)))recoverGround(s,this.current)
     const fresh=!s.seen[this.zone.key]
     s.seen[this.zone.key]=true
     if(s.continent&&!s.inside&&!s.i&&!s.j)s.waystones[this.zone.key]={i:0,j:0,r:s.r,x:0,y:-42,name:this.w.name}
@@ -497,15 +482,15 @@ export class Game{
 
   craft(id){
     const s=this.s, recipe=recipes.find(a=>a.id===id)
-    const issue=this.blocked(recipe)
+    const camp=id==='fire'?{litAt:s.minutes}:null
+    const issue=this.blocked(recipe,camp)
     if(issue)return this.emit('toast',issue)
     for(const [k,n] of Object.entries(recipe.cost))this.gain(k,-n)
     if(id==='fire'){
-      const camp={x:s.x,y:Math.max(-220,s.y-3),litAt:s.minutes}
       s.camps[this.zone.key]=camp
       this.zone.objects=this.zone.objects.filter(o=>!o.placed)
       this.zone.objects.push({...camp,kind:'fire',placed:true,id:this.zone.key+'@camp'})
-      s.respawn={i:s.i,j:s.j,r:s.r,x:s.x,y:s.y,inside:s.inside}
+      s.respawn={i:s.i,j:s.j,r:s.r,x:camp.x,y:camp.y+(s.inside||!s.continent?3:6),inside:s.inside}
       s.hp=this.max
       updateNight(this,0)
     }else if(id==='potion')this.gain(id,1)
@@ -515,15 +500,21 @@ export class Game{
     this.emit('toast',id==='fire'?'Camp lit  ·  Checkpoint saved':id==='blade'?weapons[s.gear.blade]+' equipped':recipe.title+'  ·  Complete')
     this.emit('save')
   }
-  blocked({cost,id}){
+  blocked({cost,id},camp){
     const s=this.s
     if(id==='fire'&&(this.zone.shop||this.zone.cabin))return 'Make camp outdoors'
+    if(id==='fire'&&terrainBlock(this.zone,s.x,s.y-3)==='cliff')return 'Find level ground for a fire'
     if(id==='fire'&&this.zone.continent&&!s.inside&&
        (['water','wood'].includes(this.ground)||['water','wood'].includes(landscape(this.zone,s.x,s.y-3))))return 'Find dry land for a fire'
     if(id==='warp'&&!s.progress[0].boss)return 'Requires the Seed Sigil'
     if(id==='blade'&&s.gear.blade>=3)return 'Fully upgraded'
     if(s.gear[id]&&id!=='blade')return 'Equipped'
     if(Object.entries(cost).some(([k,n])=>n>s.bag[k]))return 'Missing materials'
+    if(id==='fire'){
+      const point=quickFire(this)
+      if(!point)return 'Find clear ground beside the path'
+      if(camp)Object.assign(camp,point)
+    }
     return ''
   }
   hot(slot,activate=false){
@@ -602,7 +593,7 @@ export class Game{
     const s=this.s,[dx,dy]=this.face,z=this.zone
     for(let i=72+s.upgrades.engine*12;i>12;i-=3){
       const x=s.x+dx*i,y=s.y+dy*i
-      if(!walkable(x,y,z.seed,z.inside,z)||z.objects.some(o=>!o.gone&&distance({x,y},o)<(solid[o.kind]||0)))continue
+      if(!walkable(x,y,z.seed,z.inside,z)||occupiedBase(z,x,y))continue
       for(const point of [s,{x,y}])this.fx.push({x:point.x,y:point.y-8,nova:24,color:'#c287ff',life:.38,ttl:.38})
       s.x=x;s.y=y;this.hurt=.5;this.blinkCD=s.progress[2].boss?2:4;this.sound('warp');return
     }
@@ -659,27 +650,30 @@ export class Game{
     if(!adv.spend(this,'dodge'))return
     this.dash=dodgeTime(this.gravity);this.dashCD=1.1;this.hurt=Math.max(.35,this.dash,this.hurt);this.sound('bow')
   }
+  showBarrier(kind){
+    this.barrier=kind
+    this.blockedUntil=this.time+1.4
+  }
   move(x,y,sweep=false){
     const s=this.s,z=this.zone
     if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>W||Math.abs(y)>H)return
     const flying=mates.flying(this)
     if(z.continent&&!z.inside&&!flying){
-      // Sample fast dodges between their endpoints as well. A narrow
-      // stretch of deep current must not disappear at a low frame rate.
-      const n=Math.ceil(Math.max(Math.abs(x-s.x),Math.abs(y-s.y))/3)
-      for(let k=1;k<n;k++)if(riverDepth(z,s.x+(x-s.x)*k/n,s.y+(y-s.y)*k/n)===2){
-        this.blockedByWater=this.time+1.4
-        return
+      // Check even the narrow ends of a ledge when dodging at low FPS.
+      // Sample the owning zone so a paved road stays open across seams.
+      const n=Math.max(1,Math.ceil(Math.max(Math.abs(x-s.x),Math.abs(y-s.y))))
+      for(let k=1;k<=n;k++){
+        const u=k===n?x:s.x+(x-s.x)*k/n,v=k===n?y:s.y+(y-s.y)*k/n
+        const i=Math.floor((u+W/2)/W),j=Math.floor((v+H/2)/H)
+        const block=terrainBlock(i||j?this.at(s.i+i,s.j+j):z,u-W*i,v-H*j)
+        if(block)return this.showBarrier(block)
       }
     }
     if(!z.inside&&(x>=W/2||x< -W/2||y>=H/2||y< -H/2)){
       const dx=x>=W/2?1:x< -W/2?-1:0,dy=y>=H/2?1:y< -H/2?-1:0
       if(!s.continent){this.jump(s.i+dx,s.j+dy,x-W*dx,y-H*dy);return}
       const next=this.at(s.i+dx,s.j+dy),fx=this.fx,hurt=this.hurt,wet=this.wet
-      if(!flying&&riverDepth(next,x-W*dx,y-H*dy)===2){
-        this.blockedByWater=this.time+1.4
-        return
-      }
+      if(!flying&&sweep&&hitsBase(z,s.x,s.y,x,y,true))return
       if(!flying&&hitsBase(next,s.x-W*dx,s.y-H*dy,x-W*dx,y-H*dy,sweep))return
       // Continuous travel should not reset a chase or grant invulnerability.
       // Transfer the live actors, retaining their original loot IDs.
@@ -705,10 +699,7 @@ export class Game{
       }
       return
     }
-    if(!(flying&&z.continent)&&!walkable(Math.floor(x),Math.floor(y),z.seed,z.inside,z)){
-      if(z.continent&&!z.inside)this.blockedByWater=this.time+1.4
-      return
-    }
+    if((!z.continent||z.inside)&&!walkable(Math.floor(x),Math.floor(y),z.seed,z.inside,z))return
     if(!flying&&hitsBase(z,s.x,s.y,x,y,sweep))return
     s.x=x;s.y=y
   }

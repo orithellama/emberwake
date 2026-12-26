@@ -3,7 +3,7 @@ import { W, H, hash, region, zoneKey, monsters, distance } from './world.js'
 import { shops } from './districts.js'
 import { townscape } from './art/townscape.js'
 import { scenery } from './art/scenery.js'
-import { landscape } from './art/continents.js'
+import { landscape, terrainBlock, onRoute } from './art/continents.js'
 import { icon } from './art/icons.js'
 
 // Income accrues per plot. A shop built just before payday starts its own clock.
@@ -34,9 +34,12 @@ const ready = (t,kind) => kind === 'house' ? !t : has(t,plans[kind].needs || 'ho
 const extent = kind => ['garden','well'].includes(kind) ? 25 : kind === 'house' || kind === 'market' ? 39 : 47
 const now = s => Math.max(0, Math.floor(s.workMinutes??s.minutes))
 const position = (r,t) => ({r,i:t.i,j:t.j,x:t.plots[0].x,y:t.plots[0].y+22,inside:''})
-const dry = (z,x,y,ground=landscape) => !['wood','water'].includes(ground(z,x,y))
+const dry = (z,x,y) => !['wood','water'].includes(landscape(z,x,y))
+const oldBank = (z,x,y) => !['wood','water'].includes(landscape.placement(z,x,y))
+const levelGround = (z,x,y) => dry(z,x,y) && !terrainBlock(z,x,y)
+const vacantPlot = (z,x,y) => levelGround(z,x,y) && !onRoute(z,x,y)
 
-function fits(z,plots,p,ground=landscape) {
+function fits(z,plots,p,clear=dry) {
   const {kind,x,y} = p
   if (!integer(x,W/2-58) || !integer(y,H/2-55)) return false
   for (const q of plots) {
@@ -45,8 +48,8 @@ function fits(z,plots,p,ground=landscape) {
     if (Math.abs(q.x-x)<width && Math.abs(q.y-y)<Math.min(width,80)) return false
   }
   const span = Math.floor(extent(kind)*.64)
-  for (const dx of [0,-span,span]) for (const dy of [0,-17,12]) if (!dry(z,x+dx,y+dy,ground)) return false
-  return dry(z,x,y+22,ground)
+  for (const dx of [0,-span,span]) for (const dy of [0,-17,12]) if (!clear(z,x+dx,y+dy)) return false
+  return clear(z,x,y+22)
 }
 
 // A save supplies just a bounded list of plot coordinates, timestamps and
@@ -65,7 +68,7 @@ function estates(s) {
       if (typeof p?.kind !== 'string' || !Object.hasOwn(plans,p.kind) || !ready(town.plots.length ? town : null,p.kind)) continue
       // Keep a previously valid building when a river widens. New builds
       // must still pass the live shoreline check in site().
-      if (!fits(z,town.plots,p) && !fits(z,town.plots,p,landscape.placement)) continue
+      if (!fits(z,town.plots,p) && !fits(z,town.plots,p,oldBank)) continue
       const last = Number.isSafeInteger(p.last) && p.last >= 0 && p.last <= now(s) ? p.last : now(s)
       town.plots.push({kind:p.kind,x:p.x,y:p.y,last})
     }
@@ -97,7 +100,7 @@ export function populateEstate(s,z) {
   for (const [i,p] of t.plots.entries()) {
     const {x,y,kind} = p, worker = plans[kind].worker
     // The same paving mask is used by the town painter and by collision.
-    if (!fits(z,[],p)) z.roads.push([x-11,y+4,x+11,y+4,56])
+    if (!fits(z,[],p,levelGround)) z.roads.push([x-11,y+4,x+11,y+4,56])
     const v = hash(z.seed,x,y)%3
     add(kind,x,y,v,kind,{doorway:shops.includes(kind)})
     const u = x+(x>0?-26:26), b = y+26
@@ -123,14 +126,14 @@ function site(game,kind) {
   if (town && !atTown(s,town)) return 'Return to '+town.name+' to expand.'
   if (s.inside) return 'Step outside to build.'
   if (!wilderness(z)) return 'Leave town and find open wilderness away from landmarks.'
-  if (!dry(z,s.x,s.y)) return 'Step onto dry land to build.'
+  if (!levelGround(z,s.x,s.y)) return 'Step onto level, dry land to build.'
   if (z.objects.some(o => !o.gone && monsters.includes(o.kind) && o.alert>game.time && distance(s,o)<80)) return 'Finish the fight first.'
   if (has(town,kind)) return 'Already built.'
   if (!ready(town,kind)) return 'Build the '+plans[plans[kind].needs || 'house'].name.toLowerCase()+' first.'
   // Search above the player, with a little room to step around a blocked plot.
-  for (const dy of [32,48,68,88]) for (const dx of [0,-18,18,-36,36,-56,56]) {
+  for (const dy of [32,48,68,88]) for (const dx of [0,-9,9,-18,18,-27,27,-36,36,-45,45,-56,56]) {
     const p = {kind,x:Math.round(s.x)+dx,y:Math.round(s.y)-dy,last:now(s)}
-    if (!fits(z,town?.plots || [],p)) continue
+    if (!fits(z,town?.plots || [],p,vacantPlot)) continue
     if (z.objects.some(o => !o.gone && (o.camp || ['chest','peak','fire'].includes(o.kind)) &&
       Math.abs(o.x-p.x)<extent(kind)+24 && Math.abs(o.y-p.y)<62)) continue
     return p

@@ -157,7 +157,8 @@ function hud(){
   const buff=game.blessing?game.blessing.name+' · '+Math.ceil(game.blessing.until-s.minutes)+'m':''
   const warning=night.safe?(night.hunt&&night.fire===1?'Firelight':''):
     game.exposed>=nightRules.grace?'Night hunt · Seek fire':'Demons in '+Math.ceil(nightRules.grace-(game.exposed||0))+'s · Fire costs 2 wood'
-  label('#buff',warning||(game.blockedByWater>game.time?'Deep water · Find a bridge':'')||buff||(s.adventure.stealth?'Sneaking':''))
+  const barrier=game.blockedUntil>game.time?(game.barrier==='cliff'?'Cliff · Find steps or go around':'Deep water · Find a bridge'):''
+  label('#buff',warning||barrier||buff||(s.adventure.stealth?'Sneaking':''))
   $('#buff').classList.toggle('danger',!night.safe)
   const sun=$('#clock i'),kind=hour>=6&&hour<19?'sun':'moon'
   if(sun.dataset.icon!==kind){sun.dataset.icon=kind;sun.replaceChildren(icon(kind))}

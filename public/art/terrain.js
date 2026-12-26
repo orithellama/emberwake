@@ -1,4 +1,4 @@
-import {continent,landscape,riverDepth} from './continents.js'
+import {continent,landscape,terrainBlock} from './continents.js'
 import {paving as paved} from '../districts.js'
 
 // Native-resolution backgrounds for a 560 × 440 world cell.
@@ -53,7 +53,7 @@ export function walkable(x,y,seed,interior='',z) {
   if(z?.cabin)return Math.abs(x)<=188&&y>=-87&&y<=110
   if(z?.shop)return Math.abs(x)<=138&&y>=-33&&y<=94
   if(!(x>=-X && x<X && y>=-Y && y<Y)) return false
-  if(z?.continent&&!interior) return riverDepth(z,x,y)!==2
+  if(z?.continent&&!interior) return !terrainBlock(z,x,y)
   if(!interior && (Math.abs(x)<=16 || Math.abs(y)<=16)) return true
   const u=x/RX,v=y/RY,r2=u*u+v*v
   if(r2<=1) return true

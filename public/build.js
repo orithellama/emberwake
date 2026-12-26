@@ -1,10 +1,12 @@
 import { W, H, distance, monsters, solid, zoneKey } from './world.js'
 import { walkable, surfaceAt } from './art/terrain.js'
+import { landscape, onRoute } from './art/continents.js'
+import { footprint } from './art/footprints.js'
 import { actor } from './art/actors.js'
 import { icon } from './art/icons.js'
 import { paving } from './districts.js'
 import { rest, nourish } from './adventure.js'
-import { updateNight } from './night.js'
+import { updateNight, nightRules } from './night.js'
 
 const plans={
   fire:{name:'Campfire',size:10,cost:{wood:2},icon:'fire',prompt:'Rest',help:'Light a fire, set a checkpoint and shelter from night hunters. Rest beside it to cook your catch.'},
@@ -73,14 +75,14 @@ export function populateCamp(s,z){
   const fire=s.camps?.[z.key]
   if(fire?.outpost===true)z.objects=z.objects.filter(o=>!o.placed||o.id!==z.key+'@camp')
   function restore(p,type){
-    // A widened channel can engulf an old chest, tent or checkpoint.
+    // A new route, cliff face or channel can cover an existing camp.
     // Move the existing record intact, preserving stash, timers and fuel.
-    if(z.continent&&!walkable(p.x,p.y,z.seed,'',z)){
+    if(z.continent&&(!walkable(p.x,p.y,z.seed,'',z)||onRoute(z,p.x,p.y))){
       const size=plans[type].size
       for(let n=1;n<=480;n++){
         const x=Math.round(p.x+Math.cos(n*2.4)*n),y=Math.round(p.y+Math.sin(n*2.4)*n)
         if(!integer(x,W/2-size-3)||!integer(y,H/2-18))continue
-        if(!walkable(x,y,z.seed,'',z)||clearance(z,size,x,y))continue
+        if(!walkable(x,y,z.seed,'',z)||clearance(z,type,x,y,p===fire))continue
         if(entries.some(o=>o!==p&&distance(o,{x,y})<size+plans[o.type].size+5))continue
         if(type==='fire'&&fire?.outpost&&fire.x===p.x&&fire.y===p.y)Object.assign(fire,{x,y})
         const respawn=s.respawn
@@ -114,26 +116,61 @@ function site(game,type,x,y){
   if(distance(s,p)>128)return 'Move closer to the site'
   if(distance(s,p)<size+6)return 'Leave room to stand'
   if(records(s).length>=256)return 'Pack up an old camp first'
-  return clearance(z,size,x,y)
+  return clearance(z,type,x,y)
 }
-function clearance(z,size,x,y){
+function clearance(z,type,x,y,replacing=false){
+  const {size}=plans[type]
+  // Match the entire 26×27 sprite, including the flame above the logs.
+  if(type==='fire'&&z.continent){
+    if(!landscape.clearBase(z,x,y,size,[13,27]))return 'Find level, dry land off paths and bridges'
+    if(y<27-H/2)return 'Keep inside this area'
+    if(!walkable(x,y+6,z.seed,'',z))return 'Leave room for a checkpoint'
+  }
   for(const o of z.objects){
-    if(o.gone)continue
+    if(o.gone||replacing&&o.placed)continue
     const radius=o.camp?plans[o.camp.type].size:solid[o.kind]||6
     const npc=o.resident||['angel','villager','king','guard'].includes(o.kind)
     const gap=npc||monsters.includes(o.kind)?26:o.doorway?20:5
     if(Math.hypot(o.x-x,(o.y-y)*1.24)<radius+size+gap)return npc?'Leave room for people':'Site occupied'
     if(o.doorway&&Math.abs(o.x-x)<size+20&&y>=o.y&&y<o.y+45)return 'Keep doorways clear'
+    if(type==='fire'){
+      const box=footprint(o)
+      if(box&&Math.abs(o.x-x)<box[0]+13&&y-27<o.y&&o.y-box[1]<y+6)return 'Site occupied'
+    }
   }
-  for(const dx of [-size,-size/2,0,size/2,size])for(const dy of [-12,-5,2,11]){
+  for(const dx of [-size,-size/2,0,size/2,size])for(const dy of [-12,-5,0,2,11]){
     const a=Math.round(x+dx),b=y+dy
-    if(!walkable(a,b,z.seed,'',z))return 'Find dry land'
+    if(!walkable(a,b,z.seed,'',z))return 'Find level, dry land'
     if(z.plaza&&paving(z,a,b))return 'Keep public paths clear'
     const ground=surfaceAt(a,b,z.seed,z.r,'',z.type==='harbor',z)
     if(ground==='water')return 'Find dry land'
-    if(ground==='wood'||ground==='dirt')return 'Keep paths and bridges clear'
+    if(ground==='wood'||ground==='dirt'||ground==='stone'&&onRoute(z,a,b))return 'Keep paths and bridges clear'
   }
   return ''
+}
+
+// The shortcut has no placement preview. Test the closest ring first,
+// reserving the full 26×27 flame and a clear spot to return to below it.
+export function quickFire(game){
+  const {s,zone:z}=game
+  if(!z.continent||s.inside)return {x:s.x,y:Math.max(-H/2,s.y-3)}
+  function sameBank(x,y,d){
+    for(let i=1;i<d;i++){
+      const u=s.x+(x-s.x)*i/d,v=s.y+(y-s.y)*i/d
+      if(!walkable(u,v,z.seed,'',z)||landscape(z,u,v)==='water')return false
+    }
+    return true
+  }
+  // The royal plaza is wider than a fire's protective radius. Towns
+  // already shelter the player, wilderness fires must shelter immediately.
+  const reach=z.type==='city'?100:nightRules.shelter
+  for(let d=24;d<=reach;d+=4)for(let k=0;k<d;k++){
+    const angle=k*2*Math.PI/d
+    const x=Math.round(s.x+d*Math.cos(angle)),y=Math.round(s.y+d*Math.sin(angle))
+    if(Math.abs(x)>W/2-13||Math.abs(y)>H/2-18||Math.hypot(x-s.x,y-s.y)>reach)continue
+    if(clearance(z,'fire',x,y,true)||!sameBank(x,y,d))continue
+    return {x,y}
+  }
 }
 export function buildIssue(game,type,x,y){
   const reason=site(game,type,x,y)

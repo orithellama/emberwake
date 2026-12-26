@@ -45,10 +45,10 @@ test('bridges, banks and packed streets reproduce the seeded harbors, capitals, 
   // Reviewed native renders include a raised harbor gate, paved capital,
   // northern village and distant wetland.
   const cases=[
-    [0,0,0,-986517612],
-    [1,6,2,1787566058],
-    [2,2,-4,1255099446],
-    [3,13112,-4515,48560432]
+    [0,0,0,-1979658803],
+    [1,6,2,1813267793],
+    [2,2,-4,-852409629],
+    [3,13112,-4515,252120249]
   ]
   for(const [r,i,j,expected] of cases){
     const z=generate(413,r,i,j,'',true,landscape)
@@ -107,7 +107,8 @@ test('each bridge spans an uninterrupted channel and has dry landings across bot
 
 test('the entire footprint of visible scenery stays off water, roads and bridge decks',()=>{
   let checked=0
-  for(const [i,j] of [[0,0],[0,-1],[4,0],[-2,1],[-1,2],[-3,-1],[1,3],[3,3]]){
+  for(const [i,j] of [[0,0],[0,-1],[4,0],[-2,1],[-1,2],[-3,-1],[1,3],[3,3],
+                      [7,2],[-7,-1],[-1,9],[12,-5]]){
     const z=generate(413,0,i,j,'',true,landscape)
     for(const o of z.objects){
       const box=footprint(o)

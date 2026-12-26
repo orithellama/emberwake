@@ -203,7 +203,7 @@ function geography(add){
     ['wetlands','Wetlands','shroom','Glowshrooms, bushes and logs','Gather glowing caps between pools, then step into the water to fish.'],
     ['coast','Coast','log','Logs, ore, flowers and bushes','Pick up driftwood for a fire before cooking your catch.'],
     ['tundra','Tundra','tree','Trees, mushrooms, ore and sunleaf','Snow covers the ground, but there is still a full range of gathering work.'],
-    ['desert','Desert','cactus','Cacti, ore, logs and bushes','Gather sunleaf from cacti and bushes. Carry the mushrooms you need for tonics.'],
+    ['desert','Desert','cactus','Cacti, ore and bushes','Gather sunleaf from cacti and bushes. Bring timber and mushrooms. Desert wrecks are the only local source of loose logs.'],
     ['badlands','Badlands','rock','Ore, cacti and glowshrooms','Ore is plentiful among the peaks. Stock up on heartwood before leaving town.'],
   ])place(kind,name,art,'Wilderness biome',hint,{Gathering:goods,Building:'Homestead on a dry, clear plot'})
 }

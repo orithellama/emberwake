@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
 import { buildIssue, placeCamp, packCamp, tickCamp, populateCamp, useCamp, buildPages } from '../public/build.js'
 import { nightState } from '../public/night.js'
-import { landscape } from '../public/art/continents.js'
+import { landscape, onRoute } from '../public/art/continents.js'
 import { monsters } from '../public/world.js'
 import { setReturn } from '../public/homestead.js'
 
@@ -73,6 +73,18 @@ test('building on a lake or bridge fails even though the game lets pilots wade o
     }
   }
   assert.fail('No water on test route')
+})
+
+test('a saved chest on a new street moves off the road once and keeps its supplies',()=>{
+  const s=newGame(413),loc={r:0,i:0,j:0,x:0,y:132}
+  s.outposts=[{...loc,type:'chest',stash:{ore:9}}]
+  const g=game(s),box=s.outposts[0]
+  assert.ok(onRoute(g.zone,loc.x,loc.y))
+  assert.ok(!onRoute(g.zone,box.x,box.y))
+  assert.equal(box.stash.ore,9)
+  const loaded=game(structuredClone(s))
+  assert.deepEqual(loaded.s.outposts,s.outposts)
+  assert.equal(loaded.zone.objects.filter(o=>o.camp?.type==='chest').length,1)
 })
 
 test('multiple campfires survive area rebuilds, use existing shelter rules and are packed once',()=>{

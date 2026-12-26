@@ -1,7 +1,7 @@
 import {W,H} from '../world.js'
 import {wards} from '../districts.js'
 
-const {abs,min,max,round,floor}=Math
+const {abs,min,round,floor}=Math
 export const span=48,halfDeck=12
 const surveys=new WeakMap()
 
@@ -25,12 +25,10 @@ function survey(node,course,site,x,band){
     if(margin<2||node(x+col,y).shore> -9)return
   }
   const start=node(x,y-64).laneA,end=node(x,y+64).laneA
-  const ease=offset=>gate?0:max(-62,min(62,-offset))
-  return {x,y,score:gate?1000:margin*.52-abs(n.laneA)-abs(start-end)*.08,
-    start:ease(start),end:ease(end)}
+  return {x,y,score:gate?1000:margin*.52-abs(n.laneA)-abs(start-end)*.08}
 }
 
-export function crossingPlan(world,node,course,site){
+export function crossingPlan(world,node,course,site,linked){
   let cache=surveys.get(world)
   if(!cache)surveys.set(world,cache={sites:new Map(),plans:new Map()})
   const {sites,plans}=cache
@@ -48,9 +46,9 @@ export function crossingPlan(world,node,course,site){
       const other=at(s.x+d,band)
       if(other&&(other.score>s.score||other.score===s.score&&d<0))return false
     }
-    return true
+    return linked(s,band)
   }
-  return (x,y)=>{
+  const plan=(x,y)=>{
     const i=floor(x/128),j=floor(y/128),id=i+':'+j
     if(plans.has(id))return plans.get(id)
     const band=round((j*128+64+H/2)/(2*H))
@@ -65,6 +63,17 @@ export function crossingPlan(world,node,course,site){
     plans.set(id,list)
     return list
   }
+  // The paths on either bank must agree on exactly the decks the renderer
+  // selected, even for an approach that starts in a different region.
+  plan.between=(left,right,band)=>{
+    const list=[]
+    for(let x=Math.ceil(left/16)*16;x<right;x+=16){
+      const s=at(x,band)
+      if(s&&selected(s,band))list.push(s)
+    }
+    return list
+  }
+  return plan
 }
 
 // The arch rises by a pixel every three steps. End posts, bolts and boards

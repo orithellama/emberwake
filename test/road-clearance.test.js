@@ -7,10 +7,11 @@ import {region,generate} from '../public/world.js'
 
 test('logs, rocks, chests and forage are kept off trails and the full width of paved streets',()=>{
   let checked=0
-  for(const seed of [413,106,668,7]){
+  for(const seed of [413,106,668,7,1214,19]){
     const game=new Game(newGame(seed))
     const {city,village,cave,dungeon}=game.goals
-    for(const [i,j] of [[0,0],[0,-1],city,village,cave,dungeon,[-2,1],[4,0]]){
+    for(const [i,j] of [[0,0],[0,-1],city,village,cave,dungeon,[-2,1],[4,0],
+                         [village[0]-1,village[1]],[village[0]+1,village[1]],[8,7],[-13,-11]]){
       const z=game.at(i,j)
       for(const o of z.objects){
         if(o.gone)continue

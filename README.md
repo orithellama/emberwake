@@ -1,6 +1,6 @@
 # Emberwake · The Lost Letters
 
-[Download v2.2.1](https://github.com/orithellama/emberwake/releases/tag/v2.2.1) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Download v2.2.2](https://github.com/orithellama/emberwake/releases/tag/v2.2.2) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![A courier in the rose meadows of Bloomreach](docs/images/bloomreach.png)
 
@@ -31,7 +31,15 @@ npm start -- --lan
 
 Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
 
-## New in [v2.2.1 · The Living World](docs/releases/v2.2.1.md)
+## New in [v2.2.2 · Connected Roads](docs/releases/v2.2.2.md)
+
+Roads now follow dry ground between rivers and meet both ends of a bridge. The farm rows block movement, ledges have solid faces, and fewer resources crowd the wilderness. See the [world generation audit](docs/world-audit.md) for the visual checks, measurements and save behavior.
+
+| Silver Ruins | East Farmlands |
+| --- | --- |
+| ![A desert trail leads to the ruins](docs/images/silver-ruins.png) | ![Farm beds and fences line the path to the village](docs/images/farm-rows.png) |
+
+## [v2.2.1 · The Living World](docs/releases/v2.2.1.md)
 
 Follow a stream into a broad river. Sandy banks and public roads stay clear of tree trunks, logs and ore. Pale shallows slow your steps. Dark currents stop you, even during a dodge. Tap the far bank to look for a route over a raised bridge, or cross on a sky drake. Zoom in on the map to spot the gold planks.
 

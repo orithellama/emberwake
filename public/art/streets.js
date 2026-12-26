@@ -76,7 +76,11 @@ export function streets(pixels,z,surface){
   // Wayfinding studs and flower petals soften the joins.
   const brass=ink('#ffcd75'),glint=ink('#ffffb6')
   const petals=[ink('#fff2a1'),ink('#ffb380')]
-  function dot(x,y,c){if(x>=0&&x<w&&y>=0&&y<h)pixels[y*w+x]=c}
+  function dot(x,y,c){
+    if(x<0||x>=w||y<0||y>=h)return
+    const i=y*w+x
+    if(surface?surface[i]===255:buffer[i])pixels[i]=c
+  }
   for(let i=0;i<12;i++){
     const theta=i*Math.PI/6
     const x=Math.round(u+X+Math.cos(theta)*a*.917),y=Math.round(v+Y+Math.sin(theta)*b*.917)

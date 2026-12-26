@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generate,W,H} from '../public/world.js'
-import {continent,landscape,prepareContinent,surfacePalette,waterStart} from '../public/art/continents.js'
-import {paintEnvironment} from '../public/art/environment.js'
+import {continent,landscape,prepareContinent,surfacePalette,waterKind,waterStart} from '../public/art/continents.js'
+import {paintEnvironment,puddleAt} from '../public/art/environment.js'
+import {surfaceAt} from '../public/art/terrain.js'
+import {streets} from '../public/art/streets.js'
 import {weather} from '../public/climate.js'
 
 function fixture(t,r=0,i=0,j=0){
@@ -91,6 +93,62 @@ test('puddles and snow build during a watch and survive save restoration',t=>{
     game.s.minutes+=42
     assert.ok(count()>start)
     assert.deepEqual(trace({...game,s:{...game.s}}),trace(game))
+  }
+})
+
+test('rain pools, splashes and snowdrifts stay clear of paths, bridges, steps and shorelines',t=>{
+  for(const [realm,kind] of [[0,'rain'],[2,'snow']])for(const [i,j] of [[0,0],[4,0],[0,-1]]){
+    const game=fixture(t,realm,i,j),{zone,s}=game
+    continent(zone)
+    const ink=surfacePalette(zone)
+    s.minutes=603
+    while(weather(s)!==kind&&s.minutes<9000)s.minutes+=90
+    assert.equal(weather(s),kind)
+    for(const q of [1,2,3]){
+      const deposits=trace(game,[],q).filter(c=>c[0]==='deposit')
+      assert.ok(deposits.length)
+      for(const mark of deposits){
+        const [x,y,w,h]=mark.slice(-4)
+        assert.ok(x>=0&&y>=1&&x+w<=W&&y+h<=H)
+        for(let v=y-1;v<y+h;v++)for(let u=x;u<x+w;u++){
+          const row=ink[u+v*W]>>3
+          assert.ok(row<8||row===10||row>=14&&row<=17)
+        }
+      }
+    }
+    if(kind==='rain')for(let index=0;index<ink.length;index+=31){
+      if(![9,12,26,31].includes(ink[index]>>3))continue
+      assert.equal(puddleAt(zone,index%W-W/2,Math.floor(index/W)-H/2,game),false)
+    }
+  }
+})
+
+test('the harbor walk stays on stone all the way from spawn to the inn and bakery',t=>{
+  const {zone}=fixture(t)
+  continent(zone)
+  const ink=surfacePalette(zone)
+  function check(x,y){
+    assert.equal(ink[(y+H/2)*W+x+W/2],255)
+    assert.equal(surfaceAt(x,y,zone.seed,zone.r,'',true,zone),'stone')
+    assert.equal(waterKind(zone,x,y),'')
+  }
+  for(let y=0;y<=132;y++)check(0,y)
+  const doors=zone.objects.filter(o=>o.doorway)
+  assert.equal(doors.length,2)
+  for(const door of doors){
+    for(let x=0;x!==door.x;x+=Math.sign(door.x))check(x,132)
+    for(let y=132;y>door.y+11;y--)check(door.x,y)
+  }
+  assert.equal(waterKind(zone,62,56),'lake')
+})
+
+test('paving accents never repaint a river or the deck of a bridge',t=>{
+  const {zone}=fixture(t)
+  const pixels=new Uint32Array(W*H),surface=new Uint8Array(W*H)
+  for(const material of [waterStart,96]){
+    surface.fill(material)
+    streets(pixels,zone,surface)
+    assert.ok(!pixels.some(c=>c))
   }
 })
 

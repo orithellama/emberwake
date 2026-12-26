@@ -6,6 +6,7 @@ import {icon} from './art/icons.js'
 import {wards} from './districts.js'
 import {weather} from './climate.js'
 import {bridgeHeight} from './art/continents.js'
+import {occupiedBase} from './obstacles.js'
 
 // Only the stable, travel orders, care and egg timers are saved. The sprite
 // follows in local space and can safely respawn next to a pilot on arrival.
@@ -185,7 +186,7 @@ export function rideSpeed(g){
   return (kinds[o.kind].speed||1)+Math.floor(o.bond/25)*.04
 }
 const canLand=g=>!flying(g)||(walkable(g.s.x,g.s.y,g.zone.seed,'',g.zone)&&
-  !g.zone.objects.some(obj=>!obj.gone&&solid[obj.kind]&&distance(g.s,obj)<solid[obj.kind]+4))
+  !occupiedBase(g.zone,g.s.x,g.s.y,4))
 export function ride(g){
   const s=g.s,c=s.companions,o=active(s)
   if(c.riding){

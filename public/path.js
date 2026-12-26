@@ -1,9 +1,10 @@
+import {basesOf,baseDistance} from './obstacles.js'
 import { W, H, solid, monsters, zoneKey } from './world.js'
 import { props } from './districts.js'
 import { walkable, surfaceAt } from './art/terrain.js'
 import { fish } from './fishing.js'
 import { wildlifeNear, meetCompanion, flying } from './companions.js'
-import { riverDepth, bridgeHeight } from './art/continents.js'
+import { riverDepth, bridgeHeight, terrainBlock } from './art/continents.js'
 
 // World coordinates survive a streamed zone change. Keep live object
 // references and steering progress out of the player's saved state.
@@ -11,7 +12,6 @@ const paths=new WeakMap()
 export const hasPath=game=>paths.has(game)
 export const cancelPath=game=>paths.delete(game)
 const {abs,floor,round,hypot,min,max}=Math
-const step=5
 const stop=[0,0]
 const dirs=[[1,0,1],[0,1,1],[-1,0,1],[0,-1,1],[1,1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2],[1,-1,Math.SQRT2]]
 const pos=(cell,o)=>({x:cell.i*W+o.x,y:cell.j*H+o.y})
@@ -61,7 +61,10 @@ function range(game,path) {
   if(o?.[overlay])return 23
   if(path.mode==='cast')return path.deep?49:14
   if(path.mode==='walk')return 4
-  if(path.mode==='approach')return (solid[o.kind]||6)+6
+  if(path.mode==='approach'){
+    const shape=basesOf(o)?.[0]
+    return shape?shape.r+shape.span+9:12
+  }
   if(path.mode==='fight'){
     const r=s.slot===6?122:s.slot===0&&s.style==='staff'?109:s.slot===0&&s.style==='gun'?139:39
     return r+(o.boss?10:0)-1
@@ -77,13 +80,13 @@ function reached(path,x,y,radius){
 }
 
 // Prepare a sparse, local collision index lazily. Most clicks have a direct
-// route and need only the current cell. Ellipses match Game.move exactly,
+// route and need only the current cell. Bases match Game.move exactly,
 // with a small buffer so a diagonal steering step can clear a corner.
 function geometry(game,path){
   const maps=new Map(),s=game.s
   const start=pos(s,s)
   const airborne=flying(game)&&s.continent&&path.mode!=='cast'
-  let channel=false
+  let barrier=false,cliff=false
   function local(i,j){
     const key=(i-s.i)+9*(j-s.j)
     if(maps.has(key))return maps.get(key)
@@ -91,15 +94,17 @@ function geometry(game,path){
       i===path.cell.i&&j===path.cell.j?path.cell:game.at(i,j)
     const grid=new Map()
     for(const o of cell.objects){
-      const size=solid[o.kind]
-      if(!size||o.gone||o.exit)continue
-      const x=o.x,y=o.y-size*.3
-      const r=size+2.5
-      for(let a=floor((x-r)/40);a<=floor((x+r)/40);a++){
-        for(let b=floor((y-r)/40);b<=floor((y+r)/40);b++){
-          const id=a+50*b
-          if(!grid.has(id))grid.set(id,[])
-          grid.get(id).push({x,y,r})
+      const bases=basesOf(o)
+      if(!bases||o.gone||o.exit)continue
+      for(const base of bases){
+        const x=o.x+base.dx,y=o.y-base.lift
+        const r=base.r+2.5,span=base.span,w=r+span
+        for(let a=floor((x-w)/40);a<=floor((x+w)/40);a++){
+          for(let b=floor((y-r)/40);b<=floor((y+r)/40);b++){
+            const id=a+50*b
+            if(!grid.has(id))grid.set(id,[])
+            grid.get(id).push({x,y,r,span})
+          }
         }
       }
     }
@@ -113,10 +118,14 @@ function geometry(game,path){
     if(s.inside&&(i!==s.i||j!==s.j))return false
     const {cell,grid}=local(i,j)
     const u=x-W*i,v=y-H*j
-    if(!walkable(floor(u),floor(v),cell.seed,cell.inside,cell)){
-      if(cell.continent&&!cell.inside)channel=true
-      return false
-    }
+    if(cell.continent&&!cell.inside){
+      const block=terrainBlock(cell,u,v)
+      if(block){
+        barrier=true
+        if(block==='cliff')cliff=true
+        return false
+      }
+    }else if(!walkable(floor(u),floor(v),cell.seed,cell.inside,cell))return false
     // When retries land on the same jagged bank, leave enough room to
     // take a diagonal stride. Still let a stranded foot move away from it.
     if(path.retry>=2&&cell.continent&&!cell.inside&&hypot(start.x-x,start.y-y)>4&&
@@ -125,11 +134,11 @@ function geometry(game,path){
     const near=grid.get(floor(u/40)+50*floor(v/40))
     if(!near)return true
     for(const o of near){
-      const d=(u-o.x)**2+((v-o.y)*1.6)**2
+      const d=baseDistance(u-o.x,(v-o.y)*1.6,o.span)
       if(d<o.r**2){
         // The player can already be in the buffer when a new route begins.
         // Permit movement away from that object, as the normal controls do.
-        const from=(start.x-W*i-o.x)**2+((start.y-H*j-o.y)*1.6)**2
+        const from=baseDistance(start.x-W*i-o.x,(start.y-H*j-o.y)*1.6,o.span)
         if(d<=from+.0001)return false
       }
     }
@@ -139,12 +148,14 @@ function geometry(game,path){
     const dx=b.x-a.x,dy=b.y-a.y,n=max(1,Math.ceil(hypot(dx,dy)))
     for(let i=1;i<=n;i++){
       const x=a.x+dx*i/n,y=a.y+dy*i/n
-      if(!free(x,y))return null
+      // Game.tick moves horizontally before moving vertically. A thin
+      // diagonal ledge can lie between two otherwise clear samples.
+      if(!free(x,y)||dx&&dy&&!free(x,y-dy/n))return null
       if(arrival&&reached(path,x,y,arrival))return {x,y}
     }
     return arrival?null:b
   }
-  return {free,trace,get channel(){return channel}}
+  return {free,trace,get barrier(){return barrier},get cliff(){return cliff}}
 }
 
 function enqueue(heap,node){
@@ -179,9 +190,15 @@ function plan(game,path){
   const inside=reach>6?reach-5:reach
   const direct=trace(origin,goal,path.mode==='walk'?1:inside)
   if(direct)return [direct]
-  // Up to 90 pixels of extra route on each side of the click corridor.
-  // A second pass covers the complete cells when a larger detour is needed.
-  function search(extra){
+  function clearStep(x,y,a,b,step){
+    const stride=terrain.cliff||path.retry?1:2
+    for(let n=stride;n<step;n+=stride){
+      if(!free(x+a*n,y+b*n))return false
+      if(terrain.cliff&&a&&b&&!free(x+a*n,y+b*(n-1)))return false
+    }
+    return true
+  }
+  function search(extra,step=5){
     const left=floor((min(origin.x,goal.x)-extra-origin.x)/step)
     const top=floor((min(origin.y,goal.y)-extra-origin.y)/step)
     const w=2+floor((max(origin.x,goal.x)+extra-origin.x)/step)-left
@@ -211,12 +228,9 @@ function plan(game,path){
         const px=origin.x+step*u,py=origin.y+step*v
         if(!free(px,py)){blocked[m]=1;continue}
         if(a&&b&&(!free(px,y)||!free(x,py)))continue
-        // Adjacent five-pixel nodes can straddle a narrow tongue of deep
-        // water. Reject this edge only, leaving other approaches open.
-        if(terrain.channel||path.retry){
-          if(!free(x+a*2,y+b*2)||!free(x+a*4,y+b*4))continue
-          if(path.retry&&(!free(x+a,y+b)||!free(x+a*3,y+b*3)))continue
-        }
+        // Adjacent nodes can straddle the tip of a cliff or channel.
+        // Reject this edge only, leaving other approaches open.
+        if((terrain.barrier||path.retry)&&!clearStep(x,y,a,b,step))continue
         const dx=abs(goal.x-px),dy=abs(goal.y-py)
         const heuristic=(max(dx,dy)+.4142*min(dx,dy))/step
         cost[m]=next;nodes[m]=k+1
@@ -230,8 +244,12 @@ function plan(game,path){
     route.reverse()
     return route
   }
+  const complete=route=>route.length&&reached(path,route.at(-1).x,route.at(-1).y,reach)
   let route=search(90)
-  if(!route.length||!reached(path,route.at(-1).x,route.at(-1).y,reach))route=search(terrain.channel?420:240)
+  // The usual five-pixel grid can miss a gap between ledges. Refine
+  // only short, obstructed trips before trying a longer detour.
+  if(terrain.cliff&&!complete(route)&&distance(origin,goal)<170)route=search(170,2)
+  if(!complete(route))route=search(terrain.barrier?420:240)
   if(!route.length)return []
   // Greedy line of sight removes the staircase from eight-way A*.
   const pathNodes=[]
@@ -258,6 +276,12 @@ export function pointTo(game,point,object,cell=game.zone){
     else if(['rock','stump','peak'].includes(o.kind)||props.includes(o.kind)&&!o.caravan&&!o.story&&!o.relief)mode='approach'
     else mode='use'
   }else if(surfaceAt(point.x,point.y,cell.seed,cell.r,cell.inside,cell.type==='harbor',cell)==='water')mode='cast'
+  // A tap on the vertical face has no standing position. Avoid searching
+  // thousands of nodes for it, while still routing taps above or below it.
+  else if(!flying(game)&&terrainBlock(cell,point.x,point.y)==='cliff'){
+    game.showBarrier('cliff')
+    return false
+  }
   const path={cell,o,mode,point:{x:point.x,y:point.y},goal:pos(cell,o||point),r:s.r,inside:s.inside,
     deep:mode==='cast'&&riverDepth(cell,point.x,point.y)===2,
     nodes:[],retry:0,stuck:0,repath:0,failures:0}

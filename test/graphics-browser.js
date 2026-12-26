@@ -40,8 +40,13 @@ async function open(mobile,canvas=false){
     let game,scene,tree
     window.begin=(id,q)=>{
       scene=id
-      const seed=id==='dusk'?1:id==='fish'?21:413
+      const seed=id==='dusk'?1:id==='fish'?21:id==='silver'?2:id==='farm'?335:413
       const state=newGame(seed)
+      if(id==='silver')Object.assign(state,{i:-1,j:6,x:-8,y:50})
+      if(id==='farm'){
+        const [i,j]=layout(seed,0,true).village
+        Object.assign(state,{i:i+1,j,x:0,y:112})
+      }
       if(id==='dusk'||id==='rain'){
         const [i,j]=layout(seed,0,true).city
         Object.assign(state,{i,j,x:-112,y:-1,minutes:id==='dusk'?1060:1225})
@@ -104,7 +109,7 @@ const shot=async(page,id,i)=>{
 }
 try{
   const page=await open(false)
-  for(const [scene,q] of [['river',3],['crossing',2],['lake',2],['sea',3],['stream',3],['cliffs',3],['dusk',3],['rain',2],['snow',1],['fish',2],['chop',2],['combat',3]]){
+  for(const [scene,q] of [['silver',3],['farm',3],['river',3],['crossing',2],['lake',2],['sea',3],['stream',3],['cliffs',3],['dusk',3],['rain',2],['snow',1],['fish',2],['chop',2],['combat',3]]){
     const mode=await page.evaluate(([s,q])=>window.begin(s,q),[scene,q])
     assert.equal(mode.quality,q)
     const a=await shot(page,scene,1)

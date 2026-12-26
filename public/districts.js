@@ -16,7 +16,15 @@ export function makeRoom(kind,add,r){
   add('display',98,-36,1,{exhibit:kind})
 }
 export function landing(z,objects,add){
-  z.roads=[[-98,-51,0,-51,40],[0,-51,0,-223,31],[0,-51,0,44,28],[-130,-51,-98,-51,21]]
+  // Follow the west bank of the fishing pond, then turn below it to
+  // meet both front doors. Include the stone stoops in the same footprint
+  // as the walk so scenery placement and footsteps respect their edges.
+  z.roads=[
+    [-98,-51,0,-51,40],[0,-51,0,-223,31],[0,-51,0,44,28],[-130,-51,-98,-51,21],
+    [0,44,0,132,20],[-136,132,166,132,20],
+    [-136,102,-136,132,18],[-150,102,-122,102,20],
+    [166,115,166,132,18],[152,115,180,115,20]
+  ]
   z.plaza=[-93,-53,51,30]
   z.streets=true
   const clear=(x,y,w,h)=>{
@@ -26,6 +34,7 @@ export function landing(z,objects,add){
   clear(0,-165,20,80)
   clear(-136,96,55,35)
   clear(166,109,50,45)
+  clear(-208,84,38,27)
   for(const x of [-24,24]){
     add('banner',x,-118,z.r)
     add('lantern',x<0?-31:28,-82,z.r)
@@ -33,10 +42,10 @@ export function landing(z,objects,add){
   add('gate',0,-165,z.r)
   add('inn',-136,96,z.r,{doorway:true})
   add('bakery',166,109,z.r,{doorway:true})
-  add('lantern',-98,105,z.r);add('lantern',123,120,z.r)
+  add('lantern',-98,105,z.r);add('lantern',123,111,z.r)
   add('crates',-152,-44);add('crates',-159,-56)
-  add('flowers',-166,104);add('flowers',198,112)
-  add('wagon',-93,133,z.r)
+  add('flowers',-183,108);add('flowers',213,114)
+  add('wagon',-208,84,z.r)
 }
 
 // Lots sit on separate paths off the cross-town boulevards. All coordinates
@@ -56,7 +65,7 @@ const plans={
   orchards:[['inn',127,-84],['house',-183,-52]]
 }
 
-export function settle(z,objects,rng,add){
+export function settle(z,objects,rng,add,adjoins){
   const {type:t,r}=z
   const city=t==='city',farm=t==='fields'||t==='orchards'
   const urban=['city','arts','ward','quays','fort','borough','haven'].includes(t)
@@ -132,6 +141,12 @@ export function settle(z,objects,rng,add){
     market(t==='haven'?-85:t==='borough'?85:140,t==='haven'||t==='borough'?120:111,r%3)
   }
 
+  // A cross street reaches the next district, or ends at the last
+  // turning into a building lot. Never cut the paving off in the wild.
+  const cross=z.roads[0]
+  const turns=z.roads.slice(1).filter(([a,b,c,d])=>b===0||d===0)
+  cross[0]=adjoins(-1)?-283:Math.min(...turns.map(line=>line[0]))
+  cross[2]=adjoins(1)?283:Math.max(...turns.map(line=>line[0]))
   if(!farm){
     // Trees frame vistas at the perimeter and leave the centre open.
     for(const d of [-1,1]){
@@ -163,7 +178,10 @@ export function settle(z,objects,rng,add){
     [[-145,12],[224,-33],[-15,100],[102,171],[-237,-84],[115,47],[-224,177],[-125,-61],[193,98],[-44,197],[131,-160]]:
     [[0,84],[119,25],[-177,11],[32,-113],[-33,125],[205,-27]]
   const count=t==='haven'?11:city?8:urban?7:5
-  homes.slice(0,count).forEach(([x,y],n)=>citizen(x,y,n))
+  homes.slice(0,count).forEach(([x,y],n)=>{
+    const resident=citizen(x,y,n)
+    if(t==='haven'&&n===7)resident.homeY=resident.y=-27
+  })
 }
 
 export function paving(z,x,y){

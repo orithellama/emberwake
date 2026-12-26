@@ -114,7 +114,7 @@ export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const monsters=['slime','bat','demon','wraith','guardian']
 export const resources=['tree','ore','shroom','bush','log','cactus','flower']
 export const solid={spire:24,relay:15,shuttle:22,palace:21,tree:9,rock:10,ore:10,house:27,tower:23,market:23,ship:29,cave:23,dungeon:27,shrine:9,chest:8,sign:6,cactus:6,stump:6,peak:32,inn:32,forge:33,chapel:30,library:34,bakery:31,guild:33,well:14,fountain:22,statue:13,lantern:4,wagon:13,bench:9,crates:8,awning:16}
-export function generate(seed,r,i=0,j=0,inside='',continent=false,ground){
+export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops){
   const type=areaAt(seed,r,i,j,continent), key=zoneKey(r,i,j,inside)
   const depth=inside.startsWith('deep')?Number(inside.slice(4)):0
   const n=hash(seed,r,i,j,depth?100+depth:inside==='cave'?31:inside?32:30), rng=random(n)
@@ -177,18 +177,12 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground){
   }else if(continent && type!=='harbor'){
     const z=region(seed,r,i,j)
     if(wards.includes(type)){
-      settle(z,objects,rng,add)
+      settle(z,objects,rng,add,dx=>wards.includes(areaAt(seed,r,i+dx,j,true)))
       if(type==='city')palace({...z,objects},add)
-    }
-    else placeRegion(z,objects,rng,add,ground)
-    if(wards.includes(type)&&ground?.clearBase)for(const o of objects){
-      const box=footprint(o)
-      if(!box||ground.clearBase(z,o.x,o.y,solid[o.kind]||5,box))continue
-      // Keep the planted rows inside a district, behind the sandy bank.
-      const y=o.y+(o.y<0?1:-1)*42
-      if(ground.clearBase(z,o.x,y,solid[o.kind]||5,box)&&
-        !objects.some(p=>p!==o&&Math.hypot(p.x-o.x,p.y-y)<box[0]+(solid[p.kind]||8)))o.y=y
-      else o.gone=true
+      fitGardens(z,objects,ground)
+    }else{
+      placeRegion(z,objects,rng,add,ground)
+      clearScenery(z,objects,ground,chops)
     }
     return {...z,objects}
   }else if(type==='harbor'){
@@ -226,10 +220,13 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground){
       const z=region(seed,r,i,j)
       add('shrine',-149,-70,0,{waystone:true})
       add('villager',-6,76,r,{resident:6,homeX:-6,homeY:76})
-      add('villager',126,100,(r+1)%4,{resident:2,homeX:126,homeY:100})
+      const baker=add('villager',126,100,(r+1)%4,{resident:2})
       const first=scatterWild(z,objects,rng,add,ground,true)
+      // Move onto the new southern walk after preserving the old scatter.
+      baker.homeX=baker.x=102;baker.homeY=baker.y=134
       landing(z,objects,add)
-      clearScenery(z,objects,ground,first,true)
+      fitGardens(z,objects,ground)
+      clearScenery(z,objects,ground,chops,first)
       return {...z,objects}
     }
   }else if(['city','village','outpost'].includes(type)){
@@ -269,13 +266,15 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground){
   return {r,i,j,inside,depth,seed:n,type,key,objects,continent,worldSeed:seed}
 }
 
+// Trail planning can reserve a camp before its objects are streamed in.
+export const encounterPosition=rng=>[Math.round(rng()*210-105),Math.round(rng()*140-70)]
+
 function placeRegion(z,objects,rng,add,ground){
   const {r,type}=z
   const range=(a,b)=>Math.round(a+(b-a)*rng())
   // Keep the doorway and return point together, even in a distant wilderness.
   const gate=['cave','dungeon','quarry','ruins'].includes(type)
-  const pos=()=>[range(-105,105),range(-70,70)]
-  const [x,y]=pos()
+  const [x,y]=encounterPosition(rng)
   const side=rng()<.5?1:-1
   const resident=(a,b,k)=>add('villager',a,b,k%4,{resident:k%7+1,homeX:a,homeY:b})
   const stone=(a,b)=>add('shrine',a,b,r,{waystone:true})
@@ -307,6 +306,16 @@ function placeRegion(z,objects,rng,add,ground){
     resident(x-side*42,y,range(0,6))
   }else if(rng()<.25)add('chest',x,y)
   scatterWild(z,objects,rng,add,ground,false)
+  // Visitors gather around the fire. Use the original random offsets for
+  // variation within separate spots, after the seeded scatter has run.
+  if(type==='fair'||type==='caravan'){
+    const spots=[[-66,29],[-39,57],[-10,31],[32,61],[65,28]]
+    for(const [k,o] of objects.filter(p=>p.resident).entries()){
+      const [a,b]=spots[k]
+      o.homeX=o.x=x+a+Math.round((o.x-x)/14)
+      o.homeY=o.y=y+b+Math.round((o.y-y-44)/5)
+    }
+  }
 }
 
 const forage={
@@ -351,28 +360,117 @@ function scatterWild(z,objects,rng,add,ground,outer){
     if(enemy)e.hp=e.max+=danger*3
     placed++
   }
-  if(outer)return first
-  clearScenery(z,objects,ground,first,false)
+  return first
 }
 
-function clearScenery(z,objects,ground,first,outer){
-  // Preserve saved harvest IDs and the random stream. Move only affected
-  // objects after the original scatter has finished, including home anchors.
-  if(!ground?.placement)return
-  const boxes=objects.map(footprint)
-  for(let i=0;i<objects.length;i++){
-    const o=objects[i],size=solid[o.kind]||6,box=boxes[i]
-    if(o.gone||!box&&!monsters.includes(o.kind))continue
-    const blocked=(x,y)=>{
-      if(box&&i>=first){
-        for(let k=0;k<i;k++){
-          const p=objects[k],other=boxes[k]
-          if(!other||p.gone||Math.abs(p.x-x)>=box[0]+other[0])continue
-          if(y-box[1]<p.y&&p.y-other[1]<y)return true
+// Keep harvest IDs (including those of depleted nodes) by thinning after
+// the original scatter. The same seed always leaves the same pockets open.
+// The hand-placed starter supplies and scenery at discoveries come first.
+function thinWild(z,objects,chops){
+  const {biome,type}=z
+  const limit={tree:7,ore:4,log:1,shroom:4,bush:4,flower:5,cactus:5,rock:6,peak:3}
+  if(biome==='forest')Object.assign(limit,{tree:18,shroom:6,log:3})
+  if(biome==='wetlands')Object.assign(limit,{shroom:8,log:2})
+  if(biome==='coast')limit.log=3
+  if(biome==='highlands'||biome==='badlands')limit.ore=7
+  if(biome==='desert')Object.assign(limit,{bush:3,ore:3,rock:5,log:0,cactus:6})
+  if(type==='quarry')limit.ore=10
+  if(type==='shipwreck')limit.log=4
+  if(type==='harbor')Object.assign(limit,{tree:6,ore:3,log:1,shroom:4,bush:3,flower:4,cactus:2,rock:4})
+  else{
+    const abundance=.65+(hash(z.seed,182)%36)/100
+    for(const k of Object.keys(limit))limit[k]=Math.round(limit[k]*abundance)
+  }
+  for(const o of objects){
+    if(o.gone||!(o.kind in limit))continue
+    // Let an existing player finish a partly cut trunk or vein. Other
+    // slots do not refill when the last chop removes this exception.
+    if(--limit[o.kind]<0&&!chops?.[o.id])o.gone=true
+  }
+}
+
+const decor=['crates','flowers','garden','fence','hay']
+const overlaps=(x,y,[w,h],p,other)=>Math.abs(x-p.x)<w+other[0]+2&&y-h<p.y+2&&p.y-other[1]<y+2
+const lots={
+  ship:[43,72],wagon:[23,34],market:[31,53],tower:[32,98],cave:[34,45],dungeon:[37,75],
+  fire:[12,20],shrine:[10,24],lantern:[10,39],sign:[9,17],chest:[13,22],bench:[17,17]
+}
+const fixedBox=o=>lots[o.kind]||(o.doorway?[solid[o.kind]+12,90]:
+  monsters.includes(o.kind)||o.kind==='villager'||o.kind==='angel'?[9,15]:undefined)
+
+// Keep props in their own lot. Search along planted rows first so an
+// obstructed fence does not jump to the opposite side of the district.
+function fitGardens(z,objects,ground){
+  if(!ground?.clearBase)return
+  const taken=[]
+  for(const o of objects){
+    const b=fixedBox(o)
+    if(b&&!o.gone)taken.push([o,b])
+  }
+  // Fit fences and fixtures before the plants that grow around them.
+  const props=objects.filter(o=>decor.includes(o.kind))
+  if(z.type!=='harbor')props.push(...objects.filter(o=>resources.includes(o.kind)))
+  for(const o of props){
+    if(o.gone)continue
+    const box=footprint(o)
+    if(!box)continue
+    // Keep saved plot IDs. Leave a full canopy between orchard rows
+    // and put their sunleaf along the outside edge of the fence.
+    if(z.type==='orchards'){
+      if(o.kind==='tree')o.y=o.v===1?92:157
+      if(o.kind==='flower')o.y=200
+    }else if(z.type==='fields'&&o.kind==='flower')o.y=73
+    const [w,h]=box
+    o.x=Math.sign(o.x)*Math.min(Math.abs(o.x),W/2-w-2)
+    const fits=(x,y)=>{
+      if(Math.abs(x)>W/2-w-2||y-h< -H/2||y>H/2-3)return false
+      if(taken.some(([p,b])=>overlaps(x,y,box,p,b)))return false
+      if(!ground.clearBase(z,x,y,solid[o.kind]||5,box,o.kind))return false
+      o.x=x;o.y=y
+      taken.push([o,box])
+      return true
+    }
+    if(fits(o.x,o.y))continue
+    let found=false
+    for(let d=6;d<=72&&!found;d+=6){
+      for(const dx of [0,-d,d]){
+        if(dx&&fits(o.x+dx,o.y)||fits(o.x+dx,o.y-d)||fits(o.x+dx,o.y+d)){
+          found=true
+          break
         }
       }
-      return (box||solid[o.kind])&&ground.clearBase?
-        !ground.clearBase(z,x,y,size,box):['water','wood'].includes(ground(z,x,y))
+    }
+    if(!found)o.gone=true
+  }
+}
+
+function clearScenery(z,objects,ground,chops,first=Infinity){
+  // Preserve saved harvest IDs and the random stream. Move only affected
+  // objects after the original scatter has finished, including home anchors.
+  thinWild(z,objects,chops)
+  if(!ground?.placement)return
+  const boxes=objects.map(footprint)
+  const fixed=objects.map(fixedBox)
+  for(let i=0;i<objects.length;i++){
+    const o=objects[i],size=solid[o.kind]||6,box=boxes[i]
+    if(o.gone||!box&&!monsters.includes(o.kind)||decor.includes(o.kind))continue
+    const blocked=(x,y)=>{
+      if(box){
+        if(Math.abs(x)>W/2-box[0]||y-box[1]< -H/2)return true
+        for(let k=0;k<objects.length;k++){
+          const p=objects[k],other=boxes[k]
+          if(p.gone||p===o)continue
+          if(!other){
+            if(fixed[k]&&overlaps(x,y,box,p,fixed[k]))return true
+            continue
+          }
+          if(k>i&&!decor.includes(p.kind))continue
+          if(overlaps(x,y,box,p,other))return true
+          if(o.kind===p.kind&&Math.hypot(x-p.x,y-p.y)<(o.kind==='cactus'||o.kind==='log'?80:46))return true
+        }
+      }
+      return ground.clearBase?
+        !ground.clearBase(z,x,y,size,box,o.kind):['water','wood'].includes(ground(z,x,y))
     }
     if(!blocked(o.x,o.y))continue
     let moved=false
@@ -383,8 +481,8 @@ function clearScenery(z,objects,ground,first,outer){
       const x=n<=176?o.x+Math.round(Math.sin(a)*d):(n*157+i*31)%W-W/2
       const y=n<=176?o.y+Math.round(Math.cos(a)*d*.81):(n*107+i*13)%H-H/2
       if(Math.abs(x)>W/2-size-4||Math.abs(y)>H/2-size-4||Math.abs(x)<20&&Math.abs(y)<42)continue
-      if(outer&&i>=first&&Math.abs(x)<210&&Math.abs(y)<126||blocked(x,y))continue
-      if(objects.some(p=>p!==o&&Math.hypot(x-p.x,(y-p.y)*1.25)<size+4+(solid[p.kind]||7)))continue
+      if(i>=first&&Math.abs(x)<210&&Math.abs(y)<126||blocked(x,y))continue
+      if(objects.some(p=>p!==o&&!p.gone&&Math.hypot(x-p.x,(y-p.y)*1.25)<size+4+(solid[p.kind]||7)))continue
       o.x=x;o.y=y
       if(o.homeX!==undefined){o.homeX=x;o.homeY=y}
       moved=true

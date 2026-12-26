@@ -53,4 +53,4 @@ A static host serves solo play and the wiki. Friends requires the Node server an
 
 ## Release packaging
 
-Run `npm run package` on a system with the `zip` command. It rebuilds the game and writes a portable ZIP and SHA-256 checksum under `release/`. Check with `shasum -a 256 -c Emberwake-v2.2.1.zip.sha256` in that directory. Extract to a clean directory, launch `node server.js`, verify the wiki and check two private co-op profiles before distributing. Keep release notes in `docs/releases/`.
+Run `npm run package` on a system with the `zip` command. It rebuilds the game and writes a portable ZIP and SHA-256 checksum under `release/`. Check with `shasum -a 256 -c Emberwake-v2.2.2.zip.sha256` in that directory. Extract to a clean directory, launch `node server.js`, verify the wiki and check two private co-op profiles before distributing. Keep release notes in `docs/releases/`.

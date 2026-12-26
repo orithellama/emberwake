@@ -59,10 +59,10 @@ const shelf=[
   '99900000999',
 ].map(row=>Uint8Array.from(row,Number))
 
-// Return only a palette index. A negative value leaves the original ground
-// intact. The continuous world coordinates keep the masonry and strata
-// aligned when a slope straddles two streaming regions.
-export function cliffInk(seed,x,y,kind,elevation,above,path,shade,rough,a,b,c,d,u,v,g,k){
+// A negative value keeps the original ground. A caller packing terrain
+// metadata can tag the actual wall pixels without guessing from their
+// colours. The same stone palette also appears in low, walkable edging.
+export function cliffInk(seed,x,y,kind,elevation,above,path,shade,rough,a,b,c,d,u,v,g,k,wall=0){
   if(elevation<-.12&&above<-.12)return -1
   const dx=(b.height-a.height)*(1-v)+(d.height-c.height)*v
   const dy=(c.height-a.height)*(1-u)+(d.height-b.height)*u
@@ -80,8 +80,9 @@ export function cliffInk(seed,x,y,kind,elevation,above,path,shade,rough,a,b,c,d,
   const height=projected/grade
   const cap=(z-level+.24)/grade
   const body=stone+kind*8
+  const steep=height>=4
   if(path<0){
-    if(depth>height||height<4)return -1
+    if(depth>height||!steep)return -1
     const tread=(y%5+5)%5
     const joint=(x+floor(y/5)*7)%15===0
     if(path> -2.6)return steps+(path> -1.4?0:5)
@@ -97,23 +98,25 @@ export function cliffInk(seed,x,y,kind,elevation,above,path,shade,rough,a,b,c,d,
     if(height<1)return foot<1?body+1:foot<2?body+3:-1
     return foot<1.05?body:foot<2.2?body+1:lip+2
   }
+  // Only the projected drop is solid. Leave the top, low slopes, the
+  // contact shadow below the wall, and the carved stairs open to travel.
+  const face=steep?wall:0
   const tuft=fringe[((seed+x+floor(y/48)*13)%48+48)%48]
   const overhang=height>6?tuft*(lip===sand?.4:1):0
   if(depth<1.5+overhang){
-    if(overhang>1&&depth>1)return lip+(lip===snow?6:depth>overhang?2:4)
-    return lip+(depth<.75?5:2)
+    if(overhang>1&&depth>1)return face|lip+(lip===snow?6:depth>overhang?2:4)
+    return face|lip+(depth<.75?5:2)
   }
-  if(depth<2.5+overhang)return body
-  if(height-depth<1)return body
+  if(depth<2.5+overhang||height-depth<1)return face|body
   const sx=((x+seed)%33+33)%33,sy=((y+floor((x+seed)/33)*13)%24+24)%24
   if(height>8&&sx>=2&&sx<13&&sy>=8&&sy<14){
     const shelfTone=shelf[sy-8][sx-2]
-    if(shelfTone<8)return (shelfTone>=5?lip:body)+shelfTone
+    if(shelfTone<8)return face|(shelfTone>=5?lip:body)+shelfTone
   }
   const light=dx>.044?1:dx<-.054?-1:0
   let tone=stonework[sy][sx]
   if(depth<4||depth>height*.75)tone--
   if(tone>1)tone+=light
   if(rough>.45)tone++
-  return body+max(0,min(7,tone))
+  return face|body+max(0,min(7,tone))
 }

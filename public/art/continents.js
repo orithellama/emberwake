@@ -1,9 +1,10 @@
 import {onStreet} from './footprints.js'
+import {trails} from './trails.js'
 import {watershed} from './watershed.js'
-import {areaAt,biomeAt,layout,W,H} from '../world.js'
-import {wards} from '../districts.js'
+import {areaAt,biomeAt,layout,generate,W,H} from '../world.js'
+import {wards,paving} from '../districts.js'
 import {streets} from './streets.js'
-import {crossingPlan,deckCode,span,halfDeck} from './bridges.js'
+import {deckCode,span,halfDeck} from './bridges.js'
 import {cliffColors,cliffInk} from './cliffs.js'
 
 // All positions here are in world pixels. A zone is just a window into the
@@ -66,7 +67,7 @@ const estuaries=depthTints.map(t=>Array.from({length:17},(_,i)=>
     return (0xff000000|channel(16)<<16|channel(8)<<8|channel(0))>>>0
   })))
 const ocean=8*8,trail=9*8,sand=10*8,cliff=11*8,planks=12*8,lunar=13*8
-const deep=1<<15
+const deep=1<<15,wall=1<<23
 
 function hash(seed,x,y){
   let k=Math.imul(x,0x1f123bb5)^Math.imul(y,0x7f4a7c15)^seed
@@ -87,7 +88,6 @@ function sample(a,b,c,d,x,y){return lerp(lerp(a,b,x),lerp(c,d,x),y)}
 // Biomes are read at their climate centres. A warped transition belt
 // blends moisture and elevation before the actual shoreline is traced.
 const fields=new WeakMap()
-const connections=new WeakMap()
 function field(z){
   const saved=fields.get(z)
   if(saved)return saved
@@ -119,24 +119,8 @@ function field(z){
   const bend=noise(seed+17,0,0,377,256)
   const baseY=noise(seed+18,0,0,202,135)
   const X=z.i*W,Y=z.j*H
-  // Connect the four story landmarks to the continuous north-south roads.
-  // The same horizontal spurs are evaluated on both sides of a tile seam.
   const goals=layout(z.worldSeed,realm,true)
-  let links=connections.get(goals)
-  if(!links){
-    links=[]
-    for(const [name,[i,j]] of Object.entries(goals)){
-      const x=i*W,y=j*H-(['cave','dungeon'].includes(name)?22:0)
-      const offset=u=>.42*(53*(noise(seed+16,u,y,126,119)-baseX)+120*(noise(seed+17,u,y,377,256)-bend))
-      const axis=Math.round((x+y*.51+offset(x))/811)*811-y*.51
-      let end=axis
-      for(let k=0;k<9;k++)end=axis-offset(end)
-      links.push({l:Math.min(x,end)-22,r:Math.max(x,end)+22,y})
-    }
-    connections.set(goals,links)
-  }
-  const nearby=links.filter(o=>Math.abs(o.y-Y)<H/2+640&&o.l<X+W/2+640&&o.r>X-W/2-640)
-  function node(x,y){
+  function raw(x,y){
     // Lazy 8 × 8 lattice. A single object-placement query touches four
     // points, without allocating a canvas or generating the full zone.
     const key=(x-X)*65536+(y-Y)
@@ -165,8 +149,7 @@ function field(z){
     const {channel:bed,coast:salt,hollow,creek}=hydro.water(x,y,patch,grain)
     const open=Math.min(bed,hollow,creek)
     const ridge=noise(seed+12,x+warpY*.47,y,133,98)*.68+grit*1.52+height-.39
-    // Dirt tracks are skewed, displaced bands. Neither has a period of
-    // one zone, and the smaller path tapers away into the wilderness.
+    // Retain the old placement stream and preference for bridge surveys.
     const route=x+y*.51+53*(noise(seed+16,x,y,126,119)-baseX)+
       120*(noise(seed+17,x,y,377,256)-bend)+patch*7
     const spur=y-x*.32+82*(noise(seed+18,x,y,202,135)-baseY)+grain*6+31
@@ -176,18 +159,12 @@ function field(z){
       const gate=smooth(Math.min(1,-y/101,(y+390)/130,(260-Math.abs(x))/95))
       road=lerp(road,x,gate)
     }
-    const roadB=(y-x*.32+31)*.55+(spur-grain*6)*.45
-    const laneA=road-Math.round(road/811)*811,laneB=roadB-Math.round(roadB/641)*641
-    let branch=90
-    for(const link of nearby){
-      branch=Math.min(branch,Math.max(Math.abs(y-link.y),link.l-x,x-link.r))
-    }
+    const laneA=road-Math.round(road/811)*811
     const axis1=Math.abs(route-Math.round(route/811)*811)
     const axis2=Math.abs(spur-Math.round(spur/641)*641)
     const trailA=axis1-10-patch*4
     const trailB=axis2-6+Math.max(0,noise(seed+19,x,y,201,253))*31
     const oldPath=Math.min(trailA,trailB)
-    const path=Math.min(Math.abs(laneA)-11-patch*3,Math.abs(laneB)-8,branch-9)
     // A clear landing is specific to the origin and blends into the same
     // surrounding climate as the rest of the world.
     const startDistance=Math.sqrt(x*x+y*y*2.15)
@@ -230,9 +207,6 @@ function field(z){
       // bank before projecting it so the bottom reaches solid ground,
       // including where a steep tributary cuts across a high terrace.
       height:Math.min(ridge,-home/110,(open-27)/89),
-      // Inside a settlement the hand-laid streets replace the wild trail.
-      path:Math.max(path,Math.min(home*.55-6,place==='cave'||place==='dungeon'||place==='quarry'||place==='ruins'?
-        Math.abs(py+22)-10:100)),
       kind:trailA<trailB?0:1,
       light:patch*.71+grain*.52+detail*.29,
       feature:noise(seed+15,x,y,32,28)
@@ -240,13 +214,19 @@ function field(z){
     nodes.set(key,n)
     return n
   }
-  const value={seed,realm,X,Y,node,plan:crossingPlan(goals,node,hydro.course,site)}
+  const {plan,path}=trails(goals,z,seed,site,raw,hydro.course,noise,hash)
+  function node(x,y){
+    const n=raw(x,y)
+    if(n.path===undefined)n.path=path(x,y)
+    return n
+  }
+  const value={seed,realm,X,Y,raw,node,plan}
   fields.set(z,value)
   return value
 }
 
 // Bits 0..7 palette, 8..11 material, 12..14 elevation, 15 deep water.
-// Higher bits carry the water body or a deck’s rails and supports.
+// Higher bits carry the water body, deck details or a steep cliff face.
 function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=false){
   const h=hash(f.seed,x,y)
   const rough=(h&255)/255-.5
@@ -254,7 +234,6 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
   const shade=sample(a.light,b.light,c.light,d.light,u,v)+jitter*.34+rough*.13
   const climate=u+jitter*.33>.5?(v+rough*.18>.5?d:b):(v+rough*.18>.5?c:a)
   const kind=climate.biome
-  let approach=100
   if(!legacy&&!underDeck){
     // Each lattice square only checks decks that can affect this square.
     if(a.decks===undefined){
@@ -266,23 +245,18 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
       const s=a.decks[i],lane=x-s.x,along=y-s.y
       const run=Math.abs(along),width=Math.abs(lane)
       if(run<=span&&width<=halfDeck)return deckCode(false,along,lane)
-      if(run>span&&run<86){
-        const offset=along<0?s.start:s.end
-        const cross=lane-smooth(Math.min(1,(run-span)/28))*offset
-        approach=Math.min(approach,Math.hypot(cross,Math.max(0,run-69))-11)
-      }
     }
   }
   const bed=legacy?sample(a.legacyShore,b.legacyShore,c.legacyShore,d.legacyShore,u,v):
     sample(a.shore,b.shore,c.shore,d.shore,u,v)
-  if(bed>4&&approach>=0&&(a.lawn||b.lawn||c.lawn||d.lawn)&&sample(a.lawn,b.lawn,c.lawn,d.lawn,u,v)>.46+rough*.13+jitter*.19){
+  const path=(legacy?sample(a.oldPath,b.oldPath,c.oldPath,d.oldPath,u,v):
+    sample(a.path,b.path,c.path,d.path,u,v))+rough*1.3+jitter*2.5
+  if(bed>4&&path>=0&&(a.lawn||b.lawn||c.lawn||d.lawn)&&sample(a.lawn,b.lawn,c.lawn,d.lawn,u,v)>.46+rough*.13+jitter*.19){
     const tone=shade<-.88?2:shade<-.3?3:shade<.42?4:shade<.96?5:6
     const material=f.realm===1?5:f.realm===3?1:0
     return (material<<8)|(112+f.realm*8+tone)
   }
   let shore=bed+rough*1.5+jitter*1.4
-  const path=Math.min(approach,legacy?sample(a.oldPath,b.oldPath,c.oldPath,d.oldPath,u,v):
-    sample(a.path,b.path,c.path,d.path,u,v))+rough*1.3+jitter*2.5
   let lake=false
   if(x>18&&x<108&&y>22&&y<91){
     const dx=(x-62)/34,dy=(y-56)/20,angle=Math.atan2(dy,dx)
@@ -317,7 +291,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
     }
     return (6<<8)|ocean+tint|(abyss?deep:0)|(body<<16)|(mix<<18)
   }
-  const bank=shore<6+shade*3
+  const bank=shore<6+shade*3&&(!rightOnRoad||legacy)
   if(bank&&!paint){
     const level=shore<1.1?1:shore<2?2:shore<3?5:shore<4?4:3
     return (2<<8)|sand+(rough>.41?level-1:level)
@@ -327,7 +301,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
   const above=legacy?sample(e.legacyHeight,l.legacyHeight,g.legacyHeight,k.legacyHeight,u,v):
     sample(e.height,l.height,g.height,k.height,u,v)
   if(paint&&(elevation>-.12||above>-.12)){
-    const ink=cliffInk(f.seed,x,y,kind,elevation,above,path,shade,rough,a,b,c,d,u,v,g,k)
+    const ink=cliffInk(f.seed,x,y,kind,elevation,above,path,shade,rough,a,b,c,d,u,v,g,k,wall)
     if(ink>=0)return (9<<8)|ink
   }
   if(bank){
@@ -335,7 +309,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
     return (2<<8)|sand+(rough>.41?level-1:level)
   }
   if(rightOnRoad){
-    if(above>0&&elevation<0)return (9<<8)|cliff+((y%4+4)%4===0?2:6)
+    if(above>0&&elevation<0)return (9<<8)|208+((y%5+5)%5===0?2:6)
     return (7<<8)|trail+(path>-2?2:shade>.35?4:shade<-.55?2:3)
   }
   if(above>0&&elevation<=0){
@@ -346,11 +320,10 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
   }
   if(elevation>0&&elevation<.027)return (9<<8)|cliff+(elevation<.013?3:7)
   const facet=sample(a.feature,b.feature,c.feature,d.feature,u,v)
-  if(facet>.72+rough*.039){
-    const moon=f.realm>1
-    const split=(Math.floor(x+y*.37)+Math.floor(y/5)*7)%15
-    const tone=split===0?3:y%6===0?6:facet>.83?5:facet>.78?6:4
-    return ((moon?10:9)<<8)|(moon?lunar:cliff)+tone
+  // Mineral glints on the two outer worlds are natural veins, never
+  // rectangular flagstones. The only brickwork is connected town paving.
+  if(f.realm>1&&facet>.80+rough*.039){
+    return (10<<8)|lunar+(facet>.91?6:rough>.34?5:4)
   }
   const ground=kind===0&&f.realm===1?5:soil[kind]
   const tint=elevation>0?1:0
@@ -359,7 +332,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
 }
 
 function point(f,x,y,legacy=false,paint=false,underDeck=false){
-  const ax=Math.floor(x/8)*8,ay=Math.floor(y/8)*8,n=f.node
+  const ax=Math.floor(x/8)*8,ay=Math.floor(y/8)*8,n=legacy?f.raw:f.node
   return classify(f,x,y,n(ax,ay),n(ax+8,ay),n(ax,ay+8),n(ax+8,ay+8),
     n(ax,ay-16),n(ax+8,ay-16),n(ax,ay-8),n(ax+8,ay-8),(x-ax)/8,(y-ay)/8,legacy,paint,underDeck)
 }
@@ -372,13 +345,26 @@ export function landscape(z,x,y){
 export function mapMaterial(z,x,y,distinguish=false){
   const f=field(z)
   const code=point(f,f.X+Math.floor(x),f.Y+Math.floor(y))
-  if(distinguish&&(code>>8&15)===6)return (code&deep?'deep-':'')+bodies[code>>16&3]
+  if(distinguish){
+    const material=code>>8&15
+    if(material===6)return (code&deep?'deep-':'')+bodies[code>>16&3]
+    if(material===8)return 'wood'
+    if((code&248)===208)return 'dirt'
+    // The atlas worker only has a seed and coordinates. Reconstruct the
+    // town plan once per sampled tile so the roads do not stop at town.
+    if(f.town===undefined){
+      const type=z.type||areaAt(z.worldSeed,z.r,z.i,z.j,true)
+      f.town=z.roads?z:type==='harbor'||wards.includes(type)?
+        generate(z.worldSeed,z.r,z.i,z.j,'',true):null
+    }
+    if(f.town&&paving(f.town,x,y))return 'road'
+  }
   return code&deep?'deep':materials[code>>8&15]
 }
 
 // Existing harvest and combat saves identify procedural objects by their
 // original generation order. Widening a river must not reshuffle that order.
-landscape.clearBase=(z,x,y,radius,box)=>{
+landscape.clearBase=(z,x,y,radius,box,kind)=>{
   if(onStreet(z,x,y,box))return false
   const f=field(z)
   x+=f.X;y+=f.Y
@@ -401,15 +387,17 @@ landscape.clearBase=(z,x,y,radius,box)=>{
         if(n.shore<3||n.path<2)return false
       }
     }
+    // Flat beds, fencing and stacked goods need a single level foundation
+    // across their base. A narrow isolated terrace is not a storage site.
+    if(['crates','garden','fence','hay','flowers'].includes(kind)){
+      for(let dx=-w;dx<=w;dx+=4)for(let dy=-Math.min(14,h);dy<=2;dy+=4){
+        const ax=Math.floor((x+dx)/8)*8,ay=Math.floor((y+dy)/8)*8
+        if(f.node(ax,ay).height>0||(point(f,x+dx,y+dy,false,true)&255)>=144)return false
+      }
+    }
     for(const dy of [0,-h]){
       for(const s of f.plan(x,y+dy)){
         if(Math.abs(s.x-x)<halfDeck+w+2&&y>s.y-span-8&&y-h<s.y+span)return false
-        for(const side of [-1,1]){
-          const offset=side<0?s.start:s.end
-          const rampY=s.y+side*64
-          if(y<rampY-19||y-h>rampY+19)continue
-          if(x+w>=s.x+Math.min(0,offset)-14&&x-w<=s.x+Math.max(0,offset)+14)return false
-        }
       }
     }
   }
@@ -445,8 +433,30 @@ export function riverDepth(z,x,y){
   return code&deep?2:(code>>8&15)===6?1:0
 }
 
+// Query the same projected face used by the painter, even before a tile
+// has been rendered. Town paving covers the old slope but never a river.
+export function terrainBlock(z,x,y){
+  if(!z?.continent||z.inside)return ''
+  const f=field(z)
+  x=Math.floor(x);y=Math.floor(y)
+  const code=point(f,f.X+x,f.Y+y,false,true)
+  if(code&deep)return 'water'
+  if(code&wall&&!(z.streets&&paving(z,x,y)))return 'cliff'
+  return ''
+}
+
 export function bridgeHeight(z,x,y){
   return crossing(z,x,y)>>12&7
+}
+
+// A staircase sounds like stone, but it still carries the road. Placement
+// must leave it clear even when the terrain texture is not in memory.
+export function onRoute(z,x,y){
+  if(!z?.continent||z.inside)return false
+  if(z.roads&&paving(z,x,y))return true
+  const f=field(z),code=point(f,f.X+Math.floor(x),f.Y+Math.floor(y),false,true)
+  const ramp=code&248
+  return ramp===trail||ramp===planks||ramp===208
 }
 
 // Keep the native palette indices of recently painted tiles for the moving
@@ -466,11 +476,11 @@ function decorate(f,pixels,surface,left,top){
   const orange=blend(0xffad48,0,0)
   const violet=blend(0xf792ca,0,0)
   const accents=[light,orange,violet,palette[7]]
-  let onWater=false
+  let sourceRamp=0
   function dot(x,y,c){
     if(x<0||x>=W||y<0||y>=H)return
     const i=x+y*W
-    if(surface[i]<144&&((surface[i]&248)===ocean)===onWater)pixels[i]=c
+    if((surface[i]&248)===sourceRamp)pixels[i]=c
   }
   function line(x,y,w,c){for(let j=0;j<w;j++)dot(x+j,y,c)}
   function sprig(x,y,d,b,h){
@@ -485,7 +495,7 @@ function decorate(f,pixels,surface,left,top){
       const wx=gx*12+n%12,wy=gy*10+(n>>>8)%10,x=wx-left,y=wy-top
       const code=point(f,wx,wy,false,true),mat=code>>8&15,ramp=code&248
       const dark=palette[ramp+1],lit=palette[ramp+6],bright=palette[ramp+7]
-      onWater=mat===6
+      sourceRamp=ramp
       if(ramp>=144)continue
       if(ramp>=112){
         // Distant clusters of clover and petals keep the pavement legible.

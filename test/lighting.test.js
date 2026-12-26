@@ -5,6 +5,10 @@ import {GraphicsBudget} from '../public/art/budget.js'
 import {firePower,weather} from '../public/climate.js'
 import {Game,newGame} from '../public/game.js'
 import {nightState} from '../public/night.js'
+import {landscape,terrainBlock} from '../public/art/continents.js'
+import {onStreet} from '../public/art/footprints.js'
+import {occupiedBase} from '../public/obstacles.js'
+import {buildIssue,placeCamp,quickFire} from '../public/build.js'
 
 test('solar shadows reverse across noon, shorten overhead, and streetlights turn on in sequence',()=>{
   const s=newGame(413)
@@ -40,7 +44,10 @@ test('a fresh camp during rain dims gradually and stays a safe checkpoint after 
   s.minutes=1200;s.bag.wood=4
   const g=new Game(s)
   g.craft('fire')
-  const light=game=>nightState(game).lights.find(o=>o.x===0&&Math.abs(o.y)<=4)
+  const light=game=>{
+    const camp=game.s.camps[game.zone.key]
+    return nightState(game).lights.find(o=>o.x===camp.x-game.s.x&&o.y===camp.y-game.s.y)
+  }
   assert.equal(light(g).power,1)
   s.minutes+=18
   const next=new Game(JSON.parse(JSON.stringify(s)))
@@ -49,6 +56,70 @@ test('a fresh camp during rain dims gradually and stays a safe checkpoint after 
   assert.ok(light(next).power<.4)
   assert.equal(nightState(next).safe,true)
   assert.deepEqual(next.s.respawn,g.s.respawn)
+})
+
+test('the Fire shortcut finds a clear campsite beside streets, plazas and dirt trails',()=>{
+  const g=new Game(newGame(413)),{s}=g
+  s.bag.wood=12
+  s.minutes=1290
+  for(const area of [[0,0,0,-42],g.goals.city,g.goals.village,[-3,0,171,-140]]){
+    g.jump(...area)
+    const z=g.zone,wood=s.bag.wood
+    assert.ok(z.roads?onStreet(z,s.x,s.y,[0,0]):g.ground==='dirt')
+    g.hot(5)
+    const camp=s.camps[z.key]
+    assert.equal(s.bag.wood,wood-2)
+    assert.ok(camp)
+    assert.ok(nightState(g).safe)
+    assert.ok(!onStreet(z,camp.x,camp.y,[13,27]))
+    for(let x=camp.x-13;x<camp.x+13;x++)for(let y=camp.y-27;y<=camp.y;y++){
+      assert.ok(!['dirt','wood','water'].includes(landscape(z,x,y)))
+    }
+    const p=s.respawn
+    assert.deepEqual([p.x,p.y],[camp.x,camp.y+6])
+    assert.equal(terrainBlock(z,p.x,p.y),'')
+    assert.equal(occupiedBase(z,p.x,p.y),false)
+    for(let i=1;i<100;i++){
+      const x=s.x+(camp.x-s.x)*i/100,y=s.y+(camp.y-s.y)*i/100
+      assert.equal(terrainBlock(z,x,y),'')
+      assert.notEqual(landscape(z,x,y),'water')
+    }
+  }
+})
+
+test('relighting removes only the previous quick fire and a blocked site spends nothing',()=>{
+  const g=new Game(newGame(413)),{zone:z,s}=g
+  s.bag.wood=6
+  g.hot(5)
+  const old=s.camps[z.key]
+  assert.ok(old)
+  z.objects.push({kind:'garden',x:old.x,y:old.y})
+  g.craft('fire')
+  assert.notDeepEqual(s.camps[z.key],old)
+  assert.equal(z.objects.filter(o=>o.placed).length,1)
+  assert.ok(z.objects.some(o=>o.kind==='fire'&&!o.placed))
+  const before=structuredClone(s)
+  z.plaza=[0,0,300,300]
+  assert.match(g.blocked({id:'fire',cost:{wood:2}}),/clear ground/)
+  g.hot(5)
+  assert.deepEqual(s,before)
+})
+
+test('Build mode protects the full flame overhang and accepts the same clear ground as the shortcut',()=>{
+  const g=new Game(newGame(413)),{zone:z,s}=g
+  s.bag.wood=4
+  z.objects=[]
+  const x=-48,y=-14
+  assert.equal(onStreet(z,x,y,[10,12]),false)
+  assert.equal(onStreet(z,x,y,[13,27]),true)
+  assert.match(placeCamp(g,'fire',x,y),/paths/)
+  assert.equal(s.bag.wood,4)
+  const spot=quickFire(g)
+  assert.ok(spot)
+  assert.equal(buildIssue(g,'fire',spot.x,spot.y),'')
+  assert.equal(placeCamp(g,'fire',spot.x,spot.y),'')
+  assert.equal(s.bag.wood,2)
+  assert.deepEqual([s.respawn.x,s.respawn.y],[spot.x,spot.y+6])
 })
 
 test('adaptive graphics ignores isolated stalls, recovers slowly and respects fixed quality',()=>{

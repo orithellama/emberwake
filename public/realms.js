@@ -1,7 +1,8 @@
 import {areaAt,layout,hash,monsters,solid,distance,W,H} from './world.js'
 import {worlds} from './lore.js'
 import {transfer,afford,rank,describe} from './professions.js'
-import {riverDepth,landscape} from './art/continents.js'
+import {terrainBlock,landscape} from './art/continents.js'
+import {occupiedBase} from './obstacles.js'
 
 export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
@@ -274,7 +275,7 @@ export function refreshSite(game,z){
     for(let i=0;i<210;i++){
       const u=Math.round(x+Math.sin(i*2.35)*i*2),v=Math.round(y+Math.cos(i*2.35)*i*2)
       if(Math.abs(u)>248||Math.abs(v)>185)continue
-      if(riverDepth(z,u,v) || landscape(z,u,v)==='wood')continue
+      if(['water','wood'].includes(landscape(z,u,v))||terrainBlock(z,u,v)||occupiedBase(z,u,v,6))continue
       if(marker&&!landscape.clearBase(z,u,v,10,[16,29]))continue
       const point={x:u,y:v}
       let gap=Infinity

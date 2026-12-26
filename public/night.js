@@ -1,4 +1,5 @@
 import {firePower} from './climate.js'
+import {occupiedBase} from './obstacles.js'
 import {W,H,hash,solid,distance} from './world.js'
 import {wards} from './districts.js'
 import {walkable} from './art/terrain.js'
@@ -73,7 +74,7 @@ function summon(game){
     const a=phase+i*2.4,radius=106+(i%4)*9
     const x=Math.round(s.x+Math.cos(a)*radius),y=Math.round(s.y+Math.sin(a)*radius)
     if(!walkable(x,y,z.seed,'',z)||Math.abs(x)>W/2-12||Math.abs(y)>H/2-12)continue
-    if(z.objects.some(o=>!o.gone&&distance(o,{x,y})<(o.kind==='fire'?rules.shelter:(solid[o.kind]||5)+8)))continue
+    if(occupiedBase(z,x,y,8)||z.objects.some(o=>!o.gone&&distance(o,{x,y})<(o.kind==='fire'?rules.shelter:(solid[o.kind]||5)+8)))continue
     const blood=bloodMoon(s)
     const hp=46+s.r*11+(blood?16:0)
     z.objects.push({kind:'demon',nightborn:true,blood,x,y,v:s.r,hp,max:hp,homeX:x,homeY:y,phase,

@@ -1,8 +1,9 @@
+import {basesOf,baseDistance} from './obstacles.js'
 import {hire} from './companions.js'
 import {realm,nearestSite} from './realms.js'
-import { W, H, hash, distance, solid } from './world.js'
+import { W, H, hash, distance } from './world.js'
 import { weather } from './climate.js'
-import { riverDepth } from './art/continents.js'
+import { terrainBlock } from './art/continents.js'
 
 const people = [
   {
@@ -93,12 +94,15 @@ function streets(zone) {
     if (o.gone) continue
     places[o.kind] ??= []
     places[o.kind].push(o)
-    const r = solid[o.kind] || (!o.resident && ['villager', 'angel', 'letter', 'fire'].includes(o.kind) ? 10 : 0)
-    if (!r) continue
-    for (let j = yIndex(o.y - r - 6); j <= yIndex(o.y + r + 6); j++) {
-      for (let i = xIndex(o.x - r - 6); i <= xIndex(o.x + r + 6); i++) {
-        const k = j * cols + i
-        if (Math.hypot(cellX(k) - o.x, (cellY(k) - o.y + r * .3) * 1.6) < r + 6) walls[k] = 1
+    const shapes = basesOf(o) || (!o.resident && ['villager', 'angel', 'letter'].includes(o.kind)
+      ? [{r:10, span:0, dx:0, lift:3}] : [])
+    for (const {r, span, dx, lift} of shapes) {
+      const x = o.x+dx, y = o.y-lift, w = r+span+6
+      for (let j = yIndex(y-r-6); j <= yIndex(y+r+6); j++) {
+        for (let i = xIndex(x-w); i <= xIndex(x+w); i++) {
+          const k = j * cols + i
+          if (baseDistance(cellX(k)-x, (cellY(k)-y)*1.6, span) < (r+6)**2) walls[k] = 1
+        }
       }
     }
   }
@@ -124,9 +128,9 @@ function route(map, e, x, y) {
     if (d <= step ** 2 / 2) break
     for (const n of [k + 1, k - 1, k + cols, k - cols]) {
       if (walls[n] === 1 || parent[n] !== -1) continue
-      // Cache the river mask only for squares visited by a resident.
+      // Cache river and ledge collisions only for squares visited.
       if (!walls[n] && map.zone.worldSeed != null) {
-        walls[n] = riverDepth(map.zone, cellX(n), cellY(n)) === 2 ? 1 : 2
+        walls[n] = terrainBlock(map.zone, cellX(n), cellY(n)) ? 1 : 2
         if (walls[n] === 1) continue
       }
       queue[end++] = n

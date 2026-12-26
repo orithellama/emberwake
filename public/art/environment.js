@@ -19,11 +19,11 @@ const leaves=[
 const lawns=[leaves[1],leaves[6],leaves[7],['#42295a','#c6acef']]
 const colors=[...leaves,...lawns,...lawns]
 const dry=[]
-// Roots stay still, but the full 16×12 stamp must be safe for every sway
-// and player bend. Restrict it to native soil, sand or lawn within this tile.
-function roomForStalk(ink,x,y){
-  if(x<8||x+8>W||y<11||y>=H)return false
-  for(let j=y-11;j<=y;j++)for(let i=j*W+x-8;i<j*W+x+8;i++){
+// Reserve the entire stamp on native soil, sand or lawn. The final palette
+// already includes town paving, trails, steps, cliffs and bridge planks.
+function clearGround(ink,x,y,w,h){
+  if(x<0||x+w>W||y<0||y+h>H)return false
+  for(let j=y;j<y+h;j++)for(let i=j*W+x;i<j*W+x+w;i++){
     const row=ink[i]>>3
     if(!(row<8||row===10||row>=14&&row<=17))return false
   }
@@ -36,17 +36,6 @@ function nearBank(ink,x,y){
         y>=d&&water(ink[(y-d)*W+x])||y+d<H&&water(ink[(y+d)*W+x]))return true
   }
   return false
-}
-
-// Only test potential pools on the scatter pass. Don't paint over a bridge,
-// a cliff face or a little inlet protruding into the bank.
-function roomForPool(ink,x,y){
-  if(x<14||x>=W-14||y<4||y>=H-4)return false
-  for(let j=y-3;j<=y+3;j++)for(let i=j*W+x-13;i<=j*W+x+13;i++){
-    const row=ink[i]>>3
-    if(row===8||row===11||row===12||row>=18&&row<=30)return false
-  }
-  return true
 }
 
 // One scatter pass per painted tile. Each point lives in world space. Picking
@@ -87,23 +76,19 @@ function habitat(ink,z){
         currents.push(p)
       }
     }else{
-      if((n&3)===1&&!water(ink[max(x-8,0)+y*W])&&!water(ink[min(x+8,W-1)+y*W])&&
-        !water(ink[x+(y-2)*W])&&!water(ink[x+(y+2)*W])){
-        p.pool=z.r===0&&n<30000&&roomForPool(ink,x,y)
-        ground.push(p)
-      }
+      // Include the extra row reached by a raindrop splashing upwards.
+      if((n&3)===1&&(z.r===2||z.r===0&&n<30000)&&clearGround(ink,x-14,y-4,30,9))ground.push(p)
       const lawn=row>=14&&row<=17
       const reed=n%5===0&&(row<=3||row===5||row===10||lawn)&&nearBank(ink,x,y)
-      if((reed||n%9===0&&(row<8||lawn))&&roomForStalk(ink,x,y)){
+      if((reed||n%9===0&&(row<8||lawn))&&clearGround(ink,x-8,y-11,16,12)){
         grass.push({...p,reed,style:reed?12+z.r:row<8?row:8+z.r})
       }
     }
   }
-  // Reserve the largest rain pool footprint up front. A storm should
-  // neither drown a stalk nor cause it to disappear and reappear.
-  for(const p of ground)if(p.pool&&grass.some(a=>
-    a.x-8<p.x+13&&a.x+8>p.x-13&&a.y>=p.y-3&&a.y-11<=p.y+3))p.pool=false
-  data={waves,grass,ground,currents,types,sea,rings,rows:[],deep:[],ink}
+  // Keep grass and reeds rooted in the same spots throughout a storm.
+  const sites=ground.filter(p=>!grass.some(a=>
+    a.x-8<p.x+16&&a.x+8>p.x-14&&a.y>=p.y-4&&a.y-11<=p.y+4))
+  data={waves,grass,ground:sites,currents,types,sea,rings,rows:[],deep:[],ink}
   habitats.set(ink,data)
   return data
 }
@@ -446,7 +431,7 @@ function poolsAt(data,rain){
   if(data.pools?.level===level)return data.pools
   const runs=[],points=[]
   for(const p of data.ground){
-    if(!p.pool||p.n>=level*920)continue
+    if(p.n>=level*920)continue
     const radius=3+round(level*(2+(p.n>>5)%9)/32)
     points.push({p,radius})
     for(const [dy,left,right] of puddles[radius]){

@@ -1,5 +1,6 @@
+import {hitsBase} from './obstacles.js'
 import {walkable} from './art/terrain.js'
-import {distance,monsters,solid,W,H} from './world.js'
+import {distance,monsters,W,H} from './world.js'
 
 // Target snapshots stay fixed after a warning, so a well-timed dodge works.
 const moves={
@@ -17,11 +18,7 @@ function move(game,e,x,y){
     if(!z.continent||z.inside||excess(x,y)>=excess(e.x,e.y))return false
   }
   if(e.kind==='slime'||e.kind==='demon'){
-    for(const o of z.objects){
-      if(o.gone||!solid[o.kind])continue
-      const d=(a,b)=>Math.hypot(a-o.x,1.55*(b-o.y))
-      if(d(x,y)<solid[o.kind]+1&&d(x,y)<d(e.x,e.y))return false
-    }
+    if(hitsBase(z,e.x,e.y,x,y,false,1))return false
   }
   e.x=x;e.y=y
   return true
