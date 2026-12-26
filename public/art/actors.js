@@ -81,23 +81,32 @@ function hero(tier, f, dir, action='') {
   const stretch = action==='stretch';
   const blink = (action==='idle'||action==='soak')&&phase===9||stretch&&phase>=3&&phase<=6||action==='hurt'&&phase<5;
   const bob = (moving?[0,0,1,1,1,0][phase%6]:phase>=3&&phase<8?1:0)-(crouch?1:0);
-  const stride = moving?[3,2,1,0,-1,-2,-3,-2,-1,0,1,2][phase]:0;
+  const run = action==='run';
+  const striking = ['strike','return','thrust','special'].includes(action);
   const blade = ['L', 'T', 'Y', 'p'][tier % 4];
   const gleam = ['C', 'C', 'F', 'l'][tier % 4];
   const sword = () => stamp(15, 14 - bob, [
     '......a','.....ab','....abb','...abb.','..abb..','.Ybb...','..Y....','.PYF...','P..H...'
   ], {a:gleam,b:blade});
   if (rear&&!action) sword();
-  // Boots, undersuit, cuirass, gloves.
-  const reach=action==='run'?1.5:action==='sneak'?.67:1;
+  // Both boots follow the same heel strike, plant, toe-off and recovery,
+  // half a cycle apart. Keep the planted foot moving against the ground.
+  const reach=run?1.35:action==='sneak'?.65:1;
+  const brace=striking?[0,0,1,1,2,3,3,3,2,1,1,0][phase]:action==='brace'?1:0;
   for(const k of [-1,1]){
-    const step=(phase+(k===1?6:0))%12;
-    const x=moving&&side?10+k+Math.round(k*stride*reach):10+3*k;
-    const lift=moving?[0,0,0,0,0,0,0,1,2,3,2,1][step]:0;
-    const y=23-lift+(moving&&!side?Math.round(stride*k/3):0);
-    line('U',10+2*k,22-bob,x+1,y+1);
-    stamp(x,y,['.NUU.', '.NUJ.', 'NUUU.', 'NNNN.']);
-    if(lift>=2)box('J',x,y+3,3);
+    const step=(phase+(k===1?0:6))%12;
+    const stride=moving?[5,4,2,0,-2,-4,-5,-5,-3,0,3,5][step]:0;
+    const lift=moving?(run?[0,0,0,0,1,2,3,4,4,3,2,1]:
+      [0,0,0,0,0,0,0,1,2,3,2,1])[step]:0;
+    const forward=moving?Math.round(stride*reach):k*(3+brace)-Math.floor(brace*.5);
+    const x=side?9+forward:10+(moving&&!lift?4:3)*k;
+    const y=23-lift+(moving&&!side?Math.round(stride*(rear?-1:1)/5):0);
+    const far=side&&k===-1;
+    const knee=side?Math.round((x+12)/2)+Math.min(3,lift):x+1;
+    for(let i=0;i<2;i++)line(far?'P':'U',10+k+i,21-bob,knee+i,y,x+1+i,y+2);
+    const boot=side?lift>=2?['.NUU.','NUUJ.','NUUUN','NNN..']:
+      ['.NUU.','.NUJ.','.NUUU','NNNNN']:['.NUU.','.NUJ.','NUUU.','NNNN.'];
+    stamp(x,y,boot,far?{U:'P',J:'U'}:{});
   }
   stamp(5, 16-bob, [
     '...UUUUPPP...', '..UJUUUUPPP..', '.IWSSSSSSUUP.', 'IWDIWIISDSSM.',
@@ -108,7 +117,7 @@ function hero(tier, f, dir, action='') {
   ]);
   if (!rear&&!action) sword();
   // The split tail of the scarf streams out behind the helmet.
-  const tail = [0,-1,-1,-2,-2,-1,0,0,1,1,1,0][phase]-(action==='run'?2:0);
+  const tail = [0,-1,-1,-2,-2,-1,0,0,1,1,1,0][phase]-(run?2:0);
   stamp(1, 15+tail-bob, [
     'YFYY.......','..FFYYY....','...YYFFYYY.','..OYOOYYFY.','.OOH..OOOOY','H.....H....'
   ]);
@@ -773,7 +782,7 @@ function equipped(tier,f,dir,pose){
   let angle=idle+(walking?wave*5:wave);
   const heavy=type==='axe'||type==='pick';
   let hx=type==='staff'||heavy?38:35,hy=38-(walking?Math.abs(wave):breath);
-  let lean=0,sink=0;
+  let lean=0,sink=0,arcLength=0,behind=false;
   if(attack){
     // Anticipation, contact, overshoot, settle. The downstroke of a pick
     // carries farther than a chop. The reverse cut starts under the blade.
@@ -783,8 +792,8 @@ function equipped(tier,f,dir,pose){
       const kick=type==='gun'?(special?[0,4,1,0,4,1,0,4,2,1,0,0]:[0,0,4,4,3,2,1,1,0,0,0,0])[f]:0;
       lean=-Math.floor(kick/2);
       angle=aim-kick*5+(type==='bow'?[0,-2,-4,-5,-5,-3,0,2,1,0,0,0][f]:0);
-      hx=side||rear?39-kick:32;
-      hy=(rear?31:side?37:35)-Math.floor(kick*.6);
+      hx=side?39-kick:rear?40-Math.round(kick*.4):36;
+      hy=(rear?32:side?36:35)-Math.floor(kick*.6);
     }else if(type==='staff'){
       angle=special?[-58,-73,-86,-92,-94,-98,-93,-88,-83,-80,-80,-81][f]:
         [-72,-92,-106,-89,-67,aim-9,aim,aim+6,aim,aim-8,-38,-61][f];
@@ -800,9 +809,19 @@ function equipped(tier,f,dir,pose){
         action==='thrust'?[-46,-29,-16,-6,0,0,0,0,-6,-12,-23,-38][f]:
         special?[-92,-122,-166,-219,-272,-324,-367,-394,-421,-433,-429,-417][f]:arc[f];
       angle=side?sweep:rear?-90-sweep:90+sweep;
+      // Rapid cuts leave a short curved ribbon opposite the moving tip.
+      // Hide the blade behind the helmet as it passes behind the head.
+      if(action!=='thrust'){
+        const fast=special?f>=1&&f<=9:f>=3&&f<=7;
+        if(fast)arcLength=(rear?-1:1)*(action==='return'||special?-1:1)*
+          (special?.94:heavy?.48:action==='return'?.76:.64);
+        behind=side&&(special?Math.sin(sweep*Math.PI/180)<-.24:sweep< -78);
+      }
       if(side&&!special){
         hx=35+drive+(action==='thrust'?2:0);
         hy=37+(heavy&&f>=5&&f<=8?(type==='pick'?2:1):drive<0?-2:0);
+        // A raised wrist keeps the tool and knuckles clear of the visor.
+        if(behind){hx=39;hy=32;}
       }else{
         hx=29+Math.round(Math.cos(angle*Math.PI/180)*(7+Math.max(0,drive)));
         hy=(rear?29:35)+Math.round(Math.sin(angle*Math.PI/180)*2);
@@ -818,8 +837,9 @@ function equipped(tier,f,dir,pose){
     hx=35;hy=37;
     lean=action==='cast'?wave:-Math.abs(wave);
   }else if(walking){
-    hx+=wave;lean=action==='run'?2:1;
-    if(side)hx+=2;
+    // Swing the arm opposite the leading leg, lifting to clear the knee.
+    hx+=[-2,-2,-1,0,1,2,2,2,1,0,-1,-2][f];lean=action==='run'?2:1;
+    if(side)hx+=heavy?2:3;
     if(action==='sneak')sink=1;
   }else if(action==='stretch'){
     const stretch=[0,1,3,5,7,8,8,7,5,3,1,0][f];
@@ -830,8 +850,11 @@ function equipped(tier,f,dir,pose){
     angle+=lean*12;hy+=Math.abs(lean);
   }
   const a=angle*Math.PI/180;
+  // Foreshorten weapons pointing toward the camera. The complete outline
+  // must fit above the bottom of the sprite, even at full extension.
+  const stretch=attack&&Math.sin(a)>.28?Math.min(.59,(45-hy)/16):1;
   const xy=(u,v)=>[hx+Math.round(u*Math.cos(a)-v*Math.sin(a)),
-    hy+Math.round((u*Math.sin(a)+v*Math.cos(a))*(attack&&Math.sin(a)>.28 ? .59 : 1))];
+    hy+Math.round((u*Math.sin(a)+v*Math.cos(a))*stretch)];
   const stroke=(c,u,v,l,w)=>line(c,...xy(u,v),...xy(l,w));
   const shape=(c,...p)=>{
     const list=[];
@@ -839,14 +862,20 @@ function equipped(tier,f,dir,pose){
     poly(c,...list);
   };
   const fist=(x,y)=>stamp(x-2,y-2,['.IIS.','IWISM','ISSSD','.UUP.']);
-  const [x0,y0]=[hx<29?24:34,38];
-  if(attack&&f>=4&&f<=7&&!gather&&!ranged&&type!=='staff'&&action!=='thrust'){
-    const sign=action==='return'||special?-1:1;
-    for(let i=1;i<=4;i++){
-      const t=a-sign*i*.14*(rear?-1:1);
-      const x=hx+Math.round(Math.cos(t)*13),y=hy+Math.round(Math.sin(t)*(Math.sin(t)>0?7:13));
-      box(i===1?'W':special?'Y':'T',x,y,1,i<3?2:1);
+  const [x0,y0]=[(hx<29?24:34)+(side?lean:0),38+sink];
+  if(arcLength){
+    const r=heavy?16:18;
+    const edge=(t,r)=>[hx+Math.round(Math.cos(t)*r),
+      hy+Math.round(Math.sin(t)*Math.min(r,Math.sin(t)>0?45-hy:r))];
+    for(let i=1;i<=9;i++){
+      const t=a-arcLength*(i+1)/9;
+      const point=edge(t,r);
+      line(i<=3?'W':special?'Y':heavy?'I':'T',...point,...edge(t+arcLength/9,r));
+      if(i<5)box(special?'F':'W',...edge(t,r-1));
     }
+    box(special?'A':heavy?'i':'G',...edge(a-arcLength*1.35,r+1));
+  }else if(action==='thrust'&&f>=4&&f<=7){
+    for(const k of [-1,1])stroke(k<0?'W':'T',1+f,k*4,7+f,k*3);
   }
   line('U',x0,y0,hx,hy);line('J',x0,y0-1,hx,hy-1);
   if(guard){
@@ -899,7 +928,8 @@ function equipped(tier,f,dir,pose){
       if(attack){
         for(let i=0;i<4;i++){
           const t=f*.6+i*Math.PI/2,r=special?7:5;
-          box(i%2?'T':'l',...xy(11+Math.cos(t)*r,Math.sin(t)*r),2,2);
+          const [sx,sy]=xy(11+Math.cos(t)*r,Math.sin(t)*r);
+          box(i%2?'T':'l',sx,sy,2,sy>44?1:2);
         }
       }
       shape('p',7,0,11,-3,15,0,11,4);
@@ -925,10 +955,11 @@ function equipped(tier,f,dir,pose){
   const ctx=result.getContext('2d');
   const wading=action==='wade'||action==='soak';
   if(wading)sink+=4;
-  const drawBody=()=>ctx.drawImage(body,18+(side?(back?-lean:lean):0),18+sink);
-  if(!rear)drawBody();
+  const sway=walking&&!side?[1,1,1,0,0,-1,-1,-1,-1,0,0,1][f]:0;
+  const drawBody=()=>ctx.drawImage(body,18+(side?(back?-lean:lean):sway),18+sink);
+  if(!rear&&!behind)drawBody();
   ctx.drawImage(hand,0,wading?3:0);
-  if(rear)drawBody();
+  if(rear||behind)drawBody();
   if(wading){
     ctx.clearRect(0,45,59,2);
     ctx.fillStyle='#65d9e6';ctx.fillRect(21-wave,45,15,1);

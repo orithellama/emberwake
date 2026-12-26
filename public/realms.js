@@ -267,7 +267,7 @@ export function refreshSite(game,z){
     if(p.health>=98&&p.pop>=150)z.objects.push({kind:'villager',x:42,y:-35,homeX:42,homeY:-35,id:z.key+'settler',resident:3,incident:true,v:2})
   }
   if(e.done||e.i!==z.i||e.j!==z.j)return
-  function spot(x,y){
+  function spot(x,y,marker=false){
     // A marker or raider could otherwise spawn in an unapproachable
     // channel, or plug the only bridge to the dispatch.
     let fallback, space = -Infinity
@@ -275,6 +275,7 @@ export function refreshSite(game,z){
       const u=Math.round(x+Math.sin(i*2.35)*i*2),v=Math.round(y+Math.cos(i*2.35)*i*2)
       if(Math.abs(u)>248||Math.abs(v)>185)continue
       if(riverDepth(z,u,v) || landscape(z,u,v)==='wood')continue
+      if(marker&&!landscape.clearBase(z,u,v,10,[16,29]))continue
       const point={x:u,y:v}
       let gap=Infinity
       for(const o of z.objects)if(!o.gone)gap=Math.min(gap,distance(o,point)-(solid[o.kind]||0))
@@ -283,7 +284,7 @@ export function refreshSite(game,z){
     }
     return fallback||{x,y}
   }
-  const mark=spot(43,74)
+  const mark=spot(43,74,true)
   z.objects.push({...mark,kind:['ore','guard','shrine','relay','shrine','market','sign'][e.kind],v:2,id:z.key+'@event',incident:true,story:true,prompt:e.name})
   for(let i=0;i<e.count;i++){
     if(realm(s).cleared&(1<<i))continue

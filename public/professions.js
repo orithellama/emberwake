@@ -7,12 +7,12 @@ const old={
 }
 export const groups=['Gathering','Artisan','Combat','Advanced']
 const entries=[
-  ['Woodcutting','axe','Fell trees. Every fifth level increases your timber yield.','Split timber',{wood:1},{planks:3}],
-  ['Mining','pick','Mine veins on foot or in orbit. Every fifth level raises ore yield.','Pan for aether',{ore:2},{crystal:1}],
+  ['Woodcutting','axe','Fell trees. Gain extra timber at levels 6, 11 and 16.','Split timber',{wood:1},{planks:3}],
+  ['Mining','pick','Mine veins on foot or in orbit. Gain extra ore at levels 6, 11 and 16.','Pan for aether',{ore:2},{crystal:1}],
   ['Fishing','fish','Land catches in shallow water. Use your catch in camp kitchens.','Set eel traps',{wood:1},{rations:2}],
   ['Farming','flower','Sow and harvest crops in your domain. Higher ranks bring a larger harvest.','Collect seed',{flower:1},{seed:4}],
   ['Hunting','bow','Track wild animals or bring down foes. Train a wild companion with bait.','Lay a snare',{wood:1},{hide:2}],
-  ['Herbalism','shroom','Collect herbs or mushrooms. Every fifth level raises gathered quantities.','Spore culture',{flower:1},{shroom:2}],
+  ['Herbalism','shroom','Collect herbs or mushrooms. Gather more at levels 6, 11 and 16.','Spore culture',{flower:1},{shroom:2}],
   ['Smithing','hammer','Forge equipment and temper weapons. Produce fittings for the militia.','Cast fittings',{ore:2},{parts:2}],
   ['Alchemy','potion','Brew tonics and elixirs. Distil mushrooms in the guild laboratory.','Distil a tonic',{shroom:2},{potion:1}],
   ['Cooking','fire','Cook a catch near fire. Cooking 2 unlocks glow stew.','Bake travel bread',{shroom:1},{rations:3}],
@@ -60,14 +60,25 @@ export function points(s,id){
   return Math.min(xpCap,clean(book?.[key]))
 }
 export const rank=(s,id)=>Math.min(99,1+Math.floor(Math.sqrt(points(s,id)/24)))
+// Keep the panel and the transaction on the same thresholds and XP cap.
+export function progress(s,id){
+  const xp=points(s,id),level=rank(s,id),remaining=xpCap-xp
+  const start=24*(level-1)**2,next=24*level**2
+  const full=(id==='tailoring'&&s.workshop.lining>=5)||(id==='enchanting'&&s.workshop.rune>=4)
+  return {xp,level,full,toNext:remaining?next-xp:0,fraction:remaining?(xp-start)/(next-start):1,
+    lesson:Math.min(remaining,level*24),work:level<2||full?0:Math.min(remaining,20+level*3),
+    minutes:Math.max(6,30-Math.floor(level/4))}
+}
 export function train(s,id,n){
-  if(!Object.hasOwn(byId,id)||!Number.isSafeInteger(n)||n<=0)return
+  if(!Object.hasOwn(byId,id)||!Number.isSafeInteger(n)||n<=0)return 0
   const [book,key]=account(s,id)
-  book[key]=Math.max(book[key]||0,Math.min(xpCap,points(s,id)+n))
+  const current=points(s,id),earned=Math.min(xpCap-current,n)
+  if(earned)book[key]=current+earned
+  return earned
 }
 const purse=(s,k)=>Object.hasOwn(materials,k)?s.workshop:s.bag
 export const amount=(s,k)=>clean(purse(s,k)?.[k])
-export const label=k=>materials[k]?.[0]||labels[k]||k
+export const label=k=>materials[k]?.[0]||labels[k]||byId[k]?.name||k
 export const describe=cost=>Object.entries(cost).map(([k,n])=>n+' '+label(k)).join(' · ')
 export const afford=(s,cost)=>Object.entries(cost).every(([k,n])=>Object.hasOwn(materials,k)||Object.hasOwn(labels,k)?clean(n)===n&&amount(s,k)>=n:false)
 export function transfer(s,cost,gain={}){
@@ -83,18 +94,22 @@ export function practice(game,id,produce){
   const s=game.s,t=byId[id]
   if(!Object.hasOwn(byId,id))return 'No such profession.'
   if(!game.canRest())return 'Leave combat before working.'
+  const p=progress(s,id)
   if(!produce){
-    if(rank(s,id)===99)return 'Mastered.'
+    if(!p.lesson)return 'Mastered.'
     // A season of apprenticeship is feasible even at high ranks.
     if(!transfer(s,{coin:3}))return 'Lessons cost 3 crowns.'
-    game.train(id,rank(s,id)*24)
+    train(s,id,p.lesson)
     s.minutes+=60
   }else{
-    if(rank(s,id)<2)return 'Requires level 2.'
-    if((id==='tailoring'&&s.workshop.lining>=5)||(id==='enchanting'&&s.workshop.rune>=4))return 'Fully improved.'
-    if(!transfer(s,t.cost,t.gain))return 'Gather '+describe(t.cost)+'.'
-    s.minutes+=Math.max(6,30-Math.floor(rank(s,id)/4))
-    game.train(id,20+rank(s,id)*3)
+    if(p.level<2)return 'Requires level 2.'
+    if(p.full)return 'Fully improved.'
+    if(!transfer(s,t.cost,t.gain)){
+      const missing=Object.entries(t.cost).flatMap(([k,n])=>n>amount(s,k)?[[k,n-amount(s,k)]]:[])
+      return 'Gather '+describe(Object.fromEntries(missing))+'.'
+    }
+    s.minutes+=p.minutes
+    train(s,id,p.work)
     if(id==='tailoring')game.heal(3)
   }
   game.xp(5);game.sound('level');game.advanceWorld();game.emit('save')

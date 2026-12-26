@@ -1,4 +1,4 @@
-import {footprint} from '../public/art/footprints.js'
+import {footprint,onStreet} from '../public/art/footprints.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generate,W,H} from '../public/world.js'
@@ -45,10 +45,10 @@ test('bridges, banks and packed streets reproduce the seeded harbors, capitals, 
   // Reviewed native renders include a raised harbor gate, paved capital,
   // northern village and distant wetland.
   const cases=[
-    [0,0,0,-99522180],
+    [0,0,0,-986517612],
     [1,6,2,1787566058],
-    [2,2,-4,1726356834],
-    [3,13112,-4515,328807279]
+    [2,2,-4,1255099446],
+    [3,13112,-4515,48560432]
   ]
   for(const [r,i,j,expected] of cases){
     const z=generate(413,r,i,j,'',true,landscape)
@@ -105,17 +105,18 @@ test('each bridge spans an uninterrupted channel and has dry landings across bot
   }
 })
 
-test('the entire footprint of visible scenery stays off water and bridge decks',()=>{
+test('the entire footprint of visible scenery stays off water, roads and bridge decks',()=>{
   let checked=0
   for(const [i,j] of [[0,0],[0,-1],[4,0],[-2,1],[-1,2],[-3,-1],[1,3],[3,3]]){
     const z=generate(413,0,i,j,'',true,landscape)
     for(const o of z.objects){
       const box=footprint(o)
       if(o.gone||!box)continue
+      assert.equal(onStreet(z,o.x,o.y,box),false,o.id+' on a public street')
       checked++
       for(let dx=-box[0];dx<=box[0];dx+=4)for(let dy=-box[1];dy<=0;dy+=4){
         const material=landscape(z,o.x+dx,o.y+dy)
-        assert.ok(material!=='water'&&material!=='wood',o.id+' '+o.kind+' over '+material)
+        assert.ok(!['water','wood','dirt'].includes(material),o.id+' '+o.kind+' over '+material)
       }
     }
   }

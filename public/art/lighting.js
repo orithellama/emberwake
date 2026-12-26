@@ -6,8 +6,8 @@ const clamp=x=>max(0,min(1,x))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
 
-// Solar angles are in world space. The cast of a shadow reverses across
-// midday, while the northward component keeps it anchored behind the feet.
+// The sun crosses the northern sky. Shadows swing across the south-facing
+// ground, where they stay visible below the canopies, even near noon.
 export function daylight(s){
   const m=s.minutes%1440,sky=weather(s)
   const p=clamp((m-324)/816),elevation=sin(p*PI)
@@ -16,8 +16,8 @@ export function daylight(s){
   const edge=max(0,1-elevation)
   const golden=sun*(clear?1:.34)*smooth((.78-elevation)/.6)
   const dusk=m<720?1-smooth((m-311)/71):smooth((m-1055)/68)
-  return {m,sky,sun,golden,dusk,clear,angle:cos(p*PI),
-    strength:sun*(clear?.32:.13),
+  return {m,sky,sun,golden,dusk,clear,inside:!!s.inside,angle:cos(p*PI),
+    strength:sun*(clear?.29:.14),
     dx:cos(p*PI)*(.43+.58*edge),dy:.25+.21*edge}
 }
 
@@ -28,27 +28,128 @@ export function lampPower(day,o){
   return smooth((minute-1066-delay*.75)/5)
 }
 
-// Build a silhouette mask once per frame, then tint the whole mask in one
-// pass. Overlapping roofs and tree canopies cannot darken the street twice.
-export function castShadows(g,mask,list,day,w,h,t){
-  if(!day.strength)return
-  mask.clearRect(0,0,w,h)
-  for(const {image,x,y,o} of list){
-    if(!image||image.height<14||o.kind==='fire'||o.kind==='letter'||o.kind==='flower')continue
-    const scale=o.doorway||o.kind==='palace'||o.kind==='peak'?.7:1
-    const bend=day.dx*scale,depth=day.dy*scale
-    if(x+image.width/2+max(0,bend*image.height)<0||x-image.width/2+min(0,bend*image.height)>w||y<0||y-depth*image.height>h)continue
-    mask.setTransform(1,0,-bend,depth,x,y)
-    mask.drawImage(image,-(image.width>>1),-image.height)
+// Two contact silhouettes share one tiny texture. Architecture has a
+// squared-off footprint, and roots and feet get a narrower, darker core.
+let contacts
+function contactSheet(){
+  if(contacts)return contacts
+  contacts=document.createElement('canvas')
+  contacts.width=128;contacts.height=48
+  const c=contacts.getContext('2d')
+  const ink=['#48305517','#3b285032','#2b1d434f','#24133574','#1e103994']
+  for(let shape=0;shape<2;shape++)for(let y=0;y<24;y++){
+    for(let i=0;i<ink.length;i++){
+      const r=1-i*.17,v=abs(y-11.5)/(12*r)
+      if(v>=1)continue
+      const half=round(64*r*(shape?(1-v**4)**.25:Math.sqrt(1-v*v)))
+      c.fillStyle=ink[i]
+      c.fillRect(64-half,shape*24+y,half*2,1)
+    }
   }
+  return contacts
+}
+
+function contact(g,o,image,x,y){
+  const building=o.doorway||o.kind==='palace'||o.kind==='market'||o.kind==='gate'
+  const actor=o.kind==='hero'||o.kind==='peer'||o.kind==='villager'
+  const lantern=o.kind==='lantern',tree=o.kind==='tree'
+  const width=actor?18:lantern?14:round(image.width*(building?1:tree?.69:.79))
+  const height=max(4,min(building?14:10,round(width*(building?.17:.32))))
+  const floating=o.kind==='angel'||o.kind==='letter'||o.kind==='bat'||o.kind==='wraith'
+  g.globalAlpha=floating?.34:building?.58:.69
+  g.drawImage(contactSheet(),0,building?24:0,128,24,round(x-width/2)-(lantern?4:0),round(y-height/2)-1,width,height)
+}
+
+// Warm spill belongs on the street below anyone walking through it. Keep
+// only the light source and a smaller halo on the foreground effects layer.
+function pool(g,x,y,r,power){
+  g.save()
+  g.translate(x,y)
+  g.scale(1,.52)
+  const c=g.createRadialGradient(0,0,0,0,0,r)
+  c.addColorStop(0,'#ffcb71a0')
+  c.addColorStop(.44,'#ffa3455e')
+  c.addColorStop(1,'#ff812400')
+  g.fillStyle=c
+  g.globalAlpha=power
+  g.fillRect(-r,-r,r*2,r*2)
+  g.restore()
+}
+
+function project(mask,image,x,y,bend,depth,scale){
+  mask.setTransform(scale,0,-bend,-depth,x,y)
+  mask.drawImage(image,-(image.width>>1),-image.height)
+}
+
+// Project once into a common alpha mask. A single-pixel fringe softens
+// the sunward edge without a blur filter or a shadow pass per sprite.
+export function castShadows(g,mask,list,day,w,h,time,q=2){
   mask.resetTransform()
-  mask.globalCompositeOperation='source-in'
-  mask.fillStyle=day.golden>.45?'#471c50':'#221539'
-  mask.fillRect(0,0,w,h)
   mask.globalCompositeOperation='source-over'
-  g.globalAlpha=day.strength
-  g.drawImage(mask.canvas,0,0)
-  g.globalAlpha=1
+  mask.globalAlpha=1
+  mask.clearRect(0,0,w,h)
+  g.save()
+  g.imageSmoothingEnabled=false
+  const local=!day.inside&&day.dusk>.01,lights=[]
+  let strength=day.inside?0:day.strength
+  if(local){
+    const t=reduced?.matches?0:time
+    for(const {o,x,y,heat=1} of list){
+      if(x< -66||x>w+66||y< -38||y>h+38)continue
+      const lamp=o.kind==='lantern',fire=o.kind==='fire'
+      if(!lamp&&!fire&&!o.doorway)continue
+      const power=day.dusk*(fire?heat:lampPower(day,o))
+      if(power<=0)continue
+      const lx=lamp?x+4:x,r=fire?45:lamp?39:31
+      pool(g,lx,y+1,r,power*(.89+.05*sin(t*4+o.x)))
+      if(q>1)lights.push({x:lx,y,r,power})
+    }
+    if(lights.length)strength=max(strength,day.dusk*.19)
+  }
+  if(strength){
+    mask.imageSmoothingEnabled=false
+    for(const {image,o,x:baseX,y:baseY,footX:x=baseX,footY:y=baseY} of list){
+      if(!image||image.height<14||o.kind==='fire'||o.kind==='letter'||o.kind==='flower')continue
+      if(q===1&&image.height<31&&o.kind!=='hero')continue
+      const fixed=o.doorway||o.kind==='palace'||o.kind==='peak'
+      const scale=fixed?.65:o.kind==='tree'?.98:.78
+      const bend=day.dx*scale,depth=day.dy*scale
+      if(day.strength&&x+image.width/2+max(0,bend*image.height)>=0&&x-image.width/2+min(0,bend*image.height)<=w&&y+depth*image.height>=0&&y<=h){
+        mask.globalAlpha=day.strength/strength
+        project(mask,image,x,y,bend,depth,fixed?.86:.93)
+      }
+      if(!lights.length||fixed||o.kind==='lantern'||image.height>49)continue
+      let brightest=0,dx=0,dy=0
+      for(const light of lights){
+        const u=(x-light.x)/light.r,v=(y-light.y)/(light.r*.64)
+        const amount=light.power*(1-u*u-v*v)
+        if(amount>brightest){brightest=amount;dx=u;dy=v}
+      }
+      if(brightest>.03){
+        mask.globalAlpha=brightest*.18/strength
+        project(mask,image,x,y,dx*.79,dy*.54,.86)
+      }
+    }
+    mask.resetTransform()
+    mask.globalAlpha=1
+    mask.globalCompositeOperation='source-in'
+    mask.fillStyle='rgb('+round(32+37*day.golden)+',21,'+round(58+21*day.golden)+')'
+    mask.fillRect(0,0,w,h)
+    mask.globalCompositeOperation='source-over'
+    if(q>1){
+      const d=day.angle<0?-1:1
+      g.globalAlpha=strength*.19
+      g.drawImage(mask.canvas,d,1)
+      if(q===3)g.drawImage(mask.canvas,-d,0)
+    }
+    g.globalAlpha=strength*(q===3?.69:q===2?.84:1)
+    g.drawImage(mask.canvas,0,0)
+  }
+  for(const {image,o,x:baseX,y:baseY,footX:x=baseX,footY:y=baseY} of list){
+    if(!image||x+image.width/2<0||x-image.width/2>w||y< -7||y>h+9)continue
+    contact(g,o,image,x,y)
+  }
+  g.restore()
 }
 
 // Use narrow gradient wedges and intermittent gaps to suggest sunlight
@@ -97,27 +198,39 @@ export function atmosphere(g,game,day,w,h,q){
 }
 
 const smokeSockets={inn:[[24,78]],forge:[[-12,65],[23,65]],bakery:[[-24,62]]}
+// Light centres in the same local coordinates as the painted lantern,
+// storefront windows, forge mouth and stained glass in townscape.js.
+const fixtures={
+  lantern:[[4,23]],inn:[[11,18],[-22,16],[22,16]],bakery:[[0,14],[-21,16],[21,16]],
+  forge:[[23,13],[-24,16]],guild:[[0,14],[-27,19],[27,19]],chapel:[[0,39],[-15,16],[15,16]],
+  library:[[0,15],[-14,41],[14,41]]
+}
+const doorway=[[0,15]]
 export function streetLight(g,item,day,time,night,glow,q){
+  if(day.inside)return
   const {o,x,y}=item
   const lamp=o.kind==='lantern',on=lampPower(day,o)
   const t=reduced?.matches?0:time
   g.save()
   if(on){
-    const lx=x+(lamp?4:0),ly=y-(lamp?27:16)
+    const sockets=fixtures[o.kind]||doorway
+    const lx=x+sockets[0][0],ly=y-sockets[0][1]
     const flicker=2*sin(t*4+o.x)+sin(t*7)
     g.globalCompositeOperation='lighter'
-    g.globalAlpha=on*(.68+.32*night)
-    glow(lx,ly,(lamp?36:42)+flicker,'#ff923c78')
-    glow(lx,ly,11+flicker*.45,'#ffbb547b')
-    if(q>1){
-      g.save()
-      g.translate(x,y);g.scale(1,.44)
-      glow(0,0,lamp?26:36,'#ffad5e63')
-      g.restore()
-      if(lamp){
-        g.fillStyle='#fffcc4'
-        g.fillRect(lx-1,ly-1,3,3)
-        if(q>2)g.fillRect(lx-5,ly,11,1)
+    g.globalAlpha=on*(.65+.35*night)
+    glow(lx,ly,(lamp?34:29)+flicker,o.kind==='chapel'?'#86befc6c':'#ff923c67')
+    glow(lx,ly,11+flicker*.45,'#ffbb547c')
+    if(lamp){
+      g.fillStyle='#fffcc4'
+      g.fillRect(lx-1,ly-1,2,3)
+      if(q>2){
+        g.globalAlpha*=.38
+        g.fillRect(lx-4,ly,9,1)
+      }
+    }else if(q>1){
+      for(let i=1;i<sockets.length;i++){
+        const [u,v]=sockets[i]
+        glow(x+u,y-v,13+flicker*.33,'#ffb75769')
       }
     }
     g.globalCompositeOperation='source-over'

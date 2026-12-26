@@ -15,7 +15,7 @@ const supplies = {
   shroom: [4,'Soft caps that glow through a coat pocket. Eat one in a pinch or save two for a tonic.',
     'Gather clusters in the wild, grow them in a garden or buy them at market.',{Healing:'14 HP',Cluster:'1 base',Slot:5}],
   flower: [5,'These leaves hold the heat of the afternoon. Mix one into glow stew or bring one to a chapel to heal.',
-    'Gather flowers, bushes or cacti. Gardens produce sunleaf every three minutes of active play.',{Plant:'1 base',Skill:'Foraging'}],
+    'Gather flowers, bushes or cacti. Gardens produce sunleaf every three minutes of active play.',{Plant:'1 base',Skill:'Herbalism'}],
   potion: [14,'A corked bottle of concentrated mushroom broth. A quick drink can turn a losing fight.',
     'Brew a tonic, open chests, buy one at market or defeat every seventh foe.',{Healing:'36 HP',Slot:4}],
 }
@@ -23,7 +23,7 @@ const recipeNotes = {
   potion: ['Turn two bright caps and a leaf into one portable dose.',{Output:'1 tonic'}],
   fire: ['A camp restores health and sets a return point. Rest there to cook fresh fish. A new fire replaces your earlier one in the same area.',
     {Healing:'Full',Slot:6}],
-  bow: ['Loose arrows of light without carrying ammunition. The bow shares the damage bonus from gun gear.',
+  bow: ['Loose arrows of light without carrying ammunition. The bow shares Archery mastery and gun gear bonuses with the pistol.',
     {Range:'122 px',Interval:'0.55 s',Slot:7}],
   blade: ['Reheat your blade with star ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],
   shield: ['Fit a plate of star ore under your coat. Its protection combines with armor and wards.',{Mitigation:'30%'}],

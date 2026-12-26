@@ -141,7 +141,7 @@ const routes = {
 }
 
 const kinds = Object.keys(routes)
-const skills = { wood: 'Woodcutting', craft: 'Crafting', ore: 'Mining', fire: 'Firemaking', gather: 'Foraging', fish: 'Fishing', combat: 'Combat' }
+const skills = { wood: 'Woodcutting', craft: 'Crafting', ore: 'Mining', fire: 'Firemaking', gather: 'Herbalism', fish: 'Fishing', combat: 'Combat' }
 const labels = { wood: 'heartwood', coin: 'crowns', crystal: 'aether', ore: 'star ore', potion: 'tonic', flower: 'sunleaf', shroom: 'glowshrooms' }
 
 function stamps(s) {

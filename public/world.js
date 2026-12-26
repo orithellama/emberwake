@@ -224,11 +224,12 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground){
     scatter(['flower','bush','rock','shroom'],11,18)
     if(continent){
       const z=region(seed,r,i,j)
-      add('shrine',-135,-57,0,{waystone:true})
+      add('shrine',-149,-70,0,{waystone:true})
       add('villager',-6,76,r,{resident:6,homeX:-6,homeY:76})
       add('villager',126,100,(r+1)%4,{resident:2,homeX:126,homeY:100})
-      scatterWild(z,objects,rng,add,ground,true)
+      const first=scatterWild(z,objects,rng,add,ground,true)
       landing(z,objects,add)
+      clearScenery(z,objects,ground,first,true)
       return {...z,objects}
     }
   }else if(['city','village','outpost'].includes(type)){
@@ -281,8 +282,8 @@ function placeRegion(z,objects,rng,add,ground){
   if(gate){
     const expedition=type==='quarry'||type==='ruins'
     add(expedition?type==='quarry'?'cave':'dungeon':type,0,-55,r,{expedition})
-    add('fire',48*side,-32)
-    stone(-52*side,-19)
+    add('fire',54*side,-51)
+    stone(-54*side,-51)
     for(let k=0;k<8;k++)add(k%3?'rock':'ore',range(-90,90),range(-120,-96))
   }else if(sites.includes(type)){
     const gateKind={caravan:'villager',observatory:'tower',shipwreck:'ship',sanctuary:'angel',graveyard:'shrine',oasis:'sign',watchpost:'tower',fair:'market'}[type]
@@ -350,13 +351,18 @@ function scatterWild(z,objects,rng,add,ground,outer){
     if(enemy)e.hp=e.max+=danger*3
     placed++
   }
+  if(outer)return first
+  clearScenery(z,objects,ground,first,false)
+}
+
+function clearScenery(z,objects,ground,first,outer){
   // Preserve saved harvest IDs and the random stream. Move only affected
   // objects after the original scatter has finished, including home anchors.
   if(!ground?.placement)return
   const boxes=objects.map(footprint)
   for(let i=0;i<objects.length;i++){
     const o=objects[i],size=solid[o.kind]||6,box=boxes[i]
-    if(i<first&&o.kind!=='chest'&&!box)continue
+    if(o.gone||!box&&!monsters.includes(o.kind))continue
     const blocked=(x,y)=>{
       if(box&&i>=first){
         for(let k=0;k<i;k++){
@@ -377,7 +383,7 @@ function scatterWild(z,objects,rng,add,ground,outer){
       const x=n<=176?o.x+Math.round(Math.sin(a)*d):(n*157+i*31)%W-W/2
       const y=n<=176?o.y+Math.round(Math.cos(a)*d*.81):(n*107+i*13)%H-H/2
       if(Math.abs(x)>W/2-size-4||Math.abs(y)>H/2-size-4||Math.abs(x)<20&&Math.abs(y)<42)continue
-      if(outer&&Math.abs(x)<210&&Math.abs(y)<126||blocked(x,y))continue
+      if(outer&&i>=first&&Math.abs(x)<210&&Math.abs(y)<126||blocked(x,y))continue
       if(objects.some(p=>p!==o&&Math.hypot(x-p.x,(y-p.y)*1.25)<size+4+(solid[p.kind]||7)))continue
       o.x=x;o.y=y
       if(o.homeX!==undefined){o.homeX=x;o.homeY=y}

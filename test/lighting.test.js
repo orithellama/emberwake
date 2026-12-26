@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {daylight,lampPower} from '../public/art/lighting.js'
+import {daylight,lampPower,castShadows,streetLight} from '../public/art/lighting.js'
 import {GraphicsBudget} from '../public/art/budget.js'
 import {firePower,weather} from '../public/climate.js'
 import {Game,newGame} from '../public/game.js'
@@ -65,4 +65,68 @@ test('adaptive graphics ignores isolated stalls, recovers slowly and respects fi
   frames(14*63,16)
   assert.equal(auto.detail,3)
   assert.equal(fixed.detail,3)
+})
+
+function layer(){
+  const calls=[]
+  const c={calls,canvas:{},globalAlpha:1,globalCompositeOperation:'source-over',
+    createRadialGradient(){return {addColorStop(){}}}}
+  for(const name of ['clearRect','drawImage','translate','scale','save','restore','setTransform','resetTransform','fillRect']){
+    c[name]=(...args)=>calls.push([name,...args])
+  }
+  return c
+}
+
+test('shadows anchor to the bridge deck at all qualities and clear when entering a cabin',t=>{
+  const before=globalThis.document
+  t.after(()=>{
+    if(before)globalThis.document=before
+    else delete globalThis.document
+  })
+  globalThis.document={createElement:()=>({getContext:layer})}
+  const item={o:{kind:'hero'},image:{width:24,height:28},x:50,y:43,footX:47,footY:52}
+  const s=newGame(413),mask=layer()
+  for(const q of [1,2,3]){
+    const ground=layer()
+    mask.calls.length=0
+    castShadows(ground,mask,[item],daylight(s),160,96,0,q)
+    const transform=mask.calls.find(c=>c[0]==='setTransform')
+    assert.ok(transform[3]<0&&transform[4]<0)
+    assert.deepEqual(transform.slice(-2),[47,52])
+    assert.ok(ground.calls.some(c=>c[0]==='drawImage'&&c[1]===mask.canvas))
+    assert.equal(mask.globalCompositeOperation,'source-over')
+    mask.calls.length=0
+    ground.calls.length=0
+    castShadows(ground,mask,[item],daylight({...s,inside:'cabin'}),160,96,0,q)
+    assert.ok(mask.calls.some(c=>c[0]==='clearRect'))
+    assert.ok(!mask.calls.some(c=>c[0]==='drawImage'))
+    assert.ok(!ground.calls.some(c=>c[0]==='drawImage'&&c[1]===mask.canvas))
+    const contact=ground.calls.find(c=>c[0]==='drawImage')
+    assert.equal(contact[6]+contact[8]/2,47)
+    assert.ok(Math.abs(contact[7]+contact[9]/2-52)<=1)
+  }
+  // In darkness the nearer lamp casts away from its hanging socket,
+  // independent of the direction of the previous solar shadow.
+  const night=daylight({...s,minutes:1200})
+  const lamp={o:{kind:'lantern',x:52,y:53},x:52,y:53,image:{width:19,height:39}}
+  mask.calls.length=0
+  castShadows(layer(),mask,[item,lamp],night,160,96,0,2)
+  const casts=mask.calls.filter(c=>c[0]==='setTransform')
+  assert.equal(casts.length,1)
+  assert.ok(casts[0][3]>0)
+  assert.deepEqual(casts[0].slice(-2),[47,52])
+})
+
+test('lantern halos align with the painted glass, turn off at dawn and stay out of interiors',()=>{
+  const s=newGame(413),g=layer(),item={o:{kind:'lantern',x:13,y:7},x:30,y:85}
+  for(const q of [1,2,3]){
+    const halos=[]
+    const glow=(x,y)=>halos.push([x,y])
+    streetLight(g,item,daylight({...s,minutes:1200}),5,.5,glow,q)
+    assert.deepEqual(halos,[[34,62],[34,62]])
+    halos.length=0
+    streetLight(g,item,daylight({...s,minutes:400}),5,0,glow,q)
+    streetLight(g,item,daylight({...s,minutes:1200,inside:'cave'}),5,.5,glow,q)
+    assert.equal(halos.length,0)
+  }
 })

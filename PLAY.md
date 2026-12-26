@@ -1,4 +1,4 @@
-# Play Emberwake v2.2.0
+# Play Emberwake v2.2.1
 
 You need Node.js 22 or newer. This download contains the game, Three.js and the font, illustrated wiki and player identity modules. There is no dependency installation step.
 

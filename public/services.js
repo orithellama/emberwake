@@ -224,7 +224,7 @@ export function service(game, kind) {
           game.gain('potion',1)
           game.xp(12,'gather')
           game.sound('loot')
-          finish(story+'\n\n+20 crowns · +1 tonic · +12 Foraging XP.')
+          finish(story+'\n\n+20 crowns · +1 tonic · +12 Herbalism XP.')
         }])
       break
     }

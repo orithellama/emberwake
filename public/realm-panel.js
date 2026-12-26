@@ -1,7 +1,7 @@
 import {W,H} from './world.js'
 import {vessel} from './flight.js'
 import {realm,nearestSite,incident,goods,price,trade,stages,works,directive,incidents,caravan} from './realms.js'
-import {groups,trades,practice,points,label,describe} from './professions.js'
+import {groups,trades,practice,progress,label,describe} from './professions.js'
 import {icon} from './art/icons.js'
 import {scenery} from './art/scenery.js'
 import {actor} from './art/actors.js'
@@ -108,17 +108,47 @@ export function realmPanel(id,game,body,ui){
     for(const [k,n] of Object.entries(d.storage))body.append(row(k,label(k)+' × '+n,s.bag[k]+' carried',buttons(doOrder('Store 5', 'deposit',k),doOrder('Take 5','withdraw',k))))
   }
   if(id==='professions'){
-    title('Workshop · '+s.bag.coin+' crowns')
-    say('Take a lesson for 3 crowns and an hour, or earn XP while exploring. Level 2 unlocks the recipe. Higher ranks reduce the time it takes.')
+    const heading=el('h3','','Workshop · '+s.bag.coin+' crowns')
+    body.append(heading)
+    say('Earn XP while exploring or take a lesson for 3 crowns and an hour. Recipes unlock at level 2.')
     const bar=el('div','tabs')
     body.append(bar)
     for(const group of groups)bar.append(action(group,()=>{game.guild=group;show(id)},(game.guild||groups[0])===group))
     for(const t of trades.filter(v=>v.group===(game.guild||groups[0]))){
-      const lv=game.rank(t.id),xp=points(s,t.id)
-      const n=row(t.art,t.name+' · Lv. '+lv+' · '+xp+(lv===99?'':' / '+24*lv**2)+' XP',t.desc,
-        buttons(lv<99&&['Lesson',()=>refresh(practice(game,t.id,false))],[t.action,()=>refresh(practice(game,t.id,true)),lv>=2]))
-      const r=el('div','recipeLine',describe(t.cost)+' → '+describe(t.gain))
-      n.querySelector('.info').append(r)
+      const lesson=action('Lesson',()=>work(false)),make=action(t.action,()=>work(true),true)
+      const n=row(t.art,'','',buttons(lesson,make))
+      const name=el('div'),meter=el('div','meter'),fill=el('i')
+      meter.setAttribute('role','progressbar')
+      meter.setAttribute('aria-label',t.name)
+      meter.append(fill)
+      const next=el('div','recipeLine'),recipe=el('div','recipeLine'),result=el('div')
+      result.setAttribute('role','status')
+      n.querySelector('.info').append(name,meter,next,el('div','desc',t.desc),recipe,result)
+      function draw(p){
+        name.textContent=t.name+' · Lv. '+p.level+' · '+p.xp+' XP'
+        const pct=Math.floor(p.fraction*100)
+        fill.style.width=pct+'%'
+        meter.setAttribute('aria-valuenow',pct)
+        const goal=p.level===99?'Mastered':p.toNext+' XP to '+(p.level===1?'unlock '+t.action:'Lv. '+(p.level+1))
+        meter.setAttribute('aria-valuetext',goal)
+        next.textContent=goal+(p.lesson?' · Lesson +'+p.lesson+' XP':'')
+        lesson.hidden=!p.lesson
+        make.disabled=p.level<2||p.full
+        recipe.textContent=p.full?'Fully improved':describe(t.cost)+' → '+describe(t.gain)+' · '+p.minutes+'m'+(p.work?' · +'+p.work+' XP':'')
+      }
+      function work(produce){
+        const before=progress(s,t.id)
+        const reason=practice(game,t.id,produce)
+        if(reason){result.textContent=reason;return}
+        const after=progress(s,t.id)
+        heading.textContent='Workshop · '+s.bag.coin+' crowns'
+        draw(after)
+        const receipt=produce?[describe(t.gain)]:[]
+        if(after.xp>before.xp)receipt.push('+'+(after.xp-before.xp)+' XP')
+        if(after.level>before.level)receipt.push(before.level===1?t.action+' unlocked':'Level '+after.level)
+        result.textContent=receipt.join(' · ')
+      }
+      draw(progress(s,t.id))
       body.append(n)
     }
   }

@@ -132,3 +132,45 @@ test('sprite cels are distinct and all rendered actor coordinates are finite',t=
     for(const p of [0,.25,.5,.8,1])paintDefeat(ctx,sprite,{defeat:kind,dir:3},120,142,p)
   }
 })
+
+test('boots plant against travel and attack silhouettes retain a full outline',t=>{
+  const old=globalThis.document
+  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document})
+  // Replay 1:1 native pixel layers so the tests see the final silhouette.
+  globalThis.document={createElement(){
+    return {
+      pixels:new Map(),
+      getContext(){return this},
+      fillRect(x,y,w,h){
+        for(let i=0;i<w;i++)for(let j=0;j<h;j++)this.pixels.set((y+j)*this.width+x+i,this.fillStyle)
+      },
+      drawImage(src,x,y){
+        for(const [i,tint] of src.pixels){
+          const u=x+i%src.width,v=y+Math.floor(i/src.width)
+          this.pixels.set(v*this.width+u,tint)
+        }
+      }
+    }
+  }}
+  function sole(action,f){
+    const c=actor('hero',1,f,1,action+':sword')
+    return [...c.pixels].filter(([i,tint])=>Math.floor(i/c.width)===c.height-3&&tint==='#17152e')
+      .map(([i])=>i%c.width)
+  }
+  for(const start of [0,6]){
+    const steps=Array.from({length:6},(_,i)=>sole('walk',start+i))
+    assert.ok(steps.every(s=>s.length))
+    assert.ok(steps.slice(1).every((s,i)=>Math.max(...s)<Math.max(...steps[i])))
+    assert.ok(sole('run',start).length)
+    assert.equal(sole('run',start+5).length,0)
+  }
+  for(const pose of ['strike:sword','return:sword','special:sword','thrust:sword','strike:axe',
+    'strike:pick','strike:bow','strike:staff','strike:gun','special:staff','special:gun']){
+    for(let dir=0;dir<4;dir++)for(let f=0;f<12;f++){
+      const {pixels,width:w,height:h}=actor('hero',1,f,dir,pose)
+      for(const [i,tint] of pixels){
+        if(i%w===0||i%w===w-1||i>=w*(h-1))assert.equal(tint,'#251933',pose+' clipped at '+dir+'/'+f)
+      }
+    }
+  }
+})

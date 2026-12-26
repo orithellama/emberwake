@@ -109,7 +109,7 @@ const buildings=[
   ['library','Librarian','Read Nell’s letters and your fieldbook. A correct answer to the daily riddle earns a reading prize.','1 aether and 10 Crafting XP per realm each day'],
   ['bakery','Baker','Moon buns boost speed by 15% for two hours. You can also pack glow stew or fill a kitchen order.','7 crowns for a bun, 12 for stew'],
   ['guild','Guild captain','Sign a patrol before hunting, or choose one weapon style for a daily sparring lesson.','18 crowns for 24 mastery XP'],
-  ['house','Householder','Knock at each door to hear a different request. The address identifies the family you helped.','20 crowns, a tonic and 12 Foraging XP per address'],
+  ['house','Householder','Knock at each door to hear a different request. The address identifies the family you helped.','20 crowns, a tonic and 12 Herbalism XP per address'],
   ['tower','Lookout scout','Ask the scout to mark a village, capital, cave or vault on the map. Follow the pointer when you step outside.','Free chart pin'],
   ['well','','Match the tapping sound from the bucket. A miner below pays you for the lift.','1 star ore per realm each day'],
   ['statue','','Read the inscription before the guardian fight, then bring the sigil back to honor the courier.','12 mastery XP in every style once per realm'],
@@ -243,7 +243,7 @@ function skillsAndMoves(add){
   }
   const styles=[
     ['sword','Swordsmanship','Whirlwind',39,0.31,69,12,'Face the target before you swing. Sneak up behind an unaware foe for a backstab, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
-    ['gun','Marksmanship','Barrage',139,0.24,158,4,'The pistol fires quickly and has the longest reach. Barrage prioritizes the nearest four targets.'],
+    ['gun','Archery','Barrage',139,0.24,158,4,'Bow and pistol hits train Archery. Both gain one damage per mastery level above first. The pistol fires quickly and has the longest reach. Barrage prioritizes the nearest four targets.'],
     ['staff','Magic','Starfall',109,0.63,125,12,'Arc staff hits can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
   ]
   for(const [id,name,special,range,cd,radius,n,detail] of styles){
@@ -307,7 +307,7 @@ function quests(add){
     'Earn the first sigil in the Sealed Vault. Bring wood and ore to the crafting kit, then use the helm to open the next route.',
     {Requires:worlds[0].sigil,Materials:'3 heartwood, 2 star ore and 1 aether',Destination:worlds[1].name})
   const jobs=[
-    ['Pip','The fading address','Gather four glowshrooms and two sunleaf so Pip can read a waterlogged mailbag.','18 crowns and 2 star ore','Foraging'],
+    ['Pip','The fading address','Gather four glowshrooms and two sunleaf so Pip can read a waterlogged mailbag.','18 crowns and 2 star ore','Herbalism'],
     ['Orra','The spark patrol','After signing up, defeat four foes in any realm and return to report.','24 crowns and 2 tonics','Combat'],
     ['Kit','A hearth on each stair','Craft a campfire in both Highmere story interiors. Previously built campfires count.','30 crowns and 2 aether','Firemaking'],
     ['Rue','The locksmith’s mark','Recover the spare key from the Hush dungeon chest. Show it to Rue to learn who made it. You keep the key.','40 crowns and 3 tonics','Crafting'],
@@ -341,7 +341,7 @@ function quests(add){
     {Reward:'1 aether and 10 Crafting XP',Limit:'Once per realm a day'})
   quest('neighbors','Household requests',sprite('house'),'Residential streets',
     'Visit each family with the supplies they need. The same building may look familiar, but every address keeps a separate record of your visit.',
-    {Reward:'20 crowns, 1 tonic and 12 Foraging XP',Limit:'Once per address'})
+    {Reward:'20 crowns, 1 tonic and 12 Herbalism XP',Limit:'Once per address'})
 }
 
 export function worldPages(){

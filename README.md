@@ -1,6 +1,6 @@
 # Emberwake · The Lost Letters
 
-[Download v2.2.0](https://github.com/orithellama/emberwake/releases/tag/v2.2.0) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Download v2.2.1](https://github.com/orithellama/emberwake/releases/tag/v2.2.1) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![A courier in the rose meadows of Bloomreach](docs/images/bloomreach.png)
 
@@ -31,15 +31,15 @@ npm start -- --lan
 
 Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
 
-## New in [v2.2.0 · The Living World](docs/releases/v2.2.0.md)
+## New in [v2.2.1 · The Living World](docs/releases/v2.2.1.md)
 
-Follow a stream into a broad river. Pale shallows slow your steps. Dark currents stop you, even during a dodge. Tap the far bank to look for a route over a raised bridge, or cross on a sky drake. Zoom in on the map to spot the gold planks.
+Follow a stream into a broad river. Sandy banks and public roads stay clear of tree trunks, logs and ore. Pale shallows slow your steps. Dark currents stop you, even during a dodge. Tap the far bank to look for a route over a raised bridge, or cross on a sky drake. Zoom in on the map to spot the gold planks.
 
 | At the crossing | Evening in the capital |
 | --- | --- |
 | ![A wooden bridge above a river in the forest](docs/images/crossing.png) | ![The first lamps light up around the fountain](docs/images/evening.png) |
 
-Watch the market close at dusk and villagers take shelter when it rains. A fire dims over 18 seconds in rain. Its coals still shelter you and recover over 12 dry seconds. Your courier now plants their feet to cast a line, braces to parry, and can chain three distinct sword swings. [Watch the silent gameplay preview](https://github.com/orithellama/emberwake/releases/download/v2.2.0/Emberwake-v2.2.0-preview.webm).
+Watch the market close at dusk and villagers take shelter when it rains. A fire dims over 18 seconds in rain. Its coals still shelter you and recover over 12 dry seconds. The Professions panel tracks your next level. Bow hits now train Archery. Your courier plants their feet to cast a line, braces to parry, and can chain three distinct sword swings. [Watch the silent gameplay preview](https://github.com/orithellama/emberwake/releases/download/v2.2.1/Emberwake-v2.2.1-preview.webm).
 
 Before upgrading, use **Settings → Export**. Older camps and characters may move to nearby safe ground where the riverbanks changed. Keep the same browser and address to continue.
 

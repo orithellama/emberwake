@@ -28,7 +28,7 @@ export function landing(z,objects,add){
   clear(166,109,50,45)
   for(const x of [-24,24]){
     add('banner',x,-118,z.r)
-    add('lantern',x,-48,z.r)
+    add('lantern',x<0?-31:28,-82,z.r)
   }
   add('gate',0,-165,z.r)
   add('inn',-136,96,z.r,{doorway:true})
@@ -76,11 +76,11 @@ export function settle(z,objects,rng,add){
   road(0,-223,0,223,urban?37:25)
   z.plaza=[0,-4,city?83:urban?70:56,city?54:urban?46:37]
   place(t==='fort'||t==='arts'?'statue':urban?'fountain':'well',0,-14)
-  place('shrine',urban?-85:-68,27,r,{waystone:true})
+  place('shrine',urban?-94:-68,44,r,{waystone:true})
   place('fire',city?-194:-94,city?48:64)
   for(const d of [-1,1]){
-    place('lantern',d*(urban?65:55),-25)
-    place('lantern',d*27,urban?73:63)
+    place('lantern',d*(city?94:urban?80:63),-34)
+    place('lantern',d*32,urban?73:63)
     if(urban)place('bench',d*67,58)
   }
   if(city){
@@ -113,7 +113,7 @@ export function settle(z,objects,rng,add){
     }else if(kind==='inn'||kind==='bakery'||kind==='house'){
       place('flowers',x+sign*34,y+10,1)
     }
-    if(kind==='inn'||kind==='guild')place('lantern',x-sign*49,y+12)
+    if(kind==='inn'||kind==='guild')place('lantern',x-sign*49,y>0?Math.min(y+12,gardenWalk-20):y+12)
   }
 
   function market(x,y,v){
@@ -151,7 +151,7 @@ export function settle(z,objects,rng,add){
   }else{
     for(const d of [-1,1])for(let n=0;n<3;n++){
       const x=d*(90+64*n)
-      place('fence',x,190)
+      place('fence',x,181)
       for(let q=1;q<=2;q++)place(t==='fields'?'garden':'tree',x,48+56*q,q%4)
       place('hay',x,-161)
       place('flower',x+7,85)

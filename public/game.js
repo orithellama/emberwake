@@ -3,7 +3,7 @@ import {populateCamp,useCamp,tickCamp} from './build.js'
 import {spaceColonies} from './space.js'
 import {initScarcity,findRare} from './scarcity.js'
 import * as adv from './adventure.js'
-import {initBook,rank,train} from './professions.js'
+import {initBook,rank,train,label} from './professions.js'
 import {workTick,advanceWorld,initRealms,domainInfo,tickWorld,refreshSite,eventKill,siteAction} from './realms.js'
 import {updateNight} from './night.js'
 import {gravityAt,walkingSpeed,dodgeTime,operate} from './orbit.js'
@@ -26,7 +26,7 @@ import {discover} from './wilds.js'
 import {landscape,riverDepth,waterKind} from './art/continents.js'
 import {puddleAt} from './art/environment.js'
 
-export const skills={combat:'Combat',wood:'Woodcutting',ore:'Mining',fire:'Firemaking',craft:'Crafting',gather:'Foraging'}
+export const skills={combat:'Combat',wood:'Woodcutting',ore:'Mining',fire:'Firemaking',craft:'Crafting',gather:'Herbalism'}
 export const items={wood:'Heartwood',ore:'Star ore',crystal:'Aether',shroom:'Glowshroom',flower:'Sunleaf',potion:'Tonic',coin:'Crowns'}
 export const weapons=['Courier blade','Ember sabre','Astral edge','Dawnbringer']
 export const recipes=[
@@ -75,6 +75,8 @@ export function expandWorld(old){
 export const maxHP=s=>45+s.level*5+3*Math.min(5,s.workshop?.lining||0)+15*(s.upgrades?.medbay||0)
 export const nextXP=s=>55+s.level*25
 export const skillLevel=n=>Math.min(99,1+Math.floor(Math.sqrt(n/24)))
+const fieldSkills={wood:'woodcutting',ore:'mining',gather:'herbalism'}
+const weaponSkills={sword:'swordsmanship',gun:'archery',staff:'magic'}
 export const sameZone=(z,s)=>z.key===zoneKey(s.r,s.i,s.j,s.inside)
 
 // A pre-river save, old checkpoint or waystone may now be underwater.
@@ -100,6 +102,23 @@ function recoverBank(s,z){
   if(shallows)Object.assign(s,shallows)
 }
 
+// Use the nearest point of a swept step in the same elliptical space as
+// tap navigation. A courier already inside a base can always back out.
+function hitsBase(zone,fromX,fromY,x,y,sweep){
+  const dx=x-fromX,dy=(y-fromY)*1.6,len=dx*dx+dy*dy
+  for(const o of zone.objects){
+    const r=solid[o.kind]
+    if(o.gone||!r||o.exit)continue
+    const u=fromX-o.x,v=(fromY-o.y+r*.3)*1.6
+    if(Math.abs(u)>r+Math.abs(dx)||Math.abs(v)>r+Math.abs(dy))continue
+    const t=sweep&&len?Math.max(0,Math.min(1,-(u*dx+v*dy)/len)):1
+    if(t<=0)continue
+    const a=u+t*dx,b=v+t*dy
+    if(a*a+b*b<Math.min(r*r,u*u+v*v))return true
+  }
+  return false
+}
+
 export class Game{
   constructor(state,emit=()=>{}){
     initCrown(state);initMoney(state);initUpgrades(state)
@@ -121,7 +140,22 @@ export class Game{
     if(state.hp<=0)this.fallen=.5
   }
   rank(id){return rank(this.s,id)}
-  train(id,n){train(this.s,id,n)}
+  train(id,n){
+    const s=this.s,before=rank(s,id),earned=train(s,id,n)
+    if(!earned)return
+    const level=rank(s,id)
+    // Keep frequent combat hits quiet between milestones. Float gathering
+    // progress above the loot label so rare drops keep their own message.
+    if(level>before||['woodcutting','mining','herbalism','fishing'].includes(id)){
+      const text=level>before?label(id)+' Lv. '+level:'+'+earned+' '+label(id)+' XP'
+      // One kill can raise both weapon mastery and hunting. Give each
+      // its own line, keeping at most two notices after a burst of gains.
+      const active=this.fx.filter(f=>f.training)
+      if(active.length>=2)this.fx.splice(this.fx.indexOf(active[0]),1)
+      if(active.length)active.at(-1).y=Math.min(active.at(-1).y,s.y-63)
+      this.fx.push({x:s.x,y:s.y-48,text,color:level>before?'#ffed94':'#8ce4ce',training:true,life:1,ttl:1})
+    }
+  }
   advanceWorld(){advanceWorld(this)}
   domain(){return {...domainInfo(this.s),colonies:spaceColonies(this.s)}}
   canRest(){
@@ -225,7 +259,8 @@ export class Game{
   }
   xp(n,skill){
     const s=this.s
-    if(skill)s.skill[skill]+=n
+    if(fieldSkills[skill])this.train(fieldSkills[skill],n)
+    else if(skill)s.skill[skill]+=n
     s.xp+=n
     while(s.xp>=nextXP(s)){
       s.xp-=nextXP(s);s.level++;s.hp=this.max
@@ -530,8 +565,8 @@ export class Game{
     }
   }
   damage(style,bow=false){
-    const s=this.s,b=stats(s),bonus=skillLevel(s.mastery[style])-1,boost=(this.blessing?.attack||0)+Math.min(s.workshop.rune,4)
-    if(bow)return boost+9+s.level*2+b.gun
+    const s=this.s,b=stats(s),bonus=skillLevel(s.mastery[bow?'gun':style])-1,boost=(this.blessing?.attack||0)+Math.min(s.workshop.rune,4)
+    if(bow)return boost+9+s.level*2+b.gun+bonus
     if(style==='gun')return boost+5+s.level+bonus+Math.ceil(b.gun*.65)
     if(style==='staff')return boost+13+2*s.level+bonus*2+b.magic
     return boost+Math.round((9+s.gear.blade*7+s.level*2+b.attack+bonus)*(s.slot===1||s.slot===2?.55:1))
@@ -577,7 +612,7 @@ export class Game{
     if(enemy.gone)return
     const s=this.s
     if(enemy.boss&&!this.p.dungeon)return this.emit('toast','Two seals protect this guardian')
-    s.mastery[style]+=2
+    this.train(s.slot===6?'archery':weaponSkills[style],2)
     if(s.progress[1].boss){
       damage+=3
       this.fx.push({x:enemy.x,y:enemy.y-8,nova:13,color:'#ff8245',ttl:.3,life:.3})
@@ -624,7 +659,7 @@ export class Game{
     if(!adv.spend(this,'dodge'))return
     this.dash=dodgeTime(this.gravity);this.dashCD=1.1;this.hurt=Math.max(.35,this.dash,this.hurt);this.sound('bow')
   }
-  move(x,y){
+  move(x,y,sweep=false){
     const s=this.s,z=this.zone
     if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>W||Math.abs(y)>H)return
     const flying=mates.flying(this)
@@ -645,6 +680,7 @@ export class Game{
         this.blockedByWater=this.time+1.4
         return
       }
+      if(!flying&&hitsBase(next,s.x-W*dx,s.y-H*dy,x-W*dx,y-H*dy,sweep))return
       // Continuous travel should not reset a chase or grant invulnerability.
       // Transfer the live actors, retaining their original loot IDs.
       const safe=next.estateName||wards.includes(next.type)||next.type==='harbor'
@@ -673,12 +709,7 @@ export class Game{
       if(z.continent&&!z.inside)this.blockedByWater=this.time+1.4
       return
     }
-    if(!flying)for(const o of z.objects){
-      const size=solid[o.kind]
-      if(o.gone||!size||o.exit)continue
-      const d=(a,b)=>Math.hypot(a-o.x,(b-o.y+size*.3)*1.6)
-      if(d(x,y)<size&&d(x,y)<d(s.x,s.y))return
-    }
+    if(!flying&&hitsBase(z,s.x,s.y,x,y,sweep))return
     s.x=x;s.y=y
   }
   tick(dt,x=0,y=0,attack=false){
@@ -721,8 +752,8 @@ export class Game{
     if(this.walking){
       const beforeX=s.x,beforeY=s.y
       const step=dt*mates.rideSpeed(this)*adv.pace(this)*(this.blessing?.speed||1)*(this.dash>0?225:walkingSpeed(this.gravity)*(s.gear.boots?95/77:1)*(this.ground==='water'?.72:1))
-      this.move(s.x+this.face[0]*step,s.y)
-      this.move(s.x,s.y+this.face[1]*step)
+      this.move(s.x+this.face[0]*step,s.y,true)
+      this.move(s.x,s.y+this.face[1]*step,true)
       if(z!==this.zone)return
       const traveled=Math.hypot(s.x-beforeX,s.y-beforeY)
       this.walking=traveled>0

@@ -11,9 +11,27 @@ export function spriteSize(kind,v=0){
 export function footprint(o){
   const kind=o.kind
   if(kind==='peak')return [45,64+o.v*9]
-  if(kind==='garden')return [22,24]
+  if(kind==='chest')return [13,22]
+  if(kind==='crates')return [16,25]
+  if(kind==='hay')return [16,20]
+  if(kind==='garden')return [23,24]
   if(kind==='flowers')return [18,12]
   if(!['tree','rock','ore','bush','shroom','log','stump','cactus','flower'].includes(kind))return
   const [width,height]=spriteSize(kind,o.v)
   return [Math.ceil(width/2)+(kind==='tree'?4:1),height]
+}
+
+// Roads and plazas in towns are laid out after the base landscape.
+// Match their painted width, including the border stones.
+export function onStreet(z,x,y,box){
+  if(!z.roads||!box)return false
+  const [w,h]=box
+  const left=x-w-2,right=x+w+2,top=y-h-2,bottom=y+2
+  for(const [a,b,c,d,n] of z.roads){
+    if(left<=Math.max(a,c)+n/2&&right>=Math.min(a,c)-n/2&&
+       top<=Math.max(b,d)+n/2&&bottom>=Math.min(b,d)-n/2)return true
+  }
+  const [u,v,rx,ry]=z.plaza
+  const dx=Math.max(left-u,0,u-right),dy=Math.max(top-v,0,v-bottom)
+  return (dx/rx)**2+(dy/ry)**2<=1
 }

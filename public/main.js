@@ -338,15 +338,27 @@ function openPanel(id){
     body.append(action('Professions',()=>openPanel('professions'),true),action('Survival',()=>openPanel('adventure')))
     title('Courier  ·  Level '+s.level)
     say(s.hp+' / '+game.max+' HP   ·   '+s.xp+' / '+nextXP(s)+' XP   ·   '+s.kills+' foes slain')
-    for(const [k,name] of [['sword','Swordsmanship'],['gun','Marksmanship'],['staff','Magic']]){
-      const level=skillLevel(s.mastery[k])
-      body.append(row(k,name+'  ·  Lv. '+level,s.mastery[k]+' / '+(level*level*24)+' XP'))
+    const skillRow=(art,name,xp)=>{
+      const level=skillLevel(xp),next=24*level**2,base=24*(level-1)**2
+      const goal=level===99?'Mastered':(next-xp)+' XP to Lv. '+(level+1)
+      const n=row(art,name+' · Lv. '+level,xp+' XP · '+goal)
+      const meter=el('div','meter'),fill=el('i')
+      const pct=level===99?100:Math.floor(100*(xp-base)/(next-base))
+      fill.style.width=pct+'%'
+      meter.setAttribute('role','progressbar')
+      meter.setAttribute('aria-label',name)
+      meter.setAttribute('aria-valuenow',pct)
+      meter.setAttribute('aria-valuetext',goal)
+      meter.append(fill)
+      n.querySelector('.info').append(meter)
+      body.append(n)
     }
-    Object.keys(skills).forEach((k,i)=>{
-      const n=s.skill[k],lv=skillLevel(n)
-      body.append(row(['sword','axe','pick','fire','hammer','shroom'][i],skills[k]+'  ·  Lv. '+lv,n+' / '+(lv*lv*24)+' XP'))
-    })
-    for(const [name,pts] of [['Fishing',s.fishing.xp],['Cooking',s.fishing.cooking]])body.append(row(name==='Fishing'?'fish':'fire',name+'  ·  Lv. '+skillLevel(pts),pts+' XP'))
+    for(const [k,name] of [['sword','Swordsmanship'],['gun','Archery'],['staff','Magic']]){
+      skillRow(k,name,s.mastery[k])
+    }
+    Object.keys(skills).forEach((k,i)=>skillRow(['sword','axe','pick','fire','hammer','shroom'][i],skills[k],s.skill[k]))
+    skillRow('fish','Fishing',s.fishing.xp)
+    skillRow('fire','Cooking',s.fishing.cooking)
     say('Every five gathering levels adds one extra resource, up to three extra. Each courier level raises damage and health.')
   }
   if(id==='craft'){

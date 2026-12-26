@@ -1,3 +1,4 @@
+import {footprint,onStreet} from './art/footprints.js'
 import { W, H, hash, region, zoneKey, monsters, distance } from './world.js'
 import { shops } from './districts.js'
 import { townscape } from './art/townscape.js'
@@ -109,6 +110,11 @@ export function populateEstate(s,z) {
     let near = home
     for (let n=1;n<i;n++) if (distance(t.plots[n],p)<distance(near,p)) near = t.plots[n]
     z.roads.push([x,b,near.x,b,15],[near.x,b,near.x,near.y+26,15])
+  }
+  // A new lane can cross earlier scenery even far from the house plots.
+  for(const o of z.objects){
+    if(o.gone||o.estate||o.kind==='chest')continue
+    if(onStreet(z,o.x,o.y,footprint(o)))o.gone=true
   }
 }
 

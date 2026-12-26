@@ -1,3 +1,4 @@
+import {onStreet} from './footprints.js'
 import {watershed} from './watershed.js'
 import {areaAt,biomeAt,layout,W,H} from '../world.js'
 import {wards} from '../districts.js'
@@ -229,7 +230,10 @@ function field(z){
       // bank before projecting it so the bottom reaches solid ground,
       // including where a steep tributary cuts across a high terrace.
       height:Math.min(ridge,-home/110,(open-27)/89),
-      path,kind:trailA<trailB?0:1,
+      // Inside a settlement the hand-laid streets replace the wild trail.
+      path:Math.max(path,Math.min(home*.55-6,place==='cave'||place==='dungeon'||place==='quarry'||place==='ruins'?
+        Math.abs(py+22)-10:100)),
+      kind:trailA<trailB?0:1,
       light:patch*.71+grain*.52+detail*.29,
       feature:noise(seed+15,x,y,32,28)
     }
@@ -265,7 +269,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
       if(run>span&&run<86){
         const offset=along<0?s.start:s.end
         const cross=lane-smooth(Math.min(1,(run-span)/28))*offset
-        approach=Math.min(approach,Math.max(Math.abs(cross)-11,run-79))
+        approach=Math.min(approach,Math.hypot(cross,Math.max(0,run-69))-11)
       }
     }
   }
@@ -375,6 +379,7 @@ export function mapMaterial(z,x,y,distinguish=false){
 // Existing harvest and combat saves identify procedural objects by their
 // original generation order. Widening a river must not reshuffle that order.
 landscape.clearBase=(z,x,y,radius,box)=>{
+  if(onStreet(z,x,y,box))return false
   const f=field(z)
   x+=f.X;y+=f.Y
   // Reject submerged roots, props on a cliff face and obstacles across
@@ -390,12 +395,21 @@ landscape.clearBase=(z,x,y,radius,box)=>{
     if(x+w>29&&x-w<95&&y>32&&y-h<80)return false
     for(let u=Math.floor((x-w)/8)*8;u<=x+w+7;u+=8){
       for(let v=Math.floor((y-h)/8)*8;v<=y+9;v+=8){
-        if(f.node(u,v).shore<3)return false
+        const n=f.node(u,v)
+        // The largest subpixel offset along a worn trail is 1.9 px.
+        // Looking at all four corners includes stairs and winding edges.
+        if(n.shore<3||n.path<2)return false
       }
     }
     for(const dy of [0,-h]){
       for(const s of f.plan(x,y+dy)){
         if(Math.abs(s.x-x)<halfDeck+w+2&&y>s.y-span-8&&y-h<s.y+span)return false
+        for(const side of [-1,1]){
+          const offset=side<0?s.start:s.end
+          const rampY=s.y+side*64
+          if(y<rampY-19||y-h>rampY+19)continue
+          if(x+w>=s.x+Math.min(0,offset)-14&&x-w<=s.x+Math.max(0,offset)+14)return false
+        }
       }
     }
   }

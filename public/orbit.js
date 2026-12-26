@@ -40,7 +40,7 @@ export function palace(z,add){
   add('palace',0,-149,z.r,{role:'king',prompt:'Audience with the king'})
   add('king',0,-113,z.r,{role:'king',prompt:'Speak to King Orren'})
   add('guard',59,-104,z.r,{role:'guard',prompt:'Speak to Captain Ives'})
-  add('relay',-75,-117,z.r,{role:'archive',prompt:'Royal archive'})
+  add('relay',-75,-131,z.r,{role:'archive',prompt:'Royal archive'})
   add('shuttle',189,39,z.r,{station:'moon',prompt:'Shuttle to Vesper'})
 }
 

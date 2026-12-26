@@ -132,18 +132,6 @@ function moonSector(z){
   }
   return c
 }
-function shadow(w){
-  if(!cache.has(w)){
-    const h=Math.max(3,round(w*.27)), c=makeCanvas(w,h),g=c.getContext('2d')
-    for(let i=0;i<h;i++){
-      const n=round(w/2*Math.sqrt(1-((i+.5)/h*2-1)**2))
-      g.fillStyle='#28132877';g.fillRect(round(w/2)-n,i,n*2,1)
-    }
-    cache.set(w,c)
-  }
-  return cache.get(w)
-}
-
 // One orthographic world unit is a single sprite texel. Keep a pool of planes
 // and reuse materials between frames, including identical trees and shadows.
 class Stage {
@@ -472,15 +460,8 @@ export class View{
     }
     const ground=this.groundLayer
     ground.clearRect(0,0,w,h)
-    if(!s.inside){
-      paintEnvironment(ground,game,w,h,ox,oy,list,q)
-      if(q>1)castShadows(ground,this.shadowMask,list,day,w,h,t)
-    }
-    for(const {image,o,footX:x,footY:y} of list){
-      if(x+image.width/2<0||x-image.width/2>w||y>h+10)continue
-      const sh=shadow(o.kind==='hero'||o.kind==='peer'?19:round(image.width*(o.kind==='tree'?.62:.85)))
-      ground.drawImage(sh,round(x-sh.width/2),round(y-sh.height/2-1))
-    }
+    if(!s.inside)paintEnvironment(ground,game,w,h,ox,oy,list,q)
+    castShadows(ground,this.shadowMask,list,day,w,h,t,q)
     stage.ground(ground.canvas,day.golden)
     for(const item of list){
       const {x,y,image}=item
