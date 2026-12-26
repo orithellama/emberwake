@@ -14,7 +14,9 @@ const rank=(game,name)=>Math.max(1,game.rank?.(name)||1)
 const train=(game,name,xp)=>game.train?.(name,xp)
 const equipment=['cloak','mantle','suit','lantern','dynamo']
 const elements=['frost','spark','fire']
-const colors={frost:'#95f9ff',spark:'#ffef77',fire:'#ff8c56'}
+export const colors={frost:'#95f9ff',spark:'#ffef77',fire:'#ff8c56',air:'#adffdf',earth:'#c9df81',
+  water:'#57bcff',ice:'#a0f4ff',firewave:'#ff6238',death:'#c68dff',hell:'#ff3656',heaven:'#fff2a1'}
+const affinityOf=element=>({ice:'frost',water:'frost',firewave:'fire',hell:'fire'})[element]||element
 const tools=['sword','bow','gun','staff']
 const town=z=>!!(z.shop||z.cabin||(!z.inside&&(z.estateName||z.type==='harbor'||wards.includes(z.type))))
 const underground=z=>z.inside==='cave'||z.inside==='dungeon'||z.depth>0
@@ -205,9 +207,9 @@ export function sneak(game){
   game.emit('toast',a.stealth?'Sneaking  ·  Strike an unaware foe from behind':'Walking normally')
   game.sound('ui');game.emit('save')
 }
-export function spend(game,tool,special=false){
+export function spend(game,tool,special=false,art){
   const a=A(game),spell=tool==='staff'
-  const cost=special?(spell?24:20):({sword:4,gun:2,bow:4,staff:7,dodge:16}[tool]||0)
+  const cost=special?(spell?24:20):art?.cost??({sword:4,gun:2,bow:4,staff:7,dodge:16}[tool]||0)
   const bar=spell?'mana':'stamina'
   if(a[bar]<cost){
     if(!(game.tiredUntil>game.time)){game.emit('toast','Need '+cost+' '+bar);game.tiredUntil=game.time+1}
@@ -216,7 +218,7 @@ export function spend(game,tool,special=false){
   a[bar]-=cost
   game.guardUntil=0
   if(tool==='dodge'){a.stealth=false;return true}
-  if(spell){
+  if(spell&&(!art||art.element==='cycle')){
     const cycle=game.cycle||0
     game.castElement=a.element==='cycle'?elements[cycle]:a.element
     game.cycle=(cycle+1)%3
@@ -261,8 +263,8 @@ export function incoming(game,base,source){
   train(game,'defense',2)
   return force*.3
 }
-export function outgoing(game,e,damage,style){
-  const a=A(game),tool=game.s.slot===6?'bow':style
+export function outgoing(game,e,damage,tool,castElement){
+  const a=A(game)
   const skill=tool==='sword'?'swordsmanship':tool==='staff'?'magic':'archery'
   let force=damage*(.65+.35*Math.min(1,(a.condition[tool]??100)/25))
   let shatter=false
@@ -281,7 +283,7 @@ export function outgoing(game,e,damage,style){
     game.riposteUntil=0
   }
   if(tool==='staff'){
-    const element=game.castElement||(a.element==='cycle'?'frost':a.element)
+    const element=affinityOf(castElement||game.castElement||(a.element==='cycle'?'frost':a.element))
     const affinity=elementOf(game,e)
     const weak={fire:'frost',frost:'spark',spark:'fire'}[affinity]
     force*=element===affinity?.72:element===weak?1.4:1
@@ -294,7 +296,7 @@ export function outgoing(game,e,damage,style){
       game.pop({...e,y:e.y-14},reaction,colors[element])
       game.fx.push({x:e.x,y:e.y-12,nova:24,color:colors[element],ttl:.35,life:.35})
     }
-    if(element==='frost')e.chilledUntil=game.time+2
+    if(element==='frost')e.chilledUntil=Math.max(e.chilledUntil||0,game.time+2)
     e.infusion={type:element,until:game.time+4}
   }
   train(game,skill,1)
@@ -466,11 +468,12 @@ export function adventurePanel(game,body,show,close){
       }
     }else{
       head('Arc staff · '+spells[a.element])
-      note('Q changes weapon. Each staff cast costs 7 mana. Starfall costs 24. Strike the same foe twice within four seconds to combine spells.')
+      body.append(button('Book of Magic',()=>game.emit('panel','grimoire'),false,true))
+      note('These settings apply to the Arc staff. A cast costs 7 mana. Starfall costs 24. Strike the same foe twice within four seconds to combine spells.')
       const buttons=node('div','','actions')
       for(const [id,name] of Object.entries(spells))buttons.append(use('spell:'+id,name,id===a.element,id===a.element))
       body.append(buttons)
-      note('Cycle rotates through frost, spark and fire. Frost slows. Matching a foe’s element weakens damage. Hit demons with frost, wraiths with sparks and bats with fire.')
+      note('Cycle rotates through frost, spark and fire. Water and ice count as frost. Firewave and Hellfire count as fire. Hit demons with frost, wraiths with sparks and bats with fire.')
       row('crystal','Flash freeze','Frost + spark · Briefly stun the target.')
       row('fire','Plasma','Fire + spark · Deal 90% extra damage.')
       row('shield','Steam break','Fire + frost · Shatter guardian armor.')

@@ -1,4 +1,7 @@
 import {realmPanel} from './realm-panel.js'
+import {counter,face} from './counter.js'
+import {grimoire} from './grimoire.js'
+import {activeTool,selected} from './disciplines.js'
 import {supplies} from './professions.js'
 import {rares,rareArt} from './scarcity.js'
 import {adventurePanel,guard,sneak} from './adventure.js'
@@ -120,11 +123,12 @@ function event(type,value){
 }
 function setupHUD(){
   for(const n of document.querySelectorAll('[data-icon]'))n.replaceChildren(icon(n.dataset.icon))
-  for(const n of document.querySelectorAll('[data-panel]'))n.onclick=()=>openPanel(n.dataset.panel)
+  for(const n of document.querySelectorAll('button[data-panel]'))n.onclick=()=>openPanel(n.dataset.panel)
   $('#guard').append(el('small','','R'))
   const nav=$('#nav')
-  for(const [name,img,label,k] of [['realm','crown','Realm','L'],['inventory','bag','Backpack','B'],['journal','book','Journal','J'],['map','map','World map','M'],['friends','portal','Friends','P'],['settings','gear','Settings','Esc']]){
+  for(const [name,img,label,k] of [['realm','crown','Realm','L'],['inventory','bag','Backpack','B'],['grimoire','grimoire','Book of Magic','Y'],['journal','book','Journal','J'],['map','map','World map','M'],['friends','portal','Friends','P'],['settings','gear','Settings','Esc']]){
     const b=describe(btn('',()=>openPanel(name),'menu'),label+' ('+k+')')
+    if(name==='grimoire')b.id='magicBook'
     b.append(icon(img),el('small','',k));nav.append(b)
   }
   $('#avatar').append(actor('hero'))
@@ -137,8 +141,9 @@ function buildBar(){
   const s=game.s
   $('#hotbar').replaceChildren()
   slots.slice(0,s.gear.bow?7:6).forEach((name,i)=>{
-    const b=describe(btn('',()=>{game.hot(i);save();hud()},'slot'),(i===0?s.style:slotNames[i])+' ('+(i+1)+')')
-    b.append(icon(i===0?s.style:name),el('small','',i+1),el('strong'))
+    const art=i===0||i===6?selected(s,i===6?'bow':s.style):null
+    const b=describe(btn('',()=>{game.hot(i);save();hud()},'slot'),(art?.name||slotNames[i])+' ('+(i+1)+')')
+    b.append(icon(art?.icon||name),el('small','',i+1),el('strong'))
     $('#hotbar').append(b)
   })
 }
@@ -190,10 +195,13 @@ function hud(){
     if(act)prompt.append(el('kbd','','E'),document.createTextNode(act))
   }
   $('#dodge').style.opacity=game.dashCD?'.5':'1'
-  if($('#switch').dataset.style!==s.style){
-    $('#switch').dataset.style=s.style
-    $('#special').title='F · '+({sword:'Whirlwind',gun:'Barrage',staff:'Starfall'})[s.style]
-    for(const [id,img] of [['switch',s.style],['special',({sword:'star',gun:'fire',staff:'moon'})[s.style]],['blink','portal'],['attack',s.style]]){
+  const tool=s.slot===6?activeTool(s):s.style,art=selected(s,tool)
+  const kit=art.id+'/'+s.arts[s.style]+'/'+s.arts.bow
+  if($('#switch').dataset.style!==kit){
+    $('#switch').dataset.style=kit
+    $('#special').title='F · '+art.special
+    $('#attack').title=art.name
+    for(const [id,img] of [['switch',art.icon],['special',({sword:'star',gun:'fire',staff:'moon',bow:'spark'})[tool]],['blink','portal'],['attack',art.icon]]){
       const b=$('#'+id)
       b.querySelector('canvas')?.remove()
       b.prepend(icon(img))
@@ -211,6 +219,7 @@ function shell(title,id){
   clearTimeout(timer);$('#toast').textContent=''
   if(game.building)endBuild()
   release();modal.hidden=false;panelName=id
+  modal.dataset.panel=id
   const h=el('header'),body=el('section','body')
   const heading=el('h2','',title);heading.id='heading'
   h.append(heading,describe(btn('×',close,'close'),'Close'))
@@ -218,8 +227,21 @@ function shell(title,id){
   if(document.activeElement?.matches(':focus-visible'))h.lastChild.focus({preventScroll:true})
   return body
 }
-function dialog({title,body,buttons,treasure}){
-  const n=shell(title,'dialog')
+function dialog({title,body,buttons,treasure,speaker,shop}){
+  if(shop)return counter(game,shell(shop.place,'trade'),{btn,openPanel,close},{shop,speaker,buttons})
+  const n=shell(title,speaker?'speech':'dialog')
+  if(speaker){
+    const heading=$('#heading')
+    const context=title.replace(speaker.name,'').replace(/^ · | · $/g,'')
+    heading.textContent=speaker.name
+    if(context)heading.append(el('span','speakingAs',context))
+    panel.prepend(face(speaker))
+    n.setAttribute('aria-live','polite')
+    n.tabIndex=0
+    // The animation loop pauses under a modal. Remove floating greetings
+    // from the paused scene even when the keyboard opened this conversation.
+    view.render(game,true)
+  }
   if(treasure){
     $('#heading').classList.add('title')
     $('#heading').prepend(actor('chest',1))
@@ -246,10 +268,21 @@ function dialog({title,body,buttons,treasure}){
       buttons.push(refresh);refresh();box.append(b);n.append(box)
     }
     if(treasure.relic)n.append(row('relic',treasure.relic.name,treasure.relic.description))
+  }else if(speaker){
+    for(const line of body.split('\n\n'))n.append(el('p','',line))
   }else n.append(el('p','',body))
-  const options=el('div','actions')
-  for(const [name,fn] of buttons||[['Continue',()=>{}]])options.append(btn(name,()=>{close();fn()},'action primary'))
-  n.append(options)
+  const options=el('div',speaker?'responses':'actions')
+  for(const [name,fn] of buttons||[['Continue',()=>{}]]){
+    const b=btn(name,()=>{if(b.isConnected){close();fn()}},speaker?'reply':'action primary')
+    if(speaker){
+      b.dataset.key=options.childElementCount+1
+      b.setAttribute('aria-keyshortcuts',b.dataset.key)
+    }
+    options.append(b)
+  }
+  // Keep the choices reachable while longer quest text scrolls.
+  if(speaker)panel.append(options)
+  else n.append(options)
 }
 function row(name,title,detail,action){
   const n=el('div','row'),info=el('div','info',title)
@@ -278,13 +311,15 @@ function launch(){
 const titles={realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'The Lost Letters',letters:'Postbag',settings:'Emberwake',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide'}
 function openPanel(id){
   const s=game.s, w=game.w
-  const body=shell(({hangar:'Ship hangar',fish:'Fishing & cooking',ship:shipNames[s.shipIndex]+'  ·  Warp deck'})[id]||titles[id],id)
+  const body=shell(({grimoire:'Book of Magic',hangar:'Ship hangar',fish:'Fishing & cooking',ship:shipNames[s.shipIndex]+'  ·  Warp deck'})[id]||titles[id],id)
   const say=text=>body.append(el('p','',text))
   const title=text=>body.append(el('h3','',text))
   const action=(label,fn,main=false)=>btn(label,fn,main?'action primary':'action')
   const inventory=[['inventory','Items'],['armory','Gear'],['craft','Craft'],['skills','Skills'],['relics','Relics'],['fish','Fish'],['hangar','Ships'],['money','Wallet'],['estate','Town']]
   if(inventory.some(([k])=>k===id))tabs(body,inventory)
-  if(['realm','domain','council','professions','trade'].includes(id))realmPanel(id,game,body,{el,row,tabs,action,show:openPanel,close,build,launch})
+  if(id==='trade')counter(game,body,{btn,openPanel,close})
+  if(id==='grimoire')grimoire(game,body,{btn,close,openPanel})
+  if(['realm','domain','council','professions'].includes(id))realmPanel(id,game,body,{el,row,tabs,action,show:openPanel,close,build,launch})
   if(id==='companions')mates.companionPanel(game,body,()=>openPanel('companions'),close)
   if(id==='adventure')adventurePanel(game,body,()=>openPanel('adventure'),close)
   if(id==='armory')gearPanel(game,body,()=>openPanel('armory'))
@@ -329,11 +364,19 @@ function openPanel(id){
       for(const o of stores)body.append(row(o.art,o.name+' × '+o.n,o.use))
     }
     title('Equipment')
-    for(const [type,name,special] of [['sword',weapons[s.gear.blade],'Whirlwind'],['gun','Pulse pistol','Barrage'],['staff','Arc staff','Starfall']]){
-      body.append(row(type,name,game.damage(type)+' damage · '+special,action(s.style===type?'Ready':'Select',()=>{s.style=type;s.slot=0;close()})))
+    body.append(action('Book of Magic',()=>openPanel('grimoire'),true))
+    for(const type of ['sword','gun','staff','bow']){
+      if(type==='bow'&&!s.gear.bow)continue
+      const art=selected(s,type),name=art.id==='sword'?weapons[s.gear.blade]:art.name
+      const ready=(s.slot===0||s.slot===6)&&activeTool(s)===type
+      body.append(row(art.icon,name,game.damageFor(type,art)+' damage · '+art.special,action(ready?'Ready':'Select',()=>{
+        if(type==='bow')s.slot=6
+        else{s.style=type;s.slot=0}
+        close()
+      })))
     }
     body.append(row('axe','Wood axe','Cut trees and collect logs'),row('pick','Pickaxe','Mine ore and aether'))
-    for(const k of ['bow','shield','boots','warp'])if(s.gear[k])body.append(row(k,recipes.find(o=>o.id===k).title,'Equipped'))
+    for(const k of ['shield','boots','warp'])if(s.gear[k])body.append(row(k,recipes.find(o=>o.id===k).title,'Equipped'))
   }
   if(id==='skills'){
     body.append(action('Professions',()=>openPanel('professions'),true),action('Survival',()=>openPanel('adventure')))
@@ -481,7 +524,7 @@ function openPanel(id){
     say('Move with WASD, arrow keys or the left thumbstick. Follow the gold arrow to the next objective. Press E or tap the action prompt near a person, treasure, tree or doorway.')
     title('Survive')
     say('R guards and parries. V toggles sneaking. X opens survival and spells. Hold Space or the sword button to attack nearby foes. Shift or the boots button dodges. Hold E or the action prompt for four or five chops to fell a tree. You can also equip an axe or pickaxe and hold attack.')
-    say('Q cycles between blade, pulse pistol and arc staff. F unleashes Whirlwind, Barrage or Starfall. T teleports you forward. On touchscreens, tap the ability icons. Open Gear in your backpack to equip or forge new items.')
+    say('Open the Book of Magic with Y to choose weapons and spells. Q cycles melee, shooting and magic. Use slot 7 for a crafted bow. F uses the equipped special. T teleports you forward. Low gravity slows projectiles and attacks.')
     say('Night hunters appear in the wild after 12 seconds outside firelight, from 20:00 until 05:00. Light a fire with 2 heartwood using slot 6. Stay near it or return to a settlement to banish them. Rain dims the light but the coals still protect you.')
     title('Travel')
     say('At the helm, select a planet. Steer between comets with WASD, hold Space to shoot and use Shift to dash. On a phone, use the flight stick, Fire and Dash. Disable all three ships, board, cross both relays and reach the treasury.')
@@ -581,7 +624,7 @@ function audio(){
   mix(s.muted,document.hidden,s.r,s.inside,fire)
   ambience(landing.hidden?weather(s):'off',game.time,landing.hidden?nearbyWater(game):'')
 }
-const shortcuts={l:'realm',x:'adventure',p:'friends',u:'estate',b:'inventory',i:'inventory',g:'armory',j:'journal',m:'map',c:'craft',k:'skills',escape:'settings',h:'controls'}
+const shortcuts={y:'grimoire',l:'realm',x:'adventure',p:'friends',u:'estate',b:'inventory',i:'inventory',g:'armory',j:'journal',m:'map',c:'craft',k:'skills',escape:'settings',h:'controls'}
 window.addEventListener('keydown',e=>{
   if(inFlight||game.building||game.fallen||game.victory)return
   if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches?.('input,textarea,select'))return
@@ -592,6 +635,14 @@ window.addEventListener('keydown',e=>{
   if(!landing.hidden){
     if(k==='escape')modal.hidden?openPanel('settings'):close()
     else if(modal.hidden&&k==='enter'&&!e.target.closest('button'))start()
+    return
+  }
+  if(panelName==='speech'){
+    if(k==='escape')close()
+    else if(/^[1-9]$/.test(k))panel.querySelector('.reply[data-key="'+k+'"]')?.click()
+    else if((k===' '||k==='enter')&&!e.target.closest('button'))panel.querySelector('.reply:only-child')?.click()
+    else return
+    e.preventDefault()
     return
   }
   if(shortcuts[k]){
@@ -670,7 +721,7 @@ stick.onpointermove=e=>{
   stick.firstChild.style.transform='translate('+axis[0]*Math.min(25,len)+'px,'+axis[1]*Math.min(25,len)+'px)'
 }
 stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=()=>{stickId=null;axis=[0,0];stick.firstChild.style.transform=''}
-window.addEventListener('resize',()=>{view?.updateSize();if(view&&landing.hidden&&!modal.hidden)view.render(game)})
+window.addEventListener('resize',()=>{view?.updateSize();if(view&&landing.hidden&&!modal.hidden)view.render(game,panelName==='speech')})
 $('#region').append(el('span','blessing'))
 $('#region .blessing').id='buff'
 game=new Game(initial(),event);view=new View()
@@ -722,7 +773,7 @@ function animate(now){
   if(modal.hidden&&!inFlight)game.tick(dt,x,y,attacking||keys.has(' '))
   $('#hud').inert=!!(game.fallen||game.victory)
   if(now-lastHUD>90){hud();lastHUD=now}
-  view.render(game)
+  view.render(game,panelName==='speech')
   if(game.building)drawBuild(game,view)
 }
 $('#loading').hidden=true

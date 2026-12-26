@@ -759,6 +759,8 @@ function guardian(variant,f,dir,pose) {
   return finish();
 }
 
+const weaponType={saber:'sword',dagger:'sword',longbow:'bow',crossbow:'bow',rifle:'gun',scattergun:'gun'};
+
 // Draw a weapon in its own coordinate system. Positive u runs down its
 // length, v across the grip. Wrist, second hand and blade move together.
 function equipped(tier,f,dir,pose){
@@ -767,7 +769,8 @@ function equipped(tier,f,dir,pose){
     f*=3;
     pose=pose==='slash'?'strike:sword':pose.endsWith('Attack')?'strike:'+pose.slice(0,-6):'walk:'+pose;
   }
-  const [action,type]=pose.split(':');
+  const [action,weapon]=pose.split(':');
+  const type=weaponType[weapon]||weapon;
   const attack=['strike','return','thrust','special'].includes(action);
   const side=dir===1||dir===3,rear=dir===2,back=dir===3;
   const ranged=type==='bow'||type==='gun',special=action==='special';
@@ -775,7 +778,7 @@ function equipped(tier,f,dir,pose){
   const body=hero(tier,f,dir,action);
   const {box,line,poly,stamp,finish}=surface(59,47,back);
   const aim=side?0:rear?-80:68;
-  const idle=type==='staff'?-81:ranged?-25:type==='sword'?-51:-65;
+  const idle=type==='staff'?-81:weapon==='longbow'?-10:ranged?-25:type==='sword'?-51:-65;
   const wave=[0,1,2,2,1,1,0,-1,-2,-2,-1,-1][f];
   const walking=['run','walk','sneak','wade'].includes(action);
   const breath=f>=3&&f<8?1:0;
@@ -850,9 +853,17 @@ function equipped(tier,f,dir,pose){
     angle+=lean*12;hy+=Math.abs(lean);
   }
   const a=angle*Math.PI/180;
+  if(weapon==='rifle'||weapon==='scattergun')hy=Math.min(hy,40);
+  // Extend the bow arm to clear the visor. The long lower limb dips below
+  // the grip, so lift the wrist as the bow comes upright.
+  if(weapon==='longbow'){
+    if(side||!attack)hx=Math.min(43,hx+4);
+    hy=Math.min(hy,45-Math.round(12*Math.abs(Math.cos(a))-2*Math.sin(a)));
+  }
   // Foreshorten weapons pointing toward the camera. The complete outline
   // must fit above the bottom of the sprite, even at full extension.
-  const stretch=attack&&Math.sin(a)>.28?Math.min(.59,(45-hy)/16):1;
+  const reach=weapon==='saber'?18:16;
+  const stretch=attack&&Math.sin(a)>.28?Math.min(.59,(45-hy)/reach):1;
   const xy=(u,v)=>[hx+Math.round(u*Math.cos(a)-v*Math.sin(a)),
     hy+Math.round((u*Math.sin(a)+v*Math.cos(a))*stretch)];
   const stroke=(c,u,v,l,w)=>line(c,...xy(u,v),...xy(l,w));
@@ -864,7 +875,7 @@ function equipped(tier,f,dir,pose){
   const fist=(x,y)=>stamp(x-2,y-2,['.IIS.','IWISM','ISSSD','.UUP.']);
   const [x0,y0]=[(hx<29?24:34)+(side?lean:0),38+sink];
   if(arcLength){
-    const r=heavy?16:18;
+    const r=weapon==='dagger'?11:heavy?16:18;
     const edge=(t,r)=>[hx+Math.round(Math.cos(t)*r),
       hy+Math.round(Math.sin(t)*Math.min(r,Math.sin(t)>0?45-hy:r))];
     for(let i=1;i<=9;i++){
@@ -893,6 +904,20 @@ function equipped(tier,f,dir,pose){
     line('U',29,38,hx-3,hy-p);
     fist(hx-3,hy-p);
     if(gather&&f>=5)stamp(hx-2,hy-5,['.m.s.','.mssm','..sg.','..t..']);
+  }else if(weapon==='dagger'){
+    shape('V',2,-2,6,-2,10,0,6,2,2,2);
+    shape('L',3,-2,6,-2,10,0,3,0);
+    stroke('C',4,-2,10,0);
+    stroke('h',-3,0,2,0);stroke('Y',2,-3,2,3);
+    box('R',...xy(2,-1),2,2);box('A',...xy(2,-1));
+    box('O',...xy(-3,0),2,2);
+  }else if(weapon==='saber'){
+    shape('K',2,-1,10,-1,14,-2,17,-4,14,0,10,1,2,1);
+    shape('T',3,-1,10,-1,14,-2,17,-4,13,-1,10,0,3,0);
+    stroke('C',3,-1,10,-1);stroke('C',10,-1,17,-4);
+    stroke('q',-3,0,2,0);stroke('Y',2,-3,2,3);
+    stroke('Y',2,3,-2,3);stroke('O',-2,3,-3,0);
+    box('F',...xy(2,-3),2,2);
   }else if(type==='sword'){
     const blade=['L','T','Y','p'][tier%4],shine=['C','W','F','l'][tier%4];
     shape('U',2,-1,12,-1,15,0,12,2,2,2);
@@ -900,6 +925,31 @@ function equipped(tier,f,dir,pose){
     stroke(shine,4,-1,13,-1);
     stroke('O',3,-3,3,3);stroke('Y',2,-3,2,3);
     stroke('h',-3,0,2,0);box('Y',...xy(-3,0),2,2);
+  }else if(weapon==='rifle'||weapon==='scattergun'){
+    const rifle=weapon==='rifle',muzzle=rifle?14:11;
+    // The trigger hand anchors the stock. The other hand moves with
+    // the fore-end, including the short pump after each scatter shot.
+    const pump=!rifle&&attack?[0,0,0,0,1,2,2,1,0,0,0,0][f]:0;
+    line('U',29,38,...xy(5-pump,1));
+    shape(rifle?'U':'h',-5,-3,3,-3,3,0,-5,1);
+    stroke(rifle?'J':'i',-5,-3,2,-3);
+    shape('P',1,-3,muzzle,-3,muzzle,0,1,0);
+    if(rifle){
+      stroke('L',2,-3,muzzle,-3);stroke('T',2,-2,10,-2);
+      stroke('J',1,-5,1,-3);stroke('V',-1,-5,5,-5);
+      stroke('T',5,-6,5,-4);stroke('C',0,-6,4,-6);
+      stroke('K',muzzle,-3,muzzle,-1);
+    }else{
+      stroke('I',1,-4,muzzle,-4);stroke('V',2,-3,muzzle,-3);
+      stroke('L',1,-2,muzzle,-2);stroke('Y',muzzle,-4,muzzle,0);
+      stroke('t',4-pump,0,8-pump,0);
+    }
+    fist(...xy(5-pump,1));
+    if(attack&&(special?[0,1,3,4,6,7]:[1,2]).includes(f)){
+      const spread=rifle?2:5;
+      shape(rifle?'T':'O',muzzle,-2,muzzle+3,-2-spread,muzzle+2,-2,17,-2,muzzle+3,spread-2);
+      stroke(rifle?'W':'F',muzzle,-2,17,-2);
+    }
   }else if(type==='gun'){
     shape('P',-2,-3,8,-3,8,1,2,1,-1,3);
     shape('V',-2,-3,7,-3,7,-1,0,-1);
@@ -909,16 +959,40 @@ function equipped(tier,f,dir,pose){
       shape('T',9,-2,11,-4,12,-2,16,-1,12,0,10,2);
       stroke('W',9,-1,14,-1);
     }
+  }else if(weapon==='crossbow'){
+    const loaded=!attack||f<6||f>9;
+    stroke('h',-4,0,11,0);stroke('i',-4,-1,11,-1);
+    stroke('t',-4,1,10,1);
+    for(const k of [-1,1]){
+      stroke('h',10,0,8,k*5);stroke('h',8,k*5,5,k*8);
+      stroke('Y',11,0,9,k*5);stroke('Y',9,k*5,6,k*8);
+      stroke('S',5,k*8,loaded?0:6,0);
+    }
+    if(loaded){
+      stroke('W',1,-1,13,-1);
+      shape('L',12,-3,15,-1,12,1);
+    }
+    box('R',...xy(9,-1),2,2);
+    fist(...xy(5,1));
   }else if(type==='bow'){
     const draw=attack?[2,4,5,6,7,8,0,0,1,1,2,2][f]:2;
+    const long=weapon==='longbow';
     for(const k of [-1,1]){
-      stroke('h',2,k,1,5*k);stroke('h',1,5*k,-3,9*k);
-      stroke('Y',3,k,2,5*k);stroke('Y',2,5*k,-2,9*k);
-      stroke('S',-3,9*k,-draw,0);
+      if(long){
+        stroke('g',2,k,1,6*k);stroke('g',1,6*k,-2,10*k);
+        stroke('s',3,k,2,6*k);stroke('s',2,6*k,-1,10*k);
+        stroke('m',-1,10*k,-2,12*k);stroke('Y',2,4*k,3,4*k);
+        stroke('S',-2,k*12,-draw,0);
+      }else{
+        stroke('h',2,k,1,5*k);stroke('h',1,5*k,-3,9*k);
+        stroke('Y',3,k,2,5*k);stroke('Y',2,5*k,-2,9*k);
+        stroke('S',-3,9*k,-draw,0);
+      }
     }
     if(!attack||f<6||f>9){
-      stroke('I',-draw,0,11-draw,0);
-      shape('T',8-draw,-2,12-draw,0,8-draw,2);
+      const end=(long?16:12)-draw;
+      stroke('I',-draw,0,end-1,0);
+      shape(long?'m':'T',end-4,-2,end,0,end-4,2);
       fist(...xy(-draw,0));
     }
   }else{

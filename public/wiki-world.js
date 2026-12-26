@@ -1,4 +1,5 @@
 import {rares} from './scarcity.js'
+import {disciplines,tempo} from './disciplines.js'
 import { worlds } from './lore.js'
 import { trophies } from './bosses.js'
 import { areaName } from './world.js'
@@ -243,13 +244,29 @@ function skillsAndMoves(add){
   }
   const styles=[
     ['sword','Swordsmanship','Whirlwind',39,0.31,69,12,'Face the target before you swing. Sneak up behind an unaware foe for a backstab, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
-    ['gun','Archery','Barrage',139,0.24,158,4,'Bow and pistol hits train Archery. Both gain one damage per mastery level above first. The pistol fires quickly and has the longest reach. Barrage prioritizes the nearest four targets.'],
+    ['gun','Archery','Barrage',139,0.24,158,4,'Bow and pistol hits train Archery. Both gain one damage per mastery level above first. The pistol fires quickly. Barrage prioritizes the nearest four targets.'],
     ['staff','Magic','Starfall',109,0.63,125,12,'Arc staff hits can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
   ]
   for(const [id,name,special,range,cd,radius,n,detail] of styles){
-    add('skill-'+id,name,'Skills',icon(id),'Backpack · Equipped weapon',detail,{
+    add('skill-'+id,name,'Skills',icon(id),'Starting weapon at 1 g · Book of Magic',detail,{
       Mastery:'3 XP per damaging hit',Cost:id==='staff'?'7 mana':id==='gun'?'2 stamina':'4 stamina',Reach:range+' px',Interval:cd+' s',Special:special,
       Radius:radius+' px',Targets:n,Damage:id==='gun'?'5× on special':'2.5× on special',Cooldown:'5 seconds, 2.5 with a tier 3 warp core'})
+  }
+  for(const [tool,arts] of Object.entries(disciplines)){
+    const skill={sword:'Swordsmanship',staff:'Magic',gun:'Archery',bow:'Archery'}[tool]
+    const resource=tool==='staff'?' mana':' stamina'
+    for(const entry of arts){
+      const source='Book of Magic · '+skill+' Lv. '+entry.level+(tool==='bow'?' · Craft a Comet bow first':'')
+      const travel={}
+      for(const [r,w] of [...worlds,{name:'Vesper'}].entries()){
+        const {speed,delay}=tempo(r===worlds.length?{r:0,inside:'moon'}:{r},entry)
+        travel[w.name]=delay+' s per attack'+(speed?' · '+speed+' px/s':'')
+      }
+      add('art-'+entry.id,entry.name,'Skills',icon(entry.icon),source,entry.detail+' '+entry.special+' · '+entry.effect,{
+        Unlock:24*(entry.level-1)**2+' '+skill+' XP',Cost:entry.cost+resource,Reach:entry.range+' px',Power:entry.power+'× base',
+        Special:entry.special+' · '+(tool==='staff'?24:20)+resource,'Special damage':entry.mult+'× normal per target',
+        'Special reach':entry.radius+' px · '+entry.limit+' targets',...travel})
+    }
   }
   add('skill-blink','Blink','Skills',icon('portal'),'Movement ability',
     'Face the direction you want to go. Blink tries to find a clear landing, starting from the farthest point. Upgrade the engine for more reach.',

@@ -24,6 +24,7 @@
     "package": "npm run build && node scripts/package.js",
     "test": "node --test test/*.test.js",
     "test:browser": "node test/browser.js",
+    "test:shops": "node test/shops-browser.js",
     "test:wiki": "node test/guide-browser.js",
     "test:graphics": "node test/graphics-browser.js",
     "test:app": "node test/app-browser.js",

@@ -31,7 +31,15 @@ npm start -- --lan
 
 Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
 
-## New in [v2.2.2 · Connected Roads](docs/releases/v2.2.2.md)
+## New in [v2.2.2 · The Book of Magic](docs/releases/v2.2.2.md)
+
+Press **Y** or tap the jeweled book to preview and equip 11 spells and nine weapons. Compare damage, speed, reach and specials at your current gravity. A shot takes longer to land on Vesper than in the capital.
+
+| Book of Magic | Town market |
+| --- | --- |
+| ![Firewave and its special, Heat surge](docs/images/grimoire.png) | ![Buying supplies at Petalport Market](docs/images/market-counter.png) |
+
+Conversations open at the bottom with animated portraits. Choose a numbered reply or tap it. At a shop, pick a listing to inspect it before you pay. Town stalls show stock, owned items and the exact price for a batch.
 
 Roads now follow dry ground between rivers and meet both ends of a bridge. The farm rows block movement, ledges have solid faces, and fewer resources crowd the wilderness. See the [world generation audit](docs/world-audit.md) for the visual checks, measurements and save behavior.
 
@@ -120,6 +128,7 @@ Lower gravity lengthens dodges and increases walking speed. Crowns work across w
 | Walk | Click ground, WASD or arrows | Tap ground or left thumbstick |
 | Interact, fish or gather | Click a target or E | Tap a target or context prompt |
 | Attack | Click an enemy or hold Space | Tap an enemy or hold attack |
+| Book of Magic and weapons | Y | Jeweled book |
 | Guard and parry | R | Shield |
 | Survival and stealth | X and V | Realm → Survival |
 | Events and professions | L | Crown |
@@ -137,7 +146,7 @@ Lower gravity lengthens dodges and increases walking speed. Crowns work across w
 
 A mint pin takes priority over the story arrow and clears when you arrive. Light waystones in person to unlock fast travel from the map. Recall returns you to the ship. Leave combat before travelling.
 
-The [wiki](http://127.0.0.1:4281/wiki.html) has 3,766 illustrated entries. The game generates 3,360 named equipment designs from 12 local materials, seven equipment types, eight engravings and five rarities. Gear bonuses affect combat and harvesting. Six weapon and tool families have their own grips and attack poses. Ship designs share your fleet upgrades.
+The [wiki](http://127.0.0.1:4281/wiki.html) has 3,787 illustrated entries. The game generates 3,360 named equipment designs from 12 local materials, seven equipment types, eight engravings and five rarities. Gear bonuses affect combat and harvesting. Look up a spell or weapon to compare its attack timing across all four realms and Vesper. Ship designs share your fleet upgrades.
 
 | Guardian | Permanent trophy |
 | --- | --- |

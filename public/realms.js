@@ -1,10 +1,11 @@
 import {areaAt,layout,hash,monsters,solid,distance,W,H} from './world.js'
 import {worlds} from './lore.js'
-import {transfer,afford,rank,describe} from './professions.js'
+import {transfer,afford,rank,points,describe} from './professions.js'
 import {terrainBlock,landscape} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
 
 export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
+const stockLimit=96,bagLimit=1e9
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 const val=(v,alt=0,max=1e6,min=0)=>Number.isSafeInteger(v)?clamp(v,min,max):alt
 const resources=Object.keys(goods)
@@ -70,7 +71,7 @@ export function initRealms(s){
     const sites=settlementSites(s.seed,r).map(([i,j,name],k)=>{
       const p=a?.sites?.[k],focus=['potion','ore','wood','crystal','flower','shroom','ore'][k]
       return {i,j,name,focus,pop:val(p?.pop,k===0?480:k<3?220:115,850),health:val(p?.health,90,100),
-        stock:Object.fromEntries(resources.map(id=>[id,val(p?.stock?.[id],id===focus?42:19+hash(s.seed,r,k,id.length)%8,96)]))}
+        stock:Object.fromEntries(resources.map(id=>[id,val(p?.stock?.[id],id===focus?42:19+hash(s.seed,r,k,id.length)%8,stockLimit)]))}
     })
     const memory={}
     for(const [id,p] of Object.entries(a?.memory||{}).slice(-180)){
@@ -160,14 +161,14 @@ function advanceRealm(s,r,a,beat){
     for(const id of resources){
       const produced=p.health>0?Math.floor((id===p.focus?8:3)*p.health/90):0
       const demand=1+hash(local,id.charCodeAt(0),id.length)%4+(a.war&&['ore','potion'].includes(id)?1:0)
-      p.stock[id]=clamp(p.stock[id]+produced-demand,0,96)
+      p.stock[id]=clamp(p.stock[id]+produced-demand,0,stockLimit)
     }
   }
   if(!blockade){
     // The same cargo that moves along the road leaves the source market.
     const from=a.sites[beat%a.sites.length],to=a.sites[(beat+1)%a.sites.length],key=from.focus
     if(from.health&&to.health){
-      const qty=Math.min(9,from.stock[key],96-to.stock[key])
+      const qty=Math.min(9,from.stock[key],stockLimit-to.stock[key])
       from.stock[key]-=qty;to.stock[key]+=qty
     }
   }
@@ -201,7 +202,7 @@ function payroll(s,r,a,beat){
       const dest=a.sites[k]
       if(!dest?.health||!d.stock)continue
       const price=Math.ceil(3+8/(1+dest.stock.wood/8))
-      d.stock--;dest.stock.wood=Math.min(96,dest.stock.wood+1);trade+=price
+      d.stock--;dest.stock.wood=Math.min(stockLimit,dest.stock.wood+1);trade+=price
     }
   }
   if(d.cattle&&beat%2===0&&d.storage.shroom<30&&d.storage.flower<35){
@@ -227,22 +228,55 @@ export function advanceWorld(g){
     if(beat%4===0)g.emit('toast',incident(s).name+'  ·  See Realm')
   }
 }
-export function price(s,key,site=nearestSite(s)){
-  if(!Object.hasOwn(goods,key))return null
+function marketRates(s,key,site){
   const a=realm(s)
   const local=(1+(90-site.health)/165)*(a.war?1.18:1)*(domainInfo(s).blockade?1.28:1)
-  const favor=clamp(a.rep/600+(rank(s,'diplomacy')-1)*.003,-.12,.18)
-  const base=goods[key]*local*clamp(1.7-site.stock[key]*.03,.62,1.7)
-  const buy=Math.max(2,Math.ceil(base*(1-favor)))
-  return {buy,sell:Math.min(buy-1,Math.max(1,Math.floor(base*(.55+favor/2))))}
+  return (stock,level)=>{
+    const favor=clamp(a.rep/600+(level-1)*.003,-.12,.18)
+    const base=goods[key]*local*clamp(1.7-stock*.03,.62,1.7)
+    const buy=Math.max(2,Math.ceil(base*(1-favor)))
+    return {buy,sell:Math.min(buy-1,Math.max(1,Math.floor(base*(.55+favor/2))))}
+  }
 }
-export function trade(game,key,buy){
-  const s=game.s,p=nearestSite(s),quote=price(s,key,p)
-  if(!quote||!p.health)return 'Market closed.'
-  if((buy&&!p.stock[key])||(!buy&&p.stock[key]>=96))return buy?'Sold out.':'Storehouse full.'
-  if(!transfer(s,buy?{coin:quote.buy}:{[key]:1},buy?{[key]:1}:{coin:quote.sell}))return 'Insufficient funds or supplies.'
-  p.stock[key]+=buy?-1:1
-  game.train('diplomacy',2);game.sound('loot');game.emit('save')
+export function price(s,key,site=nearestSite(s)){
+  if(!Object.hasOwn(goods,key))return null
+  return marketRates(s,key,site)(site.stock[key],rank(s,'diplomacy'))
+}
+export function quoteTrade(s,key,buy,quantity=1){
+  if(typeof key!=='string'||!Object.hasOwn(goods,key)||typeof buy!=='boolean')return {total:0,max:0,error:'Invalid order.'}
+  const site=nearestSite(s)
+  if(!site.health)return {total:0,max:0,error:'Market closed.'}
+  let stock=site.stock[key]
+  const limit=buy?stock:stockLimit-stock
+  const rates=marketRates(s,key,site),{coin}=s.bag,held=s.bag[key]
+  // Match successive one-unit trades, even if a rank improves mid-order.
+  // Only the simulated stock and XP can change while browsing a quote.
+  const preview={professions:{diplomacy:points(s,'diplomacy')}}
+  let sum=0,total=0,max=0
+  for(let n=1;n<=limit;n++){
+    const rate=rates(stock,rank(preview,'diplomacy'))
+    sum+=buy?rate.buy:rate.sell
+    stock+=buy?-1:1
+    preview.professions.diplomacy+=2
+    if(n===quantity)total=sum
+    if(buy?sum<=coin&&held+n<=bagLimit:n<=held&&coin+sum<=bagLimit)max=n
+  }
+  let error=''
+  if(!Number.isSafeInteger(quantity)||quantity<1)error='Invalid quantity.'
+  else if(quantity>limit&&!buy)error='Storehouse full.'
+  else if(quantity>limit)error=limit?'Not enough stock.':'Sold out.'
+  else if(quantity>max&&buy)error=coin<total?'Not enough crowns.':'Backpack full.'
+  else if(quantity>max)error=held<quantity?'Not enough items.':'Purse full.'
+  return {total,max,error}
+}
+export function trade(game,key,buy,quantity=1,expectedTotal){
+  const s=game.s,{total,error}=quoteTrade(s,key,buy,quantity)
+  if(error)return error
+  if(expectedTotal!==undefined&&expectedTotal!==total)return 'Price changed. Review your order.'
+  const coins={coin:total},items={[key]:quantity}
+  if(!transfer(s,buy?coins:items,buy?items:coins))return 'Insufficient funds or supplies.'
+  nearestSite(s).stock[key]+=buy?-quantity:quantity
+  game.train('diplomacy',2*quantity);game.sound('loot');game.emit('save')
   return ''
 }
 
@@ -383,7 +417,7 @@ export function directive(g,action,index=0){
     if(!p||p.health>=100)return 'Already thriving.'
     const cost=activeSite?{wood:3,ore:1}:{wood:4,ore:2,coin:8}
     if(!transfer(s,cost))return 'Need '+describe(cost)
-    p.health=Math.min(100,p.health+48);p.pop+=25;p.stock.ore=Math.min(96,p.stock.ore+18)
+    p.health=Math.min(100,p.health+48);p.pop+=25;p.stock.ore=Math.min(stockLimit,p.stock.ore+18)
     a.rep=clamp(a.rep+6,-100,100)
     for(const z of g.zones.values())if(z.i===p.i&&z.j===p.j)refreshSite(g,z)
     log='Relief reached '+p.name+'. The ore market received fresh stock.'

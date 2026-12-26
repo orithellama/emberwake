@@ -1,0 +1,73 @@
+#modal[data-panel=chat]{
+  place-items:end center;
+  grid-template-columns:minmax(0,1fr);
+  background:linear-gradient(transparent,#160f2540 44%,#160f2599)
+}
+#modal[data-panel=chat] #panel{
+  width:min(94cqw,750px);
+  max-height:calc(100cqh - 36px);
+  margin-bottom:max(14px,env(safe-area-inset-bottom));
+  padding:15px 20px;
+  background:linear-gradient(#402e50,#2f213e)
+}
+#modal[data-panel=chat] #heading{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:clamp(23px,3.8cqw,32px);
+  overflow-wrap:anywhere
+}
+#modal[data-panel=chat] .portrait{
+  width:42px;
+  height:42px;
+  flex:none
+}
+#modal[data-panel=chat] header button{flex:none}
+.chatStatus{margin-right:auto;color:#ceb0c6;font-size:19px}
+header:has(+.friends input:enabled) .chatStatus{color:var(--mint)}
+#modal[data-panel=chat] .chat{
+  height:clamp(120px,20cqh,196px);
+  max-height:none;
+  border:2px solid #674867;
+  border-radius:5px;
+  padding:4px 10px;
+  font-size:22px;
+  line-height:1.04;
+  scrollbar-width:thin;
+  scrollbar-color:#916b83 #291b35
+}
+#modal[data-panel=chat] .chat:empty{display:grid;place-items:center}
+#modal[data-panel=chat] .chat>div{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:3px 0;
+  color:var(--mint)
+}
+#modal[data-panel=chat] .chat .mine{
+  flex-direction:row-reverse;
+  color:var(--cream)
+}
+#modal[data-panel=chat] .chat>div>span:last-child{
+  max-width:85%;
+  background:#263343;
+  padding:6px 10px;
+  border-radius:6px 6px 6px 0
+}
+#modal[data-panel=chat] .chat>.mine>span:last-child{
+  background:#49334f;
+  border-radius:6px 6px 0 6px
+}
+#modal[data-panel=chat] .serverNotice{margin:4px 0}
+#modal[data-panel=chat] .actions{margin:8px 0 6px;flex-wrap:nowrap}
+#modal[data-panel=chat] .actions button{min-width:80px}
+@container(max-height:500px){
+  #modal[data-panel=chat] #panel{margin-bottom:max(8px,env(safe-area-inset-bottom));padding:10px 14px}
+  #modal[data-panel=chat] #panel header{gap:7px;margin-bottom:3px}
+  #modal[data-panel=chat] .portrait{width:32px;height:32px}
+  #modal[data-panel=chat] .chat{height:clamp(54px,24cqh,110px);font-size:19px;padding:2px 6px}
+  #modal[data-panel=chat] .chat>div{padding:1px 0}
+  #modal[data-panel=chat] .actions{margin:5px 0}
+  #modal[data-panel=chat] .action,#modal[data-panel=chat] input{min-height:34px;padding:4px 8px;font-size:20px}
+  #modal[data-panel=chat] .desc{font-size:17px}
+}

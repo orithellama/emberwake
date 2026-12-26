@@ -165,11 +165,14 @@ export function discover(game, o) {
   let seed = s.seed >>> 0
   for (const c of String(id)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0
   const name = site.places[(seed >>> 12) % site.places.length]
+  const host = {observatory:'Astronomer',sanctuary:'Hearth keeper',graveyard:'Restless spirit',fair:'Paper prince'}[kind]
+  const speaker = host && {name:host,role:kind==='sanctuary'?'chapel':kind==='graveyard'?'angel':'villager',variant:seed%4}
+  const show = (text,buttons) => game.dialog(name,text,buttons,{speaker})
   const question = site.challenge(seed >>> 1)
   const book = ['Fieldbook', () => fieldbook(game)]
   const exit = ['Leave', () => {}]
   if (Object.hasOwn(s.discoveries, id)) {
-    game.dialog(name, site.done + '\n\nDiscovery complete.', [book, exit])
+    show(site.done + '\n\nDiscovery complete.', [book, exit])
     return
   }
 
@@ -196,17 +199,17 @@ export function discover(game, o) {
     } else if (fresh) reward.push(`Letter fragment ${found.size + 1}/${kinds.length}`)
     game.sound(fresh ? 'level' : 'loot')
     game.emit('save')
-    game.dialog(name, site.done + '\n\n' + reward.join(' · '), [book, ['Continue', () => {}]])
+    show(site.done + '\n\n' + reward.join(' · '), [book, ['Continue', () => {}]])
   }
   function puzzle(hint = false) {
     const options = [0, 1, 2].map(n => {
       const i = (n + (seed >>> 8)) % 3
       return [question.answers[i], () => i === 0 ? resolve(false) : puzzle(true)]
     })
-    game.dialog(name, question.text + (hint ? '\n\n' + question.hint : ''), options)
+    show(question.text + (hint ? '\n\n' + question.hint : ''), options)
   }
   const options = [['Take a look', () => puzzle()]]
   if (experienced()) options.push([site.shortcut + ' · +10 crowns', () => resolve(true)])
   options.push(book, exit)
-  game.dialog(name, site.opening + `\n\n${skill} Lv. 2 unlocks “${site.shortcut}”.`, options)
+  show(site.opening + `\n\n${skill} Lv. 2 unlocks “${site.shortcut}”.`, options)
 }

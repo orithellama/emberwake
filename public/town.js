@@ -299,6 +299,7 @@ export function talk(game, e) {
   const { person, name } = citizen
   const s = game.s, p = game.p
   const title = name + ' · ' + person.trade
+  const say = (text, buttons) => game.dialog(title, text, buttons, {speaker:{name,role:'villager',variant:e.v}})
   const hour = s.minutes % 1440 / 60
   const time = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   if (!Array.isArray(p.friends)) p.friends = []
@@ -315,9 +316,9 @@ export function talk(game, e) {
   const note = p.letter ? person.nell : 'Look in ' + game.w.village + ' for a letter tied with yellow ribbon. ' + person.nell
   const tip = (Math.floor(s.minutes / 360) + Number(familiar)) % 2
   const goodbye = ['Goodbye', () => {}]
-  const answer = text => game.dialog(title, text, [['Ask more', menu], goodbye])
+  const answer = text => say(text, [['Ask more', menu], goodbye])
   function advice(index) {
-    game.dialog(title, person.tips[index], [['Another tip', () => advice(1 - index)], ['Ask more', menu], goodbye])
+    say(person.tips[index], [['Another tip', () => advice(1 - index)], ['Ask more', menu], goodbye])
   }
   function affairs(){
     const a=realm(s),id=citizen.id,day=Math.floor(s.minutes/1440)
@@ -358,11 +359,11 @@ export function talk(game, e) {
       if(hire(game,citizen)){memory.hired=true;game.emit('save')}
     }])
     options.push(['Local news',()=>answer(news?.line||local[s.r])],['Back',menu])
-    game.dialog(title,story+'\nI live at '+citizen.address+' near '+town.name+'.\nTrust '+memory.trust+' · '+a.name+' standing '+a.rep+
+    say(story+'\nI live at '+citizen.address+' near '+town.name+'.\nTrust '+memory.trust+' · '+a.name+' standing '+a.rep+
       (memory.hired?'':memory.last===day?'\nVisit again tomorrow.':'\nTwo favors earn a chance to recruit me.'),options)
   }
   function menu() {
-    game.dialog(title, `${time}, Courier. ${hello} ${after}`, [
+    say(`${time}, Courier. ${hello} ${after}`, [
       ['Your story', () => answer(person.line)],
       ['Any advice?', () => advice(tip)],
       ['About Nell', () => answer(note)],

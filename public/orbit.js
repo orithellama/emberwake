@@ -69,8 +69,8 @@ export function operate(game,o){
       game.sound('loot');game.emit('save')
       return game.dialog('Vacuum still',gain+'\nThe glass hums. For a moment every shadow in the city points up.')
     }
-    case 'watch':return game.dialog('Flight marshal','The king pays us in crowns. The relay buys our silence with Dark Matter. West of the plaza, the still yields a fresh vial every morning.')
-    case 'navigator':return game.dialog('Dockmaster','Travel light. Gravity here is 0.22 g. Take a long roll across the plaza to reach the south shuttle.')
+    case 'watch':return game.dialog('Flight marshal','The king pays us in crowns. The relay buys our silence with Dark Matter. West of the plaza, the still yields a fresh vial every morning.',undefined,{speaker:{name:'Flight marshal',role:o.station}})
+    case 'navigator':return game.dialog('Dockmaster','Travel light. Gravity here is 0.22 g. Take a long roll across the plaza to reach the south shuttle.',undefined,{speaker:{name:'Dockmaster',role:o.station}})
     case 'tower':return game.dialog('Vesper skyline','Behind the glass, a thousand families watch the same silent transmission from the capital. Someone has cut a word out of every sentence.')
   }
 }

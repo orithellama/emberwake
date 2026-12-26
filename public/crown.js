@@ -135,13 +135,14 @@ function epilogue(game, c, role, ask) {
     const text=prize.grant(game)
     game.sound('loot')
     game.emit('save')
-    game.dialog(prize.item,text)
+    ask(text,undefined,prize.item)
   }],leave])
 }
 
 export function intrigue(game, role) {
   const s=game.s
   const c=s.crown || initCrown(s)
+  const speaker=['king','guard','lunar'].includes(role)?{name:names[role],role}:undefined
   const ask=(text, options, title=names[role])=>{
     // Discard stale buttons, including a second tap on the same relay key.
     const stage=c.stage, turn=c.turn
@@ -150,7 +151,7 @@ export function intrigue(game, role) {
       if(!active || game.s!==s || s.crown!==c || c.stage!==stage || c.turn!==turn)return
       active=false
       action()
-    }]))
+    }]),{speaker})
   }
   const advance=(stage,patch={},sound='loot')=>{
     Object.assign(c,{stage,turn:0},patch)

@@ -1,0 +1,267 @@
+/* A leather binding with two separately scrollable leaves. Size it against
+   the game surface so the page fold also works in the rotated phone view. */
+#modal[data-panel=grimoire]{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#modal[data-panel=grimoire] #panel{
+  width:min(886px,95cqw);
+  max-width:calc(100% - max(10px,env(safe-area-inset-left)) - max(10px,env(safe-area-inset-right)));
+  height:min(624px,94cqh);
+  max-height:94cqh;
+  padding:15px 20px 24px;
+  background:linear-gradient(#49304f,#2b1d3c 20%,#492940);
+  box-shadow:inset 0 0 0 2px #f1b772,inset 0 0 0 5px #8f4e5e,inset 0 0 0 8px #422640,0 5px #110c22,0 12px 45px #10071a88
+}
+#modal[data-panel=grimoire] #panel header{margin:0 2px 10px}
+#modal[data-panel=grimoire] #heading,.heldArt,.chapter,.masteryLabel,.artHeading,.artSpecialName{
+  display:flex;
+  align-items:center;
+  gap:9px
+}
+#modal[data-panel=grimoire] #heading canvas{width:1.1em}
+.heldArt{margin-left:auto;color:var(--mint);font-size:21px;text-shadow:0 2px #190e25}
+.heldArt canvas{width:1.4em}
+#modal[data-panel=grimoire] #panel .body{
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  flex:1;
+  min-height:0;
+  overflow:visible;
+  padding:0;
+  margin:0;
+  line-height:1
+}
+.chapters{display:flex;gap:6px;margin:0 8px}
+.chapter{
+  flex:1;
+  background:linear-gradient(#5e4162,#392340);
+  box-shadow:inset 0 0 0 2px #805577,inset 0 -7px #321d3c;
+  height:52px;
+  border:2px solid #21132a;
+  border-bottom:0;
+  border-radius:6px 6px 0 0;
+  color:#efd3dd;
+  font-size:26px;
+  padding-bottom:4px
+}
+.chapter canvas{width:1.35em}
+.chapter[aria-pressed=true]{
+  color:#ffe495;
+  background:linear-gradient(#964957,#663142);
+  box-shadow:inset 0 0 0 3px #f5bb71,inset 0 6px #b76855
+}
+.chapter:focus-visible,.artChoice:focus-visible,.artPage button:focus-visible{outline-offset:-3px}
+.spellbook{
+  display:grid;
+  grid-template-columns:46fr 54fr;
+  min-height:0;
+  background:#975a51;
+  border:3px solid #341c31;
+  border-radius:6px;
+  box-shadow:0 2px #dc9766,0 4px #783c46,0 6px #31182a;
+  color:#442138;
+  font-size:22px
+}
+.artIndex,.artPage{
+  min-width:0;
+  min-height:0;
+  padding:20px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  border-radius:4px;
+  background:
+    linear-gradient(90deg,transparent 90%,#a6533c2b 95%,#64344355),
+    radial-gradient(ellipse at 42% 48%,#fff0c1 24%,#f7d497 79%,#e0a96e);
+  box-shadow:inset 0 0 0 3px #ffe4a6,inset 0 0 0 5px #b87455;
+  scrollbar-color:#a15c51 #ddae75;
+  scrollbar-width:thin
+}
+.artPage{
+  background:
+    linear-gradient(90deg,#64344355,#a6533c2b 5%,transparent 10%),
+    radial-gradient(ellipse at 57% 48%,#fff3c8 24%,#f8d799 79%,#e3ac72);
+  border-left:3px solid #884542
+}
+.masteryLabel{justify-content:space-between;font-size:23px}
+.masteryLabel span,.artTip,.artNumbers{font-size:19px;color:#7a3d3b}
+.artMastery .meter{border:2px solid #552b38;background:#9c5b52;margin-top:6px;height:11px}
+.artMastery .meter i{background:#187b79;border-color:#4bc69f}
+.artGrid,.artList{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-auto-rows:minmax(71px,1fr);
+  gap:7px;
+  min-height:0;
+  overflow:auto;
+  padding:2px;
+  flex:1
+}
+.artChoice{
+  position:relative;
+  border-radius:6px;
+  background:linear-gradient(#513458,#2f2142);
+  border:2px solid #462239;
+  box-shadow:inset 0 0 0 2px #885b77,0 2px #b46a4c;
+  color:#fff2cf;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+  font-size:20px
+}
+.artChoice canvas{width:min(77%,6.7cqh,60px)}
+.spellName{font-size:clamp(15px,1.9cqw,17px)}
+.artGrid .artLevel{font-size:17px;color:#edc8aa}
+.knownSpells{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:19px;color:#764336}
+.knownSpells canvas{width:44px;filter:sepia(1) brightness(.77);opacity:.66}
+.artChoice[aria-pressed=true]{
+  background:linear-gradient(#993f57,#592c49);
+  box-shadow:inset 0 0 0 3px #ffcf65,0 2px #b46a4c;
+  color:#ffe884
+}
+.artChoice.locked:not([aria-pressed=true]){background:#523647;box-shadow:inset 0 0 0 2px #805761;color:#e5bfd1}
+.artChoice.locked:not([aria-pressed=true]) canvas{filter:grayscale(.55) brightness(.77)}
+.artChoice.locked:before,.artChoice.locked:after{
+  content:"";
+  position:absolute;
+  width:9px;height:7px;
+  right:6px;top:11px;
+  background:#e9bc84;
+  box-shadow:0 1px #20112d
+}
+.artChoice.locked:after{
+  width:3px;height:4px;
+  right:7px;top:6px;
+  border:2px solid #e9bc84;
+  border-bottom:0;
+  background:none;
+  box-shadow:none
+}
+.artChoice.held:before{
+  content:"";
+  position:absolute;
+  top:7px;left:8px;
+  width:8px;height:8px;
+  background:#8bffd9;
+  rotate:45deg;
+  box-shadow:0 0 0 2px #2b1b31
+}
+.artList{grid-template-columns:1fr}
+.artList .artChoice{flex-direction:row;gap:10px;padding:4px 13px;font-size:25px;text-align:left}
+.artList .artTitle{flex:1}
+.artTitle span,.artList .artLevel{display:block;color:#ffdc94;font-size:.81em}
+.artTitle span{color:#eed0e3;margin-top:3px}
+.artTip{text-align:center}
+.artDescription{overflow:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:10px;justify-content:space-evenly}
+.artDescription>*{flex:none}
+.artHeading{gap:14px}
+.artPage h3{margin:0 0 5px;color:#712944;font-size:33px;line-height:.96}
+.artSeal{
+  width:clamp(68px,11cqh,88px);
+  flex:none;
+  padding:6px;
+  background:radial-gradient(#734663,#382143 64%);
+  box-shadow:inset 0 0 0 3px #673040,inset 0 0 0 5px #e6a558,0 3px #c88d57;
+  border-radius:50%
+}
+.artSeal canvas{width:100%;filter:drop-shadow(0 3px #231332)}
+.artStats{
+  margin:0;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  row-gap:8px;
+  text-align:center;
+  background:#ae56381a;
+  border-block:2px solid #c28554;
+  padding:10px 0
+}
+.artStats dt{font-size:.87em;color:#80413b}
+.artStats dd{margin:0;font-size:1.15em}
+.artStats>div:not(:nth-child(3n)){border-right:2px solid #b6734e69}
+.artSpecialName{color:#712944;font-size:27px;margin-bottom:3px;gap:6px}
+.artSpecialName canvas{width:1em}
+.artSpecialName kbd{font-size:.77em;padding:0 4px 2px}
+@media(pointer:coarse){.artSpecialName kbd{display:none}}
+.artSpecialName span{margin-left:auto;font-size:.74em}
+.artNumbers{margin-top:5px}
+.artPage button.action{flex:none;min-height:46px;font-size:25px}
+.artPage button:disabled{opacity:1;color:#e8c1cb}
+
+@container(max-height:570px) or (max-width:760px){
+  #modal[data-panel=grimoire] #panel{padding:10px 13px 17px}
+  #modal[data-panel=grimoire] #panel header{margin:0 2px 3px}
+  #modal[data-panel=grimoire] #heading{font-size:26px;gap:6px}
+  #modal[data-panel=grimoire] .close{height:30px;font-size:27px}
+  .heldArt{font-size:18px}
+  .chapter{height:35px;font-size:21px;gap:5px}
+  .spellbook{font-size:18px}
+  .artIndex,.artPage{gap:6px;padding:10px 12px 12px}
+  .masteryLabel{font-size:19px}
+  .masteryLabel span,.artTip,.artNumbers{font-size:16px}
+  .artMastery .meter{margin-top:2px;height:8px}
+  .artChoice{font-size:16px;gap:0}
+  .spellName{display:none}
+  .artGrid .artLevel,.knownSpells{font-size:16px}
+  .knownSpells canvas{width:30px}
+  .artGrid,.artList{gap:4px;grid-auto-rows:minmax(49px,1fr)}
+  .artChoice canvas{width:min(70%,8cqh,45px)}
+  .artList .artChoice{font-size:20px;gap:7px;padding:3px 8px}
+  .artList .artTitle span{margin-top:1px}
+  .artDescription{gap:5px}
+  .artPage h3,.artSpecialName{font-size:22px;margin-bottom:2px}
+  .artSpecialName{gap:3px}
+  .artHeading{gap:7px}
+  .artSeal{width:48px}
+  .artStats{row-gap:3px;padding:4px 0}
+  .artNumbers{margin-top:2px}
+  .artPage button.action{min-height:35px;font-size:20px;padding:4px}
+}
+@container(max-height:620px) or (max-width:855px){
+  .spellName{display:none}
+}
+@container(max-height:425px){
+  #modal[data-panel=grimoire] #panel header{
+    position:absolute;
+    inset:10px 13px auto;
+    height:35px;
+    pointer-events:none
+  }
+  #modal[data-panel=grimoire] #heading{font-size:0}
+  #modal[data-panel=grimoire] #heading canvas{width:31px}
+  .heldArt{display:none}
+  .chapters{margin-inline:36px;gap:3px}
+  .artIndex,.artPage{padding-block:8px;gap:4px}
+  .spellbook{font-size:17px}
+  .artChoice canvas{width:min(70%,9cqh,45px)}
+  .artSeal{width:42px}
+  .artStats{grid-template-columns:repeat(2,1fr);row-gap:2px;padding:3px 0}
+  .artStats>div{display:flex;justify-content:space-between;padding-inline:5px}
+  .artStats>div:not(:nth-child(3n)){border:none}
+  .artStats>div:nth-child(odd){border-right:2px solid #b6734e69}
+  .artStats dt,.artStats dd{font-size:1em}
+  .artDescription{gap:4px}
+  .artPage h3,.artSpecialName{font-size:20px;margin-bottom:1px}
+  .artNumbers{font-size:15px}
+}
+@container(max-height:360px) or (max-width:630px){
+  .artTip{display:none}
+  .chapter{font-size:19px}
+  .artIndex,.artPage{padding-inline:9px}
+  .artList .artChoice{padding:2px 6px}
+  .artList .artLevel{font-size:15px}
+}
+@container(max-height:340px){
+  #modal[data-panel=grimoire] #panel{height:96cqh;max-height:96cqh}
+  .artDescription{font-size:16px;gap:3px}
+  .artStats{row-gap:1px;padding-block:2px}
+  .artStats dt{font-size:15px}
+  .artNumbers{margin-top:0}
+  .artPage button.action{min-height:33px;padding:3px}
+}
+@container(max-width:500px){
+  #modal[data-panel=grimoire] #panel .body{overflow:auto;grid-template-rows:auto auto}
+  .spellbook{grid-template-columns:1fr;grid-auto-rows:max-content;align-self:start}
+  .artDescription{overflow:visible;flex:none}
+  .artPage{border-left:0;border-top:3px solid #884542}
+  .chapter canvas,.heldArt{display:none}
+  .artChoice canvas{width:40px}
+  .artList,.artGrid{max-height:210px}
+}

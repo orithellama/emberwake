@@ -1,6 +1,6 @@
 import {W,H} from './world.js'
 import {vessel} from './flight.js'
-import {realm,nearestSite,incident,goods,price,trade,stages,works,directive,incidents,caravan} from './realms.js'
+import {realm,incident,price,stages,works,directive,incidents,caravan} from './realms.js'
 import {groups,trades,practice,progress,label,describe} from './professions.js'
 import {icon} from './art/icons.js'
 import {scenery} from './art/scenery.js'
@@ -36,18 +36,6 @@ export function realmPanel(id,game,body,ui){
     document.querySelector('#panel .body').scrollTop=y
   }
   const doOrder=(text,cmd,index)=>[text,()=>refresh(directive(game,cmd,index))]
-  if(id==='trade'){
-    const p=nearestSite(s)
-    title(p.name+' · '+s.bag.coin+' crowns')
-    say('The price changes with stock, reputation, conflicts and blockades. '+(p.health?'':'This town needs relief before it can trade.'))
-    body.append(buttons(['Currency exchange',go('money')],['Local markets',go('council')]))
-    for(const k in goods){
-      const q=price(s,k,p)
-      body.append(row(k,label(k)+' × '+s.bag[k],p.stock[k]+' at market',
-        buttons(['Buy '+q.buy,()=>refresh(trade(game,k,true))],['Sell '+q.sell,()=>refresh(trade(game,k,false))])))
-    }
-    return
-  }
   body.classList.add('realms')
   tabs(body,nav)
   if(id==='realm'){

@@ -1,4 +1,5 @@
 import {enterFrontier} from './shared.js'
+import {portrait} from './art/portraits.js'
 export {sharedPages} from './shared.js'
 
 // Private keys live in this browser profile, separately from exportable saves.
@@ -67,6 +68,58 @@ function locationOf(g){
   const tool=slot===1?'axe':slot===2?'pick':slot===6?'bow':style
   return {x,y,i,j,r,inside,dir,style:tool,walking:g.walking,swing:!!g.swing&&g.time-g.swing.start<g.swing.ttl}
 }
+function conversation(body,session,id,history,note,back,send){
+  const modal=body.closest('#modal')
+  modal.dataset.panel='chat'
+  const heading=modal.querySelector('#heading')
+  const status=n('span','','chatStatus')
+  heading.after(status)
+  heading.before(element('‹ Friends',back))
+
+  const log=n('div','','chat')
+  log.setAttribute('role','log')
+  log.setAttribute('aria-label','Conversation')
+  log.tabIndex=0
+  const form=n('form','','actions'),entry=input('Message',240),submit=n('button','Send','action primary')
+  entry.enterKeyHint='send'
+  entry.onkeydown=e=>{
+    e.stopPropagation()
+    if(e.key==='Escape'&&!e.isComposing)modal.querySelector('.close').click()
+  }
+  form.append(entry,submit)
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const text=entry.value.trim()
+    if(text&&!entry.disabled)send(text,entry)
+  }
+  body.append(log,note,form,n('div','The host can read messages. Chat clears on disconnect.','desc'))
+
+  // Sync runs four times a second. Only append new lines, keeping the reader's
+  // scroll position, live announcements and portrait animations intact.
+  let latest,displayName
+  return function paint(){
+    const p=session.players.find(o=>o.id===id)
+    if(displayName!==(p?.name||'Chat')){
+      displayName=p?.name||'Chat'
+      heading.replaceChildren(portrait({name:displayName,role:'hero'}),displayName)
+    }
+    const online=p?.friend&&p.online
+    entry.disabled=submit.disabled=!online
+    const label=online?'Online':'Offline'
+    if(status.textContent!==label)status.textContent=label
+    const messages=history.get(id)
+    if(!messages||latest===messages.at(-1))return
+    const follow=!latest||messages.at(-1).mine||log.scrollHeight-log.scrollTop-log.clientHeight<8
+    for(const {name,text,mine} of messages.slice(messages.indexOf(latest)+1)){
+      const line=n('div','',mine?'mine':'')
+      line.append(portrait({name,role:'hero'}),n('span',(mine?'You':name)+' · '+text))
+      log.append(line)
+    }
+    latest=messages.at(-1)
+    while(log.childElementCount>messages.length)log.firstElementChild.remove()
+    if(follow)log.scrollTop=log.scrollHeight
+  }
+}
 export function friends({current,onJoin,onLeave,show,toast}){
   let session=null,renderRoster=null,peer=null,busy=false
   const history=new Map()
@@ -109,7 +162,7 @@ export function friends({current,onJoin,onLeave,show,toast}){
       s.ack=update.events.map(e=>e.id)
       for(const e of update.events){
         if(e.kind==='message'){
-          record(e.from,e.name+' · '+e.text)
+          record(e.from,{name:e.name,text:e.text})
           if(peer!==e.from||!renderRoster?.root.isConnected)toast('Message from '+e.name+' · P')
         }else if(e.kind==='pulse'){
           if(!g.fallen&&g.s.hp>0){
@@ -131,6 +184,7 @@ export function friends({current,onJoin,onLeave,show,toast}){
       }
       g.peers=updated
       if(renderRoster?.root.isConnected)renderRoster.update()
+      else renderRoster=null
     }catch(error){
       if(s!==session)return
       if(error.status===401||++s.failures>=4){
@@ -188,10 +242,23 @@ export function friends({current,onJoin,onLeave,show,toast}){
       return
     }
     const s=session
-    const action=(op,to,text)=>run(async()=>{
-      await rpc({op,to,text},s.token)
+    if(peer){
+      const id=peer
+      const send=(text,entry)=>run(async()=>{
+        await rpc({op:'message',to:id,text},s.token)
+        if(s!==session)return
+        record(id,{name:s.name,text,mine:true})
+        if(entry.value.trim()===text)entry.value=''
+        if(renderRoster?.root.isConnected)renderRoster.update()
+      })
+      const update=conversation(body,s,id,history,note,()=>{peer=null;show()},send)
+      renderRoster={root:body,update}
+      update()
+      return
+    }
+    const action=(op,to)=>run(async()=>{
+      await rpc({op,to},s.token)
       if(s!==session)return
-      if(op==='message'){record(to,'You · '+text);entry.value='';paint()}
       if(op==='block'||op==='remove'){history.delete(to);peer=null;show()}
       if(op==='pulse')note.textContent='Pulse sent.'
       if(['request','accept','decline','unblock'].includes(op))note.textContent='Updated.'
@@ -199,16 +266,9 @@ export function friends({current,onJoin,onLeave,show,toast}){
     const line=n('div','','row')
     line.append(n('div',s.name+' · '+s.id.slice(0,8)+' · Seed '+s.seed,'info'),element('Disconnect',leave))
     body.append(line,note)
-    const roster=n('div'),chat=n('div','','chat'),entry=input('Message',240)
+    const roster=n('div')
     let stamp=''
     function paint(){
-      if(peer){
-        const p=s.players.find(o=>o.id===peer)
-        chat.replaceChildren(...(history.get(peer)||[]).map(line=>n('div',line)))
-        entry.disabled=!p?.online||!p.friend
-        chat.scrollTop=chat.scrollHeight
-        return
-      }
       const next=JSON.stringify([s.players.map(({pos,...p})=>[p,pos?.r,pos?.i,pos?.j,pos?.inside]),s.blocked])
       if(next===stamp)return
       stamp=next
@@ -233,13 +293,7 @@ export function friends({current,onJoin,onLeave,show,toast}){
       for(const p of s.blocked)roster.append(element('Unblock '+p.name,()=>action('unblock',p.id)))
       roster.append(n('p','Heal pair restores up to 12 HP to both friends in the same area. Stay within 90 steps. Cooldown is 30 seconds.'))
     }
-    if(peer){
-      const form=n('form','','actions')
-      form.append(entry,n('button','Send','action primary'))
-      form.onsubmit=e=>{e.preventDefault();if(entry.value.trim())action('message',peer,entry.value.trim())}
-      body.append(element('‹ Friends',()=>{peer=null;show()}),n('h3',s.players.find(p=>p.id===peer)?.name||'Chat'),chat,form,
-        n('div','Online friends only. The host can read messages. This chat clears on disconnect.','desc'))
-    }else body.append(element('Enter frontier',()=>{
+    body.append(element('Enter frontier',()=>{
       if(s!==session)return
       renderRoster=null
       s.frontier?.()

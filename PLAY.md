@@ -9,6 +9,25 @@ You need Node.js 22 or newer. This download contains the game, Three.js and the 
 
 Click or tap the ground to walk. Select a person, door, chest, tree, ore vein or enemy to approach and act automatically. Move manually to stop. Walk north from the ship to visit town. Use **WASD** or the arrow keys to move. Press **E** to interact, **Space** to attack, **J** for the journal and **M** for the map. **H** opens the full field guide.
 
+## Learn a spell or weapon
+
+Press **Y** or tap the jeweled book. Pick a chapter, inspect an entry and choose **Equip**. The first page always opens to Magic. You can try Air dart immediately. Land hits to train mastery. Locked entries show the level you need.
+
+| Chapter | Unlocks |
+| --- | --- |
+| Magic | Arc staff and Air dart at level 1, then Water lash, Earth spike, Spark, Fire bolt, Ice lance, Firewave, Death toll, Hellfire and Heaven’s light at levels 2–10 |
+| Melee | Courier blade, Tide saber and Thorn dagger at Swordsmanship levels 1, 3 and 6 |
+| Ranging | Comet bow, Kite longbow and Iron crossbow at Archery levels 1, 3 and 6. Craft a Comet bow first |
+| Shooting | Pulse pistol, Rail rifle and Scattergun at Archery levels 1, 3 and 6 |
+
+Press **Q** to cycle your selected melee weapon, firearm and spell. Slot **7** draws your bow. Each has a different **F** special. The book shows timing at your current gravity and base damage before enemy resistance, armor and temporary combat effects. Projectiles deal damage when they arrive. Low gravity slows them down. Check **Wiki** to compare worlds.
+
+## Talk and trade
+
+Tap a reply or press its number. Long conversations scroll above the choices. Press **Esc** to leave. **Friends → Chat** opens a private conversation with an online friend. The host can read messages.
+
+At Honeyloaf and other specialty shops, select an item or service to see its cost and effect. At striped stalls, caravans and the lunar broker, choose **Buy** or **Sell**. Adjust quantity with **−**, **+** or **Max**. Watch the total because each unit changes local stock and can change the next price.
+
 ## Roads, rivers and campfires
 
 - Follow the main trails between river valleys. Tap below a cliff to go around it. You can stand on a flat ledge and use the steps where a trail crosses a steep face.

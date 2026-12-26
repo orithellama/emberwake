@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict'
+import {chromium,webkit} from 'playwright'
+import {Game,newGame} from '../public/game.js'
+import {quoteTrade} from '../public/realms.js'
+
+const url=process.env.GAME_URL||'http://127.0.0.1:4281/'
+const slot='emberwake:slot:1'
+const errors=[]
+async function visit(browser,width,height){
+  const mobile=width<1000
+  const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile})
+  const click=locator=>mobile?locator.tap():locator.click()
+  const at=css=>page.locator(css)
+  const shot=scene=>page.screenshot({path:'test-results/'+scene+'-'+width+'.png'})
+  const saved=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),slot)
+  page.setDefaultTimeout(7500)
+  page.on('pageerror',err=>errors.push(err.message))
+  page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
+  async function load(kind){
+    const game=new Game(newGame(413)),{s}=game
+    const city=kind==='market'||kind==='king'
+    if(city)game.jump(...game.goals.city)
+    else if(kind!=='talk')game.jump(0,0,0,-25,'room-'+kind)
+    const target=game.zone.objects.find(o=>city?o.kind===kind:kind==='talk'?o.resident===2:o.service===kind)
+    Object.assign(s,{x:target.x,y:target.y+16,minutes:510})
+    s.bag.coin=33
+    await page.goto('about:blank')
+    await page.addInitScript(([k,save,id])=>{
+      if(location.hash==='#'+id)localStorage.setItem(k,JSON.stringify(save))
+    },[slot,s,kind])
+    await page.goto(url+'#'+kind)
+    await click(page.getByText('Continue',{exact:true}))
+    await page.evaluate(()=>document.fonts.ready)
+    if(mobile)await click(at('#use'))
+    else await page.keyboard.press('e')
+    await at('#panel').waitFor()
+    return s
+  }
+  async function checkLayout(){
+    const problems=await page.evaluate(()=>{
+      const issues=[]
+      for(const n of document.querySelectorAll('#panel,#panel header,#panel .body,#panel .responses,.shelf,.order,.checkout,.listing,.reply')){
+        const box=n.getBoundingClientRect()
+        if(box.x<-.5||box.y<-.5||box.right>innerWidth+.5||box.bottom>innerHeight+.5){
+          if(!n.matches('.listing'))issues.push(n.className+' outside viewport')
+        }
+        if(n.clientWidth+1<n.scrollWidth)issues.push(n.className+' wider than container')
+        if(n.clientHeight<1)issues.push(n.className+' collapsed')
+      }
+      return issues
+    })
+    assert.deepEqual(problems,[],width+'px '+await at('#heading').textContent()+' '+problems)
+  }
+  await load('talk')
+  await at('[data-panel=speech] .portrait canvas').waitFor()
+  await at('#heading:has-text("Luma")').waitFor()
+  const bottom=await at('#panel').boundingBox()
+  assert.ok(bottom.y+bottom.height>=height*.89)
+  await checkLayout()
+  await shot('conversation')
+  if(mobile)await click(at('.reply').first())
+  else await page.keyboard.press('1')
+  await at('.reply:has-text("Ask more")').waitFor()
+  await click(at('.reply').first())
+  await click(at('.reply:has-text("Family")'))
+  await checkLayout()
+  await shot('favors')
+  await click(at('.close'))
+  if(mobile)await click(at('#magicBook'))
+  else await page.keyboard.press('y')
+  await click(at('.artChoice[aria-label="Firewave"]'))
+  assert.ok(await at('.artPage .action').isDisabled())
+  await checkLayout()
+  await shot('spellbook')
+  await click(at('.artChoice[aria-label="Air dart"]'))
+  await click(at('.artPage .action'))
+  assert.equal((await saved()).arts.staff,'air')
+  assert.equal((await saved()).style,'staff')
+  await click(at('#magicBook'))
+  await click(at('.chapter:has-text("Ranging")'))
+  await click(at('.artPage .action'))
+  await at('#heading:has-text("Crafting")').waitFor()
+  await click(at('.close'))
+  await load('bakery')
+  await at('#heading:has-text("Honeyloaf")').waitFor()
+  await checkLayout()
+  await shot('bakery')
+  await click(at('.listing:has-text("Pack glow")'))
+  await click(at('.submitOrder'))
+  await at('[data-panel=speech] .reply:has-text("Back")').waitFor()
+  assert.equal((await saved()).bag.coin,21)
+  assert.equal((await saved()).fishing.meals[4],1)
+  await click(at('.reply').first())
+  await click(at('.submitOrder'))
+  assert.equal((await saved()).blessing.speed,1.15)
+  await click(at('.reply').last())
+  const state=await load('market')
+  await at('.shopTab').first().waitFor()
+  const {max}=quoteTrade(state,'wood',true)
+  const {total}=quoteTrade(state,'wood',true,max)
+  await click(at('[aria-label="Maximum quantity"]'))
+  assert.equal(await at('.quantity').textContent(),String(max))
+  await checkLayout()
+  await shot('market')
+  await click(at('.submitOrder'))
+  assert.equal((await saved()).bag.coin,33-total)
+  assert.equal((await saved()).bag.wood,max)
+  await click(at('.shopTab').last())
+  await click(at('.submitOrder'))
+  assert.equal((await saved()).bag.wood,max-1)
+  await click(at('.listing:has-text("Star ore")'))
+  assert.ok(await at('.submitOrder').isDisabled())
+  await click(at('.shopLink').first())
+  await at('#heading:has-text("Wallet")').waitFor()
+  await click(at('.close'))
+  await load('king')
+  await at('[data-panel=speech] .portrait').waitFor()
+  await checkLayout()
+  await shot('audience')
+  await click(at('.reply').first())
+  await at('.reply:has-text("Continue")').waitFor()
+  await click(at('.reply').first())
+  await page.goto('about:blank')
+  await page.addInitScript(k=>{
+    if(location.hash!=='#master')return
+    const s=JSON.parse(localStorage.getItem(k))
+    s.gear.bow=true
+    s.mastery={staff:2000,gun:600,sword:600}
+    localStorage.setItem(k,JSON.stringify(s))
+  },slot)
+  await page.goto(url+'#master')
+  await click(page.getByText('Continue',{exact:true}))
+  for(const [chapter,technique,tool,value] of [
+    ['Magic','Firewave','staff','firewave'],['Melee','Tide saber','sword','saber'],
+    ['Shooting','Rail rifle','gun','rifle'],['Ranging','Iron crossbow','bow','crossbow']
+  ]){
+    await click(at('#magicBook'))
+    await click(at('.chapter:has-text("'+chapter+'")'))
+    await click(at('.artChoice[aria-label="'+technique+'"]'))
+    await checkLayout()
+    if(chapter==='Magic'||chapter==='Melee')await shot('master-'+chapter)
+    await click(at('.artPage .action'))
+    assert.equal((await saved()).arts[tool],value)
+  }
+  await page.close()
+  console.log('Passed portrait dialogue and shop transactions at',width,height)
+}
+for(const [engine,sizes] of [[chromium,[[1440,900],[844,390],[568,320]]],[webkit,[[812,375]]]]){
+  const browser=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']}:{executablePath:process.env.WEBKIT||undefined})
+  try{
+    for(const size of sizes)await visit(browser,...size)
+  }finally{await browser.close()}
+}
+assert.deepEqual(errors,[])

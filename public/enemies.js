@@ -43,7 +43,8 @@ export function steer(game,e,dt){
     if(t<e.until)return false
     const a=e.aim
     if(e.kind==='wraith'){
-      game.fx.push({bolt:true,x:e.x,y:e.y-9,dx:a.x,dy:a.y,ttl:1.65,life:1.65,caster:e})
+      const scale=(game.gravity||1)**.2,ttl=1.65/scale
+      game.fx.push({bolt:true,x:e.x,y:e.y-9,dx:a.x,dy:a.y,speed:105*scale,ttl,life:ttl,caster:e})
       e.state='wait';e.until=t+p.rest;e.pose='';e.recovery=t
       game.sound('staff')
     }else{
@@ -103,7 +104,8 @@ export function advanceBolts(game,dt){
   let hit=false
   for(const fx of game.fx){
     if(!fx.bolt||fx.life<=0)continue
-    fx.x+=fx.dx*dt*105;fx.y+=fx.dy*dt*105
+    const step=dt*(fx.speed||105)
+    fx.x+=fx.dx*step;fx.y+=fx.dy*step
     if(Math.hypot(fx.x-game.s.x,fx.y+9-game.s.y)<11){
       game.lastBolt=fx
       fx.life=0

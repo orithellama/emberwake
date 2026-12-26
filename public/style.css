@@ -40,6 +40,9 @@ button:disabled{cursor:default;filter:saturate(.6);opacity:.55}
 #clock{gap:5px;font-size:clamp(20px,1.7vw,32px)}
 #clock canvas{width:1em}
 #nav{top:max(var(--pad),env(safe-area-inset-top));right:max(var(--pad),env(safe-area-inset-right));gap:9px}
+@container(max-width:1010px){
+  #nav #magicBook{position:absolute;left:0;top:calc(100% + 13px)}
+}
 .menu{width:calc(var(--unit)*.88);height:calc(var(--unit)*.88)}
 .menu canvas{width:74%}
 .menu small,.slot small,.slot strong{position:absolute;font-weight:400;font-size:clamp(16px,1.26vw,24px);line-height:1}

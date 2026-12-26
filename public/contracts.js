@@ -67,10 +67,11 @@ export function contract(game) {
   const progress = game.p
   const job = progress.job
   const title = `${task.name} · ${task.title}`
+  const say = (text, buttons) => game.dialog(title, text, buttons, {speaker:{name:task.name,role:'villager',variant:game.s.r}})
   const reward = Object.entries(task.reward).map(([id, n]) => `${n} ${names[id]}`).join(' · ') + ' · 24 XP'
-  if (job?.done) return game.dialog(title, task.reply + '\n\nQuest complete')
+  if (job?.done) return say(task.reply + '\n\nQuest complete')
   if (!job) {
-    game.dialog(title, task.request + '\n\n' + task.hint + '\n\n' + reward, [
+    say(task.request + '\n\n' + task.hint + '\n\n' + reward, [
       ['Accept quest', () => {
         if (game.p !== progress || progress.job) return
         progress.job = { start: game.s.kills, done: false }
@@ -84,8 +85,8 @@ export function contract(game) {
     return
   }
   const status = task.progress(game.s, job).join(' · ')
-  if (!task.ready(game.s, job)) return game.dialog(title, task.hint + '\n\n' + status + '\n\n' + reward)
-  game.dialog(title, status + '\n\n' + reward, [
+  if (!task.ready(game.s, job)) return say(task.hint + '\n\n' + status + '\n\n' + reward)
+  say(status + '\n\n' + reward, [
     [task.action, () => {
       if (game.p !== progress || job.done || !task.ready(game.s, job)) return
       job.done = true
@@ -94,7 +95,7 @@ export function contract(game) {
       game.xp(24, task.skill)
       game.sound('level')
       game.emit('save')
-      game.dialog(title, task.reply + '\n\n' + reward)
+      say(task.reply + '\n\n' + reward)
     }],
     ['Later', () => {}],
   ])

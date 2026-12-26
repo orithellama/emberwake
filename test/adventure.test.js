@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game,newGame } from '../public/game.js'
+import {advanceShots} from '../public/combat.js'
 import { adventurePages,guard,sneak,supply,spend,pace,target,tickAdventure,storm,incoming,outgoing,rest } from '../public/adventure.js'
 import { bloodMoon,nightState,updateNight,generatorPoint } from '../public/night.js'
 import { steer } from '../public/enemies.js'
@@ -154,9 +155,12 @@ test('actual attacks consume resources, hone blades, respect durability and chai
   assert.ok(supply(g,'repair:sword'));assert.equal(a.condition.sword,100)
   assert.equal(g.s.bag.ore,0)
   g.s.style='staff';g.cd=0;g.attack()
+  assert.equal(e.infusion,undefined)
+  advanceShots(g,.1)
   assert.equal(e.infusion.type,'frost')
   assert.ok(e.chilledUntil>0)
   g.cd=0;g.attack()
+  advanceShots(g,.1)
   assert.ok(e.stunned)
   assert.equal(a.mana,86)
   a.mana=2;g.cd=0

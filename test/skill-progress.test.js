@@ -87,6 +87,8 @@ test('bow hits earn ranged mastery only and use its damage bonus without trainin
   game.cd=0
   const damage=game.damage('sword',true)
   game.attack(foe)
+  assert.equal(s.mastery.gun,21)
+  for(let n=0;n<10;n++)game.tick(1/60)
   assert.deepEqual(s.mastery,{sword:0,gun:24,staff:0})
   assert.equal(game.damage('sword',true),damage+1)
   const restored=new Game(structuredClone(s))

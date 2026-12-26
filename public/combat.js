@@ -1,0 +1,116 @@
+import {activeTool,selected,tempo,disciplines} from './disciplines.js'
+import {distance,monsters} from './world.js'
+import {target,spend,colors} from './adventure.js'
+
+const byDistance=origin=>(a,b)=>distance(a,origin)-distance(b,origin)
+const hostile=e=>!e.gone&&monsters.includes(e.kind)
+export function attackRange(s){
+  return s.slot===1||s.slot===2?39:selected(s).range
+}
+
+export function attack(game,preferred,special=false){
+  if(game.fallen||game.victory||(special?game.specialCD:game.cd)>0)return
+  const {s}=game
+  if(special&&s.slot!==6)s.slot=0
+  const gathering=s.slot===1||s.slot===2
+  const tool=activeTool(s),art=gathering?disciplines.sword[0]:selected(s,tool)
+  const range=special?art.radius:art.range
+  const near=game.zone.objects.filter(o=>!o.gone&&distance(o,s)<range+(!special&&o.boss?10:0)).sort(byDistance(s))
+  if(gathering&&!preferred){
+    const material=near.find(o=>!o.story&&(s.slot===1?['tree','log'].includes(o.kind):o.kind==='ore'))
+    if(material){game.gather(material);game.cd=Math.max(.31,game.cd);return}
+  }
+  const foes=near.filter(hostile)
+  const enemy=special?foes[0]:foes.includes(preferred)?preferred:target(game,foes)
+  if(special&&!enemy)return game.emit('toast','No foes in range')
+  const {delay,speed}=tempo(s,art)
+  if(enemy&&!spend(game,tool,special,art))return
+  game.cd=special?Math.max(game.cd,.4):delay
+  const grip=gathering?(s.slot===1?'axe':'pick'):tool
+  game.gesture(grip,enemy,special?.4:delay*.92,special)
+  game.swing.weapon=gathering?grip:art.id
+  const element=tool==='staff'?(art.element==='cycle'?game.castElement:art.element):''
+  const color=colors[element]||({bow:'#90f8ff',sword:'#ffe078',gun:'#ffb34e',staff:'#83f8ff'})[tool]
+  const cast={tool,art,element,color,speed,special,heal:special?art.specialHeal:art.heal}
+  const damage=game.damageFor(tool,art,gathering)
+  game.sound(tool==='sword'?special?'mine':'swipe':tool)
+  if(special){
+    game.specialCD=s.upgrades.core>=3?2.5:5
+    game.fx.push({x:s.x,y:s.y-8,nova:range,color,life:.5,ttl:.5})
+    for(const foe of foes.slice(0,art.limit))launch(game,cast,s,foe,Math.round(damage*art.mult))
+  }else if(enemy){
+    launch(game,cast,s,enemy,damage)
+    if(art.chain){
+      const extra=foes.filter(e=>e!==enemy&&distance(e,enemy)<55).sort(byDistance(enemy)).slice(0,art.chain)
+      if(tool==='gun')for(const e of extra)launch(game,cast,s,e,Math.ceil(damage/2))
+      else cast.chain=extra
+    }
+  }else{
+    const [dx,dy]=game.face
+    launch(game,cast,s,{x:s.x+dx*range*.72,y:s.y+dy*range*.72},0)
+  }
+}
+
+function launch(game,cast,from,to,damage){
+  if(!cast.speed){
+    game.strike(to.x,to.y)
+    Object.assign(game.fx.at(-1),{blade:cast.art.id,color:cast.color,special:cast.special})
+    if(damage)impact(game,cast,to,damage)
+    return
+  }
+  // The target may move during flight. The original cast, rather than the
+  // hotbar at impact, determines mastery, cost, damage and element.
+  const length=distance(from,to)||1
+  const ttl=length/cast.speed+1
+  game.fx.push({shot:cast,to,damage,x:from.x,y:from.y,
+    dx:(to.x-from.x)/length,dy:(to.y-from.y)/length,life:ttl,ttl})
+}
+function impact(game,cast,e,damage){
+  if(e.gone)return
+  const {art,special,tool,element,color}=cast
+  if(e.boss&&!game.p.dungeon)return game.hit(e,damage,tool,element)
+  const stun=special?art.specialStun:art.stun
+  if(stun)e.stunned=Math.max(e.stunned||0,stun)
+  if(art.chill&&!special)e.chilledUntil=Math.max(e.chilledUntil||0,game.time+art.chill)
+  if(cast.heal){
+    if(game.s.hp<game.max)game.heal(Math.min(cast.heal,game.max-game.s.hp))
+    cast.heal=0
+  }
+  if(cast.speed){
+    const ttl=special?.31:.18
+    game.fx.push({x:e.x,y:e.y-9,color,nova:special?22:tool==='staff'?14:7,life:ttl,ttl})
+  }
+  game.hit(e,damage,tool,element)
+  if(cast.chain){
+    const chain=cast.chain
+    cast.chain=null
+    for(const next of chain)if(!next.gone&&game.zone.objects.includes(next)&&distance(e,next)<65){
+      launch(game,cast,e,next,Math.ceil(damage/2))
+    }
+  }
+}
+
+export function advanceShots(game,dt){
+  // Defer newly spawned chain bolts until the next simulation step.
+  const fx=game.fx
+  for(let i=fx.length-1;i>=0;i--){
+    const f=fx[i]
+    if(!f.shot||f.life<=0)continue
+    const {to,damage,shot}=f
+    if(to.gone||damage&&!game.zone.objects.includes(to)){
+      f.life=0
+      continue
+    }
+    const length=distance(f,to),step=dt*shot.speed
+    if(length<=step){
+      f.life=0
+      if(damage)impact(game,shot,to,damage)
+      if(game.victory)return
+    }else{
+      f.dx=(to.x-f.x)/length
+      f.dy=(to.y-f.y)/length
+      f.x+=f.dx*step
+      f.y+=f.dy*step
+    }
+  }
+}

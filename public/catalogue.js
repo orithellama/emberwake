@@ -1,4 +1,5 @@
 import {companionPages} from './companions.js'
+import {disciplines,tempo} from './disciplines.js'
 import {professionPages} from './professions.js'
 import {realmPages} from './realm-panel.js'
 import {spacePages} from './space.js'
@@ -23,7 +24,8 @@ const notes = [
 ]
 const flightStats = state => {
   const g = gravityAt(state)
-  return {Gravity:g+' g','Walking speed':Math.round(walkingSpeed(g))+' px/s','Dodge time':dodgeTime(g).toFixed(2)+' s'}
+  return {Gravity:g+' g','Walking speed':Math.round(walkingSpeed(g))+' px/s','Dodge time':dodgeTime(g).toFixed(2)+' s',
+    'Pistol velocity':tempo(state,disciplines.gun[0]).speed+' px/s'}
 }
 
 export function planetPages() {
@@ -88,10 +90,14 @@ export function guidePages() {
     'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.',
     ['recipe-fire','creature-demon','guide-respawn'])
   add('combat','Weapons & special powers',['icon','sword'],
-    'Use Q or tap the weapon icon to cycle blade, pulse pistol and arc staff. Face a foe and hold attack or click it to pursue. Use F or the star when enemies group together.',
+    'Open the Book of Magic with Y or its purple book icon. Inspect any spell or weapon, then equip one you have unlocked. Q cycles melee, shooting and magic. Use slot 7 for a crafted bow. F activates your special. Lower gravity slows attacks and projectiles. Ranged damage lands on impact.',
     {Blade:'Whirlwind · 69 px',Pistol:'Barrage · 158 px',Staff:'Starfall · 125 px','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Blink:'T or portal'},
     'Land hits to gain mastery in that style. A guardian trophy stays active after you leave its realm.',
-    ['skill-sword','skill-gun','skill-staff','guide-powers'])
+    ['skill-sword','skill-gun','skill-staff','art-firewave','art-bow','guide-powers'])
+  add('counter','Buying and selling',['icon','coin'],
+    'Select a listing to inspect it before paying. At a striped market stall, switch to Sell to see the merchant’s offer for items in your backpack. The total updates as each unit changes local supply.',
+    {Max:'Largest trade you can afford or supply',Prices:'Stock, local conditions, reputation and Diplomacy',Payment:'Crowns or the ingredients shown at the counter'},
+    'Visit town stalls, a caravan or the Vesper broker. Bakers, smiths, innkeepers, healers and captains have specialty counters.')
   add('powers','Trophy powers & blessings',['specimen','trophy',2],
     'Each guardian grants a permanent power. For a temporary advantage, buy a blessing from a town merchant. Taking a new blessing replaces the previous one.',
     {'Keen edge':'+3 attack at the forge','Bell ward':'+10% defense at the chapel','Moon bun':'+15% speed at the bakery',Duration:'2 game hours'},

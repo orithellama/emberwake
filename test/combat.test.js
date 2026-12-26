@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {advanceShots} from '../public/combat.js'
 import {areaAt,monsters} from '../public/world.js'
 
 test('weapon reach, chains, special cooldowns and short teleport work in combat',()=>{
@@ -11,12 +12,18 @@ test('weapon reach, chains, special cooldowns and short teleport work in combat'
   assert.equal(foes[0].hp,200)
   game.changeStyle()
   game.cd=0;game.attack()
+  assert.equal(foes[0].hp,200)
+  advanceShots(game,.15)
   assert.ok(foes[0].hp<200)
   assert.equal(foes[1].hp,200)
   game.changeStyle()
   game.cd=0;game.attack()
+  advanceShots(game,.16)
+  assert.equal(foes[1].hp,200)
+  advanceShots(game,.04)
   assert.ok(foes[1].hp<200)
   game.special()
+  advanceShots(game,.25)
   assert.ok(foes.every(e=>e.stunned>0))
   const hp=foes.map(e=>e.hp)
   game.special()

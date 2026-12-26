@@ -1,3 +1,5 @@
+import {attack,advanceShots} from './combat.js'
+import {initDisciplines,selected} from './disciplines.js'
 import {hitsBase,occupiedBase} from './obstacles.js'
 import * as mates from './companions.js'
 import {populateCamp,useCamp,tickCamp,quickFire} from './build.js'
@@ -77,7 +79,7 @@ export const maxHP=s=>45+s.level*5+3*Math.min(5,s.workshop?.lining||0)+15*(s.upg
 export const nextXP=s=>55+s.level*25
 export const skillLevel=n=>Math.min(99,1+Math.floor(Math.sqrt(n/24)))
 const fieldSkills={wood:'woodcutting',ore:'mining',gather:'herbalism'}
-const weaponSkills={sword:'swordsmanship',gun:'archery',staff:'magic'}
+const weaponSkills={sword:'swordsmanship',gun:'archery',bow:'archery',staff:'magic'}
 export const sameZone=(z,s)=>z.key===zoneKey(s.r,s.i,s.j,s.inside)
 
 // An old save, checkpoint or waystone can intersect water or a rock wall.
@@ -113,6 +115,7 @@ export class Game{
     state.chops??={}
     if(!['sword','gun','staff'].includes(state.style))state.style='sword'
     state.mastery=Object.fromEntries(['sword','staff','gun'].map(id=>[id,Math.min(1e6,Math.max(0,Number(state.mastery?.[id])||0))]))
+    initDisciplines(state)
     this.specialCD=0;this.blinkCD=0
     this.s=state;this.emit=emit;this.zones=new Map();this.fx=[];this.time=0
     state.fleet=Array.isArray(state.fleet)?[...new Set([0,...state.fleet.filter(i=>i===1||i===2)])]:[0]
@@ -262,8 +265,8 @@ export class Game{
     this.fx.push({x:o.x,y:o.y-22,text,color,life:.8,ttl:.8})
   }
   mark(o){this.s.changes[o.id]=1}
-  strike(x,y,bow=false,enemy=false){
-    this.fx.push({x,y,bow,enemy,life:.19,ttl:.19,fromX:this.s.x,fromY:this.s.y})
+  strike(x,y){
+    this.fx.push({x,y,life:.19,ttl:.19,fromX:this.s.x,fromY:this.s.y})
   }
   get nearby(){
     const s=this.s
@@ -297,7 +300,7 @@ export class Game{
   gesture(tool,target,ttl,special=false){
     const s=this.s,x=(target?.x??s.x)-s.x,y=(target?.y??s.y)-s.y
     const d=Math.hypot(x,y)
-    // Chain poses only. Combat still resolves immediately, on its usual cooldown.
+    // Gesture timing and projectile flight are independent.
     const prev=this.swing
     const combo=!special&&prev?.tool===tool&&!prev.special&&this.time-prev.start<prev.ttl+.42?(prev.combo+1)%3:0
     const dir=!d?s.dir:Math.abs(y)>Math.abs(x)*1.6?y>0?0:2:x<0?3:1
@@ -344,7 +347,7 @@ export class Game{
     if(drop)this.emit('toast',drop)
     this.emit('save')
   }
-  dialog(title,body,buttons){this.emit('dialog',{title,body,buttons})}
+  dialog(title,body,buttons,{speaker,shop}={}){this.emit('dialog',{title,body,buttons,speaker,shop})}
   use(preferred){
     const s=this.s,p=this.p,w=this.w,o=preferred||this.nearby
     if(preferred&&(o.gone||!this.zone.objects.includes(o)||distance(s,o)>(o.doorway?45:(solid[o.kind]||6)+29)||o.doorway&&s.y<o.y-10))return
@@ -431,11 +434,12 @@ export class Game{
     }else if(k==='ship')return this.board()
     else if(k==='sign')this.emit('panel','map')
     else if(o.merchant||k==='market')this.emit('panel','trade')
-    else if(k==='angel')this.dialog('Keeper of the gate',w.angel)
+    else if(k==='angel')this.dialog('Keeper of the gate',w.angel,undefined,{speaker:{name:'Keeper of the gate',role:'angel',variant:o.v}})
     else if(o.smith)this.emit('panel','craft')
     else if(o.resident)talk(this,o)
     else if(k==='villager'&&this.zone.type==='village')contract(this)
-    else if(['house','villager','tower'].includes(k))this.dialog(k==='tower'?w.town+' archive':'Local voices',k==='tower'?intro:w.villager)
+    else if(k==='tower')this.dialog(w.town+' archive',intro)
+    else if(k==='house'||k==='villager')this.dialog('Local voices',w.villager,undefined,{speaker:{name:'Local voices',role:'villager',variant:o.v}})
     else if(o.exit&&this.zone.depth>1)this.jump(s.i,s.j,0,-43,'deep'+(this.zone.depth-1))
     else if(o.exit)this.jump(s.i,s.j,0,-12)
     else if(k==='cave'||k==='dungeon')this.jump(s.i,s.j,0,85,k)
@@ -531,62 +535,25 @@ export class Game{
     if(id==='shroom')adv.nourish(this,20)
     this.gain(id,-1);this.heal(Math.min(this.max-s.hp,id==='potion'?36:14));this.emit('save')
   }
-  attack(preferred){
-    if(this.cd>0)return
-    const s=this.s, bow=s.slot===6,style=s.slot===0?s.style:'sword'
-    const range=bow?122:style==='gun'?139:style==='staff'?109:39
-    const near=this.zone.objects.filter(o=>!o.gone&&distance(o,s)<range+(o.boss?10:0)).sort((a,b)=>distance(s,a)-distance(s,b))
-    const tool=near.find(o=>!o.story&&(s.slot===1?['tree','log'].includes(o.kind):s.slot===2&&o.kind==='ore'))
-    if(!preferred&&tool){this.gather(tool);this.cd=Math.max(.31,this.cd);return}
-    this.cd=bow?.55:style==='gun'?.24:style==='staff'?.63:.31
-    const enemy=preferred&&near.includes(preferred)&&monsters.includes(preferred.kind)?preferred:adv.target(this,near)
-    if(enemy&&!adv.spend(this,bow?'bow':style))return
-    this.gesture(bow?'bow':s.slot===1?'axe':s.slot===2?'pick':style,enemy,this.cd*.92)
-    const [dx,dy]=this.face
-    this.strike(enemy?.x??s.x+dx*range*.72,enemy?.y??s.y+dy*range*.72,bow||style!=='sword'&&style)
-    this.sound(bow?'bow':style==='sword'?'swipe':style)
-    if(!enemy)return
-    this.hit(enemy,this.damage(style,bow),style)
-    if(style==='staff'){
-      const extra=near.find(o=>o!==enemy&&monsters.includes(o.kind)&&distance(o,enemy)<55)
-      if(extra){
-        this.strike(extra.x,extra.y,'staff')
-        this.hit(extra,Math.ceil(this.damage(style)/2),style)
-      }
-    }
+  attack(preferred){attack(this,preferred)}
+  special(){attack(this,null,true)}
+  damageFor(tool,art,gathering=false){
+    return Math.max(1,Math.round(this.damage(tool,tool==='bow',gathering)*art.power))
   }
-  damage(style,bow=false){
+  damage(style,bow=false,gathering=this.s.slot===1||this.s.slot===2){
     const s=this.s,b=stats(s),bonus=skillLevel(s.mastery[bow?'gun':style])-1,boost=(this.blessing?.attack||0)+Math.min(s.workshop.rune,4)
     if(bow)return boost+9+s.level*2+b.gun+bonus
     if(style==='gun')return boost+5+s.level+bonus+Math.ceil(b.gun*.65)
     if(style==='staff')return boost+13+2*s.level+bonus*2+b.magic
-    return boost+Math.round((9+s.gear.blade*7+s.level*2+b.attack+bonus)*(s.slot===1||s.slot===2?.55:1))
+    return boost+Math.round((9+s.gear.blade*7+s.level*2+b.attack+bonus)*(gathering?.55:1))
   }
   changeStyle(){
     const styles=['sword','gun','staff']
     this.s.style=styles[(styles.indexOf(this.s.style)+1)%3]
     this.s.slot=0
-    this.emit('toast',({sword:'Blade  ·  Whirlwind',gun:'Pulse pistol  ·  Barrage',staff:'Arc staff  ·  Starfall'})[this.s.style])
+    const art=selected(this.s)
+    this.emit('toast',art.name+'  ·  '+art.special+'  ·  '+art.cost+(this.s.style==='staff'?' mana':' stamina'))
     this.sound('ui');this.emit('save')
-  }
-  special(){
-    if(this.specialCD>0)return
-    const s=this.s,style=s.style
-    s.slot=0
-    const radius={sword:69,gun:158,staff:125}[style]
-    const targets=this.zone.objects.filter(o=>monsters.includes(o.kind)&&!o.gone&&distance(s,o)<radius).sort((a,b)=>distance(a,s)-distance(b,s))
-    if(!targets.length)return this.emit('toast','No foes in range')
-    if(!adv.spend(this,style,true))return
-    this.specialCD=s.upgrades.core>=3?2.5:5;this.cd=.4
-    this.gesture(style,targets[0],.4,true)
-    const color={sword:'#ffe078',gun:'#ff845e',staff:'#83f8ff'}[style]
-    this.fx.push({x:s.x,y:s.y-8,nova:radius,color,life:.5,ttl:.5})
-    for(const enemy of targets.slice(0,style==='gun'?4:12)){
-      this.strike(enemy.x,enemy.y,style!=='sword'&&style)
-      if(style==='staff')enemy.stunned=1.6
-      this.hit(enemy,Math.round(this.damage(style)*(style==='gun'?5:2.5)),style)
-    }
-    this.sound(style==='sword'?'mine':style)
   }
   blink(){
     if(this.blinkCD>0)return
@@ -599,23 +566,23 @@ export class Game{
     }
     this.emit('toast','No safe landing ahead')
   }
-  hit(enemy,damage,style){
+  hit(enemy,damage,style,element){
     if(enemy.gone)return
     const s=this.s
     if(enemy.boss&&!this.p.dungeon)return this.emit('toast','Two seals protect this guardian')
-    this.train(s.slot===6?'archery':weaponSkills[style],2)
+    this.train(weaponSkills[style],2)
     if(s.progress[1].boss){
       damage+=3
       this.fx.push({x:enemy.x,y:enemy.y-8,nova:13,color:'#ff8245',ttl:.3,life:.3})
     }
     const tools=s.workshop
     if(tools.focus){damage+=4;tools.focus--}
-    if((style==='gun'||s.slot===6)&&tools.quiver){
+    if((style==='gun'||style==='bow')&&tools.quiver){
       if(!s.arrows)s.arrows=10
       damage+=5
       if(--s.arrows<=0)tools.quiver--
     }
-    damage=adv.outgoing(this,enemy,damage,style)
+    damage=adv.outgoing(this,enemy,damage,style,element)
     enemy.hp-=damage;enemy.hit=.16;enemy.alert=this.time+3.4
     this.pop(enemy,'−'+damage,'#fffada')
     if(enemy.hp>0)return
@@ -707,6 +674,7 @@ export class Game{
     const s=this.s,z=this.zone
     this.time+=dt;s.minutes+=dt*2
     for(const k of ['cd','hurt','dash','dashCD','blinkCD','specialCD'])this[k]=Math.max(0,this[k]-dt)
+    if(!this.fallen&&!this.victory)advanceShots(this,dt)
     this.fx=this.fx.filter(o=>(o.life-=dt)>0)
     if(this.victory){
       this.victory.time-=dt

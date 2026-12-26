@@ -1,4 +1,5 @@
 import {GraphicsBudget} from './art/budget.js'
+import {projectile} from './art/ballistics.js'
 import {paintEnvironment} from './art/environment.js'
 import {fireSprite,hearth,daylight,castShadows,atmosphere,streetLight,movingTree,shakingLeaves} from './art/lighting.js'
 import {paintCompanions} from './companions.js'
@@ -343,7 +344,7 @@ export class View{
     const station=cell.objects.find(o=>!o.gone&&['console','door','display'].includes(o.kind)&&Math.hypot(point.x-o.x,point.y-o.y+7)<20)
     return station?[point,station,cell]:near||[point,null,cell]
   }
-  render(game){
+  render(game,conversing=false){
     const {w,h,stage,g}=this, s=game.s,t=game.time,z=game.zone
     const roomView=z.shop||z.cabin
     const day=daylight(s),q=this.budget.detail
@@ -557,7 +558,7 @@ export class View{
         rect(xx-1,yy-1,o.hardness*6+1,5,'#251935')
         for(let i=0;i<o.hardness;i++)rect(xx+i*6,yy,5,3,i<o.cuts?'#ffcd79':'#665471')
       }
-      if(o.resident&&o.activity&&o===nearest&&Math.hypot(x-w/2,y-h*.53)<40){
+      if(!conversing&&o.resident&&o.activity&&o===nearest&&Math.hypot(x-w/2,y-h*.53)<40){
         this.text(o.activity,x,y-image.height-5,'#fff6d5',12)
       }
       if(o.stunned>0){
@@ -624,6 +625,8 @@ export class View{
           const dy=Math.sin(k*2.1)*f*23+f*32-43
           rect(x+dx,y+dy,3,2,k%2?'#88efd8':'#ffe387')
         }
+      }else if(o.shot){
+        projectile(rect,glow,o,x,y-10,t)
       }else if(o.bolt){
         for(let k=5;k>=0;k--)rect(x-k*o.dx*2,y-k*o.dy*2,k<2?4:2,k<2?4:2,k===0?'#fff5ff':'#b77cff')
         glow(x,y,13,'#c246ffb0')
@@ -662,23 +665,23 @@ export class View{
           for(const d of [-1,1])rect(x+d*(2+4*f),y-6*f,2,1,c)
         }
         g.globalAlpha=1
-      }else if(o.text)this.text(o.text,x,y-f*19,o.color,12)
+      }else if(o.text){
+        if(!conversing)this.text(o.text,x,y-f*19,o.color,12)
+      }
       else if(o.zones)paintWarning(g,o.zones,ox,oy,f)
       else{
         const sx=ox+o.fromX,sy=oy+o.fromY-12
-        g.lineWidth=2;g.strokeStyle=o.bow?'#96f4ff':'#fff2b0';g.beginPath()
-        if(o.bow==='staff'){
-          g.lineWidth=1;g.strokeStyle='#b9ffff';g.moveTo(sx,sy)
-          for(let i=1;i<=13;i++)g.lineTo(sx+(x-sx)*i/13,sy+(y-8-sy)*i/13+Math.sin(i*34+f*10)*4)
-          glow(x,y-8,20,'#9b65ffbf')
-        }else if(o.bow){
-          if(o.bow==='gun'){
-            g.strokeStyle='#ffec8a';g.lineWidth=1
-            glow(sx,sy,10,'#ffb537de')
-          }
-          g.moveTo(sx,sy);g.lineTo(x,y-8)
+        g.lineWidth=o.special?3:2
+        g.strokeStyle=o.blade==='saber'?'#86ffff':o.blade==='dagger'?'#ff99b8':'#fff2b0'
+        g.beginPath()
+        if(o.blade==='dagger'){
+          const offset=o.special?7:4
+          g.moveTo(sx,sy+offset);g.lineTo(x,y-8-offset)
+          if(o.special){g.moveTo(sx,sy-offset);g.lineTo(x,y-8+offset)}
+        }else{
+          const a=Math.atan2(y-8-sy,x-sx)
+          g.arc(sx,sy,(o.blade==='saber'?28:19)+f*10,a-1.6+f,a+.3+f)
         }
-        else{const a=Math.atan2(y-8-sy,x-sx);g.arc(sx,sy,19+f*10,a-1.6+f,a+.3+f)}
         g.stroke()
         for(let i=0;i<6;i++)rect(x+Math.cos(i*1.04)*f*17,y-8+Math.sin(i*1.04)*f*17,2,2,i%2?'#fffbd8':'#ffba40')
       }

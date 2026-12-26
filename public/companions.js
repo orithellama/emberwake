@@ -118,7 +118,8 @@ export function meetCompanion(g){
   const spec=kinds[w.kind],options=[]
   if(afford(g.s,spec.cost))options.push(['Offer bait',()=>tame(g,w.kind)])
   options.push(['Companions',()=>g.emit('panel','companions')],['Leave',()=>{}])
-  g.dialog(spec.title,spec.name+' · '+spec.trait+'\n'+spec.work+'\n\nOffer '+describe(spec.cost)+'. Mix bait in Companions or scout tracks with Stealth.',options)
+  g.dialog(spec.title,spec.name+' · '+spec.trait+'\n'+spec.work+'\n\nOffer '+describe(spec.cost)+'. Mix bait in Companions or scout tracks with Stealth.',options,
+    {speaker:{name:spec.name,role:'pet',variant:w.kind}})
   return true
 }
 function recruit(g,kind,id=kind,name=kinds[kind].name,v=0){

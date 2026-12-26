@@ -9,7 +9,8 @@ export function heroMotion(game,item){
   const {time:t,s,swing,angling}=game
   let dir=s.dir
   const tool=s.slot===1?'axe':s.slot===2?'pick':s.slot===6?'bow':s.style
-  const play=(name,f,weapon=tool)=>({dir,f,pose:name+':'+weapon})
+  const armed=tool==='sword'||tool==='gun'||tool==='bow'
+  const play=(name,f,weapon=armed&&s.arts?.[tool]||tool)=>({dir,f,pose:name+':'+weapon})
   if(game.dash>0){
     const gravity=game.gravity||1,p=1-game.dash/dodgeTime(gravity)
     item.y-=round(Math.sin(p*Math.PI)*6/Math.sqrt(gravity))
@@ -23,7 +24,9 @@ export function heroMotion(game,item){
     const push=tool==='gun'?-2:tool==='bow'?1:name==='thrust'?6:4
     const reach=push*[-.15,-.34,-.25,.13,.66,1,1,.75,.58,.31,.14,0][f]
     item.x+=round(reach*swing.dx);item.y+=round(reach*swing.dy)
-    return play(name,f,tool)
+    // Keep the original weapon through the follow-through, even if a slot
+    // changes mid-swing. Spell names always use the staff's casting pose.
+    return play(name,f,tool==='staff'?tool:swing.weapon||tool)
   }
   if(game.riposteUntil>t+1.68)return play('parry',frame(1-(game.riposteUntil-t-1.68)/.32),'shield')
   if(game.guardUntil>t)return play('brace',frame(1-(game.guardUntil-t)/.9),'shield')

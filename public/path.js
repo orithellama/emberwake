@@ -1,4 +1,5 @@
 import {basesOf,baseDistance} from './obstacles.js'
+import {attackRange} from './combat.js'
 import { W, H, solid, monsters, zoneKey } from './world.js'
 import { props } from './districts.js'
 import { walkable, surfaceAt } from './art/terrain.js'
@@ -66,8 +67,7 @@ function range(game,path) {
     return shape?shape.r+shape.span+9:12
   }
   if(path.mode==='fight'){
-    const r=s.slot===6?122:s.slot===0&&s.style==='staff'?109:s.slot===0&&s.style==='gun'?139:39
-    return r+(o.boss?10:0)-1
+    return attackRange(s)+(o.boss?10:0)-1
   }
   return o.doorway?45:(solid[o.kind]||6)+29
 }
