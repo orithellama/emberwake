@@ -1,3 +1,4 @@
+import {firePower} from './climate.js'
 import {W,H,hash,solid,distance} from './world.js'
 import {wards} from './districts.js'
 import {walkable} from './art/terrain.js'
@@ -36,7 +37,7 @@ export function fireDistance(game,lights){
     for(const o of z.objects){
       if(o.kind!=='fire'||o.gone)continue
       const x=o.x+di*W-s.x,y=o.y+dj*H-s.y
-      if(lights)lights.push({x,y})
+      if(lights)lights.push({x,y,power:firePower(s,o,z)})
       nearest=Math.min(nearest,Math.hypot(x,y))
     }
   }

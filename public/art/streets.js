@@ -9,7 +9,7 @@ function ink(hex){
 
 // Bake stonework into the same texture as the native landscape. Each public
 // building has a small apron of flagstones that meets its own garden walk.
-export function streets(pixels,z){
+export function streets(pixels,z,surface){
   const w=W,h=H
   const rng=random(z.seed^30567)
   const [u,v,a,b]=z.plaza
@@ -55,6 +55,10 @@ export function streets(pixels,z){
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const n=buffer[y*w+x]
     if(!n)continue
+    if(surface){
+      const material=surface[y*w+x]&248
+      if(material===96||material===64)continue
+    }
     const row=Math.floor(y/8),col=Math.floor((x+row%2*7)/14),ix=(x+row%2*7)%14,iy=y%8
     let val=Math.abs((row*7189+col*19423+z.seed)|0)%17
     let fill=palette[1+val%4]
@@ -67,6 +71,7 @@ export function streets(pixels,z){
     }
     if(z.rural&&n===1)fill=palette[rng()<.04?5:rng()<.06?2:3]
     pixels[y*w+x]=fill
+    if(surface)surface[y*w+x]=255
   }
   // Wayfinding studs and flower petals soften the joins.
   const brass=ink('#ffcd75'),glint=ink('#ffffb6')

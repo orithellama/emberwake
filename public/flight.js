@@ -1,4 +1,4 @@
-import { actor } from './art/actors.js'
+import { actor, ship as hull } from './art/actors.js'
 import { icon } from './art/icons.js'
 import { sky } from './art/sky.js'
 import { worlds } from './lore.js'
@@ -19,8 +19,8 @@ const paint = [
   'ebbcff b779e6 844bc2 4b3987 ffb63d fff39f d65c37 8b3658 783a89 d452a5 ff89bd ffe4cb',
 ].map(list => list.split(' ').map(value=>parseInt(value,16)))
 
-export function vessel(index=0,frame=0) {
-  const ship = actor('ship',0,frame)
+export function vessel(index=0,frame=0,gear=1) {
+  const ship = hull(frame&3,gear)
   if(index!==1 && index!==2) return ship
   const ctx=ship.getContext('2d')
   const image=ctx.getImageData(0,0,ship.width,ship.height)
@@ -230,6 +230,44 @@ function exhaust(ctx,x,y,length,colors,phase){
   }
 }
 
+// Both pilots use the same engine sockets and the hull's actual damage.
+// Draw in ship-local space, facing left, with the origin between the engines.
+export function engines(g,index,t,throttle,health,hit=false,reduced=false){
+  const colors=fleet[index]?.plume||fleet[0].plume
+  const phase=reduced?0:Math.floor(t*19)
+  const speed=Math.max(0,Math.min(1.7,throttle))
+  const burn=health<.45
+  const pulse=burn&&!reduced?Math.cos(phase*1.7)*2:0
+  const n=4+Math.round(speed*14+pulse)
+  g.save()
+  g.globalAlpha=.4+Math.min(.6,speed)
+  for(const y of [-5,5]){
+    exhaust(g,16,y,n,colors,phase+y)
+    if(!reduced&&speed>.7){
+      for(let i=0;i<6;i++){
+        const p=((phase*3+i*7)%31)/31
+        g.fillStyle=i%2?colors[1]:colors[2]
+        g.fillRect(18+Math.round((n+12)*p),y+Math.round(Math.sin(i*14)*p*5),p>.7?1:3,1)
+      }
+    }
+  }
+  g.restore()
+  if(health>.68&&!hit)return
+  g.save()
+  const count=hit?12:burn?8:3
+  for(let i=0;i<count;i++){
+    const p=reduced?.26:((phase+i*9)%23)/23
+    const x=Math.round(10+p*(18+speed*11)),y=Math.round(-9+Math.sin(i*11)*p*11-p*6)
+    const radius=1+Math.floor(p*4)
+    g.globalAlpha=(1-p)*.8
+    g.fillStyle=i%2?'#714863':'#452745'
+    g.fillRect(x-radius,y-radius,radius*2,radius*2)
+    g.fillStyle=hit||burn?i%2?'#fff46f':'#ff6e40':'#aaa3c4'
+    g.fillRect(x+radius,y+2,i%3+1,1)
+  }
+  g.restore()
+}
+
 // The combat HUD stays in CSS pixels. Every ship, tracer, bulkhead and
 // spark shares the same native 384 × 216 coordinate system as the collision map.
 const ink='#160f2a', steel='#756293', lip='#b598ad', gold='#ffcb59'
@@ -434,8 +472,7 @@ function renderer(canvas,index,r){
   const fighter=raider(),rock=meteor(),deck=deckArt()
   const drones=[sentry(),sentry(1),sentry(0,true),sentry(1,true)]
   for(let i=0;i<4;i++){
-    const art=vessel(index,i),c=art.getContext('2d')
-    c.clearRect(16,60,12,12);c.clearRect(28,61,6,11);c.clearRect(49,65,16,7)
+    const art=vessel(index,i,0)
     ship.push(art);pirate.push(corsair(i))
   }
   const stars=Array.from({length:110},(_,i)=>({
@@ -484,8 +521,10 @@ function renderer(canvas,index,r){
     const chest=treasure[Number(run.phase==='treasure')]
     if(open)d('#f1c86735',337,109,20+round(sin(t*4)*2))
     g.drawImage(chest,round(vault.x-chest.width/2),round(vault.y-chest.height/2))
-    const pose=p.dash>0?'roll':p.cd>.11?'gunAttack':'gun'
-    const frame=p.vx||p.vy||p.cd>.11?f:0,key=[pose,frame,p.dir].join('/')
+    const moving=p.vx||p.vy
+    const pose=p.dash>0?'roll':p.cd>0?'strike:gun':moving?'walk:gun':'idle:gun'
+    const frame=p.dash>0?Math.floor(12*(1-p.dash/.16)):p.cd>0?Math.floor(12*(1-p.cd/.22)):Math.floor(t*(moving?30:4))%12
+    const key=[pose,frame,p.dir].join('/')
     if(!hero.has(key))hero.set(key,actor('hero',0,frame,p.dir,pose))
     const art=hero.get(key)
     b('#21172c88',p.x-8,p.y+9,16,4)
@@ -524,10 +563,11 @@ function renderer(canvas,index,r){
       b('#ffa369',x-w/2,dy-5,Math.ceil(w*o.hp/o.max),1)
     }
     const x=round(p.x),y=round(p.y+sin(t*4)*.9)
-    const flame=p.dash>0?52:20+f+round(p.vx*.04)
+    const power=p.dash>0?1.7:Math.min(1,t*2)*(.93+p.vx*.002)
     g.save()
     g.translate(x,y);g.scale(-1,1)
-    for(const sy of [-5,5])exhaust(g,17,sy,flame,fleet[index].plume,f)
+    if(!reduced)g.rotate(Math.min(.21,Math.max(-.21,-p.vy*.0015)))
+    engines(g,index,t,power,p.hp/p.max,p.immune>0,reduced)
     if(p.immune>0)g.globalAlpha=.65
     g.drawImage(ship[f],-23,-19,46,39)
     g.restore()

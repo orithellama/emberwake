@@ -366,6 +366,38 @@ export function room(kind,realm=0,frame=0){
   }else if(kind==='inn'){
     bottle(148,76,leaf);bottle(153,76,blue);bottle(193,76,red)
     rect(185,70,5,7,oak);rect(185,69,5,2,ivory)
+    // A pot over the hearth, with bubbles and two curls of steam.
+    for(const k of [-1,1])line(267+k*8,69,267+k*5,48,ink)
+    oval(267,68,9,6,dark);oval(267,68,7,5,slate)
+    oval(267,65,10,4,ink);oval(267,65,8,3,metal);oval(267,65,7,2,dye)
+    for(let i=0;i<3;i++)dot(262+i*4,64+(i+f)%3,gold)
+    for(let i=0;i<2;i++)for(let j=0;j<4;j++){
+      const t=(f+j*4+i*2)%16
+      rect(264+i*5+Math.round(Math.sin(t*.6)),61-t,t>10?1:2,2,t>10?metal:silver)
+    }
+    // Curled up on the bar, a ginger cat with one ear on the guests.
+    const y=f===1?74:75
+    oval(214,78,12,2,plum)
+    oval(214,y,10,5,ink);oval(214,y,9,4,top)
+    for(const x of [213,216,219])line(x,y-3,x-1,y,wood)
+    for(const x of [204,211]){
+      line(x,67,x,72,ink);line(x+1,68,x+1,72,top)
+    }
+    oval(208,74,6,5,ink);oval(208,74,5,4,gold)
+    for(const x of [205,209])rect(x,74,2,1,ink)
+    rect(207,76,2,1,ivory)
+    oval(217,78,7,2,ink);oval(217,78,6,1,top)
+    rect(211,77,3,2,ivory)
+    // Bunting runs along the upper beam, clear of the shopkeeper.
+    for(let i=0;i<108;i++){
+      const x=117+i,h=15+Math.round(8*Math.sin(i*Math.PI/108))
+      dot(x,h,ink)
+      if(i%12<9){
+        const n=7-Math.abs(i%12-4)
+        rect(x,h+1,1,n,[dye,blue,gold][Math.floor(i/12)%3])
+        dot(x,h+n,trim)
+      }
+    }
   }else{book(154,75);candle(194,74)}
   for(const x of [44,298])plant(x,90)
   for(const x of [104,238])pendant(x,37)

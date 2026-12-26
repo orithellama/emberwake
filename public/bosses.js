@@ -63,6 +63,7 @@ export function impact(game,boss){
   if(game.fx.includes(fx)&&fx.life>0)return false
   boss.warning=null
   if(game.time>boss.nextWave)return false
+  boss.recovery=game.time
   game.sound('mine')
   return fx.zones.some(o=>{
     const x=game.s.x-o.x,y=game.s.y-o.y

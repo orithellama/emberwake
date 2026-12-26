@@ -1,3 +1,4 @@
+import {spriteSize} from './footprints.js'
 // All sprites are painted on an integer grid. Layers can be outlined before
 // compositing, which keeps the silhouettes readable over any terrain.
 const ink = '#231830'
@@ -697,16 +698,9 @@ function dungeon(g,v,frame) {
   }
 }
 
-const sizes = {
-  tree:[[60,68],[53,63],[48,59],[62,72]],
-  rock:[31,19], ore:[31,29], bush:[28,20], shroom:[20,20],
-  log:[26,16], stump:[22,16], cactus:[23,34], flower:[14,14],
-  house:[65,72], market:[61,53], tower:[64,98], cave:[67,45], dungeon:[73,75]
-}
-
 export function scenery(kind,variant=0,realm=0,frame=0) {
   const v=variant&3
-  const [w,h]=kind==='tree'?sizes.tree[v]:sizes[kind]
+  const [w,h]=spriteSize(kind,v)
   const g=grid(w,h,5813*v+3001)
   const palette=leaf[realm]||leaf[0]
   if(kind==='house') house(g,v,frame)

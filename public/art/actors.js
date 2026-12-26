@@ -71,22 +71,34 @@ function surface(width, height, reverse) {
   return { put, box, line, poly, oval, stamp, finish };
 }
 
-function hero(tier, f, dir, unarmed=false) {
+function hero(tier, f, dir, action='') {
   const { put, box, stamp, line, finish } = surface(23, 29, dir === 3);
   const side = dir === 1 || dir === 3;
   const rear = dir === 2;
-  const bob = f % 2;
-  const leg = [0, -1, 0, 1][f];
+  const phase = action ? f : f*3;
+  const moving = !action&&f!==0||['walk','run','sneak','wade'].includes(action);
+  const crouch = action==='sneak'||action==='brace'||action==='hurt';
+  const stretch = action==='stretch';
+  const blink = (action==='idle'||action==='soak')&&phase===9||stretch&&phase>=3&&phase<=6||action==='hurt'&&phase<5;
+  const bob = (moving?[0,0,1,1,1,0][phase%6]:phase>=3&&phase<8?1:0)-(crouch?1:0);
+  const stride = moving?[3,2,1,0,-1,-2,-3,-2,-1,0,1,2][phase]:0;
   const blade = ['L', 'T', 'Y', 'p'][tier % 4];
   const gleam = ['C', 'C', 'F', 'l'][tier % 4];
   const sword = () => stamp(15, 14 - bob, [
     '......a','.....ab','....abb','...abb.','..abb..','.Ybb...','..Y....','.PYF...','P..H...'
   ], {a:gleam,b:blade});
-  if (rear&&!unarmed) sword();
+  if (rear&&!action) sword();
   // Boots, undersuit, cuirass, gloves.
-  stamp(7 + leg, 23 + Math.min(leg, 0), ['.NUU.', '.NUJ.', 'NUUU.', 'NNNN.']);
-  stamp(13 - leg, 23 - Math.max(leg, 0), ['NUU.', 'NUJ.', 'NUUU', 'NNNN']);
-  if (side && f % 2) box('N', 8, 24, 8, 2);
+  const reach=action==='run'?1.5:action==='sneak'?.67:1;
+  for(const k of [-1,1]){
+    const step=(phase+(k===1?6:0))%12;
+    const x=moving&&side?10+k+Math.round(k*stride*reach):10+3*k;
+    const lift=moving?[0,0,0,0,0,0,0,1,2,3,2,1][step]:0;
+    const y=23-lift+(moving&&!side?Math.round(stride*k/3):0);
+    line('U',10+2*k,22-bob,x+1,y+1);
+    stamp(x,y,['.NUU.', '.NUJ.', 'NUUU.', 'NNNN.']);
+    if(lift>=2)box('J',x,y+3,3);
+  }
   stamp(5, 16-bob, [
     '...UUUUPPP...', '..UJUUUUPPP..', '.IWSSSSSSUUP.', 'IWDIWIISDSSM.',
     'SSDIWISSDSSM.', 'MUDSSSSMDUUP.', 'PUDDDYYDDPPP.', '.DNUUDYUUPD..', '..NNPDPPPN...'
@@ -94,22 +106,27 @@ function hero(tier, f, dir, unarmed=false) {
   if (rear || side) stamp(rear ? 8 : 5, 18-bob, [
     '.DDDDD.','DIWIISD','DIUUVSD','DSSSSMD','DMBBHMD','.DDDDD.'
   ]);
-  if (!rear&&!unarmed) sword();
+  if (!rear&&!action) sword();
   // The split tail of the scarf streams out behind the helmet.
-  const tail = [0, -1, 0, 1][f];
+  const tail = [0,-1,-1,-2,-2,-1,0,0,1,1,1,0][phase]-(action==='run'?2:0);
   stamp(1, 15+tail-bob, [
     'YFYY.......','..FFYYY....','...YYFFYYY.','..OYOOYYFY.','.OOH..OOOOY','H.....H....'
   ]);
   stamp(6, 15-bob, [
     '.FFFFFYYYYY.', 'YFYYYYYYYOOY','YOYYYYYOOOH.', 'OOHHOOOOHH..','..OHYYOH....'
   ]);
+  const head=4+(side&&moving?1:0);
   if (side) {
-    stamp(4, 2-bob, [
+    stamp(head, 2-bob, [
       '.WW.........II.', '.WII..WWWW.IIS.', '.WIIIIWWWWWISS.', '.WIIIIIIIIIIIS.',
       '..IWWWWWWIIIIIS','..WIIWIIIISSSSS','..IIIIISSNNNNNN','..ISSSUDNNNNNNN',
       '.SSWISDNNNNNNNN','.MSIYSNNNTTNNNT', '..MSSDNNNTCNNNC','..MMSUNNNTTNNNT',
       '...MSMUNNNNNNNN','....MMSSUUUUUU.', '.....MSSSSSSM..'
     ]);
+    if(blink){
+      box('N',head+9,11-bob,6,3);
+      box('T',head+9,13-bob,2);put('T',head+14,13-bob);
+    }
   } else {
     stamp(4, 2-bob, [
       'WW...........II','WII.........IIS','WSSI.WWWWW.IIMS','WSAIIWWWWWIIAMS',
@@ -129,12 +146,16 @@ function hero(tier, f, dir, unarmed=false) {
       ]);
       put('Y', 11, 6-bob);
       line('O', 10, 5-bob, 11, 6-bob, 12, 5-bob);
+      if(blink){
+        box('N',8,12-bob,8,3);
+        box('T',8,14-bob,2);box('T',13,14-bob,2);
+      }
     }
   }
   return finish();
 }
 
-function ship(f) {
+export function ship(f,gear=1) {
   const { box, line, poly, put, oval, stamp, finish } = surface(86,72);
   const pulse = [0,1,2,1][f];
   // Far wing and dorsal tail, parked facing southwest.
@@ -158,7 +179,11 @@ function ship(f) {
     box('M',x-2,y+7,7,2); box('I',x-2,y+7,4);
     stamp(x-6,y+10,['..DDDDDDDDDD..','.DUJJJJJUUUPD.','DUUUUUUUPPPPPD','NNNNNNNNNNNNNN']);
   }
-  strut(24,52); strut(56,56);
+  if(gear>0){
+    const retract=Math.round((1-gear)*10)
+    strut(24+Math.round(retract*.5),52-retract)
+    strut(56-Math.round(retract*.5),56-retract)
+  }
   function thruster(x,y) {
     poly('D',x-8,y+5,x-6,y-3,x+1,y-4,x+4,y-2,x+4,y+5,x+1,y+9,x-7,y+9);
     oval('V', x,y+2,3,5);
@@ -476,10 +501,11 @@ function angel(f, dir) {
   return finish();
 }
 
-function slime(variant, f, dir) {
+function slime(variant,f,dir,pose) {
   const {oval, box, stamp, put, line, finish} = surface(21,17,dir===3);
   const [a,b,c,d] = [['l','p','q','P'],['I','A','R','B'],['m','s','g','K'],['Z','J','U','P']][variant%4];
-  const y = [0,1,0,-1][f];
+  const y = pose==='windup'?Math.floor(f/4):pose==='land'?[2,2,1,1,0,-1,-1,0,1,1,0,0][f]:
+    pose==='rush'?-1:[0,0,1,1,2,1,0,-1,-1,0,0,1][f];
   oval(d,10,12,9,3);
   oval(c,10,9+y,8,6-y);
   oval(b,9,7+y,6,5);
@@ -487,8 +513,14 @@ function slime(variant, f, dir) {
   box(b,6,8+y,10,3); box(b,4,11+y,4,2);
   stamp(6,3+y,['.aaa.','aaW..','aW...'],{a});
   put('W',4,7+y);
-  box('N',7,8+y,2,3); box('N',13,8+y,2,3);
-  put('W',7,8+y); put('W',13,8+y);
+  const gaze=pose==='chase'||pose==='rush'?1:0;
+  for(const x of [7+gaze,13+gaze]){
+    box('N',x,8+y,2,f===9&&pose==='patrol'?1:3);
+    put(pose==='windup'?'Y':'W',x,8+y);
+  }
+  if(pose==='rush')stamp(9,10,['.NNN.','NWIWN','.BRB.']);
+  else if(pose==='windup')line('N',6,7+y,9,8+y,12,8+y,15,7+y);
+  else box(a,2+f%4,13-Math.floor(f/2),1,2);
   box(a,4,10+y,2); box(a,15,10+y,2);
   line('N',10,11+y,11,11+y);
   box(b,9,13,3);
@@ -496,13 +528,14 @@ function slime(variant, f, dir) {
   return finish();
 }
 
-function bat(variant,f,dir) {
+function bat(variant,f,dir,pose) {
   const { stamp, poly, line, finish } = surface(31,23,dir===3);
-  const y = [0,1,2,1][f];
+  const y = [0,0,1,1,2,2,2,2,1,1,0,0][f];
   const [a,b,c,d] = [['l','p','q','P'],['I','A','R','B'],['Z','T','G','K'],['Z','J','U','P']][variant%4];
   for (const mirror of [0,1]) {
     const coords = pts=>pts.map((v,i)=>!mirror || i%2 ? v : 30-v);
-    const h = [5,1,12,8][f];
+    const h=pose==='windup'?Math.max(1,9-f):pose==='rush'?10-Math.abs(6-f):
+      [5,3,1,1,2,4,8,11,12,11,10,7][f];
     poly('D', ...coords([10,12-y, 5,h, 1,h+1, 2,h+6, 1,h+10, 4,h+8, 6,h+9, 7,h+7, 11,15-y]));
     poly(c,...coords([10,12-y, 5,h+1, 2,h+1, 3,h+4, 2,h+8, 4,h+7, 6,h+8, 7,h+6, 10,14-y]));
     line(b,...coords([2,h+1,5,h+1,9,11-y]));
@@ -513,12 +546,14 @@ function bat(variant,f,dir) {
     '.PPPNNNNPPP.', '.DNaNNNNaND.', '.DNCNNNNCND.', '..DNNNNNND..','..PIBRRBIP..',
     '...IPPPPI...','....PPPP....'
   ],{a,b,c,d});
+  if(pose==='rush')stamp(12,15-y,['WBRRBW','I.BB.I']);
+  if(pose==='windup')line('Y',11,11-y,13,12-y,16,12-y,18,11-y);
   return finish();
 }
 
-function wraith(f,dir) {
-  const { stamp, box, put, finish } = surface(24,31,dir===3);
-  const up = [0,1,2,1][f];
+function wraith(f,dir,pose) {
+  const { stamp, box, put, line, finish } = surface(24,31,dir===3);
+  const up = [0,0,1,1,2,2,2,2,1,1,0,0][f];
   stamp(2,3-up,[
     '........JJJ.........','......JJUUUJ........','.....JUUUUPPU.......','....JUUUUPPPPU......',
     '...JUUUUUUUPSPU.....','..JUUUJUUUPPSPPU....','..UUJUUNNUPPPPPU....','..UJUUNNNNNUPPPU....',
@@ -529,16 +564,31 @@ function wraith(f,dir) {
     '..UU..UP..UUUP.U....','..U..UP...UU.U......'
   ],{S:'J'});
   box('T',4+up,28-up,1,2); put('G',19-up,29-up); put('G',3,6+up);
+  for(let x=5;x<21;x+=5){
+    const wave=Math.round(Math.sin((f+x)*Math.PI/6)*2);
+    line('U',x,23-up,x+wave,26-up,x+wave-1,28-up);
+    put('T',x+wave,27-up);
+  }
+  if(pose==='windup'||pose==='land'){
+    const k=pose==='windup'?f:11-f;
+    const j=21-Math.floor(k/2);
+    line('J',14,21,17,j+3,19,j+2);
+    stamp(17,j,['.TT.','TWWT','.TT.']);
+    if(k>6)stamp(17,j-4,['..l..','.plp.','plWlp','.plp.','..l..']);
+  }
   return finish();
 }
 
-function demon(f,dir) {
+function demon(f,dir,pose) {
   const { stamp, line, put, finish } = surface(25,27,dir===3);
-  const step = f%2;
-  stamp(4,20,[
-    '..DUUPPPPPPPD....','..DPPUSUUPPPD....','..DPUPPPPDDPD....','..DPUD..DPPPD....',
-    '.DPPPD..DPPPPD...','.SDSD....SDDSD...'
-  ]);
+  const step = pose==='windup'?-Math.floor(f/5):[0,0,1,1,1,0][f%6];
+  const stride=[3,2,1,0,-1,-2,-3,-2,-1,0,1,2][f];
+  for(const k of [-1,1]){
+    const moving=pose==='chase'||pose==='patrol'||pose==='rush';
+    const x=9+k*4+(moving?Math.round(stride*k*.7):0);
+    const y=20-(moving&&k*stride<0?2:0);
+    stamp(x,y,['.DPPPD','.DPUPD','.DPPPD','.DPUPD','DPPPPD','SDDSD.']);
+  }
   stamp(1,2-step,[
     '..I...............I....','..SI.............IS....','..SS.....RA......SS....',
     '..MSS..RARARR...SSM....','...MSRRRARRRRRRSSM.....','....HRAARRRBRRRHH......',
@@ -550,10 +600,13 @@ function demon(f,dir) {
   ]);
   line('B',20,20-step,20,23-step,18,24-step,16,24-step);
   put('Y',22,18-step);
+  stamp(20,15-step-f%3,['..F','.YO','RR.']);
+  if(pose==='rush')stamp(18,16,['.RRR..','ARRBIS','RBBISS','PPHI..']);
+  if(pose==='windup')stamp(16,17-Math.round(f*.5),['.SIS.','SSSSM','RBBBP','RRBP.','.BP..']);
   return finish();
 }
 
-function guardian(variant,f,dir) {
+function guardian(variant,f,dir,pose) {
   const { stamp, poly, line, box, put, finish } = surface(53,56,dir===3);
   const n = variant % 4;
   const [a,b,c,d] = realms[n];
@@ -561,7 +614,7 @@ function guardian(variant,f,dir) {
     ['L','V','P'],['S','M','H'],['W','I','M'],['l','q','P']
   ][n];
   const palette = {a,b,c,d,e,g,h};
-  const up = [0,1,2,1][f];
+  const up = pose==='land'?[-2,-2,-2,-1,-1,0,1,1,1,0,0,0][f]:[0,0,1,1,2,2,2,1,1,1,0,0][f];
   // Shattered mantle, boots and talons.
   poly('D', 19,23, 33,23, 38,39, 43,47, 35,46, 34,50, 26,45, 17,50, 14,45, 9,46, 15,33);
   poly(d, 18,27, 33,25, 38,39, 41,46, 36,44, 32,47, 25,44, 18,48, 14,44, 11,45);
@@ -570,7 +623,7 @@ function guardian(variant,f,dir) {
     const pts = arr=>arr.map((v,i)=>i%2?v:x(v));
     const fill = (color,...arr)=>poly(color,...pts(arr));
     const stroke = (color,...arr)=>line(color,...pts(arr));
-    const step = (flip ? f===1 : f===3) ? -2 : 0;
+    const step = pose==='chase'?[0,0,0,0,0,0,0,-1,-2,-3,-2,-1][(f+(flip?6:0))%12]:0;
     fill('D', 19,35, 25,37, 22,48+step, 24,52+step, 21,54+step, 10,54+step, 9,51+step, 13,48+step, 13,42+step);
     fill(h, 17,38, 23,38, 21,48+step, 15,48+step, 14,43+step);
     fill(g, 14,42+step, 20,41+step, 22,43+step, 20,48+step, 14,47+step);
@@ -582,7 +635,8 @@ function guardian(variant,f,dir) {
       fill(i===2 ? g : e,13+i*3,50+step,14+i*3,52+step,11+i*3,53+step);
     }
     // Armored shoulders, upper arms and rune gauntlets.
-    const y = flip ? up : 2-up;
+    const y=pose==='windup'?Math.floor(f*(flip?1.1:.85)):
+      pose==='land'?[6,2,-4,-5,-4,-2,0,1,2,2,1,0][f]:flip?up:2-up;
     const arm = (color,...coords)=>fill(color,...coords.map((v,i)=>i%2?v-y:v));
     const edge = (color,...coords)=>stroke(color,...coords.map((v,i)=>i%2?v-y:v));
     arm('D', 4,25, 13,22, 18,28, 12,39, 11,43, 4,45, 1,41, 5,33);
@@ -628,7 +682,17 @@ function guardian(variant,f,dir) {
     '.........DghhgD........',
     '..........DDD..........'
   ],palette);
-  if (f===2) box(a,25,28-up,3,2);
+  if(f>=4&&f<=7)box(a,25,28-up,3,2);
+  if(pose==='windup'||pose==='land'){
+    const power=pose==='land'?11-f:f;
+    const r=1+Math.floor(power/3);
+    poly(b,26-r,29-up,26,29-up-r,26+r,29-up,26,29-up+r);
+    box('C',26-r,29-up,r*2+1);box('C',26,29-up-r,1,r*2+1);
+    for(const k of [-1,1]){
+      line(a,26+k*6,30-up,26+k*8,28-up,26+k*10,28-up);
+      put('W',26+k*11,27-up-power%3);
+    }
+  }
   for (const mirror of [0,1]) {
     const pts = arr=>arr.map((v,i)=>i%2?v-up:(mirror ? 52-v : v));
     const crest = (color,...arr)=>poly(color,...pts(arr));
@@ -689,27 +753,81 @@ function guardian(variant,f,dir) {
 // Draw a weapon in its own coordinate system. Positive u runs down its
 // length, v across the grip. Wrist, second hand and blade move together.
 function equipped(tier,f,dir,pose){
-  const attack=pose==='slash'||pose.endsWith('Attack');
-  const type=pose==='slash'?'sword':pose.replace('Attack','');
-  const rear=dir===2, side=dir===1||dir===3;
-  const back=dir===3;
-  const ranged=type==='bow'||type==='gun';
-  const body=hero(tier,attack?[0,1,1,0][f]:f,dir,true);
-  const {box,line,poly,stamp,finish}=surface(51,43,back);
-  const aim=side?0:rear?-81:55;
-  let angle=type==='staff'?-81:ranged?-25:type==='sword'?-51:-65;
-  let hx=type==='staff'?33:31,hy=34-(f%2);
+  // Older portraits and remote pilots may still request four-frame names.
+  if(!pose.includes(':')){
+    f*=3;
+    pose=pose==='slash'?'strike:sword':pose.endsWith('Attack')?'strike:'+pose.slice(0,-6):'walk:'+pose;
+  }
+  const [action,type]=pose.split(':');
+  const attack=['strike','return','thrust','special'].includes(action);
+  const side=dir===1||dir===3,rear=dir===2,back=dir===3;
+  const ranged=type==='bow'||type==='gun',special=action==='special';
+  const guard=type==='shield',fishing=type==='hands',gather=type==='gather';
+  const body=hero(tier,f,dir,action);
+  const {box,line,poly,stamp,finish}=surface(59,47,back);
+  const aim=side?0:rear?-80:68;
+  const idle=type==='staff'?-81:ranged?-25:type==='sword'?-51:-65;
+  const wave=[0,1,2,2,1,1,0,-1,-2,-2,-1,-1][f];
+  const walking=['run','walk','sneak','wade'].includes(action);
+  const breath=f>=3&&f<8?1:0;
+  let angle=idle+(walking?wave*5:wave);
+  const heavy=type==='axe'||type==='pick';
+  let hx=type==='staff'||heavy?38:35,hy=38-(walking?Math.abs(wave):breath);
+  let lean=0,sink=0;
   if(attack){
+    // Anticipation, contact, overshoot, settle. The downstroke of a pick
+    // carries farther than a chop. The reverse cut starts under the blade.
+    const drive=[0,-1,-2,-1,1,3,3,2,2,1,0,0][f];
+    lean=drive;
     if(ranged){
-      angle=aim+[type==='gun'?-18:-9,0,-12,0][f];
-      hx=side||rear?[34,35,34,35][f]:[31,29,30,30][f];
-      hy=(rear?27:side?33:32)+[0,0,-2,0][f];
+      const kick=type==='gun'?(special?[0,4,1,0,4,1,0,4,2,1,0,0]:[0,0,4,4,3,2,1,1,0,0,0,0])[f]:0;
+      lean=-Math.floor(kick/2);
+      angle=aim-kick*5+(type==='bow'?[0,-2,-4,-5,-5,-3,0,2,1,0,0,0][f]:0);
+      hx=side||rear?39-kick:32;
+      hy=(rear?31:side?37:35)-Math.floor(kick*.6);
+    }else if(type==='staff'){
+      angle=special?[-58,-73,-86,-92,-94,-98,-93,-88,-83,-80,-80,-81][f]:
+        [-72,-92,-106,-89,-67,aim-9,aim,aim+6,aim,aim-8,-38,-61][f];
+      hx=36+drive;
+      hy=37-(special?[0,1,3,5,6,6,6,5,4,2,1,0][f]:rear?5:0);
+    }else if(gather){
+      sink=[0,1,2,3,4,4,4,3,3,2,1,0][f];
+      hx=35+drive;hy=38+sink;
     }else{
-      angle=side?[-113,-51,9,47][f]:rear?[4,-48,-109,-167][f]:[-60,4,126,185][f];
-      if(type==='staff')angle=side?[-96,-41,0,-24][f]:rear?[-72,-80,-91,-84][f]:[-71,-26,64,-18][f];
-      hx=side?[29,32,34,32][f]:rear?[31,31,19,19][f]:[31,33,23,19][f];
-      hy=side?[32,32,33,32][f]:rear?27:[32,34,31,33][f];
+      const arc=heavy?[-64,-97,-125,-115,-54,0,22,22,17,-3,-26,-48]:
+        [-63,-96,-105,-79,-26,5,37,63,74,55,16,-27];
+      const sweep=action==='return'?[64,85,92,66,34,4,-41,-86,-98,-89,-72,-59][f]:
+        action==='thrust'?[-46,-29,-16,-6,0,0,0,0,-6,-12,-23,-38][f]:
+        special?[-92,-122,-166,-219,-272,-324,-367,-394,-421,-433,-429,-417][f]:arc[f];
+      angle=side?sweep:rear?-90-sweep:90+sweep;
+      if(side&&!special){
+        hx=35+drive+(action==='thrust'?2:0);
+        hy=37+(heavy&&f>=5&&f<=8?(type==='pick'?2:1):drive<0?-2:0);
+      }else{
+        hx=29+Math.round(Math.cos(angle*Math.PI/180)*(7+Math.max(0,drive)));
+        hy=(rear?29:35)+Math.round(Math.sin(angle*Math.PI/180)*2);
+      }
     }
+  }else if(guard){
+    const parry=action==='parry';
+    const thrust=parry?[0,3,4,4,3,2,2,1,1,0,0,0][f]:[0,2,3,3,3,3,3,3,3,2,1,0][f];
+    hx=side?36+thrust:rear?37:31;
+    hy=rear?31:36-Math.floor(thrust/2);
+    lean=parry?-2:1;
+  }else if(fishing){
+    hx=35;hy=37;
+    lean=action==='cast'?wave:-Math.abs(wave);
+  }else if(walking){
+    hx+=wave;lean=action==='run'?2:1;
+    if(side)hx+=2;
+    if(action==='sneak')sink=1;
+  }else if(action==='stretch'){
+    const stretch=[0,1,3,5,7,8,8,7,5,3,1,0][f];
+    hy-=stretch;hx+=Math.floor(stretch/3);angle-=stretch*4;
+    lean=-Math.floor(stretch/4);
+  }else if(action==='hurt'){
+    lean=[-1,-2,-3,-3,-2,-1,0,1,1,0,0,0][f];
+    angle+=lean*12;hy+=Math.abs(lean);
   }
   const a=angle*Math.PI/180;
   const xy=(u,v)=>[hx+Math.round(u*Math.cos(a)-v*Math.sin(a)),
@@ -721,9 +839,32 @@ function equipped(tier,f,dir,pose){
     poly(c,...list);
   };
   const fist=(x,y)=>stamp(x-2,y-2,['.IIS.','IWISM','ISSSD','.UUP.']);
-  const [x0,y0]=[hx<25?20:30,34];
+  const [x0,y0]=[hx<29?24:34,38];
+  if(attack&&f>=4&&f<=7&&!gather&&!ranged&&type!=='staff'&&action!=='thrust'){
+    const sign=action==='return'||special?-1:1;
+    for(let i=1;i<=4;i++){
+      const t=a-sign*i*.14*(rear?-1:1);
+      const x=hx+Math.round(Math.cos(t)*13),y=hy+Math.round(Math.sin(t)*(Math.sin(t)>0?7:13));
+      box(i===1?'W':special?'Y':'T',x,y,1,i<3?2:1);
+    }
+  }
   line('U',x0,y0,hx,hy);line('J',x0,y0-1,hx,hy-1);
-  if(type==='sword'){
+  if(guard){
+    stamp(hx-5,hy-6,[
+      '....YYY....','..YYFFIYY..','YYTTJJJTTYY','YTKUUUUUKTY','YKUUUFUUUKY',
+      'YKUUTFTUUKY','YKUFFFFFUKY','.YUUFFTUUY.','.YKUUFUUKY.','..YKUJUKY..',
+      '...YKKKY...','....YYY....','.....O.....'
+    ]);
+    if(action==='parry'||f<3){
+      const x=hx+5,y=hy-(f%4)-3;
+      box('F',x-2,y,5);box('C',x,y-2,1,5);box('T',x+3,y-3);
+    }
+  }else if(fishing||gather){
+    const p=action==='reel'?wave:1;
+    line('U',29,38,hx-3,hy-p);
+    fist(hx-3,hy-p);
+    if(gather&&f>=5)stamp(hx-2,hy-5,['.m.s.','.mssm','..sg.','..t..']);
+  }else if(type==='sword'){
     const blade=['L','T','Y','p'][tier%4],shine=['C','W','F','l'][tier%4];
     shape('U',2,-1,12,-1,15,0,12,2,2,2);
     shape(blade,3,-1,12,-1,15,0,12,1,3,1);
@@ -735,18 +876,18 @@ function equipped(tier,f,dir,pose){
     shape('V',-2,-3,7,-3,7,-1,0,-1);
     stroke('S',-1,-3,6,-3);stroke('T',2,-2,5,-2);
     stroke('Y',-1,-2,0,-2);stroke('G',8,-3,8,0);
-    if(attack&&f===1){
+    if(attack&&(special?[0,1,3,4,6,7]:[1,2]).includes(f)){
       shape('T',9,-2,11,-4,12,-2,16,-1,12,0,10,2);
       stroke('W',9,-1,14,-1);
     }
   }else if(type==='bow'){
-    const draw=attack?[4,6,0,2][f]:2;
+    const draw=attack?[2,4,5,6,7,8,0,0,1,1,2,2][f]:2;
     for(const k of [-1,1]){
       stroke('h',2,k,1,5*k);stroke('h',1,5*k,-3,9*k);
       stroke('Y',3,k,2,5*k);stroke('Y',2,5*k,-2,9*k);
       stroke('S',-3,9*k,-draw,0);
     }
-    if(!attack||f!==2){
+    if(!attack||f<6||f>9){
       stroke('I',-draw,0,11-draw,0);
       shape('T',8-draw,-2,12-draw,0,8-draw,2);
       fist(...xy(-draw,0));
@@ -755,6 +896,12 @@ function equipped(tier,f,dir,pose){
     stroke('h',-4,0,11,0);stroke('t',-4,1,11,1);
     stroke('Y',6,0,6,1);
     if(type==='staff'){
+      if(attack){
+        for(let i=0;i<4;i++){
+          const t=f*.6+i*Math.PI/2,r=special?7:5;
+          box(i%2?'T':'l',...xy(11+Math.cos(t)*r,Math.sin(t)*r),2,2);
+        }
+      }
       shape('p',7,0,11,-3,15,0,11,4);
       shape('T',9,0,11,-2,13,0,11,2);box('C',...xy(11,0),2,2);
       for(const k of [-1,1]){
@@ -771,65 +918,84 @@ function equipped(tier,f,dir,pose){
     }
     if(attack)fist(...xy(4,0));
   }
-  fist(hx,hy);
+  if(!guard)fist(hx,hy);
   const hand=finish();
   const result=document.createElement('canvas');
-  result.width=51;result.height=43;
+  result.width=59;result.height=47;
   const ctx=result.getContext('2d');
-  const drawBody=()=>ctx.drawImage(body,14+(attack&&side?(back?-1:1)*[0,1,2,1][f]:0),14);
+  const wading=action==='wade'||action==='soak';
+  if(wading)sink+=4;
+  const drawBody=()=>ctx.drawImage(body,18+(side?(back?-lean:lean):0),18+sink);
   if(!rear)drawBody();
-  ctx.drawImage(hand,0,0);
+  ctx.drawImage(hand,0,wading?3:0);
   if(rear)drawBody();
+  if(wading){
+    ctx.clearRect(0,45,59,2);
+    ctx.fillStyle='#65d9e6';ctx.fillRect(21-wave,45,15,1);
+    ctx.fillStyle='#deffff';ctx.fillRect(20-wave,45,5,1);ctx.fillRect(34+wave,44,4,1);
+  }
+  if(action==='hurt'&&f<5){
+    ctx.globalCompositeOperation='source-atop';
+    ctx.fillStyle=f<2?'#fffbebb8':'#ff655960';ctx.fillRect(0,0,59,47);
+  }
   return result;
 }
 
 function roll(f,dir){
-  const {box,stamp,finish}=surface(23,29,dir===3);
-  const height=[19,16,15,18][f];
+  const {box,stamp,finish}=surface(27,31,dir===3);
+  const height=[20,19,18,17,16,15,15,15,16,17,18,19][f];
   const mask=['..W.........I..','..II.WWWWW.II..','..WIWWWWWWIII..','.WIIIIIIIIIIIS.',
     'IWISSSSSSSSSSIS','IISNNNNNNNNNSIM','ISNNNTTNNNTTNNS','ISNNNCTNNNCTNNS',
     'MSNNNGTNNNGTNNS','.MUSNNNNNNNSUM.','..MSUUUUUUUSM..','..OMSSSSSSSMO..',
     '...YYYYFFFFY...','...UOOOYYUUU...','....UIMMIUU....','....JUPPUUJ....'];
-  stamp(1,height-5+f,['YFFYY....','..YYFFYY.','...OOYYYF','..OOH....']);
-  const t=dir===2?(4-f)%4:f;
-  mask.forEach((row,j)=>[...row].forEach((ch,i)=>{
-    if(ch==='.')return;
-    const x=i-7,y=j-7;
-    box(ch,12+[x,-y,-x,y][t],height+[y,x,-y,-x][t]);
-  }));
+  stamp(1,height-5+f%4,['YFFYY....','..YYFFYY.','...OOYYYF','..OOH....']);
+  const t=(dir===2?-1:1)*f*Math.PI/6,cos=Math.cos(t),sin=Math.sin(t);
+  for(let y=-11;y<=11;y++)for(let x=-11;x<=11;x++){
+    const ch=mask[7+Math.round(y*cos-x*sin)]?.[7+Math.round(x*cos+y*sin)];
+    if(ch&&ch!=='.')box(ch,13+x,height+y);
+  }
   return finish();
 }
 
 function enemyPose(image,pose,f,dir){
-  if(pose!=='windup'&&pose!=='rush')return image;
   const {width:w,height:h}=image;
-  const leap=pose==='rush';
+  if(pose==='hit'){
+    const ctx=image.getContext('2d');
+    ctx.globalCompositeOperation='source-atop';
+    ctx.fillStyle=f<4?'#fffadae0':f<7?'#ff8755a8':'#ffaf8350';
+    ctx.fillRect(0,0,w,h);
+    return image;
+  }
+  if(!['windup','rush','stun','land'].includes(pose))return image;
   const dest=document.createElement('canvas');
-  dest.width=w+12;dest.height=h+6;
+  dest.width=w+4;dest.height=h+6;
   const ctx=dest.getContext('2d');
   ctx.imageSmoothingEnabled=false;
-  const sign=dir===3?-1:dir===1?1:0;
-  const lean=(leap?5:-3)*sign;
-  const height=Math.round(h*(leap ? .91 : [.94,.88,.82,.86][f]));
-  const lift=leap?[1,4,5,2][f]:0;
-  for(let i=0;i<height;i++){
-    const dx=Math.round(lean*(1-i/height));
-    ctx.drawImage(image,0,Math.floor(i*h/height),w,1,6+dx,h+6-height-lift+i,w,1);
-  }
+  const rush=pose==='rush',charge=pose==='windup',stunned=pose==='stun';
+  const sign=dir===3?-1:1;
+  const crouch=charge?Math.round(f*h*.011):stunned?2:
+    pose==='land'?[0,1,3,4,3,2,1,0,0,0,0,0][f]:0;
+  const lift=rush?Math.round(3*Math.sin(f*Math.PI/12)):0;
+  const nudge=stunned?Math.round(Math.sin(f*Math.PI/6)):rush?sign*2:0;
+  ctx.drawImage(image,2+nudge,6+crouch-lift,w,h-crouch);
+  const spark=(x,y,tint)=>{
+    ctx.fillStyle=tint;ctx.fillRect(x-1,y,3,1);ctx.fillRect(x,y-2,1,5);
+    ctx.fillStyle='#fff9df';ctx.fillRect(x,y,1,1);
+  };
   for(const k of [-1,1]){
-    const x=6+Math.round(w*.5)+k*Math.round(w*.38);
-    ctx.fillStyle=leap?'#ffe9bb':'#ffaf54';
-    if(leap){
-      for(let m=0;m<2;m++){
-        const y=Math.round(h*(.5+.25*m));
-        if(sign)ctx.fillRect(sign<0?w+2:0,y+k*2,8,1);
-        else ctx.fillRect(x+m*2,dir===0?2:h-3,1,6);
-      }
-    }else{
-      const y=8+((k===1?f:3-f)*3);
-      ctx.fillRect(x,y,1,5);
-      ctx.fillRect(x-1,y+2,3,1);
+    const x=Math.round(w*.5+2+k*w*.4);
+    if(stunned){
+      const t=k*Math.PI*.5+f*Math.PI/6;
+      spark(Math.round(w/2+2+Math.cos(t)*7),4+Math.round(Math.sin(t)*2),'#ffe670');
+    }else if(rush){
+      ctx.fillStyle='#ffe9bb';
+      ctx.fillRect(sign<0?w-4:0,Math.round(h*.62)+k*4,4+(f%4),1);
+    }else if(charge){
+      const y=8+Math.round((1-f/12)*h*.4)+k*2;
+      spark(x,y,f>8?'#fff39a':'#ffaf54');
       ctx.fillStyle='#ff5948';ctx.fillRect(x+k*2,y+5,1,2);
+    }else if(f<7){
+      ctx.fillStyle='#feb87b';ctx.fillRect(x,h+3-f,2,2);
     }
   }
   return dest;
@@ -837,8 +1003,9 @@ function enemyPose(image,pose,f,dir){
 
 export function actor(kind,variant=0,frame=0,dir=0,pose='') {
   const f = frame & 3;
+  const phase=pose?frame%12:f*3;
   switch (kind) {
-    case 'hero': return pose==='roll'?roll(f,dir):pose?equipped(variant,f,dir,pose):hero(variant,f,dir);
+    case 'hero': return pose==='roll'?roll(frame,dir):pose?equipped(variant,frame,dir,pose):hero(variant,f,dir);
     case 'ship': return ship(f);
     case 'fire': return fire(f);
     case 'chest': return chest(variant === 1,f);
@@ -847,11 +1014,11 @@ export function actor(kind,variant=0,frame=0,dir=0,pose='') {
     case 'shrine': return shrine(variant,f);
     case 'villager': return villager(variant,f,dir,pose==='walk');
     case 'angel': return angel(f,dir);
-    case 'slime': return enemyPose(slime(variant,f,dir),pose,f,dir);
-    case 'bat': return enemyPose(bat(variant,f,dir),pose,f,dir);
-    case 'wraith': return enemyPose(wraith(f,dir),pose,f,dir);
-    case 'demon': return enemyPose(demon(f,dir),pose,f,dir);
-    case 'guardian': return enemyPose(guardian(variant,f,dir),pose,f,dir);
+    case 'slime': return enemyPose(slime(variant,phase,dir,pose),pose,phase,dir);
+    case 'bat': return enemyPose(bat(variant,phase,dir,pose),pose,phase,dir);
+    case 'wraith': return enemyPose(wraith(phase,dir,pose),pose,phase,dir);
+    case 'demon': return enemyPose(demon(phase,dir,pose),pose,phase,dir);
+    case 'guardian': return enemyPose(guardian(variant,phase,dir,pose),pose,phase,dir);
     default: return hero(0,f,dir);
   }
 }

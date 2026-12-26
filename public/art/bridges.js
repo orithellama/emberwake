@@ -1,0 +1,82 @@
+import {W,H} from '../world.js'
+import {wards} from '../districts.js'
+
+const {abs,min,max,round,floor}=Math
+export const span=48,halfDeck=12
+const surveys=new WeakMap()
+
+// Survey the existing banks. Reject mouths, wide bends and open water.
+// The abutments and both rail ends must already be on land, and both
+// sides of the centre of the span must already be in the channel.
+function survey(node,course,site,x,band){
+  const i=round(x/W),u=i*W
+  const a=site(i,2*band-1),b=site(i,2*band)
+  const gate=(wards.includes(a)||wards.includes(b)||b==='harbor')&&abs(u-x)<280
+  if(gate&&x!==u)return
+  const section=course(x,band)
+  if(section.coast>.35||section.radius>41)return
+  const y=8*round(section.middle/8)
+  const n=node(x,y)
+  if(!gate&&abs(n.laneA)>160)return
+  let margin=100
+  for(let col=-16;col<=16;col+=8){
+    const near=node(x+col,y-48),far=node(x+col,y+48)
+    margin=min(margin,near.shore,far.shore)
+    if(margin<2||node(x+col,y).shore> -9)return
+  }
+  const start=node(x,y-64).laneA,end=node(x,y+64).laneA
+  const ease=offset=>gate?0:max(-62,min(62,-offset))
+  return {x,y,score:gate?1000:margin*.52-abs(n.laneA)-abs(start-end)*.08,
+    start:ease(start),end:ease(end)}
+}
+
+export function crossingPlan(world,node,course,site){
+  let cache=surveys.get(world)
+  if(!cache)surveys.set(world,cache={sites:new Map(),plans:new Map()})
+  const {sites,plans}=cache
+  function at(x,band){
+    const id=band+':'+x
+    if(sites.has(id))return sites.get(id)
+    const s=survey(node,course,site,x,band)
+    if(sites.size>=8192)sites.delete(sites.keys().next().value)
+    sites.set(id,s)
+    return s
+  }
+  function selected(s,band){
+    for(let d=-320;d<=320;d+=16){
+      if(!d)continue
+      const other=at(s.x+d,band)
+      if(other&&(other.score>s.score||other.score===s.score&&d<0))return false
+    }
+    return true
+  }
+  return (x,y)=>{
+    const i=floor(x/128),j=floor(y/128),id=i+':'+j
+    if(plans.has(id))return plans.get(id)
+    const band=round((j*128+64+H/2)/(2*H))
+    const list=[]
+    if(abs(j*128+64-(band*2*H-H/2))<340){
+      for(let bx=i*128-96;bx<=(i+1)*128+96;bx+=16){
+        const s=at(bx,band)
+        if(s&&abs(s.y-j*128-64)<158&&selected(s,band))list.push(s)
+      }
+    }
+    if(plans.size>=1024)plans.delete(plans.keys().next().value)
+    plans.set(id,list)
+    return list
+  }
+}
+
+// The arch rises by a pixel every three steps. End posts, bolts and boards
+// are measured from the landing, independent of world position and heading.
+export function deckCode(across,u,v){
+  const rise=min(6,floor((span-abs(u))/3))
+  const edge=halfDeck-abs(v),stride=(u+span)%6
+  const rail=edge===0&&abs(u)<=42
+  const post=rail&&(u+42)%14===0
+  const nail=edge===3&&stride===2
+  const color=stride===0?0:stride===1?6:nail?1:stride===5?2:
+    ((floor((u+span)/6)*17+floor((v+12)/7)*13)%7<3?4:3)
+  return (8<<8)|(96+color)|(rise<<12)|(across?1<<16:0)|
+    (rail?1<<17:0)|(v>0?1<<18:0)|(post?1<<19:0)
+}

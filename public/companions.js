@@ -4,6 +4,8 @@ import {surfaceAt,walkable} from './art/terrain.js'
 import {actor} from './art/actors.js'
 import {icon} from './art/icons.js'
 import {wards} from './districts.js'
+import {weather} from './climate.js'
+import {bridgeHeight} from './art/continents.js'
 
 // Only the stable, travel orders, care and egg timers are saved. The sprite
 // follows in local space and can safely respawn next to a pilot on arrival.
@@ -182,7 +184,8 @@ export function rideSpeed(g){
   if(!o||!fed(o))return 1
   return (kinds[o.kind].speed||1)+Math.floor(o.bond/25)*.04
 }
-const canLand=g=>!flying(g)||!g.zone.objects.some(obj=>!obj.gone&&solid[obj.kind]&&distance(g.s,obj)<solid[obj.kind]+4)
+const canLand=g=>!flying(g)||(walkable(g.s.x,g.s.y,g.zone.seed,'',g.zone)&&
+  !g.zone.objects.some(obj=>!obj.gone&&solid[obj.kind]&&distance(g.s,obj)<solid[obj.kind]+4))
 export function ride(g){
   const s=g.s,c=s.companions,o=active(s)
   if(c.riding){
@@ -290,6 +293,29 @@ export function tickCompanions(g,dt){
   if(!o.cooldown&&fed(o)&&o.order==='help'&&o.kind!=='drake'&&time>=(p.check||0)){
     p.check=time+.5;help(g,o)
   }
+  // The pose belongs to the trail sprite. Care, orders and cooldowns
+  // continue as usual, and walking or a defensive leap wakes it at once.
+  p.animation=''
+  if(g.walking||p.moving||p.leap||c.riding||o.kind==='recruit'){
+    p.restedAt=time
+    return
+  }
+  p.restedAt??=time
+  const idle=time-p.restedAt,minute=s.minutes%1440
+  if(idle<1)return
+  const watch=Math.floor(s.minutes/90)
+  if(p.watch!==watch){
+    p.watch=watch
+    p.wet=weather(s)==='rain'
+  }
+  if(p.wet){
+    if((idle-1)%8<1)p.animation='shake'
+    return
+  }
+  const night=minute<300||minute>=1260
+  if(idle>(night?5:22)||!fed(o))p.animation='sleep'
+  else if(idle%11>6&&idle%11<8)p.animation='play'
+  else if(idle%11>2&&idle%11<4&&o.kind!=='wisp'&&o.kind!=='beetle')p.animation='scratch'
 }
 
 const noMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
@@ -302,9 +328,9 @@ const tones={
   beetle:['#443261','#485b9c','#7fa1d8','#82f3f5','#f2ffc2'],
   wisp:['#5c408a','#725ab1','#59b8c8','#97f5e1','#fffbc5']
 }
-function sprite(kind,frame=0,left=false,variant=0){
+function sprite(kind,frame=0,left=false,variant=0,pose=''){
   if(!species.includes(kind))kind='fox'
-  const f=frame&3,key=kind+'-'+f+'-'+left+'-'+(variant&3)
+  const f=frame&3,key=kind+'-'+f+'-'+left+'-'+(variant&3)+'-'+pose
   if(sprites.has(key))return sprites.get(key)
   if(kind==='recruit'){
     const c=actor('villager',variant&3,f,left?3:1,'walk')
@@ -331,9 +357,10 @@ function sprite(kind,frame=0,left=false,variant=0){
       dot(x-n,y+i,n*2+1,1,tint)
     }
   }
-  const up=[0,1,0,-1][f],walk=[0,1,0,-1][f]
+  const asleep=pose==='sleep',itch=pose==='scratch',shake=pose==='shake'
+  const up=[0,1,0,-1][f],walk=asleep||itch||shake?0:up
   if(kind==='wisp'){
-    const y=11+up
+    const y=asleep?8:11+up
     for(const dir of [-1,1]){
       const x=16+dir*6
       for(let i=0;i<6;i++)line(x,y-2+i,x+dir*(8-i),y+up*2+5-i%2,i===0?N:i<3?C:D)
@@ -341,12 +368,12 @@ function sprite(kind,frame=0,left=false,variant=0){
     }
     oval(16,y,7,7,N);oval(16,y,6,6,A);oval(16,y+1,5,5,C)
     oval(15,y+2,4,4,D);oval(16,y,4,3,N)
-    dot(14,y+1,1,2,E);dot(18,y+1,1,2,E);dot(14,y+5,2,1,E)
+    dot(14,y+1,1,asleep?1:2,E);dot(18,y+1,1,asleep?1:2,E);dot(14,y+5,2,1,E)
     dot(10,y-4,13,2,gold);dot(12,y-4,6,1,E)
     dot(15,y-6,3,3,N);dot(16,y-6,1,2,gold)
     oval(16,y+9,5,1,gold);dot(13,y+9,7,1,A);dot(14,y+10,4,1,E)
   }else if(kind==='beetle'){
-    const y=9+up
+    const y=asleep?7:9+up
     for(let j=0;j<3;j++){
       const x=9+j*6
       line(x,y,x-4+walk,1,N);line(x+1,y,x-3+walk,1,A)
@@ -357,13 +384,15 @@ function sprite(kind,frame=0,left=false,variant=0){
     line(15,y+6,10,y+1,N);line(10,y+1,10,y-3,N)
     dot(5,y+1,19,2,gold);dot(6,y+1,7,1,E)
     oval(24,y+1,5,4,N);dot(21,y+3,7,2,C);dot(22,y,6,1,D)
-    dot(23+f,y,1,1,E);dot(17,y+2,2,3,D)
+    if(!asleep)dot(23+f,y,1,1,E)
+    dot(17,y+2,2,3,D)
     line(24,y+6,27,y+10,N);dot(26,y+11,3,3,N);dot(27,y+10,1,1,D)
   }else{
     const dragon=kind==='drake',cat=kind==='lynx'
-    const x=mount?22:14,y=(mount?10:6)+Math.abs(up)
-    const head=mount?36:23,cy=y+(mount?5:3)
-    const wing=dragon?up*4:0
+    const x=mount?22:14,y=asleep?(mount?6:4):(mount?10:6)+Math.abs(up)
+    const head=(mount?36:23)+(shake?up*2:itch?-2:0)
+    const cy=asleep?y+1:y+(mount?5:3)+(itch?up-1:0)
+    const wing=dragon?(asleep?-6:up*4):0
     // A curled tail, two sets of legs and a layered flank.
     if(dragon){
       for(let i=0;i<14;i++){
@@ -378,7 +407,7 @@ function sprite(kind,frame=0,left=false,variant=0){
       oval(4,y+3+up,3,2,C);dot(2,y+5+up,3,2,E)
       dot(1,y+7+up,2,2,D)
     }
-    for(let i=0;i<4;i++){
+    for(let i=0;i<4&&!asleep;i++){
       const lx=x+(i%2?1:-1)*(mount?7:4)+(i<2?2:0)
       const step=i%3?-walk:walk
       const end=(i+f)%2?1:2
@@ -425,8 +454,33 @@ function sprite(kind,frame=0,left=false,variant=0){
     oval(head+r-1,cy-2,mount?4:3,2,N)
     dot(head+2,cy-1,mount?6:4,2,dragon?D:E)
     dot(head+r+1,cy,2,2,N)
-    dot(head+1,cy+1,3,3,N);dot(head+2,cy+1,1,1,E)
+    if(asleep||itch)dot(head+1,cy,3,1,N)
+    else{dot(head+1,cy+1,3,3,N);dot(head+2,cy+1,1,1,E)}
     dot(head-3,cy-3,4,2,A);dot(head-4,cy-3,4,1,gold);dot(head-2,cy-4,1,1,E)
+    if(itch){
+      const paw=head-5,high=cy+up*2
+      for(let i=-2;i<=2;i++)line(x+i,y-2,paw+i,high,Math.abs(i)===2?N:B)
+      oval(paw,high,3,2,N);oval(paw,high+1,2,1,D)
+      dot(paw+1,high+2,1,2,E)
+    }
+    if(asleep){
+      oval(x-1,3,mount?10:7,3,N);oval(x,3,mount?9:6,2,B)
+      dot(x+3,4,4,2,D);dot(head-3,1,5,2,E)
+    }
+  }
+  if(asleep){
+    const y=(mount?23:18)+up
+    dot(3,y,5,1,E);dot(6,y-1,1,1,E);dot(5,y-2,1,1,E)
+    dot(4,y-3,1,1,E);dot(3,y-4,5,1,E)
+  }else if(shake){
+    for(let i=0;i<5;i++){
+      const k=(i+f)%4
+      dot(2+i*(mount?10:6),c.height-5-k*2+(i%2?1:-2),2,2,'#7ddff7')
+      dot(2+i*(mount?10:6),c.height-4-k*2+(i%2?1:-2),1,1,E)
+    }
+  }else if(pose==='play'){
+    const x=c.width-5-f,y=c.height-3-Math.abs(up)*3
+    dot(x-2,y,5,1,gold);dot(x,y+2,1,5,gold);dot(x,y,1,1,E)
   }
   sprites.set(key,c)
   return c
@@ -445,10 +499,13 @@ export function paintCompanions(g,game,ox,oy){
   const {s,time}=game,c=s.companions,o=active(s)
   const t=noMotion?.matches?0:time,frame=Math.floor(t*4)%4
   const dot=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),w,h)}
-  function show(kind,x,y,left,f,variant=0){
-    const pic=sprite(kind,f,left,variant)
-    const float=kind==='wisp'||kind==='drake'
+  function show(kind,x,y,left,f,variant=0,pose=''){
+    const pic=sprite(kind,f,left,variant,pose)
+    y-=bridgeHeight(game.zone,x-ox,y-oy-(c.riding?6:0))
+    const float=pose!=='sleep'&&(kind==='wisp'||kind==='drake')
     dot(x-8,y-1,17,2,'#24173060')
+    if(pose==='play')y-=[0,4,6,4][f]
+    if(pose==='shake')x+=[0,1,0,-1][f]
     g.drawImage(pic,Math.round(x-pic.width/2),Math.round(y-pic.height-(float?2+Math.sin(4*t):0)))
   }
   g.save()
@@ -470,7 +527,9 @@ export function paintCompanions(g,game,ox,oy){
       const leap=p.leap?.until>time?Math.sin((p.leap.until-time)/.45*Math.PI):0
       const x=leap?p.x+(p.leap.x-p.x)*leap:p.x
       const y=leap?p.y+(p.leap.y-p.y-9)*leap:p.y
-      show(o.kind,x+ox,y+oy,leap?x<p.x:p.left,p.moving?Math.floor(t*8)%4:frame,o.variant)
+      const pose=leap||noMotion?.matches?'':p.animation
+      const rate=p.moving||pose==='shake'||pose==='scratch'?8:pose==='sleep'?1.5:4
+      show(o.kind,x+ox,y+oy,leap?x<p.x:p.left,Math.floor(t*rate)%4,o.variant,pose)
     }
     if(o.kind==='beetle'&&o.order==='help'&&fed(o)){
       for(const ore of game.zone.objects)if(ore.kind==='ore'&&!ore.gone&&distance(s,ore)<115){

@@ -1,7 +1,8 @@
 import { icon } from './art/icons.js'
 import { worlds } from './lore.js'
 import { distance, hash, random, W, H } from './world.js'
-import { surfaceAt } from './art/terrain.js'
+import { surfaceAt, walkable } from './art/terrain.js'
+import { waterKind } from './art/continents.js'
 import { nourish } from './adventure.js'
 
 // Each page of the field guide belongs to one realm. Position on a page
@@ -146,6 +147,10 @@ function castPoint(game,point){
 export function fish(game,point){
   const s=game.s,f=s.fishing,near=nearestLine(game,point)
   if(near&&!near.remaining)return collectLine(game,near)
+  if(!walkable(s.x,s.y,game.zone.seed,s.inside,game.zone)){
+    game.emit('toast','Find a bank or bridge to set your pole.')
+    return false
+  }
   if(f.lines.length>=3){
     game.emit('toast',near?'Line '+near.n+' · '+wait(near)+' until a bite':'Three lines out · Track them in Backpack → Fish')
     return false
@@ -163,18 +168,26 @@ export function fish(game,point){
   const {r,i,j,inside}=s
   const dx=spot.x-s.x,dy=spot.y-s.y
   const offset=[0,-10,11,0][n]
-  const x=Math.max(-W/2,Math.min(W/2-1,Math.round(s.x+offset)))
-  const y=Math.max(-H/2,Math.min(H/2-1,Math.round(s.y+(n===3?8:3))))
+  let x=Math.max(-W/2,Math.min(W/2-1,Math.round(s.x+offset)))
+  let y=Math.max(-H/2,Math.min(H/2-1,Math.round(s.y+(n===3?8:3))))
+  // Keep the pole accessible even when the float lands in the channel.
+  if(!walkable(x,y,game.zone.seed,inside,game.zone)){
+    x=Math.floor(s.x)
+    y=Math.floor(s.y)
+  }
   const duration=Math.round((34+hash(s.seed,r,i,j,cast,183)%44)*baits[bait].pace*(f.rod?.8:1))
   const rank=Math.min(99,level(f.xp))
   const l={n,r,i,j,x,y,tx:spot.x,ty:spot.y,inside,cast,bait,duration,remaining:duration,rank,rod:f.rod}
   f.lines.push(l)
+  game.angling={start:game.time,key:game.zone.key,ttl:.55,reel:false,cast}
   if(dx||dy){
     const d=Math.hypot(dx,dy)
     game.face=[dx/d,dy/d];s.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?0:2)
   }
   game.sound('swipe')
-  game.emit('toast','Line '+n+' set · '+duration+'s · You can leave')
+  const waters=waterKind(game.zone,spot.x,spot.y)
+  const name=waters?waters[0].toUpperCase()+waters.slice(1)+' · ':''
+  game.emit('toast',name+'Line '+n+' set · '+duration+'s · You can leave')
   game.emit('save')
   return true
 }
@@ -207,6 +220,8 @@ function collectLine(game,l){
   game.sound(rank===3?'level':'loot')
   const p=location(s,l)
   game.landed={x:p.tx,y:p.ty,key:game.zone.key,color:lineColors[l.n],start:game.time}
+  game.angling={start:game.time,key:game.zone.key,ttl:.64,reel:true,cast:l.cast}
+  if(p.tx!==s.x)s.dir=p.tx>s.x?1:3
   game.emit('toast',record+' · '+name+' · '+size+' cm')
   game.emit('save')
   return true
@@ -420,13 +435,22 @@ function pixel(g,x,y,w,h,c){
   g.fillStyle=c
   g.fillRect(round(x),round(y),w,h)
 }
-function rod(g,x1,y1,x2,y2,tint){
-  const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1)
-  for(let i=0;i<=n;i++){
-    const x=x1+(x2-x1)*i/n,y=y1+(y2-y1)*i/n
-    pixel(g,x-1,y,3,2,'#24172f')
-    pixel(g,x,y,1,1,i<4?'#a65948':i%4?tint:'#ffebbe')
+// The tip leads on the cast and trails when the fish pulls. Paint the
+// outline first so the line of cane stays unbroken around the bend.
+function rod(g,x1,y1,x2,y2,tint,tension=0){
+  const n=Math.ceil(Math.max(Math.abs(x2-x1),Math.abs(y2-y1),12)+Math.abs(tension))
+  for(const outline of [true,false])for(let i=0;i<=n;i++){
+    const p=i/n,bend=4*p*(1-p)*tension
+    const x=x1+(x2-x1)*p-bend*.6*Math.sign(x2-x1),y=y1+(y2-y1)*p-bend
+    if(outline)pixel(g,x-1,y-1,3,3,'#24172f')
+    else pixel(g,x,y,1,1,p<.23?'#a65948':i%5?tint:'#ffebbe')
   }
+}
+function reel(g,x,y,angle){
+  pixel(g,x-2,y-2,5,5,'#261831')
+  pixel(g,x-1,y-1,3,3,'#e29458')
+  pixel(g,x,y,1,1,'#fff1b3')
+  pixel(g,x+1.8*cos(angle),y+1.8*sin(angle),2,2,'#feefbe')
 }
 function ring(g,x,y,t){
   const r=2+10*t
@@ -460,14 +484,20 @@ export function paintFishing(g,game,ox,oy){
     if(x<-60||y<-60||x>g.canvas.width+60||y>g.canvas.height+60)continue
     const age=l.duration-l.remaining
     const flight=motion?.matches?1:Math.min(1,age*2)
-    const dip=ready?3*Math.max(0,sin(phase*2)):l.remaining<3?2*Math.max(0,sin(phase*4)):0
-    const bob=sin(phase)+dip
-    const ax=x+(dx>x?1:-1)*round(6+dip+3*sin(flight*Math.PI))
-    const ay=y-18+round(dip+(ready?sin(phase*2)*2:0))
-    const tx=round(ax+(dx-ax)*flight)
+    const tug=motion?.matches?0:ready?Math.max(0,sin(phase*2))**2:l.remaining<3?.68*Math.max(0,sin(phase*4)):0
+    const bob=sin(phase)+4*tug
+    const side=dx>x?1:-1
+    const flick=sin(flight*Math.PI)
+    const casting=flight<1&&game.angling?.cast===l.cast&&!game.walking
+    const hand=casting?1-flight**3:0
+    const bx=round(x+(px+side*6-x)*hand),by=round(y-2+(py-10-y+2)*hand)
+    const ax=bx+side*round(6+6*tug+11*flick-13*(1-flight)**4)
+    const ay=by-17+round(5*tug+3*flick)
+    const tx=round(ax+(dx-ax)*flight+side*tug*3)
     const ty=round(ay+(dy+Math.round(bob)-ay)*flight-17*sin(flight*Math.PI))
     pixel(g,x-5,y-1,11,2,'#28143872')
-    rod(g,x,y-2,ax,ay,l.rod?'#b5f6ef':'#ffc484')
+    rod(g,bx,by,ax,ay,l.rod?'#b5f6ef':'#ffc484',tug*4+flick*3)
+    if(casting)reel(g,bx,by,flight*12)
     pixel(g,x-3,y-5,7,4,'#291632')
     pixel(g,x-2,y-5,5,2,tint)
     pixel(g,x-2,y-2,2,2,'#c38b62');pixel(g,x+1,y-2,2,2,'#c38b62')
@@ -482,8 +512,15 @@ export function paintFishing(g,game,ox,oy){
         if(sin(phase*2)>.15){
           pixel(g,tx-4,ty-3,1,2,'#b7ffff');pixel(g,tx+4,ty-2,2,1,'#ffffff')
         }
-        pixel(g,tx-4,ty+2,8,2,'#24425c96')
-        pixel(g,tx+4,ty+1,2,4,'#24425c96')
+        const tail=sin(phase*4)
+        const fx=tx+cos(phase)*3,fy=ty+3
+        pixel(g,fx-4,fy,8,2,'#1d244c9e')
+        pixel(g,fx+3,fy+tail,2,3,'#243352aa')
+        if(tug>.72){
+          pixel(g,fx-2,fy-2,5,2,tint)
+          pixel(g,fx+3,fy-3,1,1,'#fffacd')
+          pixel(g,fx-5,fy-2,2,1,'#c8ffff')
+        }
       }
     }
     pixel(g,tx-2,ty-4,5,5,'#281632')
@@ -501,8 +538,22 @@ export function paintFishing(g,game,ox,oy){
     const p=(time-landed.start)/.64
     if(p>=1||game.zone.key!==landed.key)game.landed=null
     else if(!motion?.matches){
-      const x=landed.x*(1-p)+s.x*p,y=landed.y*(1-p)+(s.y-11)*p
-      leapingFish(g,x+ox,y+oy-23*sin(p*Math.PI),landed.color)
+      const pull=p*p*(3-2*p),lift=sin(p*Math.PI)
+      const side=landed.x>s.x?1:-1
+      const x=ox+landed.x*(1-pull)+s.x*pull
+      const y=oy+landed.y*(1-pull)+(s.y-11)*pull-23*lift
+      if(!game.walking&&p<.82){
+        const u=ox+s.x+side*6,v=oy+s.y-10
+        const a=u+side*(11-15*pull),b=v-12-7*lift
+        rod(g,u,v,a,b,'#ffc484',5*(1-p))
+        reel(g,u,v,p*29)
+        g.strokeStyle='#fff7e2c0'
+        g.beginPath();g.moveTo(a,b);g.lineTo(x,y);g.stroke()
+      }
+      if(p<.45)ring(g,landed.x+ox,landed.y+oy,p/.45)
+      g.save();g.translate(round(x),round(y));g.scale(-side,1);g.rotate(.45*sin(24*p))
+      leapingFish(g,0,0,landed.color)
+      g.restore()
     }
   }
   g.restore()

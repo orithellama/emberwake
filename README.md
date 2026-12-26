@@ -1,6 +1,6 @@
 # Emberwake · The Lost Letters
 
-[Download v2.1.0](https://github.com/orithellama/emberwake/releases/tag/v2.1.0) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Download v2.2.0](https://github.com/orithellama/emberwake/releases/tag/v2.2.0) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![A courier in the rose meadows of Bloomreach](docs/images/bloomreach.png)
 
@@ -31,7 +31,19 @@ npm start -- --lan
 
 Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
 
-## New in [v2.1.0 · Pocket Atlas](docs/releases/v2.1.0.md)
+## New in [v2.2.0 · The Living World](docs/releases/v2.2.0.md)
+
+Follow a stream into a broad river. Pale shallows slow your steps. Dark currents stop you, even during a dodge. Tap the far bank to look for a route over a raised bridge, or cross on a sky drake. Zoom in on the map to spot the gold planks.
+
+| At the crossing | Evening in the capital |
+| --- | --- |
+| ![A wooden bridge above a river in the forest](docs/images/crossing.png) | ![The first lamps light up around the fountain](docs/images/evening.png) |
+
+Watch the market close at dusk and villagers take shelter when it rains. A fire dims over 18 seconds in rain. Its coals still shelter you and recover over 12 dry seconds. Your courier now plants their feet to cast a line, braces to parry, and can chain three distinct sword swings. [Watch the silent gameplay preview](https://github.com/orithellama/emberwake/releases/download/v2.2.0/Emberwake-v2.2.0-preview.webm).
+
+Before upgrading, use **Settings → Export**. Older camps and characters may move to nearby safe ground where the riverbanks changed. Keep the same browser and address to continue.
+
+## [v2.1.0 · Pocket Atlas](docs/releases/v2.1.0.md)
 
 Open the map and start moving it while the land fills in around your position. The game also prepares nearby terrain as you walk. Pets give you more room when you turn. The quest tracker and wiki have lost their colored left stripes.
 
@@ -151,7 +163,7 @@ The first island-format save encountered is backed up as `emberwake:backup:islan
 
 There is no active cloud sync. An optional, unapplied Supabase schema lives in `supabase/migrations/001_emberwake_saves.sql`. It defines one JSON save per authenticated user and slot, with row-level policies. A later cloud client will need authentication, sync and conflict handling.
 
-Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter. Ultra uses a 3× output with additional glow. Use Low for slower devices. On browsers without WebGL2 the game can draw sprites with Canvas 2D and omit the GPU filters.
+Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter. Ultra uses a 3× output with additional glow. High and Ultra use adaptive graphics by default. Choose **Fixed** in Settings to keep the selected detail level or use Low for slower devices. On browsers without WebGL2 the game can draw sprites with Canvas 2D and omit the GPU filters.
 
 ## Development
 
@@ -164,6 +176,8 @@ Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter.
 - `public/view.js`, `public/art/`, `public/maps.js` and `public/sound.js` render the game, map and soundscape.
 
 Run `npm test` for the Node tests. For browser tests, install dev dependencies with `npm ci`, run `npx playwright install chromium`, start the local server and run `npm run test:browser` in a second terminal. The runner accepts a `CHROMIUM` executable path and a `GAME_URL` override. It uses isolated test profiles and writes screenshots under `test-results/`.
+
+Run `npm run test:graphics` for fixed river crossings, lighting, weather, animation, touch layouts and the Canvas fallback. Set `WEBKIT` to a Playwright WebKit executable to repeat in that engine.
 
 Run `npm run test:app` for the Home Screen interface and offline launch. Run `npm run test:atlas` for map timing, gestures, pinning and the fallback for browsers without workers. Set `BASELINE_URL` to a second running build to compare opening times.
 

@@ -53,6 +53,7 @@ function records(s){
       entry.stash={}
       for(const k of Object.keys(goods))entry.stash[k]=integer(p.stash?.[k],40)?clamp(p.stash[k],40-total(entry)):0
     }
+    if(p.type==='fire'&&Number.isFinite(p.litAt)&&p.litAt>=0&&p.litAt<=s.minutes)entry.litAt=p.litAt
     if(p.type==='rack')entry.ready=Number.isFinite(p.ready)&&p.ready>0&&p.ready<=s.minutes+120?p.ready:0
     if(p.type==='snare')entry.armed=p.armed===true
     list.push(entry)
@@ -69,8 +70,38 @@ export function populateCamp(s,z){
   const entries=records(s).filter(p=>sameArea(z,p))
   // Legacy saves allow a single quick-craft fire per zone. The newest
   // outpost fire appears there too so it can be chosen in the respawn menu.
-  if(s.camps?.[z.key]?.outpost===true)z.objects=z.objects.filter(o=>!o.placed||o.id!==z.key+'@camp')
-  for(const p of entries)if(!z.objects.some(o=>o.id===tag(p)))z.objects.push(model(p))
+  const fire=s.camps?.[z.key]
+  if(fire?.outpost===true)z.objects=z.objects.filter(o=>!o.placed||o.id!==z.key+'@camp')
+  function restore(p,type){
+    // A widened channel can engulf an old chest, tent or checkpoint.
+    // Move the existing record intact, preserving stash, timers and fuel.
+    if(z.continent&&!walkable(p.x,p.y,z.seed,'',z)){
+      const size=plans[type].size
+      for(let n=1;n<=480;n++){
+        const x=Math.round(p.x+Math.cos(n*2.4)*n),y=Math.round(p.y+Math.sin(n*2.4)*n)
+        if(!integer(x,W/2-size-3)||!integer(y,H/2-18))continue
+        if(!walkable(x,y,z.seed,'',z)||clearance(z,size,x,y))continue
+        if(entries.some(o=>o!==p&&distance(o,{x,y})<size+plans[o.type].size+5))continue
+        if(type==='fire'&&fire?.outpost&&fire.x===p.x&&fire.y===p.y)Object.assign(fire,{x,y})
+        const respawn=s.respawn
+        if(respawn&&sameArea(z,respawn)&&!respawn.inside&&distance(p,respawn)<=7){
+          Object.assign(respawn,{x,y:y+(p===fire?3:6)})
+        }
+        Object.assign(p,{x,y})
+        return true
+      }
+    }
+    return false
+  }
+  if(fire&&!fire.outpost&&Number.isFinite(fire.x)&&Number.isFinite(fire.y)&&restore(fire,'fire')){
+    const placed=z.objects.find(o=>o.placed&&o.id===z.key+'@camp')
+    if(placed)Object.assign(placed,{x:fire.x,y:fire.y})
+  }
+  for(const p of entries){
+    if(z.objects.some(o=>o.id===tag(p)))continue
+    restore(p,p.type)
+    z.objects.push(model(p))
+  }
 }
 
 function site(game,type,x,y){
@@ -83,6 +114,9 @@ function site(game,type,x,y){
   if(distance(s,p)>128)return 'Move closer to the site'
   if(distance(s,p)<size+6)return 'Leave room to stand'
   if(records(s).length>=256)return 'Pack up an old camp first'
+  return clearance(z,size,x,y)
+}
+function clearance(z,size,x,y){
   for(const o of z.objects){
     if(o.gone)continue
     const radius=o.camp?plans[o.camp.type].size:solid[o.kind]||6
@@ -93,7 +127,7 @@ function site(game,type,x,y){
   }
   for(const dx of [-size,-size/2,0,size/2,size])for(const dy of [-12,-5,2,11]){
     const a=Math.round(x+dx),b=y+dy
-    if(!walkable(a,b,z.seed,'',z))return 'Keep to solid ground'
+    if(!walkable(a,b,z.seed,'',z))return 'Find dry land'
     if(z.plaza&&paving(z,a,b))return 'Keep public paths clear'
     const ground=surfaceAt(a,b,z.seed,z.r,'',z.type==='harbor',z)
     if(ground==='water')return 'Find dry land'
@@ -123,6 +157,7 @@ export function placeCamp(game,type,x,y,flip=false){
   if(reason)return reason
   const {s,zone:z}=game,plan=plans[type]
   const p={r:s.r,i:s.i,j:s.j,type,x,y,flip:flip===true}
+  if(type==='fire')p.litAt=s.minutes
   if(type==='chest')p.stash=Object.fromEntries(Object.keys(goods).map(k=>[k,0]))
   if(type==='rack')p.ready=0
   if(type==='snare')p.armed=true

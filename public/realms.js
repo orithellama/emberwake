@@ -1,6 +1,7 @@
 import {areaAt,layout,hash,monsters,solid,distance,W,H} from './world.js'
 import {worlds} from './lore.js'
 import {transfer,afford,rank,describe} from './professions.js'
+import {riverDepth,landscape} from './art/continents.js'
 
 export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
@@ -267,12 +268,20 @@ export function refreshSite(game,z){
   }
   if(e.done||e.i!==z.i||e.j!==z.j)return
   function spot(x,y){
-    for(let i=0;i<80;i++){
+    // A marker or raider could otherwise spawn in an unapproachable
+    // channel, or plug the only bridge to the dispatch.
+    let fallback, space = -Infinity
+    for(let i=0;i<210;i++){
       const u=Math.round(x+Math.sin(i*2.35)*i*2),v=Math.round(y+Math.cos(i*2.35)*i*2)
       if(Math.abs(u)>248||Math.abs(v)>185)continue
-      if(z.objects.every(o=>o.gone||distance(o,{x:u,y:v})>30+(solid[o.kind]||0)))return {x:u,y:v}
+      if(riverDepth(z,u,v) || landscape(z,u,v)==='wood')continue
+      const point={x:u,y:v}
+      let gap=Infinity
+      for(const o of z.objects)if(!o.gone)gap=Math.min(gap,distance(o,point)-(solid[o.kind]||0))
+      if(gap>30)return point
+      if(gap>space){space=gap;fallback=point}
     }
-    return {x,y}
+    return fallback||{x,y}
   }
   const mark=spot(43,74)
   z.objects.push({...mark,kind:['ore','guard','shrine','relay','shrine','market','sign'][e.kind],v:2,id:z.key+'@event',incident:true,story:true,prompt:e.name})

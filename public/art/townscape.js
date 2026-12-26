@@ -252,6 +252,33 @@ export function townscape(kind,realm=0,variant=0,frame=0){
     for(let i=0;i<8;i++)l(x,y,x+round(cos(i*.785)*4),y+round(sin(i*.785)*4),wood[2])
     oval(x,y,2,2,ink);oval(x,y,1,1,gold[3]);p(x,y+1,gold[5])
   }
+  function balcony(x,y,a,pal){
+    // Brackets, turned balusters and a cloth draped over the railing.
+    for(const d of [-1,1]){
+      const u=x+d*(a-3)
+      l(u,y-5,u-d*5,y,ink);l(u,y-4,u-d*4,y,wood[3])
+      post(u,y,10);oval(u,y+10,1,1,gold[3]);p(u,y+11,cream)
+    }
+    for(let i=x-a+6;i<x+a-3;i+=4){
+      b(i,y+2,2,6,wood[0]);b(i,y+3,1,4,wood[3]);p(i,y+5,gold[4])
+    }
+    bar(x-a,y,a*2+1);bar(x-a+1,y+7,a*2-1)
+    for(let i=-4;i<=4;i++){
+      const t=y-2+Math.abs(i)
+      b(x+i,t,1,y+11-t,pal[Math.abs(i)===4?1:3])
+      p(x+i,t+1,gold[4]);p(x+i,y+10,pal[4])
+    }
+    oval(x,y+6,2,2,gold[4]);oval(x,y+6,1,1,pal[1]);p(x,y+6,cream)
+  }
+  function pickets(x,y,n){
+    for(let i=0;i<n;i++){
+      const u=x+i*5,t=y+7+i%2
+      b(u-2,y,5,t-y,ink);b(u-1,y+1,3,t-y-1,wood[2]);b(u-1,y+1,1,t-y-1,wood[4])
+      b(u-1,t,3,1,wood[4]);p(u,t+1,wood[5])
+      p(u,t-2,ink)
+    }
+    b(x-2,y+2,5*n,2,wood[1]);b(x-2,y+3,5*n,1,wood[3])
+  }
   switch(kind){
     case 'inn':
       chimney(24,49,26)
@@ -262,8 +289,11 @@ export function townscape(kind,realm=0,variant=0,frame=0){
       roof(0,50,41,23,23)
       gable(-10,48,21,36)
       roof(-11,27,30,7,24)
-      for(let x=-32;x<=11;x+=4)post(x,31,6)
-      bar(-35,36,49);bloom(-30,39,12);bloom(-4,39,12)
+      balcony(-11,30,24,flag);bloom(-31,40,11);bloom(-3,40,11)
+      for(const d of [-1,1]){
+        pickets(d*32-8,0,4)
+        bloom(d*33-4,7,9)
+      }
       bar(16,42,26);b(28,37,1,6,ink);b(35,37,1,6,ink)
       emblem(31,30,'beer');light(11,17);ivy(-33,25,11)
       break
@@ -324,6 +354,10 @@ export function townscape(kind,realm=0,variant=0,frame=0){
       for(const x of [-14,0,14])windowAt(x,35,4,13)
       roof(0,26,24,8,17,amethyst);emblem(0,32,'book')
       for(const d of [-1,1]){
+        bar(16*d-6,33,13);bloom(16*d-5,36,11)
+        ivy(21*d,34,8)
+      }
+      for(const d of [-1,1]){
         b(d*16-4,5,9,18,ink)
         for(let j=0;j<3;j++){
           for(let i=-4;i<=4;i+=2)b(d*16+i,6+j*6,1,3+roll(3),[cloth,sea,gold,amethyst][roll(4)][4])
@@ -340,6 +374,9 @@ export function townscape(kind,realm=0,variant=0,frame=0){
       for(const d of [-1,1]){
         bar(d*23-10,2,21);bar(d*23-10,6,21)
         for(const i of [-7,0,7]){oval(d*23+i,11,3,2,gold[2]);oval(d*23+i-1,12,2,1,gold[4]);p(d*23+i,13,cream)}
+        const x=d*36
+        b(x-4,1,9,6,ink);b(x-3,2,7,4,wood[3]);bar(x-5,5,11)
+        bloom(x-3,9,7)
       }
       break
     case 'guild':
@@ -348,7 +385,7 @@ export function townscape(kind,realm=0,variant=0,frame=0){
       for(const x of [-27,27]){
         wall(x,1,11,57)
         for(let j=0;j<2;j++)windowAt(x,13+22*j,4,13)
-        bar(x-12,29,25,stone)
+        balcony(x,29,12,flag)
         bar(x-13,55,27,stone)
         for(let i=-10;i<=10;i+=8)wall(x+i,58,3,6)
       }
@@ -408,6 +445,7 @@ export function townscape(kind,realm=0,variant=0,frame=0){
       bar(wave-3,10,7);roof(0,25,16,9,7);ivy(-11,21,9)
       break
     case 'garden':
+      pickets(-19,12,9)
       for(let y=2;y<=14;y+=6){
         bar(-21,y,42)
         for(let i=-17;i<18;i+=7){
@@ -430,8 +468,10 @@ export function townscape(kind,realm=0,variant=0,frame=0){
       post(-6,1,33);bar(-9,1,9,stone);pennant(-6,34,14,16)
       break
     case 'fence':
+      if(v%2)pickets(-19,3,9)
       bar(-21,4,43);bar(-21,9,43)
       for(const i of [-17,0,17]){post(i,1,13);p(i,14,wood[4])}
+      if(v!==2)bloom(v===1?7:-19,2,12)
       break
     case 'hay':
       for(const [x,y,a] of [[-5,6,8],[6,5,7],[0,13,6]]){

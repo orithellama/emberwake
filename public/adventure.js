@@ -509,13 +509,8 @@ function pool(g,x,y,r,tint){
   g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2)
 }
 function wear(g,game,x,y,t){
-  const {s,swing}=game,a=A(game),side=s.dir===3?1:-1
+  const {s}=game,a=A(game),side=s.dir===3?1:-1
   const shade=robe[a.outfit]
-  if(swing&&game.time-swing.start<swing.ttl){
-    const shift=Math.sin((game.time-swing.start)*Math.PI/swing.ttl)*(swing.tool==='gun'?-2:4)
-    x+=Math.round(shift*swing.dx);y+=Math.round(shift*swing.dy)
-  }
-  if(game.walking)y-=Math.floor(t*10)%2
   if(shade){
     // Leave the blade hand free, with the longer hem streaming behind.
     for(const dir of [-1,1]){
@@ -574,12 +569,12 @@ function weatherEffects(g,game,w,h,t){
 
 // The stage and HUD are separate canvases. Punch light into this overlay
 // before adding equipment, warning text and attack indicators.
-export function paintAdventure(g,game,w,h,ox,oy){
+export function paintAdventure(g,game,w,h,ox,oy,courier){
   const a=A(game)
   if(!a)return
   const {s,zone:z,time}=game
   const t=reducedMotion?.matches?0:time
-  const x=Math.round(ox+s.x),y=Math.round(oy+s.y),unit=generatorPoint(s)
+  const x=courier?.x??Math.round(ox+s.x),y=courier?.y??Math.round(oy+s.y),unit=generatorPoint(s)
   g.save()
   weatherEffects(g,game,w,h,t)
   if(underground(z)){

@@ -1,3 +1,4 @@
+import {footprint} from './art/footprints.js'
 import {palace,orbitLayout} from './orbit.js'
 import {settle,landing,makeRoom,roomKind,titles,wards} from './districts.js'
 import { worlds } from './lore.js'
@@ -180,6 +181,15 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground){
       if(type==='city')palace({...z,objects},add)
     }
     else placeRegion(z,objects,rng,add,ground)
+    if(wards.includes(type)&&ground?.clearBase)for(const o of objects){
+      const box=footprint(o)
+      if(!box||ground.clearBase(z,o.x,o.y,solid[o.kind]||5,box))continue
+      // Keep the planted rows inside a district, behind the sandy bank.
+      const y=o.y+(o.y<0?1:-1)*42
+      if(ground.clearBase(z,o.x,y,solid[o.kind]||5,box)&&
+        !objects.some(p=>p!==o&&Math.hypot(p.x-o.x,p.y-y)<box[0]+(solid[p.kind]||8)))o.y=y
+      else o.gone=true
+    }
     return {...z,objects}
   }else if(type==='harbor'){
     // The safe landing is composed around the ship. The orchard around it grows from the seed.
@@ -310,6 +320,7 @@ const forage={
 }
 function scatterWild(z,objects,rng,add,ground,outer){
   const {r,type,biome}=z,choices=forage[biome]
+  const first=objects.length,placement=ground?.placement||ground
   const pick=pool=>pool[Math.floor(rng()*pool.length)]
   const town=['outpost','village','city','fair','caravan','sanctuary','waystone','oasis'].includes(type)
   const danger=Math.min(5,Math.floor(Math.hypot(z.i,z.j)/4))
@@ -329,8 +340,8 @@ function scatterWild(z,objects,rng,add,ground,outer){
     if(Math.abs(x)>W/2-edge||Math.abs(y)>H/2-edge)continue
     if(outer&&Math.abs(x)<210&&Math.abs(y)<126)continue
     if(Math.abs(x)<20&&Math.abs(y)<42)continue
-    if(ground){
-      const land=ground(z,x,y)
+    if(placement){
+      const land=placement(z,x,y)
       if(!enemy&&(land==='water'||land==='wood'||land==='dirt'&&size>6))continue
     }
     const gap=enemy?41:kind==='peak'?38:size+4
@@ -338,5 +349,41 @@ function scatterWild(z,objects,rng,add,ground,outer){
     const e=add(kind,x,y,enemy?r:Math.floor(rng()*4))
     if(enemy)e.hp=e.max+=danger*3
     placed++
+  }
+  // Preserve saved harvest IDs and the random stream. Move only affected
+  // objects after the original scatter has finished, including home anchors.
+  if(!ground?.placement)return
+  const boxes=objects.map(footprint)
+  for(let i=0;i<objects.length;i++){
+    const o=objects[i],size=solid[o.kind]||6,box=boxes[i]
+    if(i<first&&o.kind!=='chest'&&!box)continue
+    const blocked=(x,y)=>{
+      if(box&&i>=first){
+        for(let k=0;k<i;k++){
+          const p=objects[k],other=boxes[k]
+          if(!other||p.gone||Math.abs(p.x-x)>=box[0]+other[0])continue
+          if(y-box[1]<p.y&&p.y-other[1]<y)return true
+        }
+      }
+      return (box||solid[o.kind])&&ground.clearBase?
+        !ground.clearBase(z,x,y,size,box):['water','wood'].includes(ground(z,x,y))
+    }
+    if(!blocked(o.x,o.y))continue
+    let moved=false
+    for(let n=1;n<=480;n++){
+      const a=n*2.39996+i,d=6+n*.98
+      // Search the nearest bank first, then wider dry patches on the far
+      // shore if a very broad basin surrounds the original spawn.
+      const x=n<=176?o.x+Math.round(Math.sin(a)*d):(n*157+i*31)%W-W/2
+      const y=n<=176?o.y+Math.round(Math.cos(a)*d*.81):(n*107+i*13)%H-H/2
+      if(Math.abs(x)>W/2-size-4||Math.abs(y)>H/2-size-4||Math.abs(x)<20&&Math.abs(y)<42)continue
+      if(outer&&Math.abs(x)<210&&Math.abs(y)<126||blocked(x,y))continue
+      if(objects.some(p=>p!==o&&Math.hypot(x-p.x,(y-p.y)*1.25)<size+4+(solid[p.kind]||7)))continue
+      o.x=x;o.y=y
+      if(o.homeX!==undefined){o.homeX=x;o.homeY=y}
+      moved=true
+      break
+    }
+    if(!moved)o.gone=true
   }
 }

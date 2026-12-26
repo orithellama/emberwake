@@ -121,7 +121,7 @@ function transient(type, start, end, duration, level, delay = 0, attack = .003, 
 }
 
 // A step starts with the low heel impulse, followed by surface displacement.
-export function step(surface, foot = 0, speed = 1) {
+export function step(surface, foot = 0, speed = 1, water = '') {
   if (!ctx || silent || paused || ctx.state === 'closed') return
   const pace = Math.min(1.7, Math.max(.45, speed))
   const volume = (.75 + pace * .25) * (.92 + Math.random()*.16)
@@ -140,7 +140,7 @@ export function step(surface, foot = 0, speed = 1) {
         .007 + (i+Math.random())*.023, .001, 1.1 + Math.random())
     }
   }
-  switch (surface) {
+  switch (water || surface) {
     case 'grass':
       body(145, 63, .115, .096)
       grit(610, 245, .167, .255, 0, .009)
@@ -192,6 +192,34 @@ export function step(surface, foot = 0, speed = 1) {
       body(655, 622, .097, .04, .005)
       grit(1760, 880, .055, .15, .043)
       break
+    case 'puddle':
+      // A thin sheet breaks sharply. The heel still hits solid ground.
+      body(surface==='stone'?201:151, 76, .084, .109)
+      grit(1150, 4090, .072, .28, 0, .005)
+      grit(3240, 650, .112, .165, .021, .009)
+      body(850, 1390, .036, .029, .065)
+      break
+    case 'stream':
+      // Small, fast splashes with a pair of scattered high droplets.
+      body(181, 85, .094, .075)
+      grit(815, 2800, .104, .253, 0, .012)
+      grit(3510, 1180, .15, .142, .013, .019)
+      grains(2, 1900, 2400, .043, .119)
+      break
+    case 'river':
+      body(119, 49, .196, .116)
+      grit(295, 1850, .17, .32, 0, .016)
+      grit(1710, 360, .315, .261, .037, .052)
+      grit(550, 1590, .168, .124, .113, .02, 1.7)
+      break
+    case 'sea':
+      // Deeper impact followed by a long wash of foam.
+      body(103, 44, .218, .113)
+      grit(316, 860, .274, .325, 0, .019)
+      grit(2380, 603, .423, .232, .03, .064)
+      grit(4640, 1560, .253, .127, .115, .046)
+      break
+    case 'lake':
     case 'water':
       body(134, 54, .16, .11)
       grit(385, 2180, .21, .29, 0, .029)
@@ -329,10 +357,10 @@ export function mix(muted, stopped, world, interior, nearFire) {
     resume(true)
   }
   if (nearFire && ctx.state === 'running' && ctx.currentTime > lastCrackle) {
-    lastCrackle = ctx.currentTime + Math.random() * .28
-    transient('noise', 420, 180, .55, .058, 0, .094)
-    if (Math.random() < .72) {
-      transient('noise', 1400 + Math.random()*2900, 640, .03 + .055*Math.random(), .11, Math.random()*.17)
+    lastCrackle = ctx.currentTime + Math.random() * .28 / nearFire
+    transient('noise', 420, 180, .55, .058 * nearFire, 0, .094)
+    if (Math.random() < .72 * nearFire) {
+      transient('noise', 1400 + Math.random()*2900, 640, .03 + .055*Math.random(), .11 * nearFire, Math.random()*.17)
     }
   }
 }
@@ -340,7 +368,7 @@ export function mix(muted, stopped, world, interior, nearFire) {
 // A continuous filtered wind bed, with a second layer for rain and blowing snow.
 // Both follow the same clock, master gain and mute switch as the world.
 let weatherNodes
-export function ambience(kind, t, nearPool=false){
+export function ambience(kind, t, water=''){
   if(!ctx||silent||paused)return
   if(!weatherNodes){
     const sample=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate)
@@ -361,11 +389,17 @@ export function ambience(kind, t, nearPool=false){
     wind:[550,.115,.004],snow:[310,.105,.007],rain:[700,.1,.036],ash:[140,.19,.012],
     clear:[380,.032,.001],mist:[225,.09,.003],cave:[103,.11,0],off:[240,0,0]
   })[kind]||[300,.02,0]
+  // Shape the existing noise bed into slow surf or a continuous current,
+  // with no additional looping sources on mobile.
+  const sea=water==='sea',river=water==='river',stream=water==='stream'
+  const wash=sea?.019+.012*Math.sin(t*1.4):river?.023:stream?.013:water?.005:0
+  const highpass=sea?1060:river?1780:stream?3050:3600
   for(const [i,{gain,filter}] of weatherNodes.entries()){
-    gain.gain.setTargetAtTime(i?hiss+(nearPool?.01:0):volume*gust,ctx.currentTime,.5)
-    filter.frequency.setTargetAtTime(i?3600:cutoff*(.68+gust*.45),ctx.currentTime,.65)
+    gain.gain.setTargetAtTime(i?hiss+wash:volume*gust,ctx.currentTime,.5)
+    filter.frequency.setTargetAtTime(i?highpass:cutoff*(.68+gust*.45),ctx.currentTime,.65)
   }
   if(kind==='rain'&&Math.random()<.66)transient('noise',3800,1200,.08,.04)
-  if(nearPool&&Math.random()<.18)transient('sine',530,900,.095,.028)
+  if(stream&&Math.random()<.29)transient('noise',1550,3400,.112,.063,0,.016)
+  if(water==='lake'&&Math.random()<.13)transient('sine',440,860,.105,.026)
   if(kind==='cave'&&Math.random()<.022)transient('sine',730,1550,.24,.048)
 }

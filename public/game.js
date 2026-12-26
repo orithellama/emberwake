@@ -23,7 +23,8 @@ import {talk,roam} from './town.js'
 import {trophies,impact,windUp} from './bosses.js'
 import {initFishing,fish,cook,fishPrompt,fishingTick} from './fishing.js'
 import {discover} from './wilds.js'
-import {landscape} from './art/continents.js'
+import {landscape,riverDepth,waterKind} from './art/continents.js'
+import {puddleAt} from './art/environment.js'
 
 export const skills={combat:'Combat',wood:'Woodcutting',ore:'Mining',fire:'Firemaking',craft:'Crafting',gather:'Foraging'}
 export const items={wood:'Heartwood',ore:'Star ore',crystal:'Aether',shroom:'Glowshroom',flower:'Sunleaf',potion:'Tonic',coin:'Crowns'}
@@ -75,6 +76,29 @@ export const maxHP=s=>45+s.level*5+3*Math.min(5,s.workshop?.lining||0)+15*(s.upg
 export const nextXP=s=>55+s.level*25
 export const skillLevel=n=>Math.min(99,1+Math.floor(Math.sqrt(n/24)))
 export const sameZone=(z,s)=>z.key===zoneKey(s.r,s.i,s.j,s.inside)
+
+// A pre-river save, old checkpoint or waystone may now be underwater.
+// Search outward within the same cell, keeping the player's world and
+// progress intact. Prefer a bank with room to move around the landing.
+function recoverBank(s,z){
+  let shallows
+  const tryPoint=(x,y)=>{
+    if(x<=-W/2+3||y<=-H/2+3||x>=W/2-3||y>=H/2-3)return
+    const depth=riverDepth(z,x,y)
+    if(depth===2||z.objects.some(o=>!o.gone&&solid[o.kind]&&Math.hypot(o.x-x,o.y-y)<solid[o.kind]+5))return
+    if(depth===1){shallows??={x,y};return}
+    s.x=x;s.y=y
+    return true
+  }
+  const x=Math.floor(s.x),y=Math.floor(s.y)
+  for(let r=4;r<=W;r+=4){
+    for(let d=-r;d<r;d+=4){
+      if(tryPoint(x+d,y-r)||tryPoint(x+r,y+d)||tryPoint(x-d,y+r)||tryPoint(x-r,y-d))return
+    }
+    if(shallows&&r>=48)break
+  }
+  if(shallows)Object.assign(s,shallows)
+}
 
 export class Game{
   constructor(state,emit=()=>{}){
@@ -141,6 +165,7 @@ export class Game{
   loadArea(announce=true){
     const s=this.s
     this.current=this.at(s.i,s.j,s.inside)
+    if(!mates.flying(this)&&riverDepth(this.current,s.x,s.y)===2)recoverBank(s,this.current)
     const fresh=!s.seen[this.zone.key]
     s.seen[this.zone.key]=true
     if(s.continent&&!s.inside&&!s.i&&!s.j)s.waystones[this.zone.key]={i:0,j:0,r:s.r,x:0,y:-42,name:this.w.name}
@@ -249,10 +274,14 @@ export class Game{
     if(o.expedition)return 'Enter the depths'
     return ({ship:'Board Moth',tree:'Chop wood',bush:'Gather',rock:'',ore:'Mine ore',shroom:'Pick shrooms',flower:'Pick sunleaf',chest:o.v?'Inspect':'Open chest',sign:'Read sign',angel:'Talk',villager:o.merchant?'Trade':'Talk',market:'Trade',house:'Visit',tower:'Visit',dungeon:'Enter vault',cave:'Enter cave',letter:'Read letter',shrine:'Examine seal',fire:'Rest',log:'Take wood',cactus:'Gather'})[o.kind]||'Inspect'
   }
-  gesture(tool,target,ttl){
+  gesture(tool,target,ttl,special=false){
     const s=this.s,x=(target?.x??s.x)-s.x,y=(target?.y??s.y)-s.y
     const d=Math.hypot(x,y)
-    this.swing={tool,start:this.time,ttl,dir:d?x<0?3:1:s.dir,dx:d?x/d:this.face[0],dy:d?y/d:this.face[1]}
+    // Chain poses only. Combat still resolves immediately, on its usual cooldown.
+    const prev=this.swing
+    const combo=!special&&prev?.tool===tool&&!prev.special&&this.time-prev.start<prev.ttl+.42?(prev.combo+1)%3:0
+    const dir=!d?s.dir:Math.abs(y)>Math.abs(x)*1.6?y>0?0:2:x<0?3:1
+    this.swing={tool,start:this.time,ttl,dir,combo,special,dx:d?x/d:this.face[0],dy:d?y/d:this.face[1]}
   }
   gather(o){
     const type=o.kind, s=this.s
@@ -274,7 +303,7 @@ export class Game{
       if(type==='tree')this.sound('timber')
     }
     if(!['tree','ore'].includes(type)){
-      this.gesture('axe',o,.23)
+      this.gesture('gather',o,.23)
       this.fx.push({x:o.x,y:o.y-5,nova:12,color:'#adffc8',life:.32,ttl:.32})
     }
     const id=({tree:'wood',log:'wood',ore:'ore',shroom:'shroom',bush:'flower',cactus:'flower',flower:'flower'})[type]
@@ -437,7 +466,7 @@ export class Game{
     if(issue)return this.emit('toast',issue)
     for(const [k,n] of Object.entries(recipe.cost))this.gain(k,-n)
     if(id==='fire'){
-      const camp={x:s.x,y:Math.max(-220,s.y-3)}
+      const camp={x:s.x,y:Math.max(-220,s.y-3),litAt:s.minutes}
       s.camps[this.zone.key]=camp
       this.zone.objects=this.zone.objects.filter(o=>!o.placed)
       this.zone.objects.push({...camp,kind:'fire',placed:true,id:this.zone.key+'@camp'})
@@ -454,6 +483,8 @@ export class Game{
   blocked({cost,id}){
     const s=this.s
     if(id==='fire'&&(this.zone.shop||this.zone.cabin))return 'Make camp outdoors'
+    if(id==='fire'&&this.zone.continent&&!s.inside&&
+       (['water','wood'].includes(this.ground)||['water','wood'].includes(landscape(this.zone,s.x,s.y-3))))return 'Find dry land for a fire'
     if(id==='warp'&&!s.progress[0].boss)return 'Requires the Seed Sigil'
     if(id==='blade'&&s.gear.blade>=3)return 'Fully upgraded'
     if(s.gear[id]&&id!=='blade')return 'Equipped'
@@ -521,7 +552,7 @@ export class Game{
     if(!targets.length)return this.emit('toast','No foes in range')
     if(!adv.spend(this,style,true))return
     this.specialCD=s.upgrades.core>=3?2.5:5;this.cd=.4
-    this.gesture(style,targets[0],.4)
+    this.gesture(style,targets[0],.4,true)
     const color={sword:'#ffe078',gun:'#ff845e',staff:'#83f8ff'}[style]
     this.fx.push({x:s.x,y:s.y-8,nova:radius,color,life:.5,ttl:.5})
     for(const enemy of targets.slice(0,style==='gun'?4:12)){
@@ -595,10 +626,25 @@ export class Game{
   }
   move(x,y){
     const s=this.s,z=this.zone
+    if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>W||Math.abs(y)>H)return
+    const flying=mates.flying(this)
+    if(z.continent&&!z.inside&&!flying){
+      // Sample fast dodges between their endpoints as well. A narrow
+      // stretch of deep current must not disappear at a low frame rate.
+      const n=Math.ceil(Math.max(Math.abs(x-s.x),Math.abs(y-s.y))/3)
+      for(let k=1;k<n;k++)if(riverDepth(z,s.x+(x-s.x)*k/n,s.y+(y-s.y)*k/n)===2){
+        this.blockedByWater=this.time+1.4
+        return
+      }
+    }
     if(!z.inside&&(x>=W/2||x< -W/2||y>=H/2||y< -H/2)){
       const dx=x>=W/2?1:x< -W/2?-1:0,dy=y>=H/2?1:y< -H/2?-1:0
       if(!s.continent){this.jump(s.i+dx,s.j+dy,x-W*dx,y-H*dy);return}
       const next=this.at(s.i+dx,s.j+dy),fx=this.fx,hurt=this.hurt,wet=this.wet
+      if(!flying&&riverDepth(next,x-W*dx,y-H*dy)===2){
+        this.blockedByWater=this.time+1.4
+        return
+      }
       // Continuous travel should not reset a chase or grant invulnerability.
       // Transfer the live actors, retaining their original loot IDs.
       const safe=next.estateName||wards.includes(next.type)||next.type==='harbor'
@@ -623,8 +669,11 @@ export class Game{
       }
       return
     }
-    if(!walkable(Math.floor(x),Math.floor(y),z.seed,z.inside,z))return
-    if(!mates.flying(this))for(const o of z.objects){
+    if(!(flying&&z.continent)&&!walkable(Math.floor(x),Math.floor(y),z.seed,z.inside,z)){
+      if(z.continent&&!z.inside)this.blockedByWater=this.time+1.4
+      return
+    }
+    if(!flying)for(const o of z.objects){
       const size=solid[o.kind]
       if(o.gone||!size||o.exit)continue
       const d=(a,b)=>Math.hypot(a-o.x,(b-o.y+size*.3)*1.6)
@@ -677,16 +726,26 @@ export class Game{
       if(z!==this.zone)return
       const traveled=Math.hypot(s.x-beforeX,s.y-beforeY)
       this.walking=traveled>0
+      if(this.walking){
+        this.lastStep=this.time
+        this.running=traveled>dt*88
+      }
       this.stride+=traveled;s.steps+=traveled
       if(this.stride>=16){
         this.stride-=16
         this.foot=1-this.foot
         const surface=this.ground,side=this.foot?2:-2
+        const x=s.x+this.face[1]*side,y=s.y-this.face[0]*side-1
+        // Keep the material for movement and gathering. Rain only changes
+        // the sound and footprint where a boot touches a painted puddle.
+        const water=surface==='water'?waterKind(z,s.x,s.y)||'lake':
+          surface!=='wood'&&puddleAt(z,x,y,this)?'puddle':''
         if(surface==='water')this.wet=5
+        else if(water==='puddle')this.wet=Math.max(3,this.wet-1)
         else this.wet=Math.max(0,this.wet-1)
-        this.emit('step',{surface,foot:this.foot,speed:Math.min(1.6,traveled/(dt*77))})
-        const ttl=surface==='water'?.55:this.wet||['sand','ash','snow'].includes(surface)?2.4:.38
-        this.fx.push({x:s.x+this.face[1]*side,y:s.y-this.face[0]*side-1,surface,wet:this.wet,life:ttl,ttl})
+        this.emit('step',{surface,water,foot:this.foot,speed:Math.min(1.6,traveled/(dt*77))})
+        const ttl=water==='puddle'?.3:surface==='water'?.55:this.wet||['sand','ash','snow'].includes(surface)?2.4:.38
+        this.fx.push({x,y,surface,water,wet:this.wet,life:ttl,ttl})
       }
     }
     updateNight(this,dt)

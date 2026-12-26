@@ -1,8 +1,9 @@
-import { W, H, solid, monsters } from './world.js'
+import { W, H, solid, monsters, zoneKey } from './world.js'
 import { props } from './districts.js'
 import { walkable, surfaceAt } from './art/terrain.js'
 import { fish } from './fishing.js'
-import { wildlifeNear, meetCompanion } from './companions.js'
+import { wildlifeNear, meetCompanion, flying } from './companions.js'
+import { riverDepth, bridgeHeight } from './art/continents.js'
 
 // World coordinates survive a streamed zone change. Keep live object
 // references and steering progress out of the player's saved state.
@@ -39,8 +40,10 @@ export function overlayTarget(game,point,cell=game.zone){
     const score=min(pole,badge,bob)
     if(score>7||score>=best)continue
     best=score
-    const target=score===bob?{x:l.tx,y:l.ty}:{x:l.x,y:l.y}
     const owner=dx||dy?game.at(l.i,l.j):cell
+    // A deep float can be farther offshore than the pickup radius.
+    // Guide the player back to its accessible pole in that case.
+    const target=score===bob&&riverDepth(owner,l.tx,l.ty)!==2?{x:l.tx,y:l.ty}:{x:l.x,y:l.y}
     match=[target,{...target,[overlay]:'line',line:l},owner]
   }
   if(match)return match
@@ -56,7 +59,7 @@ export function overlayTarget(game,point,cell=game.zone){
 function range(game,path) {
   const o=path.o,s=game.s
   if(o?.[overlay])return 23
-  if(path.mode==='cast')return 14
+  if(path.mode==='cast')return path.deep?49:14
   if(path.mode==='walk')return 4
   if(path.mode==='approach')return (solid[o.kind]||6)+6
   if(path.mode==='fight'){
@@ -79,6 +82,8 @@ function reached(path,x,y,radius){
 function geometry(game,path){
   const maps=new Map(),s=game.s
   const start=pos(s,s)
+  const airborne=flying(game)&&s.continent&&path.mode!=='cast'
+  let channel=false
   function local(i,j){
     const key=(i-s.i)+9*(j-s.j)
     if(maps.has(key))return maps.get(key)
@@ -103,11 +108,20 @@ function geometry(game,path){
     return index
   }
   function free(x,y){
+    if(airborne)return true
     const i=tile(x,W),j=tile(y,H)
     if(s.inside&&(i!==s.i||j!==s.j))return false
     const {cell,grid}=local(i,j)
     const u=x-W*i,v=y-H*j
-    if(!walkable(floor(u),floor(v),cell.seed,cell.inside,cell))return false
+    if(!walkable(floor(u),floor(v),cell.seed,cell.inside,cell)){
+      if(cell.continent&&!cell.inside)channel=true
+      return false
+    }
+    // When retries land on the same jagged bank, leave enough room to
+    // take a diagonal stride. Still let a stranded foot move away from it.
+    if(path.retry>=2&&cell.continent&&!cell.inside&&hypot(start.x-x,start.y-y)>4&&
+      (riverDepth(cell,u-2,v)===2||riverDepth(cell,u+2,v)===2||
+       riverDepth(cell,u,v-2)===2||riverDepth(cell,u,v+2)===2))return false
     const near=grid.get(floor(u/40)+50*floor(v/40))
     if(!near)return true
     for(const o of near){
@@ -122,7 +136,7 @@ function geometry(game,path){
     return true
   }
   function trace(a,b,arrival=0){
-    const dx=b.x-a.x,dy=b.y-a.y,n=max(1,Math.ceil(hypot(dx,dy)/2))
+    const dx=b.x-a.x,dy=b.y-a.y,n=max(1,Math.ceil(hypot(dx,dy)))
     for(let i=1;i<=n;i++){
       const x=a.x+dx*i/n,y=a.y+dy*i/n
       if(!free(x,y))return null
@@ -130,7 +144,7 @@ function geometry(game,path){
     }
     return arrival?null:b
   }
-  return {free,trace}
+  return {free,trace,get channel(){return channel}}
 }
 
 function enqueue(heap,node){
@@ -161,7 +175,7 @@ function pop(heap){
 function plan(game,path){
   const origin=pos(game.s,game.s)
   const goal=path.goal,reach=range(game,path)
-  const {free,trace}=geometry(game,path)
+  const terrain=geometry(game,path),{free,trace}=terrain
   const inside=reach>6?reach-5:reach
   const direct=trace(origin,goal,path.mode==='walk'?1:inside)
   if(direct)return [direct]
@@ -197,6 +211,12 @@ function plan(game,path){
         const px=origin.x+step*u,py=origin.y+step*v
         if(!free(px,py)){blocked[m]=1;continue}
         if(a&&b&&(!free(px,y)||!free(x,py)))continue
+        // Adjacent five-pixel nodes can straddle a narrow tongue of deep
+        // water. Reject this edge only, leaving other approaches open.
+        if(terrain.channel||path.retry){
+          if(!free(x+a*2,y+b*2)||!free(x+a*4,y+b*4))continue
+          if(path.retry&&(!free(x+a,y+b)||!free(x+a*3,y+b*3)))continue
+        }
         const dx=abs(goal.x-px),dy=abs(goal.y-py)
         const heuristic=(max(dx,dy)+.4142*min(dx,dy))/step
         cost[m]=next;nodes[m]=k+1
@@ -211,7 +231,7 @@ function plan(game,path){
     return route
   }
   let route=search(90)
-  if(!route.length||!reached(path,route.at(-1).x,route.at(-1).y,reach))route=search(240)
+  if(!route.length||!reached(path,route.at(-1).x,route.at(-1).y,reach))route=search(terrain.channel?420:240)
   if(!route.length)return []
   // Greedy line of sight removes the staircase from eight-way A*.
   const pathNodes=[]
@@ -239,6 +259,7 @@ export function pointTo(game,point,object,cell=game.zone){
     else mode='use'
   }else if(surfaceAt(point.x,point.y,cell.seed,cell.r,cell.inside,cell.type==='harbor',cell)==='water')mode='cast'
   const path={cell,o,mode,point:{x:point.x,y:point.y},goal:pos(cell,o||point),r:s.r,inside:s.inside,
+    deep:mode==='cast'&&riverDepth(cell,point.x,point.y)===2,
     nodes:[],retry:0,stuck:0,repath:0,failures:0}
   paths.set(game,path)
   return true
@@ -319,7 +340,9 @@ export function follow(game,dt){
   const nodes=path.nodes
   while(nodes.length>1&&distance(nodes[0],origin)<max(1.7,dt*62))nodes.shift()
   const next=nodes[0],d=distance(next,origin)
-  if(d<max(1.2,dt*58)){
+  // Take the final stride when the waypoint is just inside the interaction
+  // radius but our feet are still outside it.
+  if(d<.001||d<max(1.2,dt*58)&&!reached(path,next.x,next.y,range(game,path))){
     path.nodes=[];path.retry++
     return stop
   }
@@ -334,6 +357,11 @@ export function pathFX(g,game,ox,oy){
   const goal=pos(path.cell,path.o||path.point)
   const color=path.mode==='fight'?'#ff686a':path.mode==='cast'||path.mode==='line'?'#86f9ef':path.mode==='befriend'?'#ff938c':'#ffda69'
   const draw=(x,y,n)=>{
+    if(s.continent&&!s.inside){
+      const i=tile(x,W),j=tile(y,H)
+      const z=i===s.i&&j===s.j?game.zone:game.zones.get(zoneKey(s.r,i,j))
+      if(z)y-=bridgeHeight(z,x-i*W,y-j*H)
+    }
     g.fillStyle='#1f1431bb';g.fillRect(round(x0+x)-1,round(y0+y)-1,n+2,n+2)
     g.fillStyle=color;g.fillRect(round(x0+x),round(y0+y),n,n)
   }

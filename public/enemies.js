@@ -47,7 +47,7 @@ export function steer(game,e,dt){
     const a=e.aim
     if(e.kind==='wraith'){
       game.fx.push({bolt:true,x:e.x,y:e.y-9,dx:a.x,dy:a.y,ttl:1.65,life:1.65,caster:e})
-      e.state='wait';e.until=t+p.rest;e.pose=''
+      e.state='wait';e.until=t+p.rest;e.pose='';e.recovery=t
       game.sound('staff')
     }else{
       e.state='rush'
@@ -64,7 +64,7 @@ export function steer(game,e,dt){
     if(e.kind==='slime')e.lift=Math.sin(Math.PI*k)*11
     if(e.kind==='bat')e.lift=-Math.sin(Math.PI*k)*4
     if(!ok||k>=1){
-      e.state='wait';e.until=t+p.rest;e.pose=''
+      e.state='wait';e.until=t+p.rest;e.pose='';e.recovery=t
       game.fx.push({dust:true,x:e.x,y:e.y,ttl:.26,life:.26})
     }
     return distance(s,e)<(e.kind==='demon'?20:16)
@@ -80,7 +80,7 @@ export function steer(game,e,dt){
   }
   if(active&&e.state!=='wait'&&d<=p.range&&t>=(e.ready??0)&&d>1){
     e.aim={x:ux,y:uy,length:Math.min(p.range+8,d+(e.kind==='slime'?3:23))}
-    e.state='windup';e.until=t+p.delay;e.pose='windup'
+    e.state='windup';e.until=t+p.delay;e.pose='windup';e.windup=t
     return false
   }
   const pace=dt*(active?34+s.r*2.7:11)*(e.blood?1.18:1)*(e.chilledUntil>t?.52:1)

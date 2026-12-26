@@ -2,6 +2,7 @@ import {hire} from './companions.js'
 import {realm,nearestSite} from './realms.js'
 import { W, H, hash, distance, solid } from './world.js'
 import { weather } from './climate.js'
+import { riverDepth } from './art/continents.js'
 
 const people = [
   {
@@ -101,7 +102,8 @@ function streets(zone) {
       }
     }
   }
-  const map = { walls, places, queue: new Int16Array(walls.length), parent: new Int16Array(walls.length), nextCall: 0 }
+  const population = places.villager?.filter(o => o.resident).length ?? 0
+  const map = { zone, walls, places, population, queue: new Int16Array(walls.length), parent: new Int16Array(walls.length), nextCall: 0 }
   neighborhoods.set(zone, map)
   return map
 }
@@ -121,7 +123,12 @@ function route(map, e, x, y) {
     if (d < score) { score = d; best = k }
     if (d <= step ** 2 / 2) break
     for (const n of [k + 1, k - 1, k + cols, k - cols]) {
-      if (walls[n] || parent[n] !== -1) continue
+      if (walls[n] === 1 || parent[n] !== -1) continue
+      // Cache the river mask only for squares visited by a resident.
+      if (!walls[n] && map.zone.worldSeed != null) {
+        walls[n] = riverDepth(map.zone, cellX(n), cellY(n)) === 2 ? 1 : 2
+        if (walls[n] === 1) continue
+      }
       queue[end++] = n
       parent[n] = k
     }
@@ -142,6 +149,7 @@ function profile(game, e) {
   const home=homes[id%homes.length]
   const p = {
     id, address:home?'door '+(homes.indexOf(home)+1):'the travelers’ lodge', person, name: person.names[duplicate ? 1 : 0], homeX: home?.x ?? e.homeX ?? e.x, homeY: home?home.y+19:e.homeY ?? e.y,
+    slot: objects.slice(0, index).filter(o => o.resident).length,
     next: 0, nextCall: 0, near: false, route: [], trip: 0,
   }
   residents.set(e, p)
@@ -152,37 +160,88 @@ function errand(game, e, p, map, shift, sky) {
   const { person, id, homeX, homeY } = p
   const hour = (game.s.minutes % 1440) / 60
   const guard = person.trade === 'Trail guard'
+  // Limit each market visit to six shoppers. In a busy district half of
+  // the residents keep working while the first lunch group is out.
+  const busy = map.population > 6 && map.places.market?.length === 1
+  const early = p.slot < 6
   let activity, sites
   if (sky === 'rain' || ((sky === 'snow' || sky === 'ash') && (shift + id) % 3 === 0)) {
     activity = 'Sheltering'
-    sites = ['house', 'market', 'tower', 'ship']
+    sites = ['house', 'market', 'tower', 'ship', 'inn', 'awning', 'bakery']
   } else if (hour < 5 || hour >= 21) {
     activity = guard ? 'Night watch' : 'Resting'
     sites = guard ? person.sites : []
   } else if (hour < 8) {
     activity = 'Breakfast'
-    sites = ['fire', 'market']
-  } else if (hour >= 12 && hour < 14) {
+    sites = ['fire', 'market', 'bakery']
+  } else if (hour >= 12 && hour < 14 && (!busy || early === (hour < 13))) {
     activity = 'At market'
     sites = ['market']
-  } else if (hour >= 18) {
-    activity = 'By the fire'
-    sites = ['fire']
+  } else if (hour >= 17.5 && hour < 18.5 && !guard && map.places.market && (!busy || early === (hour < 18))) {
+    activity = 'Packing up'
+    sites = ['market']
+  } else if (hour >= 18.5) {
+    activity = guard ? 'Night watch' : 'Supper'
+    sites = guard ? person.sites : ['fire', 'inn', 'bench']
   } else {
     activity = person.work
     sites = person.sites
   }
   p.shift = shift
-  if (activity === e.activity && p.route.length) return
+  // Keep a seat until the next activity. A clock tick should never send
+  // somebody wandering out of bed or out from under an awning.
+  const settled = ['Resting', 'Sheltering', 'Supper', 'Breakfast', 'Packing up'].includes(activity)
+  if (activity === e.activity && (p.route.length || settled)) return
   e.activity = activity
+  p.chat = null
   const n = hash(id, shift, p.trip++)
   const options = sites.flatMap(k => map.places[k] ?? []).filter(o => !o.gone)
-  const target = options.length ? options[n % options.length] : null
-  const x = target ? target.x + (id % 5 - 2) * 9 : homeX + (n % 37 - 18)
-  const y = target ? target.y + 17 + ((n >> 8) & 3) * 6 : homeY + ((n >> 8) & 31) - 15
+  const market = sites[0] === 'market' && sites.length === 1
+  const target = options.length ? options[(market ? Math.floor(p.slot / 6) : n) % options.length] : null
+  const seat = p.slot % 6
+  const x = market && target ? target.x + (seat % 3 - 1) * 24 - 5 :
+    target ? target.x + (id % 5 - 2) * 9 : homeX + (seat % 3 - 1) * 19
+  const y = market && target ? target.y + (seat < 3 ? 23 : 44) :
+    target ? target.y + 17 + ((n >> 8) & 3) * 6 : homeY + (seat < 3 ? 0 : 14)
   p.route = route(map, e, x, y)
   p.target = target
-  p.next = game.time + 5 + n % 9
+  p.next = settled ? Infinity : game.time + 5 + n % 9
+}
+
+const bargains = [
+  ['Five for a pear?', 'It’s the last one!'],
+  ['Those are my boots!', 'Then pay the cobbler!'],
+  ['Half that price!', 'Take it up with the king!'],
+]
+// Only one exchange on screen at a time. Keep the actual trader at the
+// counter so the player can still reach them during the bustle.
+function barter(game, map, e, p, d) {
+  const now = game.time
+  if (!p.chat && now >= map.nextCall && d < 145) {
+    const other = map.places.villager.find(o => o !== e && !o.gone && !o.walking &&
+      o.activity === 'At market' && !residents.get(o)?.near && distance(o, e) < 44)
+    if (other) {
+      const reply = residents.get(other)
+      const lines = bargains[(p.id + p.trip) % bargains.length]
+      p.chat = { other, until: now + 4 }
+      reply.chat = { other: e, until: now + 4, line: lines[1] }
+      p.next = reply.next = now + 6
+      game.pop(e, lines[0], '#fff3bb')
+      map.nextCall = now + 14
+    }
+  }
+  const chat = p.chat
+  if (!chat) return
+  if (now >= chat.until || chat.other.activity !== 'At market') {
+    p.chat = null
+    return
+  }
+  e.bargaining = true
+  e.facing = facing(chat.other.x - e.x, chat.other.y - e.y)
+  if (chat.line && now >= chat.until - 2) {
+    game.pop(e, chat.line, '#ffc78a')
+    chat.line = ''
+  }
 }
 
 export function roam(game, e, dt) {
@@ -195,10 +254,12 @@ export function roam(game, e, dt) {
   if (shift !== p.shift || (!p.route.length && now >= p.next)) errand(game, e, p, map, shift, map.sky)
   const d = distance(e, s)
   e.walking = false
+  e.bargaining = false
   if (d < 80 && now >= map.nextCall && now >= p.nextCall) {
     const greeting = d < 32 && !p.near
     const phrase = greeting ? ((s.realms&&realm(s).memory[p.id]?.trust<0)?'Keep away!':'Courier!') : e.activity === 'Sheltering' ? 'Under here!' :
-      e.activity === p.person.work ? p.person.call : e.activity === 'At market' ? 'How much?' : ''
+      e.activity === p.person.work && !p.route.length ? p.person.call :
+      e.activity === 'Packing up' ? 'Last orders!' : e.activity === 'Supper' ? 'Soup’s on!' : ''
     if (phrase) {
       game.pop(e, phrase, '#fff3bb')
       p.nextCall = now + 22 + p.id % 17
@@ -213,6 +274,7 @@ export function roam(game, e, dt) {
   const cell = p.route.at(-1)
   if (cell == null) {
     e.facing = p.target ? facing(p.target.x - e.x, p.target.y - e.y) : 0
+    if (e.activity === 'At market') barter(game, map, e, p, d)
     return
   }
   const dx = cellX(cell) - e.x, dy = cellY(cell) - e.y
@@ -224,7 +286,7 @@ export function roam(game, e, dt) {
   e.facing = facing(dx, dy)
   if (length <= travel) {
     p.route.pop()
-    if (!p.route.length) p.next = now + 4 + p.id % 7
+    if (!p.route.length && p.next !== Infinity) p.next = now + 4 + p.id % 7
   }
 }
 

@@ -1,6 +1,9 @@
-import {areaAt,biomeAt,W,H} from '../world.js'
+import {watershed} from './watershed.js'
+import {areaAt,biomeAt,layout,W,H} from '../world.js'
 import {wards} from '../districts.js'
 import {streets} from './streets.js'
+import {crossingPlan,deckCode,span,halfDeck} from './bridges.js'
+import {cliffColors,cliffInk} from './cliffs.js'
 
 // All positions here are in world pixels. A zone is just a window into the
 // same field, including the small details that cross the window's edges.
@@ -27,7 +30,8 @@ const colors=[
   '234652 326163 39746c 458477 4f917c 5da587 88c094 c8e7ae', // orchard lawns
   '512340 702d46 8d394a a4474d b6504d ca6451 e98761 ffc178', // cinder moss
   '647c8f 83a3a8 94b8b2 a2c6bb b4d5c6 c6e1d3 d9eedf ffffe3', // sky mint
-  '271e48 362656 413361 4a3e72 574b84 695d97 8b7baf c6add8'  // twilight clover
+  '271e48 362656 413361 4a3e72 574b84 695d97 8b7baf c6add8', // twilight clover
+  ...cliffColors
 ].map(list=>list.split(' ').map(value=>parseInt(value,16)))
 function blend(a,b,t){
   const channel=shift=>Math.round((a>>>shift&255)*(1-t)+(b>>>shift&255)*t)
@@ -43,7 +47,25 @@ const tints=[0,6,7,13].map((r,realm)=>colors.flatMap((ramp,row)=>ramp.map((a,i)=
   const weight=row<8?[0,.53,.44,.60][realm]:[0,.23,.15,.45][realm]
   return row===8?blend(seas[realm][i],0,0):blend(a,colors[r][i],weight)
 })))
+// Keep the same depth indices for clipping and ripples across all waters.
+// Realm tints remain recognizable even in the cold sea or a volcanic lake.
+const bodies=['river','sea','lake','stream']
+const depthTints=seas.map((ramp,r)=>[
+  ramp,
+  [0x10275b,0x143e75,0x1b5795,0x2971ad,0x428fc0,0x6eb9d6,0x9edcea,0xf1ffff],
+  [0x164756,0x1c565a,0x28716a,0x3a8578,0x50a892,0x78c6a2,0xa4dec0,0xe4ffda],
+  [0x1f5163,0x226e81,0x2e8a94,0x4eaaa5,0x64bdb1,0x88d5c3,0xafe2cd,0xe0fff4]
+].map((list,k)=>list.map((color,i)=>blend(color,ramp[i],k===0?1:r===0?.08:.58))))
+// Mix the river and sea ramps through the estuary. The movement and
+// audio classification can change without leaving a stripe in the water.
+const estuaries=depthTints.map(t=>Array.from({length:17},(_,i)=>
+  t[0].map((color,j)=>{
+    // These two ramps are already stored in native byte order.
+    const channel=n=>Math.round(((color>>>n&255)*(16-i)+(t[1][j]>>>n&255)*i)/16)
+    return (0xff000000|channel(16)<<16|channel(8)<<8|channel(0))>>>0
+  })))
 const ocean=8*8,trail=9*8,sand=10*8,cliff=11*8,planks=12*8,lunar=13*8
+const deep=1<<15
 
 function hash(seed,x,y){
   let k=Math.imul(x,0x1f123bb5)^Math.imul(y,0x7f4a7c15)^seed
@@ -64,6 +86,7 @@ function sample(a,b,c,d,x,y){return lerp(lerp(a,b,x),lerp(c,d,x),y)}
 // Biomes are read at their climate centres. A warped transition belt
 // blends moisture and elevation before the actual shoreline is traced.
 const fields=new WeakMap()
+const connections=new WeakMap()
 function field(z){
   const saved=fields.get(z)
   if(saved)return saved
@@ -90,10 +113,28 @@ function field(z){
     }
     return value
   }
+  const hydro=watershed(seed,site,hash,noise)
   const baseX=noise(seed+16,0,0,126,119)
   const bend=noise(seed+17,0,0,377,256)
   const baseY=noise(seed+18,0,0,202,135)
   const X=z.i*W,Y=z.j*H
+  // Connect the four story landmarks to the continuous north-south roads.
+  // The same horizontal spurs are evaluated on both sides of a tile seam.
+  const goals=layout(z.worldSeed,realm,true)
+  let links=connections.get(goals)
+  if(!links){
+    links=[]
+    for(const [name,[i,j]] of Object.entries(goals)){
+      const x=i*W,y=j*H-(['cave','dungeon'].includes(name)?22:0)
+      const offset=u=>.42*(53*(noise(seed+16,u,y,126,119)-baseX)+120*(noise(seed+17,u,y,377,256)-bend))
+      const axis=Math.round((x+y*.51+offset(x))/811)*811-y*.51
+      let end=axis
+      for(let k=0;k<9;k++)end=axis-offset(end)
+      links.push({l:Math.min(x,end)-22,r:Math.max(x,end)+22,y})
+    }
+    connections.set(goals,links)
+  }
+  const nearby=links.filter(o=>Math.abs(o.y-Y)<H/2+640&&o.l<X+W/2+640&&o.r>X-W/2-640)
   function node(x,y){
     // Lazy 8 × 8 lattice. A single object-placement query touches four
     // points, without allocating a canvas or generating the full zone.
@@ -112,25 +153,40 @@ function field(z){
     const detail=noise(seed+6,x,y,9,8)
     const biomeIndex=tx+patch*.19+grain*.07>.5?
       (ty+grain*.10+patch*.18>.5?d:b):(ty+grain*.10+patch*.18>.5?c:a)
-    // A broad basin field cuts through the ridges. Streams follow its own
-    // winding contours so continuous rivers run across many zone borders.
+    // Preserve the original object placement stream in old saves.
     const basin=noise(seed+8,x+warpX*.43,y+warpY*.45,290,210)
     const contour=noise(seed+9,x+warpX*.54,y+warpY*.52,315,256)
     const grit=patch*.092+grain*.045+detail*.019
-    const river=Math.abs(contour+patch*.099+grain*.023)-.067-wet*.145
+    const channel=Math.abs(contour+patch*.099+grain*.023)
+    const river=channel-.067-wet*.145
     const coast=.635-wet-basin*.79+grit
-    const open=Math.min(river*174,coast*121)
+    const original=Math.min(river*174,coast*121)
+    const {channel:bed,coast:salt,hollow,creek}=hydro.water(x,y,patch,grain)
+    const open=Math.min(bed,hollow,creek)
     const ridge=noise(seed+12,x+warpY*.47,y,133,98)*.68+grit*1.52+height-.39
     // Dirt tracks are skewed, displaced bands. Neither has a period of
     // one zone, and the smaller path tapers away into the wilderness.
     const route=x+y*.51+53*(noise(seed+16,x,y,126,119)-baseX)+
       120*(noise(seed+17,x,y,377,256)-bend)+patch*7
     const spur=y-x*.32+82*(noise(seed+18,x,y,202,135)-baseY)+grain*6+31
+    let road=(x+y*.51)*.58+(route-patch*7)*.42
+    // Merge the old track into the gate road before the harbour crossing.
+    if(y<0&&y> -390&&Math.abs(x)<260){
+      const gate=smooth(Math.min(1,-y/101,(y+390)/130,(260-Math.abs(x))/95))
+      road=lerp(road,x,gate)
+    }
+    const roadB=(y-x*.32+31)*.55+(spur-grain*6)*.45
+    const laneA=road-Math.round(road/811)*811,laneB=roadB-Math.round(roadB/641)*641
+    let branch=90
+    for(const link of nearby){
+      branch=Math.min(branch,Math.max(Math.abs(y-link.y),link.l-x,x-link.r))
+    }
     const axis1=Math.abs(route-Math.round(route/811)*811)
     const axis2=Math.abs(spur-Math.round(spur/641)*641)
     const trailA=axis1-10-patch*4
     const trailB=axis2-6+Math.max(0,noise(seed+19,x,y,201,253))*31
-    const path=Math.min(trailA,trailB)
+    const oldPath=Math.min(trailA,trailB)
+    const path=Math.min(Math.abs(laneA)-11-patch*3,Math.abs(laneB)-8,branch-9)
     // A clear landing is specific to the origin and blends into the same
     // surrounding climate as the rest of the world.
     const startDistance=Math.sqrt(x*x+y*y*2.15)
@@ -159,10 +215,20 @@ function field(z){
     }else if(place==='cave'||place==='dungeon'||place==='quarry'||place==='ruins'){
       home=Math.max(home,111-Math.sqrt(px*px+(py+69)**2)+patch*12)
     }
+    const legacyShore=Math.max(original,home),legacyHeight=Math.min(ridge,-home/110)
+    if(place==='harbor')home=Math.max(home,Math.min(222-Math.abs(px),164-py,137+py)+patch*6)
+    // Keep discovery camps, markets and their fires above the flood line.
+    if(['fair','caravan','graveyard','waystone','oasis','shipwreck','sanctuary','watchpost','observatory'].includes(place)){
+      const rx=place==='fair'||place==='caravan'||place==='graveyard'?212:193
+      home=Math.max(home,Math.min(rx-Math.abs(px),147-Math.abs(py))+patch*11)
+    }
     const n={
       biome:biomeIndex,lawn,
-      shore:Math.max(open,home),
-      height:Math.min(ridge,-home/110),
+      shore:open,legacyShore,legacyHeight,laneA,oldPath,salt,bed,hollow,creek,
+      // The face projects up to 16 pixels toward the camera. Flatten the
+      // bank before projecting it so the bottom reaches solid ground,
+      // including where a steep tributary cuts across a high terrace.
+      height:Math.min(ridge,-home/110,(open-27)/89),
       path,kind:trailA<trailB?0:1,
       light:patch*.71+grain*.52+detail*.29,
       feature:noise(seed+15,x,y,32,28)
@@ -170,27 +236,49 @@ function field(z){
     nodes.set(key,n)
     return n
   }
-  const value={seed,realm,X,Y,node}
+  const value={seed,realm,X,Y,node,plan:crossingPlan(goals,node,hydro.course,site)}
   fields.set(z,value)
   return value
 }
 
-// Packed result: material in the high byte, palette entry in the low one.
-// Both the painter and game queries call this same function.
-function classify(f,x,y,a,b,c,d,e,l,g,k,u,v){
+// Bits 0..7 palette, 8..11 material, 12..14 elevation, 15 deep water.
+// Higher bits carry the water body or a deck’s rails and supports.
+function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=false){
   const h=hash(f.seed,x,y)
   const rough=(h&255)/255-.5
   const jitter=hash(f.seed+10,Math.floor(x/3),Math.floor(y/2))/4294967296-.5
   const shade=sample(a.light,b.light,c.light,d.light,u,v)+jitter*.34+rough*.13
   const climate=u+jitter*.33>.5?(v+rough*.18>.5?d:b):(v+rough*.18>.5?c:a)
   const kind=climate.biome
-  if((a.lawn||b.lawn||c.lawn||d.lawn)&&sample(a.lawn,b.lawn,c.lawn,d.lawn,u,v)>.46+rough*.13+jitter*.19){
+  let approach=100
+  if(!legacy&&!underDeck){
+    // Each lattice square only checks decks that can affect this square.
+    if(a.decks===undefined){
+      const sites=f.plan(x,y)
+      const bx=x-u*8,by=y-v*8
+      a.decks=sites.filter(s=>Math.abs(s.x-bx)<91&&Math.abs(s.y-by)<94)
+    }
+    for(let i=0;i<a.decks.length;i++){
+      const s=a.decks[i],lane=x-s.x,along=y-s.y
+      const run=Math.abs(along),width=Math.abs(lane)
+      if(run<=span&&width<=halfDeck)return deckCode(false,along,lane)
+      if(run>span&&run<86){
+        const offset=along<0?s.start:s.end
+        const cross=lane-smooth(Math.min(1,(run-span)/28))*offset
+        approach=Math.min(approach,Math.max(Math.abs(cross)-11,run-79))
+      }
+    }
+  }
+  const bed=legacy?sample(a.legacyShore,b.legacyShore,c.legacyShore,d.legacyShore,u,v):
+    sample(a.shore,b.shore,c.shore,d.shore,u,v)
+  if(bed>4&&approach>=0&&(a.lawn||b.lawn||c.lawn||d.lawn)&&sample(a.lawn,b.lawn,c.lawn,d.lawn,u,v)>.46+rough*.13+jitter*.19){
     const tone=shade<-.88?2:shade<-.3?3:shade<.42?4:shade<.96?5:6
     const material=f.realm===1?5:f.realm===3?1:0
     return (material<<8)|(112+f.realm*8+tone)
   }
-  let shore=sample(a.shore,b.shore,c.shore,d.shore,u,v)+rough*1.5+jitter*1.4
-  const path=sample(a.path,b.path,c.path,d.path,u,v)+rough*1.3+jitter*2.5
+  let shore=bed+rough*1.5+jitter*1.4
+  const path=Math.min(approach,legacy?sample(a.oldPath,b.oldPath,c.oldPath,d.oldPath,u,v):
+    sample(a.path,b.path,c.path,d.path,u,v))+rough*1.3+jitter*2.5
   let lake=false
   if(x>18&&x<108&&y>22&&y<91){
     const dx=(x-62)/34,dy=(y-56)/20,angle=Math.atan2(dy,dx)
@@ -199,7 +287,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v){
     lake=shore<8
   }
   const rightOnRoad=path<0&&!lake
-  if(shore<6&&rightOnRoad){
+  if(legacy&&shore<6&&rightOnRoad){
     // Ford the smaller tracks on natural bars of sand. Timber only spans
     // sections of the primary roads crossing a stream or an inlet.
     if(climate.kind===1)return (2<<8)|sand+(shade>.22?5:3)
@@ -210,15 +298,38 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v){
   if(shore<0){
     const waves=(hash(f.seed,Math.floor(x/7),y)&255)/255
     const edge=-shore+waves*1.45+rough*.4
-    const tone=edge<1.6?7:edge<3.2?6:edge<5?5:edge<8?4:edge<13?3:edge<22?2:1
-    return (6<<8)|ocean+(waves>.94&&tone<5?tone+1:tone)
+    const tone=edge<1.6?7:edge<3.2?6:edge<5?5:edge<8?4:edge<13?3:edge<19?2:edge<25?1:0
+    const abyss=!lake&&bed< -7
+    const tint=abyss?Math.min(3,tone+(waves>.94?1:0)):Math.max(4,tone)
+    let body=2,mix=0
+    if(!lake){
+      const salt=sample(a.salt,b.salt,c.salt,d.salt,u,v)
+      const channel=sample(a.bed,b.bed,c.bed,d.bed,u,v)
+      const hollow=sample(a.hollow,b.hollow,c.hollow,d.hollow,u,v)
+      const creek=sample(a.creek,b.creek,c.creek,d.creek,u,v)
+      const lowest=Math.min(channel,hollow,creek)
+      body=lowest===hollow?2:lowest===creek?3:salt>.35?1:0
+      if(paint&&body<2)mix=Math.round(16*smooth(Math.min(1,salt*1.55)))
+    }
+    return (6<<8)|ocean+tint|(abyss?deep:0)|(body<<16)|(mix<<18)
   }
-  if(shore<6+shade*3){
-    const level=shore<1.6?5:shore<4?4:3
+  const bank=shore<6+shade*3
+  if(bank&&!paint){
+    const level=shore<1.1?1:shore<2?2:shore<3?5:shore<4?4:3
     return (2<<8)|sand+(rough>.41?level-1:level)
   }
-  const elevation=sample(a.height,b.height,c.height,d.height,u,v)+rough*.008+jitter*.027
-  const above=sample(e.height,l.height,g.height,k.height,u,v)
+  const elevation=(legacy?sample(a.legacyHeight,b.legacyHeight,c.legacyHeight,d.legacyHeight,u,v):
+    sample(a.height,b.height,c.height,d.height,u,v))+rough*.008+jitter*.027
+  const above=legacy?sample(e.legacyHeight,l.legacyHeight,g.legacyHeight,k.legacyHeight,u,v):
+    sample(e.height,l.height,g.height,k.height,u,v)
+  if(paint&&(elevation>-.12||above>-.12)){
+    const ink=cliffInk(f.seed,x,y,kind,elevation,above,path,shade,rough,a,b,c,d,u,v,g,k)
+    if(ink>=0)return (9<<8)|ink
+  }
+  if(bank){
+    const level=shore<1.1?1:shore<2?2:shore<3?5:shore<4?4:3
+    return (2<<8)|sand+(rough>.41?level-1:level)
+  }
   if(rightOnRoad){
     if(above>0&&elevation<0)return (9<<8)|cliff+((y%4+4)%4===0?2:6)
     return (7<<8)|trail+(path>-2?2:shade>.35?4:shade<-.55?2:3)
@@ -243,26 +354,110 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v){
   return (ground<<8)|(kind*8+tone+tint)
 }
 
-function point(f,x,y){
+function point(f,x,y,legacy=false,paint=false,underDeck=false){
   const ax=Math.floor(x/8)*8,ay=Math.floor(y/8)*8,n=f.node
   return classify(f,x,y,n(ax,ay),n(ax+8,ay),n(ax,ay+8),n(ax+8,ay+8),
-    n(ax,ay-16),n(ax+8,ay-16),n(ax,ay-8),n(ax+8,ay-8),(x-ax)/8,(y-ay)/8)
+    n(ax,ay-16),n(ax+8,ay-16),n(ax,ay-8),n(ax+8,ay-8),(x-ax)/8,(y-ay)/8,legacy,paint,underDeck)
 }
 
 export function landscape(z,x,y){
   const f=field(z)
-  return materials[point(f,f.X+Math.floor(x),f.Y+Math.floor(y))>>8]
+  return materials[point(f,f.X+Math.floor(x),f.Y+Math.floor(y))>>8&15]
 }
+
+export function mapMaterial(z,x,y,distinguish=false){
+  const f=field(z)
+  const code=point(f,f.X+Math.floor(x),f.Y+Math.floor(y))
+  if(distinguish&&(code>>8&15)===6)return (code&deep?'deep-':'')+bodies[code>>16&3]
+  return code&deep?'deep':materials[code>>8&15]
+}
+
+// Existing harvest and combat saves identify procedural objects by their
+// original generation order. Widening a river must not reshuffle that order.
+landscape.clearBase=(z,x,y,radius,box)=>{
+  const f=field(z)
+  x+=f.X;y+=f.Y
+  // Reject submerged roots, props on a cliff face and obstacles across
+  // either end of a bridge, including its sloping approach.
+  const r=Math.ceil(Math.min(20,radius))
+  for(const s of f.plan(x,y)){
+    if(Math.abs(s.x-x)<halfDeck+r&&Math.abs(s.y-y)<span+18+r)return false
+  }
+  if(box){
+    // Bilinear interpolation never falls below the smallest corner.
+    // Include the full canopy, wind offset and neighbouring world tiles.
+    const [w,h]=box
+    if(x+w>29&&x-w<95&&y>32&&y-h<80)return false
+    for(let u=Math.floor((x-w)/8)*8;u<=x+w+7;u+=8){
+      for(let v=Math.floor((y-h)/8)*8;v<=y+9;v+=8){
+        if(f.node(u,v).shore<3)return false
+      }
+    }
+    for(const dy of [0,-h]){
+      for(const s of f.plan(x,y+dy)){
+        if(Math.abs(s.x-x)<halfDeck+w+2&&y>s.y-span-8&&y-h<s.y+span)return false
+      }
+    }
+  }
+  for(let i=0;i<5;i++){
+    const dx=i===1?-r:i===2?r:0,dy=i===3?-(r>>1):i===4?r>>1:0
+    const code=point(f,x+dx,y+dy,false,true)
+    const mat=code>>8&15
+    if(mat===6||mat===8||(code&255)>=144)return false
+  }
+  return true
+}
+
+landscape.placement=(z,x,y)=>{
+  const f=field(z)
+  return materials[point(f,f.X+Math.floor(x),f.Y+Math.floor(y),true)>>8&15]
+}
+
+function crossing(z,x,y){
+  if(!z?.continent||z.inside)return 0
+  const f=field(z)
+  return point(f,f.X+Math.floor(x),f.Y+Math.floor(y))
+}
+
+export function waterKind(z,x,y,underDeck=false){
+  if(!z?.continent||z.inside)return ''
+  const f=field(z)
+  const code=point(f,f.X+Math.floor(x),f.Y+Math.floor(y),false,false,underDeck)
+  return (code>>8&15)===6?bodies[code>>16&3]:''
+}
+
+export function riverDepth(z,x,y){
+  const code=crossing(z,x,y)
+  return code&deep?2:(code>>8&15)===6?1:0
+}
+
+export function bridgeHeight(z,x,y){
+  return crossing(z,x,y)>>12&7
+}
+
+// Keep the native palette indices of recently painted tiles for the moving
+// surface layer. The terrain cache may outlive a generated zone object. This
+// bounded cache matches it by world and coordinates, without retaining zones
+// or generating any extra fields for map and collision queries.
+const surfaces=new Map()
+const surfaceKey=z=>[z.worldSeed,z.r,z.i,z.j,z.estateSize||0].join('/')
+export const surfacePalette=z=>surfaces.get(surfaceKey(z))
+export const waterStart=ocean
 
 // Scatter decoration on a global lattice. Include one cell of overscan
 // so the two halves of a flower or ripple match at a streaming boundary.
-function decorate(f,pixels,left,top){
+function decorate(f,pixels,surface,left,top){
   const palette=tints[f.realm]
   const light=blend(0xffedb5,0,0)
   const orange=blend(0xffad48,0,0)
   const violet=blend(0xf792ca,0,0)
   const accents=[light,orange,violet,palette[7]]
-  function dot(x,y,c){if(x>=0&&x<W&&y>=0&&y<H)pixels[x+y*W]=c}
+  let onWater=false
+  function dot(x,y,c){
+    if(x<0||x>=W||y<0||y>=H)return
+    const i=x+y*W
+    if(surface[i]<144&&((surface[i]&248)===ocean)===onWater)pixels[i]=c
+  }
   function line(x,y,w,c){for(let j=0;j<w;j++)dot(x+j,y,c)}
   function sprig(x,y,d,b,h){
     line(x-2,y,5,d)
@@ -270,20 +465,14 @@ function decorate(f,pixels,left,top){
     dot(x+1,y-1,d);dot(x+2,y-2,d);dot(x-2,y-1,d)
     dot(x-3,y-2,b);dot(x+2,y-3,b);dot(x-(h>>1),y-h,b)
   }
-  function lily(x,y){
-    line(x-4,y+1,9,palette[ocean])
-    line(x-2,y+2,5,palette[ocean+1])
-    line(x-4,y,9,palette[10]);line(x-3,y-1,7,palette[12])
-    line(x-2,y-2,5,palette[13]);line(x-2,y+1,5,palette[12])
-    line(x-3,y-1,3,palette[14]);line(x+1,y,4,palette[ocean+2])
-    line(x-1,y-2,3,violet);dot(x,y-3,light);dot(x,y-2,orange)
-  }
   for(let gy=Math.floor(top/10)-1;gy<=(top+H+10)/10;gy++){
     for(let gx=Math.floor(left/12)-1;gx<=(left+W+12)/12;gx++){
       const n=hash(f.seed+306,gx,gy),r=n>>>27
       const wx=gx*12+n%12,wy=gy*10+(n>>>8)%10,x=wx-left,y=wy-top
-      const code=point(f,wx,wy),mat=code>>8,ramp=code&248
+      const code=point(f,wx,wy,false,true),mat=code>>8&15,ramp=code&248
       const dark=palette[ramp+1],lit=palette[ramp+6],bright=palette[ramp+7]
+      onWater=mat===6
+      if(ramp>=144)continue
       if(ramp>=112){
         // Distant clusters of clover and petals keep the pavement legible.
         if(r===1||r===2)sprig(x,y,palette[ramp+2],lit,2)
@@ -299,12 +488,6 @@ function decorate(f,pixels,left,top){
           line(x,y-2,4,palette[ocean+5]);line(x+2,y+2,5,palette[ocean+4])
           dot(x+1,y-2,palette[ocean+7]);dot(x-3,y+1,palette[ocean+6])
         }
-        if(r===30&&(code&7)>=4){
-          sprig(x,y,palette[9],palette[14],5)
-          sprig(x+4,y,palette[9],palette[14],7)
-          line(x-3,y+1,9,palette[ocean+6])
-        }
-        if(r===29&&(code&7)<=4&&(n&3)===0)lily(x,y)
       }else if(mat===8){
         if(r>14)line(x,y,3,palette[planks+2])
       }else if(ramp===cliff){
@@ -342,14 +525,77 @@ function decorate(f,pixels,left,top){
       }
     }
   }
-  // The fishable pond by Moth has a little patch of lilies and reeds.
-  if(f.X===0&&f.Y===0){
-    const x=62-left,y=56-top
-    for(let i=0;i<3;i++)sprig(x+15+i*3,y+11,palette[9],palette[14],4+(i*3)%5)
-    line(x+13,y+12,11,palette[ocean+5])
-    lily(x-10,y-4)
-    line(x+1,y+4,7,palette[ocean+5]);line(x+6,y+3,4,palette[ocean+6])
-    line(x-9,y+6,3,palette[ocean+5]);dot(x+4,y+4,light)
+}
+
+// Project raised planks from the same coordinates used by movement. The
+// upper apron of the next tile can project into this one, as can a nearby
+// post or shadow. Sample the short overhangs before drawing back to front.
+function bridges(f,pixels,surface,rows,left,top){
+  const palette=tints[f.realm]
+  function sampleEdge(x,y){
+    const code=point(f,left+x,top+y)
+    if((code>>8&15)===8)(rows[y]??=[]).push(x,code)
+  }
+  for(let y=-6;y<H+14;y++){
+    if(y<0||y>=H){
+      for(let x=-7;x<W+3;x+=8){
+        if(!f.plan(left+x,top+y).length)continue
+        for(let i=x;i<x+8;i++)sampleEdge(i,y)
+      }
+    }else{
+      for(let x=-7;x<0;x++)sampleEdge(x,y)
+      for(let x=W;x<W+3;x++)sampleEdge(x,y)
+    }
+  }
+  const rails=[],posts=[]
+  function dot(x,y,c){
+    if(x<0||x>=W||y<0||y>=H)return
+    const i=x+y*W
+    surface[i]=planks+c
+    pixels[i]=palette[planks+c]
+  }
+  function shadow(x,y){
+    if(x<0||x>=W||y<0||y>=H)return
+    const i=x+y*W
+    if((surface[i]&248)===ocean)pixels[i]=palette[ocean]
+  }
+  for(let y=-6;y<H+14;y++){
+    const row=rows[y]
+    if(!row)continue
+    for(let j=0;j<row.length;j+=2){
+      const x=row[j],code=row[j+1],h=code>>12&7
+      const v=y-h,rail=code&(1<<17),across=code&(1<<16)
+      if(h>0){
+        shadow(x+Math.ceil(h*.9),y+4)
+        shadow(x+3,y+4)
+        shadow(x+1,y+3)
+        for(let d=1;d<=h;d++)dot(x,v+d,d===2?2:0)
+      }
+      dot(x,v,rail?1:code&7)
+      if(!rail)continue
+      rails.push(x,v,!!across,!!(code&(1<<18)))
+      if(code&(1<<19))posts.push(x,v,h)
+    }
+  }
+  for(let n=0;n<rails.length;n+=4){
+    const x=rails[n],y=rails[n+1],across=rails[n+2],side=rails[n+3]?1:-1
+    if(across){
+      dot(x,y-3,0);dot(x,y-4,3);dot(x,y-5,6)
+    }else{
+      dot(x+side,y-3,0);dot(x+side,y-4,0);dot(x,y-4,5);dot(x-side,y-4,1)
+    }
+  }
+  for(let n=0;n<posts.length;n+=3){
+    const x=posts[n],y=posts[n+1],h=posts[n+2]
+    for(let d=-6;d<=h+1;d++){
+      dot(x-1,y+d,0);dot(x,y+d,d<0?4:2);dot(x+1,y+d,1)
+    }
+    for(let dx=-2;dx<=2;dx++){
+      dot(x+dx,y-5,0);dot(x+dx,y-6,dx===2?2:5)
+      dot(x+dx,y+h+2,0)
+    }
+    dot(x-1,y-7,7);dot(x,y-7,6);dot(x+1,y-7,3)
+    dot(x,y-3,6);dot(x-1,y-1,5);dot(x,y,7)
   }
 }
 
@@ -360,6 +606,7 @@ export function prepareContinent(z){
   c.width=W;c.height=H
   const ctx=c.getContext('2d')
   const image=ctx.createImageData(W,H),pixels=new Uint32Array(image.data.buffer)
+  const surface=new Uint8Array(W*H),decks=[]
   const f=field(z),n=f.node,palette=tints[f.realm]
   const left=f.X-W/2,top=f.Y-H/2
   let next=Math.floor(top/8)*8
@@ -370,8 +617,14 @@ export function prepareContinent(z){
       for(let y=Math.max(top,by);y<by+8&&y<top+H;y++){
         let index=(y-top)*W+bx-left
         for(let x=bx;x<bx+8;x++){
-          const code=classify(f,x,y,a,b,d,e,g,k,q,s,(x-bx)*.125,(y-by)*.125)
-          pixels[index++]=palette[code&255]
+          const code=classify(f,x,y,a,b,d,e,g,k,q,s,(x-bx)*.125,(y-by)*.125,false,true)
+          if((code>>8&15)===8)(decks[y-top]??=[]).push(x-left,code)
+          surface[index]=code&255
+          if((code>>8&15)===6){
+            const body=code>>16&3
+            const ramp=body<2?estuaries[f.realm][code>>18]:depthTints[f.realm][body]
+            pixels[index++]=ramp[code&7]
+          }else pixels[index++]=palette[code&255]
         }
       }
     }
@@ -382,9 +635,14 @@ export function prepareContinent(z){
       next+=8
       if(deadline!==Infinity&&performance.now()>=deadline)return null
     }
-    decorate(f,pixels,left,top)
-    if(z.streets)streets(pixels,z)
+    decorate(f,pixels,surface,left,top)
+    bridges(f,pixels,surface,decks,left,top)
+    if(z.streets)streets(pixels,z,surface)
     ctx.putImageData(image,0,0)
+    const key=surfaceKey(z)
+    surfaces.delete(key)
+    surfaces.set(key,surface)
+    if(surfaces.size>16)surfaces.delete(surfaces.keys().next().value)
     return c
   }
 }

@@ -24,7 +24,7 @@ import {View} from './view.js'
 import {actor} from './art/actors.js'
 import {icon} from './art/icons.js'
 import {unlock,mix,play,step,ambience} from './sound.js'
-import {weather} from './climate.js'
+import {firePower,weather,nearbyWater} from './climate.js'
 import {trophies} from './bosses.js'
 import {fishPanel} from './fishing.js'
 import {hangar,flight,shipNames} from './flight.js'
@@ -105,7 +105,7 @@ function event(type,value){
   if(type==='panel')openPanel(value)
   if(type==='dialog')dialog(value)
   if(type==='sound')play(value)
-  if(type==='step')step(value.surface,value.foot,value.speed)
+  if(type==='step')step(value.surface,value.foot,value.speed,value.water)
   if(type==='toast')toast(value)
   if(type==='save')save()
   if(type==='arrive'){
@@ -157,7 +157,7 @@ function hud(){
   const buff=game.blessing?game.blessing.name+' · '+Math.ceil(game.blessing.until-s.minutes)+'m':''
   const warning=night.safe?(night.hunt&&night.fire===1?'Firelight':''):
     game.exposed>=nightRules.grace?'Night hunt · Seek fire':'Demons in '+Math.ceil(nightRules.grace-(game.exposed||0))+'s · Fire costs 2 wood'
-  label('#buff',warning||buff||(s.adventure.stealth?'Sneaking':''))
+  label('#buff',warning||(game.blockedByWater>game.time?'Deep water · Find a bridge':'')||buff||(s.adventure.stealth?'Sneaking':''))
   $('#buff').classList.toggle('danger',!night.safe)
   const sun=$('#clock i'),kind=hour>=6&&hour<19?'sun':'moon'
   if(sun.dataset.icon!==kind){sun.dataset.icon=kind;sun.replaceChildren(icon(kind))}
@@ -416,8 +416,17 @@ function openPanel(id){
       b.setAttribute('aria-pressed',String(q===i+1))
       choices.append(b)
     })
-    const quality=row('star','Graphics quality',['Crisp pixels · 30 FPS cap','Soft corners · 2× resolution','Extra glow · 3× resolution'][q-1],choices)
+    const quality=row('star','Graphics quality',['Crisp pixels · 30 FPS cap','Sun shadows · 2× resolution','Bloom & richer weather · 3× resolution'][q-1],choices)
     quality.id='qualityRow';body.append(quality)
+    if(q>1){
+      const {automatic,detail}=view.budget
+      body.append(row('gear','Adaptive graphics',automatic?'Now on '+['Low','High','Ultra'][detail-1]+' · Adjusts to frame rate':'Keep selected quality',action(automatic?'Auto':'Fixed',()=>{
+        localStorage.setItem('ember:adaptive',automatic?'off':'on')
+        view.updateSize()
+        if(landing.hidden)view.render(game)
+        openPanel('settings')
+      })))
+    }
     if(!installed&&document.fullscreenEnabled){
       body.append(row('compass','Landscape view','Use the entire screen',action(document.fullscreenElement?'Exit':'Fullscreen',async()=>{
         if(document.fullscreenElement){await document.exitFullscreen();return}
@@ -453,14 +462,14 @@ function openPanel(id){
   }
   if(id==='controls'){
     title('Explore')
-    say('Press Z for Build mode. Click or tap to walk. Select a person, object or enemy to approach and interact, harvest or fight. Move manually to stop. Open Realm with L to track events, train professions, build camps and launch into free flight.')
+    say('Press Z for Build mode. Click or tap to walk. Select a person, object or enemy to approach and interact, harvest or fight. Move manually to stop. Wade in pale water. For deep channels, follow the shore to a bridge. Open Realm with L to track events, train professions, build camps and launch into free flight.')
     say('Take the north road from your ship to reach town. Approach a shop door and press E to step inside. Talk to the shopkeeper at the back. The south exit leads back outside.')
     say('Tap water or use E by the shore to cast up to three lines. Leave them to fish while you travel. Cook your catch by a campfire. Find your tackle, fleet and guardian trophies in the backpack.')
     say('Move with WASD, arrow keys or the left thumbstick. Follow the gold arrow to the next objective. Press E or tap the action prompt near a person, treasure, tree or doorway.')
     title('Survive')
     say('R guards and parries. V toggles sneaking. X opens survival and spells. Hold Space or the sword button to attack nearby foes. Shift or the boots button dodges. Hold E or the action prompt for four or five chops to fell a tree. You can also equip an axe or pickaxe and hold attack.')
     say('Q cycles between blade, pulse pistol and arc staff. F unleashes Whirlwind, Barrage or Starfall. T teleports you forward. On touchscreens, tap the ability icons. Open Gear in your backpack to equip or forge new items.')
-    say('Night hunters appear in the wild after 12 seconds outside firelight, from 20:00 until 05:00. Light a fire with 2 heartwood using slot 6. Stay near it or return to a settlement to banish them.')
+    say('Night hunters appear in the wild after 12 seconds outside firelight, from 20:00 until 05:00. Light a fire with 2 heartwood using slot 6. Stay near it or return to a settlement to banish them. Rain dims the light but the coals still protect you.')
     title('Travel')
     say('At the helm, select a planet. Steer between comets with WASD, hold Space to shoot and use Shift to dash. On a phone, use the flight stick, Fire and Dash. Disable all three ships, board, cross both relays and reach the treasury.')
     say('Search quarries and ruins beyond the city for five-floor expeditions. Clear each floor to reach the next seal. You can always leave through the map.')
@@ -552,8 +561,12 @@ function validate(s){
 
 function audio(){
   const s=game.s
-  mix(s.muted,document.hidden,s.r,s.inside,landing.hidden&&game.zone.objects.some(o=>o.kind==='fire'&&distance(s,o)<54))
-  ambience(landing.hidden?weather(s):'off',game.time,landing.hidden&&game.ground==='water')
+  let fire=0
+  if(landing.hidden)for(const o of game.zone.objects){
+    if(o.kind==='fire'&&!o.gone&&distance(s,o)<54)fire=Math.max(fire,firePower(s,o))
+  }
+  mix(s.muted,document.hidden,s.r,s.inside,fire)
+  ambience(landing.hidden?weather(s):'off',game.time,landing.hidden?nearbyWater(game):'')
 }
 const shortcuts={l:'realm',x:'adventure',p:'friends',u:'estate',b:'inventory',i:'inventory',g:'armory',j:'journal',m:'map',c:'craft',k:'skills',escape:'settings',h:'controls'}
 window.addEventListener('keydown',e=>{
@@ -679,8 +692,9 @@ setInterval(audio,200)
 let prev=0,lastHUD=0
 function animate(now){
   requestAnimationFrame(animate)
-  if(!landing.hidden||document.hidden||inFlight||!modal.hidden){prev=now;return}
+  if(!landing.hidden||document.hidden||inFlight||!modal.hidden){prev=now;view.budget.reset();return}
   if(view.quality===1&&now-prev<32)return
+  view.frameTime(now-prev)
   const dt=Math.max(0,Math.min(.05,(now-prev)/1000))
   prev=now
   if(cutting){

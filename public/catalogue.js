@@ -85,7 +85,7 @@ export function guidePages() {
   add('shelter','Campfires & night demons',['entity','fire',0,0],
     'Press 6 or tap the fire slot to light a campfire. Return to full firelight to banish the demons and reset exposure. A nearby fire across a region boundary still counts.',
     {Fuel:'2 heartwood',Protection:n.shelter+' px','Light fades by':n.reach+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
-    'Rest to restore health, advance two hours and set a checkpoint. Your next crafted fire in this area replaces the last one.',
+    'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.',
     ['recipe-fire','creature-demon','guide-respawn'])
   add('combat','Weapons & special powers',['icon','sword'],
     'Use Q or tap the weapon icon to cycle blade, pulse pistol and arc staff. Face a foe and hold attack or click it to pursue. Use F or the star when enemies group together.',
@@ -125,7 +125,7 @@ export function guidePages() {
   add('maps','Maps, gravity & fast travel',['icon','map'],
     'Use M or tap the minimap. Set a pin to follow a mint arrow in place of the gold story arrow. The pin clears on arrival. Light waystones in person to unlock fast travel.',
     {Recall:'Return to your ship',Galaxy:'Travel between worlds',Gravity:'Lower gravity lengthens dodges',Vesper:'Shuttle from the capital'},
-    'Leave combat and step outdoors before traveling between waystones. Check the planet entries for speed and dodge times.',
+    'Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.',
     ['place-waystone','planet-vesper','quest-drive','flight-pirate'])
   add('coop','Friends & co-op',['icon','portal'],
     'Have the host start a friends server with npm run friends. Open the host’s address, enter a pilot name and the private invitation, then send another player a friend request.',
@@ -134,7 +134,7 @@ export function guidePages() {
     ['skill-heal','guide-saves'])
   add('saves','Settings & local saves',['icon','gear'],
     'Open the cog or press Esc to change sound, zoom or graphics. Progress saves locally in the current browser. Different devices, browsers, hosts and ports keep separate voyages.',
-    {Low:'30 FPS cap',High:'2× resolution',Ultra:'3× with glow',Zoom:'85%, 100% or 120%'},
+    {Low:'30 FPS cap',High:'2× with sun shadows',Ultra:'3× with bloom',Auto:'Adjusts to frame rate',Fixed:'Hold your selected quality',Zoom:'85%, 100% or 120%'},
     'Use Settings → Export before a new game or clearing browser data. Import the JSON in solo play to restore it. Record the World number when reporting map issues.',
     ['guide-mobile','guide-coop'])
   add('mobile','Move to mobile',['icon','compass'],

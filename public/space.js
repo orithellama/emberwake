@@ -3,10 +3,11 @@ import {workTick} from './realms.js'
 // game never changes a story route, a checkpoint or a locked warp destination.
 import { actor } from './art/actors.js'
 import { scenery } from './art/scenery.js'
+import {mountains} from './art/mountains.js'
 import { sky } from './art/sky.js'
 import { cabin } from './art/cabin.js'
 import { icon } from './art/icons.js'
-import { vessel, shipNames, corsair, raider, meteor, sentry } from './flight.js'
+import { vessel, engines, shipNames, corsair, raider, meteor, sentry } from './flight.js'
 
 const {round,floor,abs,hypot,sin,cos,min,max,PI}=Math
 const tau=PI*2
@@ -918,7 +919,8 @@ export function exploreSpace(game,done){
 function viewport(run,canvas){
   const g=canvas.getContext('2d',{alpha:false})
   const {box:b,oval:o,wire:l,circle}=brush(g)
-  let w,h,back,land,location
+  let w,h,back,land,location,touchdown=-5,ignition=run.p.clock,range
+  const calm=matchMedia('(prefers-reduced-motion: reduce)')
   const cache=new Map()
   function remember(key,fn){
     if(!cache.has(key))cache.set(key,fn())
@@ -927,13 +929,13 @@ function viewport(run,canvas){
   const rng=random(run.s.seed+9012)
   const stars=Array.from({length:226},(_,i)=>[rng(),rng(),.06+i%4*.07])
   const image=(kind,v=0,f=0,dir=0)=>remember([kind,v,f,dir].join('/'),()=>actor(kind,v,f,dir))
-  const ship=(v,f)=>remember('ship'+v+f,()=>vessel(v,f))
+  const ship=(v,f,gear=0)=>remember('ship'+v+f+gear,()=>vessel(v,f,gear/4))
   function resize(){
     const aspect=clamp(canvas.clientWidth/max(1,canvas.clientHeight),.55,3.8)
     h=canvas.height=round(max(238,min(410,428/aspect)))
     w=canvas.width=round(h*aspect)
     g.imageSmoothingEnabled=false
-    back=sky(w,h,3)
+    back=sky(w,h,3);range=null
   }
   function paint(a,x,y,width=a.width,mirror=false){
     const height=round(a.height*width/a.width)
@@ -949,21 +951,22 @@ function viewport(run,canvas){
     g.fillStyle=color;g.fillText(text,x,y+1)
   }
   function wing(p,x,y,f){
-    const moving=hypot(run.speed.x,run.speed.y)>14
+    const power=hypot(run.speed.x,run.speed.y)/146
     const right=cos(run.aim)>=0
     for(let i=0;i<run.escort;i++){
       paint(ship((run.s.shipIndex+i+1)%3,f),x-30+i*12,y+15*(i%2===0?1:-1)+sin(p.clock*5+i)*2,18,right)
     }
-    if(moving){
-      for(const d of [-1,1]){
-        const n=9+f,ux=x+(right?-16:16),uy=y+d*4
-        b('#2994ba88',right?ux-n:ux,uy-2,n,5)
-        b(cyan,right?ux-n:ux,uy,n,1)
-        b(pearl,right?ux-5:ux,uy-1,5,2)
-      }
-    }
+    if(location){location='';ignition=p.clock}
+    const launch=calm.matches?0:clamp(1-(p.clock-ignition)/.9,0,1)
+    const index=run.s.shipIndex||0
     if(run.immune>.4)circle(cyan,x,y,23)
-    paint(ship(run.s.shipIndex||0,f),x,y+sin(p.clock*4)*1,41,right)
+    g.save()
+    g.translate(round(x),round(y+(calm.matches?0:sin(p.clock*4))))
+    if(right)g.scale(-1,1)
+    if(!calm.matches)g.rotate(-clamp(run.speed.y*.0015,-.24,.24))
+    engines(g,index,p.clock,power+launch*.9,min(p.hull/12,.32+p.engine*.0068),run.immune>.35,calm.matches)
+    paint(ship(index,f,round(launch*4)),0,0,41)
+    g.restore()
   }
   function orbit(p,ox,oy,f){
     const hx=round(p.x+ox),hy=round(p.y+oy)
@@ -1044,6 +1047,14 @@ function viewport(run,canvas){
     if(location!==p.location){
       land=run.wreck?wreckArt():worldArt(run)
       location=p.location
+      touchdown=p.clock
+      range=null
+    }
+    if(!run.wreck){
+      const realm=[0,2,1][run.area.index]
+      range??=mountains(w+56,h+28,realm)
+      const shift=calm.matches?0:round(p.u*.09)
+      g.drawImage(range,-28-shift,-14-(calm.matches?0:round(p.v*.1)))
     }
     g.drawImage(land,ox-221,oy-125)
     const near=run.nearby
@@ -1051,7 +1062,23 @@ function viewport(run,canvas){
       const x=z.x+ox,y=z.y+oy
       const name=z.id
       let done=false
-      if(name==='launch')paint(ship(run.s.shipIndex||0,f),x-7,y-21,56)
+      if(name==='launch'){
+        const p0=calm.matches||run.wreck?1:clamp((p.clock-touchdown)/1.3,0,1)
+        const drop=(1-p0)**2,sy=y-21-round(drop*61)
+        o('#2317336b',x-7,y,round(21-drop*10),3)
+        if(p0<1){
+          for(const d of [-1,1]){
+            const base=x-7+d*11
+            b('#38cde999',base-2,sy+12,5,round(4+6*drop))
+            b('#f4fff3',base,sy+11,2,round(4+3*drop))
+            for(let k=0;k<8;k++){
+              const dust=(p0*2.6+k/8)%1
+              if(p0>.25)b(k%2?'#ffe8aa99':'#ffeec366',base+d*dust*24,y-sin(dust*PI)*6,2+3*dust,2)
+            }
+          }
+        }
+        paint(ship(run.s.shipIndex||0,f,round(clamp((p0-.12)*1.5,0,1)*4)),x-7,sy,56)
+      }
       else if(name==='colony'){
         const n=run.survey.level
         if(n){
@@ -1068,7 +1095,9 @@ function viewport(run,canvas){
       circle(hue,x,y,19,21)
       if(near!==z&&x>0&&x<w)label(done?'Complete':z.name,x,y-(name==='launch'?42:29),hue)
     }
-    const hero=image('hero',0,run.walking?f:0,run.dir)
+    const step=floor(p.clock*(run.walking?28:4))%12
+    const pose=run.walking?'walk:sword':'idle:sword'
+    const hero=remember([pose,step,run.dir].join('/'),()=>actor('hero',0,step,run.dir,pose))
     const x=p.u+ox,y=p.v+oy
     o('#28163499',x,y+7,9,3)
     paint(hero,x,y-5)

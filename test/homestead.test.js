@@ -52,7 +52,7 @@ test('founding an estate spends supplies once and preserves its doorstep, citize
 test('protected regions, water, interiors, plot collisions and missing supplies leave the wallet intact', () => {
   const g = begin()
   const bag = {...g.s.bag}
-  for (const [i,j,x,y,inside] of [[0,0,0,-42],[-1,0,0,0],[-1,0,0,50,'room-house'],g.goals.city,g.goals.dungeon]) {
+  for (const [i,j,x,y,inside] of [[0,0,0,-42],[4,0,-17,80],[-1,0,0,50,'room-house'],g.goals.city,g.goals.dungeon]) {
     g.jump(i,j,x,y,inside)
     assert.ok(buildEstate(g,'house'))
   }
@@ -65,6 +65,7 @@ test('protected regions, water, interiors, plot collisions and missing supplies 
   assert.equal(g.s.bag.wood,bag.wood)
   g.s.bag.ore = 8
   build(g,0)
+  g.s.x = g.s.estates[0].plots[0].x
   assert.ok(buildEstate(g,'well'))
   assert.ok(buildEstate(g,'inn'))
   assert.equal(g.s.estates[0].plots.length,1)

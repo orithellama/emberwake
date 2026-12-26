@@ -1,5 +1,17 @@
 import { W, H, hash, random } from './world.js'
 import { walkable, surfaceAt } from './art/terrain.js'
+import { waterKind } from './art/continents.js'
+
+// Sample at the existing audio update rate, including just off either
+// side of a bridge. No neighbouring region or canvas needs to be loaded.
+export function nearbyWater(game) {
+  const {s,zone:z}=game
+  if (z.inside) return ''
+  if (!z.continent) return game.ground==='water'?'lake':''
+  const {x,y}=s
+  return waterKind(z,x,y)||waterKind(z,x+18,y)||waterKind(z,x-18,y)||
+    waterKind(z,x,y+18)||waterKind(z,x,y-18)
+}
 
 // Each 90-minute stretch of the world clock has a repeatable local forecast.
 // The first watch in Bloomreach is calm, even after reloading a new game.
@@ -12,6 +24,25 @@ export function weather(s) {
   if (s.r === 2) return roll < 72 ? 'snow' : roll < 90 ? 'wind' : 'clear'
   if (s.r === 3) return roll < 81 ? 'mist' : 'clear'
   return roll < 30 ? 'rain' : roll < 62 ? 'wind' : 'clear'
+}
+
+// Look back only one weather watch. This is long enough for coals to soak
+// or dry in any region, including while offscreen or across a save/reload.
+// At two game minutes per second a fresh fire fades over 18 seconds.
+export function firePower(s,o,z=s){
+  if(z.inside||z.r!==0)return 1
+  const {i,j}=z
+  const local={seed:s.seed,r:z.r,i,j,minutes:s.minutes}
+  const elapsed=s.minutes%90
+  const stamp=o.camp?.litAt??o.litAt
+  const age=Number.isFinite(stamp)&&stamp<=s.minutes?s.minutes-stamp:Infinity
+  const wet=weather(local)==='rain'
+  if(!wet&&elapsed>=24)return 1
+  local.minutes-=elapsed+1
+  const before=weather(local)==='rain'
+  const amount=wet?Math.min(1,Math.min(age,before?90:elapsed)/36):
+    before?Math.min(1,Math.max(0,age-elapsed)/36)*(1-elapsed/24):0
+  return 1-.68*amount*amount*(3-2*amount)
 }
 
 // Fixed particle samples keep motion continuous across zoom, quality and frame
@@ -78,8 +109,9 @@ function rain(g, game, w, h, count, t, quality) {
     } else {
       if (!zone || landX < 0 || landY < 0 || landX >= w || landY >= h) continue
       const x = landX - ox, y = landY - oy
-      if (!walkable(x, y, zone.seed, '',zone) || Math.hypot(x - s.x, y - s.y + 12) < 14) continue
+      if (Math.hypot(x - s.x, y - s.y + 12) < 14) continue
       const wet = surfaceAt(x, y, zone.seed, s.r, '', zone.type === 'harbor',zone) === 'water'
+      if (!wet && !walkable(x, y, zone.seed, '',zone)) continue
       const age = (f - .76) / .24
       const radius = 1 + round(age * (wet ? 8 : 4))
       g.globalAlpha = (1 - age) * (wet ? .95 : .7)

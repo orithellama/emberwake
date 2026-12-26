@@ -1,4 +1,4 @@
-import {continent,landscape} from './continents.js'
+import {continent,landscape,riverDepth} from './continents.js'
 import {paving as paved} from '../districts.js'
 
 // Native-resolution backgrounds for a 560 × 440 world cell.
@@ -53,7 +53,7 @@ export function walkable(x,y,seed,interior='',z) {
   if(z?.cabin)return Math.abs(x)<=188&&y>=-87&&y<=110
   if(z?.shop)return Math.abs(x)<=138&&y>=-33&&y<=94
   if(!(x>=-X && x<X && y>=-Y && y<Y)) return false
-  if(z?.continent&&!interior) return true
+  if(z?.continent&&!interior) return riverDepth(z,x,y)!==2
   if(!interior && (Math.abs(x)<=16 || Math.abs(y)<=16)) return true
   const u=x/RX,v=y/RY,r2=u*u+v*v
   if(r2<=1) return true
@@ -655,7 +655,13 @@ export function surfaceAt(x,y,seed,realm=0,interior='',harbor=false,z) {
   if(z?.moon)return 'moonstone'
   if(z?.cabin)return 'stone'
   if(z?.shop)return ['forge','tower','chapel'].includes(z.shop)?'stone':'wood'
-  if(z?.streets&&paved(z,x,y))return z.rural?'dirt':'stone'
+  if(z?.streets&&paved(z,x,y)){
+    if(z.continent&&!interior){
+      const material=landscape(z,x,y)
+      if(material==='wood'||material==='water')return material
+    }
+    return z.rural?'dirt':'stone'
+  }
   if(z?.continent&&!interior)return landscape(z,x,y)
   const palette=terrainType(realm,interior)
   const key=mapKey(seed,palette,harbor)

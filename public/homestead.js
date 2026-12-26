@@ -33,9 +33,9 @@ const ready = (t,kind) => kind === 'house' ? !t : has(t,plans[kind].needs || 'ho
 const extent = kind => ['garden','well'].includes(kind) ? 25 : kind === 'house' || kind === 'market' ? 39 : 47
 const now = s => Math.max(0, Math.floor(s.workMinutes??s.minutes))
 const position = (r,t) => ({r,i:t.i,j:t.j,x:t.plots[0].x,y:t.plots[0].y+22,inside:''})
-const dry = (z,x,y) => !['wood','water'].includes(landscape(z,x,y))
+const dry = (z,x,y,ground=landscape) => !['wood','water'].includes(ground(z,x,y))
 
-function fits(z,plots,p) {
+function fits(z,plots,p,ground=landscape) {
   const {kind,x,y} = p
   if (!integer(x,W/2-58) || !integer(y,H/2-55)) return false
   for (const q of plots) {
@@ -44,8 +44,8 @@ function fits(z,plots,p) {
     if (Math.abs(q.x-x)<width && Math.abs(q.y-y)<Math.min(width,80)) return false
   }
   const span = Math.floor(extent(kind)*.64)
-  for (const dx of [0,-span,span]) for (const dy of [0,-17,12]) if (!dry(z,x+dx,y+dy)) return false
-  return dry(z,x,y+22)
+  for (const dx of [0,-span,span]) for (const dy of [0,-17,12]) if (!dry(z,x+dx,y+dy,ground)) return false
+  return dry(z,x,y+22,ground)
 }
 
 // A save supplies just a bounded list of plot coordinates, timestamps and
@@ -62,7 +62,9 @@ function estates(s) {
     const town = {i:t.i,j:t.j,name:names.includes(t.name) ? t.name : names[0],plots:[]}
     for (const p of t.plots.slice(0,Object.keys(plans).length)) {
       if (typeof p?.kind !== 'string' || !Object.hasOwn(plans,p.kind) || !ready(town.plots.length ? town : null,p.kind)) continue
-      if (!fits(z,town.plots,p)) continue
+      // Keep a previously valid building when a river widens. New builds
+      // must still pass the live shoreline check in site().
+      if (!fits(z,town.plots,p) && !fits(z,town.plots,p,landscape.placement)) continue
       const last = Number.isSafeInteger(p.last) && p.last >= 0 && p.last <= now(s) ? p.last : now(s)
       town.plots.push({kind:p.kind,x:p.x,y:p.y,last})
     }
@@ -93,6 +95,8 @@ export function populateEstate(s,z) {
   }
   for (const [i,p] of t.plots.entries()) {
     const {x,y,kind} = p, worker = plans[kind].worker
+    // The same paving mask is used by the town painter and by collision.
+    if (!fits(z,[],p)) z.roads.push([x-11,y+4,x+11,y+4,56])
     const v = hash(z.seed,x,y)%3
     add(kind,x,y,v,kind,{doorway:shops.includes(kind)})
     const u = x+(x>0?-26:26), b = y+26

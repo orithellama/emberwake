@@ -1,4 +1,4 @@
-# Play Emberwake v2.1.0
+# Play Emberwake v2.2.0
 
 You need Node.js 22 or newer. This download contains the game, Three.js and the font, illustrated wiki and player identity modules. There is no dependency installation step.
 
@@ -9,7 +9,16 @@ You need Node.js 22 or newer. This download contains the game, Three.js and the 
 
 Click or tap the ground to walk. Select a person, door, chest, tree, ore vein or enemy to approach and act automatically. Move manually to stop. Walk north from the ship to visit town. Use **WASD** or the arrow keys to move. Press **E** to interact, **Space** to attack, **J** for the journal and **M** for the map. **H** opens the full field guide.
 
-## Try the new systems
+## Rivers and campfires
+
+- Wade through pale streams. Deep channels stop walking and dodging. Tap dry ground across the water to find a nearby crossing. If the bridge is far away, zoom in on the map and follow the gold planks. A sky drake can fly across and land on the other bank.
+- Tap the water itself to fish. You can leave three rods working while you explore.
+- Pick dry ground for a camp. Rain makes the flame shrink, shortens its light and quiets the crackle over 18 seconds. You still have shelter and a checkpoint. The fire recovers after 12 seconds of dry weather.
+- In **Settings**, High and Ultra let the game adjust detail to your frame rate. Tap **Auto** to switch to **Fixed**. Low caps drawing at 30 frames per second.
+
+Before upgrading an existing world, use **Settings → Export** for a backup. The game moves you out of new deep water when you load a save. Check the banks for any camp that used to stand in the river's path.
+
+## Explore the world
 
 1. Tap water or press **E** on the bank to set a line. Repeat up to three times. The rods stay behind. A bite waits for you, even across a save. Check **Backpack → Fish → Lines** and click a ready rod to collect it.
 2. Open **Realm** with **L** or the crown. Select **Build mode** or press **Z**. Choose a structure, aim over dry ground and use **Place**. On a phone you can tap the spot twice. Turn or dismantle from the same toolbar.

@@ -1,3 +1,6 @@
+import {GraphicsBudget} from './art/budget.js'
+import {paintEnvironment} from './art/environment.js'
+import {fireSprite,hearth,daylight,castShadows,atmosphere,streetLight,movingTree,shakingLeaves} from './art/lighting.js'
 import {paintCompanions} from './companions.js'
 import {paintAdventure} from './adventure.js'
 import {paintFishing} from './fishing.js'
@@ -6,23 +9,24 @@ import {campArt} from './build.js'
 import {cabinStyle,decorateCabin} from './space.js'
 import {nightState,nightRules} from './night.js'
 import {facades,titles} from './districts.js'
+import {townSprite} from './art/town-life.js'
 import {townscape} from './art/townscape.js'
 import {room} from './art/rooms.js'
 import * as THREE from './three.module.js'
 import {sky} from './art/sky.js'
 import {terrain} from './art/terrain.js'
-import {prepareContinent} from './art/continents.js'
+import {prepareContinent,bridgeHeight} from './art/continents.js'
 import {actor} from './art/actors.js'
 import {scenery} from './art/scenery.js'
 import {wildlife} from './art/wildlife.js'
 import {mountains,peak} from './art/mountains.js'
-import {weatherFX} from './climate.js'
+import {weatherFX,firePower} from './climate.js'
 import {paintWarning} from './bosses.js'
 import {vessel} from './flight.js'
 import {W,H,monsters,random} from './world.js'
 import {royal,lunarGround} from './art/royal.js'
 import {cabin} from './art/cabin.js'
-import {dodgeTime} from './orbit.js'
+import {heroMotion,monsterMotion,paintDefeat} from './art/motion.js'
 
 const round=Math.round
 const tileKey=z=>[z.key,z.seed,z.continent,z.estateSize||0].join('/')
@@ -30,7 +34,20 @@ const plants='tree bush rock ore shroom flower log stump cactus house market tow
 const court=['palace','king','guard','lunar','relay','spire','shuttle']
 const overhead=['tree','peak','tower','ship','palace','relay','spire','shuttle']
 const makeCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
-const cache=new Map()
+// Direction, gear, poses and moving foliage create many distinct frames on
+// a long journey. Retain recent sprites independently of the GPU budget.
+class SpriteCache extends Map{
+  get(key){
+    const image=super.get(key)
+    if(image){super.delete(key);super.set(key,image)}
+    return image
+  }
+  set(key,image){
+    if(this.size>=1024&&!this.has(key))this.delete(this.keys().next().value)
+    return super.set(key,image)
+  }
+}
+const cache=new SpriteCache()
 function art(kind,v,frame,dir,r,pose=''){
   if(court.includes(kind)){
     const key=[kind,r,v,frame].join('/')
@@ -81,8 +98,8 @@ function nearbyPilots(game,list,ox,oy,w,h){
     if(x< -25||x>w+25||y<0||y>h+44)continue
     const tool=['axe','pick','bow','staff','gun'].includes(pilot.style)?pilot.style:'sword'
     const attack=swing&&now-pilot.at<240
-    const pose=attack?tool==='sword'?'slash':tool+'Attack':tool
-    const phase=attack?Math.min(3,Math.floor(f*4)):walking?Math.floor(game.time*9)%4:0
+    const pose=(attack?'strike':walking?'walk':'idle')+':'+tool
+    const phase=attack?Math.min(11,Math.floor(f*12)):walking?Math.floor(game.time*27)%12:Math.floor(game.time*4)%12
     list.push({x,y,o:{kind:'peer',v:friend?1:0,facing:dir,name,pose,phase}})
   }
 }
@@ -139,16 +156,17 @@ class Stage {
     this.camera=new THREE.OrthographicCamera(0,1,1,0,.1,10)
     this.camera.position.z=5
     this.quad=new THREE.PlaneGeometry(1,1)
-    this.planes=[];this.materials=new Map()
+    this.planes=[];this.materials=new Map();this.frame=0
     this.output=new THREE.Scene()
     this.screen=new THREE.OrthographicCamera(-1,1,1,-1,0,1)
     this.filter=new THREE.ShaderMaterial({
-      uniforms:{source:{value:null},dims:{value:new THREE.Vector2()},ultra:{value:false}},
+      uniforms:{sunset:{value:0},source:{value:null},dims:{value:new THREE.Vector2()},ultra:{value:false}},
       vertexShader:`varying vec2 v;
         void main(){v=uv;gl_Position=vec4(position.xy*2.,0.,1.);}`,
       fragmentShader:`uniform sampler2D source;
         uniform vec2 dims;
         uniform bool ultra;
+        uniform float sunset;
         varying vec2 v;
         // Only round corners where adjacent edges agree. Flat fields and
         // isolated details keep their original texels.
@@ -175,6 +193,9 @@ class Stage {
             }
             c+=halo*.09;
           }
+          // Warm sunlit stone and leaves while keeping the dark ink violet.
+          float luma=dot(c,vec3(.2126,.7152,.0722));
+          c+=sunset*mix(vec3(.014,.001,.023),vec3(.19,.061,-.043),smoothstep(.03,.75,luma));
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }`,
@@ -211,6 +232,7 @@ class Stage {
       this.materials.set(image,new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}))
     }
     const mat=this.materials.get(image)
+    mat.lastUse=this.frame
     let mesh=this.planes[this.n]
     if(!mesh){
       mesh=new THREE.Mesh(this.quad,mat)
@@ -223,6 +245,12 @@ class Stage {
     mesh.scale.set(image.width,image.height,1)
     mesh.position.set(x+image.width/2,this.h-y-image.height/2,0)
   }
+  ground(canvas,sunset){
+    this.draw(canvas,0,0)
+    if(this.ctx)return
+    this.materials.get(canvas).map.needsUpdate=true
+    this.filter.uniforms.sunset.value=sunset
+  }
   finish(){
     if(this.ctx)return
     for(let i=this.n;i<this.planes.length;i++)this.planes[i].visible=false
@@ -232,6 +260,13 @@ class Stage {
       this.renderer.setRenderTarget(null)
       this.renderer.render(this.output,this.screen)
     }
+    if(this.materials.size>512){
+      for(const [image,mat] of this.materials){
+        if(mat.lastUse!==this.frame)this.release(image)
+        if(this.materials.size<=448)break
+      }
+    }
+    this.frame++
   }
 }
 
@@ -253,9 +288,20 @@ export class View{
     const w=round((a<1?Math.max(230,a*395):Math.min(700,Math.max(410,a*(phone?266:325))))/zoom)
     this.w=w;this.h=round(w/a)
     this.quality=Number(localStorage.getItem('ember:quality'))||2
+    this.budget=new GraphicsBudget(this.quality,localStorage.getItem('ember:adaptive')!=='off')
     this.stage.size(this.w,this.h,this.quality)
+    this.groundLayer??=makeCanvas(this.w,this.h).getContext('2d')
+    this.shadowMask??=makeCanvas(this.w,this.h).getContext('2d')
+    for(const g of [this.groundLayer,this.shadowMask]){
+      this.stage.release(g.canvas)
+      g.canvas.width=this.w;g.canvas.height=this.h
+      g.imageSmoothingEnabled=false
+    }
     this.layer.width=this.w;this.layer.height=this.h
     this.skyRealm=null
+  }
+  frameTime(ms){
+    if(this.budget.observe(ms))this.stage.size(this.w,this.h,this.budget.detail)
   }
   tile(z,ahead=false){
     const k=tileKey(z)
@@ -298,17 +344,27 @@ export class View{
       const d=Math.hypot(px-item.x,py-item.y+5)
       if(d<dist){near=[{x:o.x,y:o.y},o,item.cell];dist=d}
     }
+    // The deck is drawn above the water under it. Match the uppermost
+    // visible plank, even when the projected deck crosses a region seam.
+    if(s.continent&&!s.inside)for(let rise=6;rise>0;rise--){
+      const next=point.y+rise>=H/2
+      const target=next?game.at(s.i+i,s.j+j+1):cell
+      const v=point.y+rise-(next?H:0)
+      if(bridgeHeight(target,point.x,v)===rise)return [{x:point.x,y:v},null,target]
+    }
     const station=cell.objects.find(o=>!o.gone&&['console','door','display'].includes(o.kind)&&Math.hypot(point.x-o.x,point.y-o.y+7)<20)
     return station?[point,station,cell]:near||[point,null,cell]
   }
   render(game){
     const {w,h,stage,g}=this, s=game.s,t=game.time,z=game.zone
     const roomView=z.shop||z.cabin
+    const day=daylight(s),q=this.budget.detail
     const ox=round(w/2-(z.shop?0:z.cabin?s.x*Math.max(0,1-w/575):s.x))
     const oy=round(z.cabin?h/2-s.y*Math.max(0,1-h/425):h*.53-(z.shop?0:s.y))
     this.ox=ox;this.oy=oy
     const skyR=s.inside?4:s.r
-    if(!roomView&&!z.moon&&this.skyRealm!==skyR){
+    const backdrop=!z.moon&&(!s.continent||s.inside||w>2*W||h>1.85*H)
+    if(!roomView&&backdrop&&this.skyRealm!==skyR){
       stage.release(this.sky)
       stage.release(this.ridges)
       this.ridges=mountains(w+36,h+24,skyR)
@@ -324,6 +380,7 @@ export class View{
         if(z.cabin)decorateCabin(art.getContext('2d'),s,art.width/2,art.height/2,f)
         cache.set(key,art)
       }
+      const deck=cache.get(key)
       const bgKey=z.cabin?'space':'backdrop'
       if(!cache.has(bgKey)){
         const bg=makeCanvas(1024,840),ctx=bg.getContext('2d')
@@ -338,9 +395,8 @@ export class View{
         cache.set(bgKey,bg)
       }
       stage.draw(cache.get(bgKey),w/2-512,h/2-420)
-      const deck=cache.get(key)
       stage.draw(deck,ox-deck.width/2,oy-deck.height/2)
-    }else if(!z.moon){
+    }else if(backdrop){
       stage.draw(this.sky,-5-4*Math.sin((s.i*W+s.x)/270),-5-4*Math.sin((s.j*H+s.y)/260))
       stage.draw(this.ridges,-18-17*Math.sin((s.i*W+s.x)/230),-12-10*Math.sin((s.j*H+s.y)/180))
     }
@@ -378,28 +434,31 @@ export class View{
     if(!game.fallen)list.push({o:{kind:'hero',v:s.gear.blade},x:round(ox+s.x),y:round(oy+s.y)})
     list.sort((a,b)=>a.y-b.y)
     const frame=Math.floor(t*5)%4
+    let courier
     for(const item of list){
-      const {x,y,o}=item, hero=o.kind==='hero'
-      let f=hero?game.walking?Math.floor(t*10)%4:0:o.kind==='peer'?o.phase:(frame+Math.floor(o.phase||0))%4
+      const {x,y,o}=item,hero=o.kind==='hero',enemy=monsters.includes(o.kind)
+      let f=o.kind==='peer'?o.phase:(frame+Math.floor(o.phase||0))%4
       let dir=hero?s.dir:monsters.includes(o.kind)?o.facing||(x>w/2?3:1):o.facing||0
       let pose=o.pose||(o.warning?'windup':o.walking?'walk':'')
       if(hero){
-        const swing=game.swing
-        pose=s.slot===1?'axe':s.slot===2?'pick':s.slot===6?'bow':s.style
-        if(game.dash>0){
-          const gravity=game.gravity||1,phase=Math.min(1,game.dash/dodgeTime(gravity))
-          pose='roll';f=Math.min(3,Math.floor((1-phase)*4))
-          item.y-=round(Math.sin(phase*Math.PI)*6/Math.sqrt(gravity))
-        }else if(swing&&t-swing.start<swing.ttl){
-          const p=(t-swing.start)/swing.ttl,offset=Math.sin(p*Math.PI)*(swing.tool==='gun'?-2:4)
-          dir=swing.dir;f=Math.floor(4*p);pose=swing.tool==='sword'?'slash':swing.tool+'Attack'
-          item.x+=round(offset*swing.dx);item.y+=round(offset*swing.dy)
-        }
+        courier=item
+        ;({f,dir,pose}=heroMotion(game,item))
+      }else if(enemy){
+        ;({f,dir,pose}=monsterMotion(game,item,dir))
       }
+      const lift=hero||enemy||o.kind==='villager'||o.kind==='peer'?
+        bridgeHeight(item.cell||z,hero?s.x:o.x??(x-ox),hero?s.y:o.y??(y-oy)):0
+      item.y-=lift
       if(o.lift)item.y-=round(o.lift)
       if(o.shake>t)item.x+=round(Math.sin((o.shake-t)*52)*2)
-      if(o.walking){f=Math.floor(t*9)%4;item.y-=f%2}
+      if(o.walking&&!enemy){f=Math.floor(t*9)%4;item.y-=f%2}
       item.image=o.camp?campArt(o,f,t):art(o.kind,o.kind==='ship'&&!o.encounter?s.shipIndex:o.v||0,f,dir,s.inside?4:s.r,pose)
+      if(o.kind==='fire'){
+        item.heat=firePower(s,o,item.cell)
+        item.image=fireSprite(item.image,item.heat)
+      }
+      if(o.kind==='villager'||o.kind==='market')item.image=townSprite(item.image,o,game,f)
+      if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q)
       if((o.doorway||overhead.includes(o.kind))&&Math.abs(x-ox-s.x)<item.image.width*.46&&y>=oy+s.y&&y<oy+s.y+item.image.height-10){
         const original=item.image
         if(!cache.has(original)){
@@ -409,12 +468,26 @@ export class View{
         }
         item.image=cache.get(original)
       }
-      const sh=shadow(hero||o.kind==='peer'?19:round(item.image.width*(o.kind==='tree'?.62:.85)))
-      stage.draw(sh,x-sh.width/2,y-sh.height/2-1)
+      item.footX=x;item.footY=y-lift
     }
-    for(const {o,x,y,image,cell} of list){
-      const bob=['angel','bat','wraith','letter'].includes(o.kind)?Math.round(2*Math.sin(t*3)):0
-      if((o.kind==='hero'&&game.time<game.flashUntil||o.hit>0)&&Math.floor(t*22)%2) continue
+    const ground=this.groundLayer
+    ground.clearRect(0,0,w,h)
+    if(!s.inside){
+      paintEnvironment(ground,game,w,h,ox,oy,list,q)
+      if(q>1)castShadows(ground,this.shadowMask,list,day,w,h,t)
+    }
+    for(const {image,o,footX:x,footY:y} of list){
+      if(x+image.width/2<0||x-image.width/2>w||y>h+10)continue
+      const sh=shadow(o.kind==='hero'||o.kind==='peer'?19:round(image.width*(o.kind==='tree'?.62:.85)))
+      ground.drawImage(sh,round(x-sh.width/2),round(y-sh.height/2-1))
+    }
+    stage.ground(ground.canvas,day.golden)
+    for(const item of list){
+      const {x,y,image}=item
+      item.offscreen=y<0||y-image.height>h||x+image.width/2<0||x-image.width/2>w
+      if(item.offscreen)continue
+      const {o}=item
+      const bob=item.bob=['angel','bat','wraith','letter'].includes(o.kind)?Math.round(2*Math.sin(t*3)):0
       stage.draw(image,x-Math.floor(image.width/2),y-image.height+bob)
     }
     stage.finish()
@@ -434,19 +507,20 @@ export class View{
       g.globalCompositeOperation='destination-out'
       // The courier carries just enough light to spot the next few steps.
       glow(cx,cy-8,s.inside?95:118-46*night,'#fff')
-      for(const {x,y} of light.lights){
+      for(const {x,y,power=1} of light.lights){
         const flicker=3*Math.sin(t*7+x*.003)+2*Math.cos(t*14)
-        glow(cx+x,cy+y-6,nightRules.reach+flicker,'#fff')
+        glow(cx+x,cy+y-6,(nightRules.reach+flicker)*(.26+.74*power),'#fff')
       }
-      for(const {o,x,y} of list){
-        if(o.kind==='fire')glow(x,y-7,69,'#fff')
+      for(const {o,x,y,heat} of list){
+        if(o.kind==='fire')glow(x,y-7,69*heat,'#fff')
         if(o.nightborn)glow(x,y-12,31,'#ffffff8c')
       }
       g.globalCompositeOperation='source-over'
       // A warm pool near the flame, then a short gradient to the cold sky.
-      for(const {x,y} of light.lights)glow(cx+x,cy+y-6,106+4*Math.sin(t*6),'#ff83283d')
+      for(const {x,y,power=1} of light.lights)glow(cx+x,cy+y-6,(106+4*Math.sin(t*6))*power,'#ff83283d')
     }
-    paintAdventure(g,game,w,h,ox,oy)
+    atmosphere(g,game,day,w,h,q)
+    paintAdventure(g,game,w,h,ox,oy,courier)
     const nearest=game.nearby
     if(z.shop){
       this.text('▼  Exit',ox,oy+105,'#ffe7a4',13)
@@ -459,13 +533,14 @@ export class View{
         if(station.station==='upgrades')glow(x,y-28,21+Math.sin(t*4)*3,'#8fe7ff36')
       }
     }else if(!z.moon){
-      wildlife(g,game,w,h,ox,oy,this.quality)
+      wildlife(g,game,w,h,ox,oy,q)
     }
     paintCompanions(g,game,ox,oy)
     paintFishing(g,game,ox,oy)
     pathFX(g,game,ox,oy)
     const inquiry=['king','guard','archive','archive','lunar','relay','lunar','king'][s.crown?.stage??0]
-    for(const {o,x,y,image,cell} of list){
+    for(const item of list){
+      const {o,x,y,image,cell}=item
       if(o.story||o.relief){
         const top=y-image.height-7+Math.sin(t*3)*2
         glow(x,top,15,'#96fcdf60')
@@ -492,22 +567,11 @@ export class View{
         this.text('!',x,y-image.height-7+Math.sin(t*3)*2,'#ffde81',16)
       }
       if(o.kind==='lantern'||o.doorway){
-        if(o.kind==='lantern'||night){
-          g.globalCompositeOperation='lighter'
-          glow(x,y-(o.doorway?18:28),night?38:14,'#ffb150'+(night?'64':'32'))
-          g.globalCompositeOperation='source-over'
-        }
-        if(['inn','forge','bakery','house'].includes(o.kind)){
-          for(let k=0;k<4;k++){
-            const phase=(t*.42+k*.25)%1
-            g.globalAlpha=(1-phase)*.55
-            rect(x-20+Math.sin(phase*5+x)*3+phase*12,y-image.height+9-phase*26,3+6*phase,2+phase*3,'#ffdfd2')
-          }
-          g.globalAlpha=1
-        }
+        streetLight(g,item,day,t,night,glow,q)
         if(o.doorway&&o===nearest)this.text(titles[o.kind],x,y-image.height-5,'#ffebbb',13)
       }
       if((o.kind==='tree'||o.kind==='ore')&&o.cuts&&cell===z){
+        if(o.kind==='tree')shakingLeaves(g,x,y,item,t)
         const xx=x-o.hardness*3,yy=y-image.height-3
         rect(xx-1,yy-1,o.hardness*6+1,5,'#251935')
         for(let i=0;i<o.hardness;i++)rect(xx+i*6,yy,5,3,i<o.cuts?'#ffcd79':'#665471')
@@ -537,15 +601,7 @@ export class View{
       }else if(o.encounter&&!o.memorial&&!s.discoveries?.[o.id]){
         this.text('?',x,y-image.height-4+Math.sin(t*3)*2,'#9bffe9',19)
       }
-      if(o.kind==='fire'){
-        g.globalCompositeOperation='lighter'
-        glow(x,y-9,28+3*Math.sin(t*10),'#ff701657')
-        g.globalCompositeOperation='source-over'
-        for(let i=0;i<8;i++){
-          const a=(t*18+i*5)%39
-          rect(x+Math.sin(a*.32+i)*5,y-12-a,1,2,i%2?'#ffffa3':'#ffb247')
-        }
-      }
+      if(o.kind==='fire')hearth(g,item,t,q,glow,rect)
       if(o.kind==='chest'&&!o.v||o.kind==='ore'||o.kind==='letter'){
         const v=Math.floor(t*3+x)%5
         if(v<3){
@@ -562,7 +618,7 @@ export class View{
       }
     }
     if(!roomView)for(const [a,b,c] of this.motes){
-      if(a>this.quality*.34)continue
+      if(a>q*.34)continue
       const x=(a*w+t*(2+c*6)+Math.sin(3*t*c)*2)%w,y=(b*h+h-(t*(3+c*4))%h)%h
       if(c>.6){
         const glow= Math.sin(t*2+a*66)>.84
@@ -570,28 +626,12 @@ export class View{
         if(glow)rect(x+1,y-1,1,3,'#fff8cd')
       }else rect(x,y,c>.4?2:1,1,['#ffa2aabb','#ff8534','#fff4d8','#e567f4','#58d1f6'][skyR])
     }
-    if(!roomView&&!z.moon)weatherFX(g,game,w,h,this.quality)
+    if(!roomView&&!z.moon)weatherFX(g,game,w,h,q)
     for(const o of game.fx){
       const x=o.x+ox,y=o.y+oy,f=1-o.life/o.ttl
       if(o.defeat){
         const sprite=art(o.defeat,o.v,1,o.dir,s.r)
-        const length=sprite.height,hero=o.defeat==='hero'
-        g.save()
-        g.translate(round(x),round(y))
-        const fade=Math.max(0,(f-.32)/.68)
-        g.globalAlpha=1-fade*fade
-        g.rotate((o.dir===3?-1:1)*Math.min(1,f*2.7)*(hero?1.26:.48))
-        const drop=hero?0:Math.min(.4,f)*.7
-        for(let k=0;k<length;k+=2){
-          const drift=Math.sin(k*109)*fade*fade*length
-          const yy=(k-length)*(1-drop)-fade*fade*(6+(k%7)*4)
-          g.drawImage(sprite,0,k,sprite.width,2,round(-sprite.width/2+drift),round(yy),sprite.width,2)
-        }
-        g.restore()
-        for(let i=0;i<17;i++){
-          const a=i*2.4,r=f*(12+i)
-          rect(x+Math.cos(a)*r,y-8+Math.sin(a)*r*.62-f*16,f<.7?2:1,2,i%2?'#ffeb95':'#ffe6d2')
-        }
+        paintDefeat(g,sprite,o,x,y,f)
       }else if(o.fall){
         const sprite=art('tree',o.v,0,0,s.r)
         g.save();g.translate(x,y-2)
@@ -622,7 +662,13 @@ export class View{
         g.globalAlpha=1
       }else if(o.surface){
         g.globalAlpha=1-f
-        if(o.surface==='water'){
+        if(o.water==='puddle'){
+          for(let i=-1;i<=1;i+=2){
+            rect(x+i*(1+f*5),y,2,1,'#c8effa')
+            rect(x+i*f*4,y-12*f*(1-f),1,2,'#a6e3fc')
+          }
+          rect(x-1,y+1,3,1,'#5b4b7688')
+        }else if(o.surface==='water'){
           for(let a=0;a<24;a++){
             rect(x+Math.sin(a*.262)*(4+f*10),y+Math.cos(a*.262)*(1+f*4),2,1,a%3?'#aafcff':'#fbffff')
           }
