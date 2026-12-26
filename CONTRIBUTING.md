@@ -21,6 +21,8 @@ Each browser, host and port has its own save. Use **Settings → Export** before
 - For rendering, input or menu changes, leave the server running. In another terminal, run `npx playwright install chromium` once, then `npm run test:browser`. Screenshots go to `test-results/`.
 - Check keyboard and touch controls where relevant. For a phone on trusted Wi-Fi, restart with `npm start -- --lan` and open the printed LAN address. Try rotating the phone while a menu is open.
 - For input, fishing, camps and Realm menus run `npm run test:expansion`. Run `npm run test:space` for orbital travel, crew and planet landings. Both use the local game server. For shared gameplay run `npm run test:frontier` with loopback port 4291 free. It starts a disposable host and two browser profiles.
+- For Home Screen changes, run `npm run test:app` on loopback. Set `WEBKIT` to a Playwright WebKit executable to repeat with that engine. Test installation and relaunch on an iPhone when possible. To redraw icons after a courier art change, run `node scripts/app-icons.js` while the local server is running.
+- For map changes, run `npm run test:atlas`. Compare the median delay to the next frame separately from the time until all terrain has loaded.
 - For guide and network features, run `npm run test:wiki`, `npm run test:mobile` and `npm run test:friends`. The latter two use temporary loopback ports 4289 and 4287.
 - For save changes, load an older voyage, perform the affected action, reload and verify that progress survives.
 

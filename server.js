@@ -2,7 +2,10 @@ import {phoneShare} from './mobile.js'
 import http from 'node:http'
 import https from 'node:https'
 import { randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { gzip } from 'node:zlib'
+import { promisify } from 'node:util'
+import { fileURLToPath } from 'node:url'
+import { readFile, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import os from 'node:os'
 import { extname } from 'node:path'
@@ -34,7 +37,8 @@ const aliases = {
   '/three.core.js': 'node_modules/three/build/three.core.js',
   '/jersey.woff2': 'node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2',
 }
-const types = {'.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.wav':'audio/wav', '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp'}
+const compress=promisify(gzip)
+const types = {'.webmanifest':'application/manifest+json', '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.wav':'audio/wav', '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp'}
 const handle=async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -49,11 +53,29 @@ const handle=async (req,res) => {
     const file = useDist ? 'dist'+path : aliases[path] || 'public'+path
     const type = types[extname(file)] || (useDist && file.endsWith('.txt') && 'text/plain; charset=utf-8')
     if (!type) throw Error()
-    let bytes = await readFile(new URL(file,import.meta.url))
+    const asset=new URL(file,import.meta.url)
+    const dynamic=!useDist&&path==='/sw.js'
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
+    const text=/\.(?:js|css|html|webmanifest|svg)$/.test(path)
+    if(text)res.setHeader('Vary','Accept-Encoding')
     res.setHeader('Content-Type',type)
     res.setHeader('Cache-Control','no-cache')
-    res.setHeader('Accept-Ranges','bytes')
-    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
+    if(!dynamic){
+      const {size,mtimeMs}=await stat(asset)
+      const tag='W/"'+size+'-'+mtimeMs+'"'
+      res.setHeader('ETag',tag)
+      if(!range&&req.headers['if-none-match']===tag)return res.writeHead(304).end()
+    }
+    let bytes
+    if(dynamic){
+      const {makeWorker}=await import('./scripts/offline.js')
+      const paths=Object.fromEntries(Object.entries(aliases).map(([key,name])=>[key,new URL(name,import.meta.url)]))
+      bytes=await makeWorker(fileURLToPath(new URL('./public',import.meta.url)),paths)
+    }else bytes=await readFile(asset)
+    if(!range&&text&&bytes.length>700&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
+      bytes=await compress(bytes,{level:3})
+      res.setHeader('Content-Encoding','gzip')
+    }else res.setHeader('Accept-Ranges','bytes')
     if (range) {
       const start = Number(range[1]), end = Math.min(Number(range[2]||bytes.length-1),bytes.length-1)
       if(start>end) return res.writeHead(416).end()

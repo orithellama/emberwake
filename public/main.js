@@ -6,7 +6,8 @@ import * as mates from './companions.js'
 import {startBuild,endBuild,drawBuild} from './build.js'
 import {exploreSpace} from './space.js'
 import {pointTo,follow,cancelPath} from './path.js'
-import {phonePanel,receiveCopy} from './mobile.js'
+import {mobileTitle,handheld,installed,prepareApp,homePanel,deferClaim} from './app.js'
+import {phonePanel,receiveCopy,takeLink} from './mobile.js'
 import {nightState,nightRules} from './night.js'
 import {friends} from './friends.js'
 import {moneyPanel} from './currency.js'
@@ -62,7 +63,8 @@ const party=friends({current:()=>game,show:()=>openPanel('friends'),toast,
 })
 function wiki(){
   const link=el('a','action','Wiki ↗')
-  link.href='./wiki.html';link.target='_blank';link.rel='noopener'
+  link.href='./wiki.html';link.rel='noopener'
+  if(!installed)link.target='_blank'
   return link
 }
 const randomWorld=()=>newGame(crypto.getRandomValues(new Uint32Array(1))[0])
@@ -272,7 +274,7 @@ function launch(){
   close();inFlight=true
   exploreSpace(game,()=>{inFlight=false;release();game.advanceWorld();save()})
 }
-const titles={realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:'Move to mobile',friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'The Lost Letters',letters:'Postbag',settings:'Emberwake',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide'}
+const titles={realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'The Lost Letters',letters:'Postbag',settings:'Emberwake',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide'}
 function openPanel(id){
   const s=game.s, w=game.w
   const body=shell(({hangar:'Ship hangar',fish:'Fishing & cooking',ship:shipNames[s.shipIndex]+'  ·  Warp deck'})[id]||titles[id],id)
@@ -302,7 +304,10 @@ function openPanel(id){
   }
   if(id==='money')moneyPanel(game,body,()=>openPanel('money'))
   if(id==='friends')party.panel(body)
-  if(id==='mobile')phonePanel(body,hasSave&&!party.connected?game.s:null,()=>openPanel('mobile'))
+  if(id==='mobile'){
+    if(handheld)homePanel(body,pendingLink,claim,loadSave)
+    else phonePanel(body,hasSave&&!party.connected?game.s:null,()=>openPanel('mobile'))
+  }
   if(id==='inventory'){
     const grid=el('div','grid')
     for(const [k,item] of Object.entries(items)){
@@ -406,14 +411,14 @@ function openPanel(id){
     const choices=el('div','actions');choices.id='quality'
     ;['Low','High','Ultra'].forEach((label,i)=>{
       const b=action(label,()=>{
-        localStorage.setItem('ember:quality',String(i+1));view.updateSize();openPanel('settings')
+        localStorage.setItem('ember:quality',String(i+1));view.updateSize();if(landing.hidden)view.render(game);openPanel('settings')
       },q===i+1)
       b.setAttribute('aria-pressed',String(q===i+1))
       choices.append(b)
     })
     const quality=row('star','Graphics quality',['Crisp pixels · 30 FPS cap','Soft corners · 2× resolution','Extra glow · 3× resolution'][q-1],choices)
     quality.id='qualityRow';body.append(quality)
-    if(document.fullscreenEnabled){
+    if(!installed&&document.fullscreenEnabled){
       body.append(row('compass','Landscape view','Use the entire screen',action(document.fullscreenElement?'Exit':'Fullscreen',async()=>{
         if(document.fullscreenElement){await document.exitFullscreen();return}
         try{await document.documentElement.requestFullscreen();close()}catch{toast('Fullscreen is unavailable in this browser');return}
@@ -423,11 +428,11 @@ function openPanel(id){
     body.append(row(s.muted?'mute':'sound','Audio',s.muted?'Muted':'Music and effects',action(s.muted?'Unmute':'Mute',()=>{mute();openPanel('settings')})))
     body.append(row('map','View size','Change the camera zoom',action((+(localStorage.getItem('ember:zoom')||1)*100).toFixed(0)+'%',()=>{
       const values=[1,1.2,.85],v=values[(values.indexOf(+(localStorage.getItem('ember:zoom')||1))+1)%values.length]
-      localStorage.setItem('ember:zoom',v);view.updateSize();openPanel('settings')
+      localStorage.setItem('ember:zoom',v);view.updateSize();if(landing.hidden)view.render(game);openPanel('settings')
     })))
     body.append(row('book','Field guide','Controls and objectives',action('Read',()=>openPanel('controls'))))
     body.append(row('relic','Illustrated wiki','Items, creatures, worlds and guides',wiki()))
-    if(!party.connected)body.append(row('compass','Same Wi-Fi','Play on your phone',action('Move to mobile',()=>openPanel('mobile'))))
+    if(!party.connected)body.append(row('compass',handheld?'Home Screen':'Same Wi-Fi',installed?'Transfer a world':handheld?'Play as an app':'Play on your phone',action(mobileTitle,()=>openPanel('mobile'))))
     body.append(row('portal','Friends & servers','Join a private world',action('Friends',()=>openPanel('friends'))))
     if(!landing.hidden){
       body.append(action('Import save',loadSave),action('Back',close,true))
@@ -495,7 +500,7 @@ function showTitle(){
     dialog({title:'Start a new game?',body:'This replaces your saved voyage with a new random world. To keep your current save, continue and export it from Settings first.',buttons:[['Cancel',()=>{}],['New Game',()=>replaceGame(randomWorld())]]})
   },!hasSave)
   add('Settings','gear',()=>openPanel('settings'))
-  add('Move to mobile','compass',()=>openPanel('mobile'))
+  if(!party.connected)add(mobileTitle,'compass',()=>openPanel('mobile'))
   add('Field Guide','book',()=>openPanel('controls'))
   $('#titleSound').replaceChildren(icon(game.s.muted?'mute':'sound'))
   $('#titleSound').onclick=mute
@@ -553,7 +558,7 @@ function audio(){
 const shortcuts={l:'realm',x:'adventure',p:'friends',u:'estate',b:'inventory',i:'inventory',g:'armory',j:'journal',m:'map',c:'craft',k:'skills',escape:'settings',h:'controls'}
 window.addEventListener('keydown',e=>{
   if(inFlight||game.building||game.fallen||game.victory)return
-  if(e.ctrlKey||e.altKey||e.metaKey)return
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches?.('input,textarea,select'))return
   const k=e.key.toLowerCase()
   if((k===' '||k.startsWith('arrow'))&&modal.hidden&&landing.hidden)e.preventDefault()
   if(e.repeat)return
@@ -639,7 +644,7 @@ stick.onpointermove=e=>{
   stick.firstChild.style.transform='translate('+axis[0]*Math.min(25,len)+'px,'+axis[1]*Math.min(25,len)+'px)'
 }
 stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=()=>{stickId=null;axis=[0,0];stick.firstChild.style.transform=''}
-window.addEventListener('resize',()=>view?.updateSize())
+window.addEventListener('resize',()=>{view?.updateSize();if(view&&landing.hidden&&!modal.hidden)view.render(game)})
 $('#region').append(el('span','blessing'))
 $('#region .blessing').id='buff'
 game=new Game(initial(),event);view=new View()
@@ -652,33 +657,43 @@ for(let i=0;i<38;i++){
   ember.style.animationDuration=7+Math.random()*8+'s'
   $('#embers').append(ember)
 }
-setupHUD();showTitle();audio();hud()
-receiveCopy(validate,s=>{
-  dialog({title:'Copy world '+s.seed+'?',body:'Your desktop keeps its save. The two voyages continue separately.'+(hasSave?' Loading replaces your current solo save on this phone.':''),
-    buttons:[['Cancel',()=>{}],['Load copy',()=>replaceGame(s)]]})
-},message=>dialog({title:'Move to mobile',body:message}))
+let pendingLink=takeLink(),claiming=false
+async function claim(link){
+  if(claiming)return
+  claiming=true
+  try{
+    await receiveCopy(link,validate,s=>{
+      pendingLink=''
+      dialog({title:'Copy world '+s.seed+'?',body:'Your desktop keeps its save. The two voyages continue separately.'+(hasSave?' Loading replaces your current solo save on this phone.':''),
+        buttons:[['Cancel',()=>{}],['Load copy',()=>replaceGame(s)]]})
+    },message=>dialog({title:mobileTitle,body:message,buttons:[['Try again',()=>openPanel('mobile')],['Close',()=>{}]]}))
+  }finally{claiming=false}
+}
+setupHUD();showTitle();audio();hud();prepareApp()
+if(pendingLink){
+  if(deferClaim)openPanel('mobile')
+  else claim(pendingLink)
+}
 setInterval(()=>{if(!document.hidden)save()},4000)
 setInterval(audio,200)
 let prev=0,lastHUD=0
 function animate(now){
   requestAnimationFrame(animate)
-  if(!landing.hidden||document.hidden||inFlight){prev=now;return}
+  if(!landing.hidden||document.hidden||inFlight||!modal.hidden){prev=now;return}
   if(view.quality===1&&now-prev<32)return
   const dt=Math.max(0,Math.min(.05,(now-prev)/1000))
   prev=now
-  if(modal.hidden){
-    if(cutting){
-      if(game.nearby!==cutting||!['ore','tree'].includes(cutting.kind)||cutting.gone)cutting=null
-      else if(!game.cd)game.gather(cutting)
-    }
-    const held=(k,alt)=>Number(keys.has(k)||keys.has(alt))
-    let x=axis[0]+held('d','arrowright')-held('a','arrowleft')
-    let y=axis[1]+held('s','arrowdown')-held('w','arrowup')
-    if(x||y||game.fallen||game.victory||game.building)cancelPath(game)
-    else [x,y]=follow(game,dt)
-    if(modal.hidden&&!inFlight)game.tick(dt,x,y,attacking||keys.has(' '))
-    $('#hud').inert=!!(game.fallen||game.victory)
+  if(cutting){
+    if(game.nearby!==cutting||!['ore','tree'].includes(cutting.kind)||cutting.gone)cutting=null
+    else if(!game.cd)game.gather(cutting)
   }
+  const held=(k,alt)=>Number(keys.has(k)||keys.has(alt))
+  let x=axis[0]+held('d','arrowright')-held('a','arrowleft')
+  let y=axis[1]+held('s','arrowdown')-held('w','arrowup')
+  if(x||y||game.fallen||game.victory||game.building)cancelPath(game)
+  else [x,y]=follow(game,dt)
+  if(modal.hidden&&!inFlight)game.tick(dt,x,y,attacking||keys.has(' '))
+  $('#hud').inert=!!(game.fallen||game.victory)
   if(now-lastHUD>90){hud();lastHUD=now}
   view.render(game)
   if(game.building)drawBuild(game,view)

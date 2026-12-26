@@ -1,0 +1,26 @@
+{
+  "name": "Emberwake · The Lost Letters",
+  "short_name": "Emberwake",
+  "description": "A pixel adventure across living worlds. Explore, build, and take to the stars.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#21182f",
+  "theme_color": "#211931",
+  "icons": [
+    {
+      "src": "./app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

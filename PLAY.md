@@ -1,4 +1,4 @@
-# Play Emberwake v2.0.0
+# Play Emberwake v2.1.0
 
 You need Node.js 22 or newer. This download contains the game, Three.js and the font, illustrated wiki and player identity modules. There is no dependency installation step.
 
@@ -21,9 +21,15 @@ Click or tap the ground to walk. Select a person, door, chest, tree, ore vein or
 
 1. Connect the phone and computer to the same trusted Wi-Fi.
 2. On the computer, choose **Move to mobile**. Optionally select your current solo save, then **Create link**.
-3. Scan the QR code or copy the link. Claim a save within five minutes. Keep the host running, play in landscape, and use **Stop sharing** when finished.
+3. Scan the QR code. On iPhone, open it in Safari. If the link includes a save, tap **Copy for app**. Choose **Load here** only if you want to keep playing in Safari.
+4. In Safari, tap **Share → Add to Home Screen**. Leave **Open as Web App** on if shown. Tap **Add** and open the Emberwake icon. [Apple’s instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios) cover the menu location.
+5. For a copied save, tap **Bring a save**, paste the link, then select **Check link → Load copy**. Check link uses the single claim. The link expires after five minutes. Create another if necessary.
 
-Sharing serves the game over local HTTP. Use a private network you trust. To serve solo play manually use `node server.js --lan`.
+Keep your computer and sharing on to reopen a local HTTP game. Sharing closes after 30 minutes without requests. Choose **Create link** again to reopen access at the same address. Use **Stop sharing** when finished. To serve solo play manually on a trusted network use `node server.js --lan`.
+
+**Saves** stay separate on the computer, in Safari and in the Home Screen app. To move an existing Safari game, use **Settings → Export** and choose **Bring a save → Import file** in the app. Back up your game before deleting the icon or changing the host address.
+
+**Offline play** requires an installed web app served over trusted HTTPS on your phone. On first launch, stay connected until **Bring a save** says the solo game and wiki are ready offline. Friends and one-time transfers need a connection. Local Wi-Fi links use HTTP and require the host.
 
 ## On the ground and in orbit
 

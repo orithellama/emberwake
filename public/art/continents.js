@@ -1,5 +1,6 @@
 import {areaAt,biomeAt,W,H} from '../world.js'
 import {wards} from '../districts.js'
+import {streets} from './streets.js'
 
 // All positions here are in world pixels. A zone is just a window into the
 // same field, including the small details that cross the window's edges.
@@ -64,21 +65,30 @@ function sample(a,b,c,d,x,y){return lerp(lerp(a,b,x),lerp(c,d,x),y)}
 // blends moisture and elevation before the actual shoreline is traced.
 const fields=new WeakMap()
 function field(z){
-  if(fields.has(z))return fields.get(z)
+  const saved=fields.get(z)
+  if(saved)return saved
   const seed=hash(z.worldSeed,z.r,15),realm=z.r
   const zones=new Map(),sites=new Map(),nodes=new Map()
+  // Nearby cell offsets fit compact integer keys. The climate calculation
+  // reads these maps multiple times per node, including on sparse charts.
   function biome(i,j){
-    const key=i+':'+j
-    if(!zones.has(key)){
+    const key=(i-z.i)*65536+(j-z.j)
+    let value=zones.get(key)
+    if(value===undefined){
       const b=biomeAt(z.worldSeed,realm,i,j)
-      zones.set(key,Math.max(0,biomes.indexOf(b)))
+      value=Math.max(0,biomes.indexOf(b))
+      zones.set(key,value)
     }
-    return zones.get(key)
+    return value
   }
   function site(i,j){
-    const key=i+':'+j
-    if(!sites.has(key))sites.set(key,areaAt(z.worldSeed,realm,i,j,true))
-    return sites.get(key)
+    const key=(i-z.i)*65536+(j-z.j)
+    let value=sites.get(key)
+    if(value===undefined){
+      value=areaAt(z.worldSeed,realm,i,j,true)
+      sites.set(key,value)
+    }
+    return value
   }
   const baseX=noise(seed+16,0,0,126,119)
   const bend=noise(seed+17,0,0,377,256)
@@ -88,7 +98,8 @@ function field(z){
     // Lazy 8 × 8 lattice. A single object-placement query touches four
     // points, without allocating a canvas or generating the full zone.
     const key=(x-X)*65536+(y-Y)
-    if(nodes.has(key))return nodes.get(key)
+    const cached=nodes.get(key)
+    if(cached)return cached
     const warpX=noise(seed,x,y,155,131)*80+noise(seed+1,x,y,56,45)*21
     const warpY=noise(seed+2,x,y,168,109)*64+noise(seed+3,x,y,58,39)*18
     const u=(x+warpX)/W,v=(y+warpY)/H,i=Math.floor(u),j=Math.floor(v)
@@ -342,14 +353,17 @@ function decorate(f,pixels,left,top){
   }
 }
 
-export function continent(z){
+// A nearby tile can be drawn a few lattice rows at a time as the player
+// approaches. Drop the closure to cancel. No partial tile reaches the GPU.
+export function prepareContinent(z){
   const c=document.createElement('canvas')
   c.width=W;c.height=H
   const ctx=c.getContext('2d')
   const image=ctx.createImageData(W,H),pixels=new Uint32Array(image.data.buffer)
   const f=field(z),n=f.node,palette=tints[f.realm]
   const left=f.X-W/2,top=f.Y-H/2
-  for(let by=Math.floor(top/8)*8;by<top+H;by+=8){
+  let next=Math.floor(top/8)*8
+  function stripe(by){
     for(let bx=left;bx<left+W;bx+=8){
       const a=n(bx,by),b=n(bx+8,by),d=n(bx,by+8),e=n(bx+8,by+8)
       const g=n(bx,by-16),k=n(bx+8,by-16),q=n(bx,by-8),s=n(bx+8,by-8)
@@ -362,7 +376,17 @@ export function continent(z){
       }
     }
   }
-  decorate(f,pixels,left,top)
-  ctx.putImageData(image,0,0)
-  return c
+  return function paint(deadline=Infinity){
+    while(next<top+H){
+      stripe(next)
+      next+=8
+      if(deadline!==Infinity&&performance.now()>=deadline)return null
+    }
+    decorate(f,pixels,left,top)
+    if(z.streets)streets(pixels,z)
+    ctx.putImageData(image,0,0)
+    return c
+  }
 }
+
+export function continent(z){return prepareContinent(z)()}

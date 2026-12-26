@@ -8,10 +8,10 @@ import {nightState,nightRules} from './night.js'
 import {facades,titles} from './districts.js'
 import {townscape} from './art/townscape.js'
 import {room} from './art/rooms.js'
-import {streets} from './art/streets.js'
 import * as THREE from './three.module.js'
 import {sky} from './art/sky.js'
 import {terrain} from './art/terrain.js'
+import {prepareContinent} from './art/continents.js'
 import {actor} from './art/actors.js'
 import {scenery} from './art/scenery.js'
 import {wildlife} from './art/wildlife.js'
@@ -25,6 +25,7 @@ import {cabin} from './art/cabin.js'
 import {dodgeTime} from './orbit.js'
 
 const round=Math.round
+const tileKey=z=>[z.key,z.seed,z.continent,z.estateSize||0].join('/')
 const plants='tree bush rock ore shroom flower log stump cactus house market tower cave dungeon'.split(' ')
 const court=['palace','king','guard','lunar','relay','spire','shuttle']
 const overhead=['tree','peak','tower','ship','palace','relay','spire','shuttle']
@@ -256,15 +257,21 @@ export class View{
     this.layer.width=this.w;this.layer.height=this.h
     this.skyRealm=null
   }
-  tile(z){
-    const k=[z.key,z.seed,z.continent,z.estateSize||0].join('/')
+  tile(z,ahead=false){
+    const k=tileKey(z)
     if(!this.tiles.has(k)){
-      const t=z.moon?moonSector(z):terrain(z.seed,z.r,z.inside,z.type==='harbor',z)
+      if(ahead&&this.pendingTile?.zone!==z)this.pendingTile={zone:z,paint:prepareContinent(z)}
+      let t
+      if(this.pendingTile?.zone===z){
+        t=this.pendingTile.paint(ahead?performance.now()+1.25:Infinity)
+        if(!t)return
+        this.pendingTile=null
+      }else t=z.moon?moonSector(z):terrain(z.seed,z.r,z.inside,z.type==='harbor',z)
       if(this.tiles.size>=12){
         const id=this.tiles.keys().next().value
         this.stage.release(this.tiles.get(id));this.tiles.delete(id)
       }
-      this.tiles.set(k,z.streets?streets(t,z):t)
+      this.tiles.set(k,t)
     }
     return this.tiles.get(k)
   }
@@ -337,10 +344,21 @@ export class View{
       stage.draw(this.sky,-5-4*Math.sin((s.i*W+s.x)/270),-5-4*Math.sin((s.j*H+s.y)/260))
       stage.draw(this.ridges,-18-17*Math.sin((s.i*W+s.x)/230),-12-10*Math.sin((s.j*H+s.y)/180))
     }
+    // Only one extra native buffer can be in flight. Estimate the next
+    // visible strip from heading and screen width, including diagonal walks.
+    const walking=s.continent&&!s.inside&&game.walking
+    let ahead=null
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const a=ox+i*W,b=oy+j*H
-      if(a+W/2< -73||a-W/2>w+73||b+H/2< -5||b-H/2>h+128)continue
       const onscreen=a+W/2>=0&&a-W/2<=w&&b+H/2>=0&&b-H/2<=h
+      if(walking&&!onscreen&&!ahead){
+        const x=a-90*game.face[0],y=b-90*game.face[1]
+        if(x+W/2>=0&&x-W/2<=w&&y+H/2>=0&&y-H/2<=h){
+          const next=game.at(s.i+i,s.j+j)
+          if(!this.tiles.has(tileKey(next)))ahead=next
+        }
+      }
+      if(a+W/2< -73||a-W/2>w+73||b+H/2< -5||b-H/2>h+128)continue
       if((i||j)&&s.inside){
         if(z.moon&&onscreen){
           const rim={...z,key:z.key+'/rim/'+i+'/'+j,i:z.i+i,j:z.j+j,rim:true}
@@ -400,6 +418,7 @@ export class View{
       stage.draw(image,x-Math.floor(image.width/2),y-image.height+bob)
     }
     stage.finish()
+    if(ahead)this.tile(ahead,true)
     g.clearRect(0,0,w,h)
     g.imageSmoothingEnabled=false
     const rect=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(round(x),round(y),a,b)}

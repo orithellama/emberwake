@@ -1,3 +1,4 @@
+import {makeWorker} from './offline.js'
 import './vendor.js'
 import { readFile, writeFile, copyFile, mkdir, readdir, rename, mkdtemp, rm } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
@@ -29,7 +30,7 @@ try {
     const path = join(file.parentPath, file.name)
     const name = relative(source, path)
     if (!file.isFile() || name.split(/[/\\]/).some(part => part.startsWith('.'))) continue
-    if (!['.html','.css','.js','.svg','.png','.wav','.webp'].includes(extname(file.name))) {
+    if (!['.html','.css','.js','.svg','.png','.wav','.webp','.webmanifest'].includes(extname(file.name))) {
       throw new Error('Review unexpected public asset before packaging ' + name)
     }
     await copy(path, name)
@@ -37,6 +38,7 @@ try {
   for (const [dest, src] of Object.entries(extras)) await copy(join(root, src), dest)
   const mit=await readFile(join(root,'LICENSE'),'utf8')
   await writeFile(join(stage,'licenses/qrcode-generator.txt'),mit.replace(/^Copyright.*$/m,'Copyright (c) 2009 Kazuhiko Arase'))
+  await writeFile(join(stage,'sw.js'),await makeWorker(stage))
   await rm(output, { recursive: true, force: true })
   await rename(stage, output)
   console.log('Built local static files in dist/')

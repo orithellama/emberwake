@@ -1,9 +1,16 @@
-import {random} from '../world.js'
+import {W,H,random} from '../world.js'
+
+// Match the packed RGBA layout of the terrain buffer. Keep the studs and
+// petals in the same pass, avoiding a separate canvas drawing per brick.
+function ink(hex){
+  const c=parseInt(hex.slice(1),16)
+  return (0xff000000|(c&255)<<16|(c&0xff00)|c>>>16)>>>0
+}
 
 // Bake stonework into the same texture as the native landscape. Each public
 // building has a small apron of flagstones that meets its own garden walk.
-export function streets(tile,z){
-  const w=tile.width,h=tile.height,g=tile.getContext('2d')
+export function streets(pixels,z){
+  const w=W,h=H
   const rng=random(z.seed^30567)
   const [u,v,a,b]=z.plaza
   const buffer=new Uint8Array(w*h),X=w/2,Y=h/2
@@ -43,8 +50,8 @@ export function streets(tile,z){
     ['#623444','#925145','#a55949','#bd624c','#ac604c','#db7f51','#7e3e41','#372339','#53303f','#613442'],
     ['#967495','#ccabb2','#edcbb2','#efc5aa','#cba3a5','#f9dfbb','#aa89a2','#5b5480','#69648c','#9884a1'],
     ['#382457','#5a3f77','#6b518e','#76578b','#5b4278','#92689c','#493267','#2d274f','#363563','#424074']
-  ][z.r]
-  const edge=['#594259','#705267','#ae806e','#edc990','#794556','#f3cc89']
+  ][z.r].map(ink)
+  const edge=['#594259','#705267','#ae806e','#edc990','#794556','#f3cc89'].map(ink)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const n=buffer[y*w+x]
     if(!n)continue
@@ -59,19 +66,21 @@ export function streets(tile,z){
       fill=edge[n===2?ix===0||iy===7?0:1:n===3?2:n===4?3:5]
     }
     if(z.rural&&n===1)fill=palette[rng()<.04?5:rng()<.06?2:3]
-    g.fillStyle=fill;g.fillRect(x,y,1,1)
+    pixels[y*w+x]=fill
   }
   // Wayfinding studs and flower petals soften the joins.
+  const brass=ink('#ffcd75'),glint=ink('#ffffb6')
+  const petals=[ink('#fff2a1'),ink('#ffb380')]
+  function dot(x,y,c){if(x>=0&&x<w&&y>=0&&y<h)pixels[y*w+x]=c}
   for(let i=0;i<12;i++){
     const theta=i*Math.PI/6
     const x=Math.round(u+X+Math.cos(theta)*a*.917),y=Math.round(v+Y+Math.sin(theta)*b*.917)
-    g.fillStyle='#ffcd75';g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)
-    g.fillStyle='#ffffb6';g.fillRect(x,y,1,1)
+    dot(x-1,y,brass);dot(x+1,y,brass);dot(x,y-1,brass);dot(x,y+1,brass)
+    dot(x,y,glint)
   }
   for(let i=0;i<260;i++){
     const x=Math.floor(rng()*w),y=Math.floor(rng()*h)
     if(!buffer[x+y*w])continue
-    g.fillStyle=i%2?'#ffb380':'#fff2a1';g.fillRect(x,y,i%3+1,1)
+    for(let k=0;k<=i%3;k++)dot(x+k,y,petals[i%2])
   }
-  return tile
 }

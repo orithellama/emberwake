@@ -1,6 +1,6 @@
 # Emberwake · The Lost Letters
 
-[Download v2.0.0](https://github.com/orithellama/emberwake/releases/tag/v2.0.0) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Download v2.1.0](https://github.com/orithellama/emberwake/releases/tag/v2.1.0) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![A courier in the rose meadows of Bloomreach](docs/images/bloomreach.png)
 
@@ -21,6 +21,8 @@ Select **Wiki** on the title screen, or open [the local illustrated guide](http:
 
 For a phone, join the same trusted Wi-Fi and select **Move to mobile → Create link** on the host computer. Scan the QR code and play in landscape. You can include a single-use copy of your solo save. Claim it within five minutes. Keep the computer running. The original and copy progress separately. Close access with **Stop sharing**.
 
+**On iPhone**, open the link in Safari and tap **Share → Add to Home Screen**. Leave **Open as Web App** on if shown, then tap **Add**. Use the Emberwake icon to launch without the Safari toolbar. If you included a save, tap **Copy for app** before installing and use **Bring a save** in the app. See [the phone guide](PLAY.md#move-to-mobile) for offline play and backups.
+
 To serve solo play on all network adapters manually, stop the default server and run
 
 ```sh
@@ -29,7 +31,11 @@ npm start -- --lan
 
 Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
 
-## New in [v2.0.0 · The Living Frontier](docs/releases/v2.0.0.md)
+## New in [v2.1.0 · Pocket Atlas](docs/releases/v2.1.0.md)
+
+Open the map and start moving it while the land fills in around your position. The game also prepares nearby terrain as you walk. Pets give you more room when you turn. The quest tracker and wiki have lost their colored left stripes.
+
+## [v2.0.0 · The Living Frontier](docs/releases/v2.0.0.md)
 
 **Click or tap to play.** Select ground to walk there, a tree to keep chopping, an enemy to pursue and attack, or a door to go inside. Steer manually to stop. Tap water or press E by the shore up to three times. You can leave your rods, explore, then return to collect the fish.
 
@@ -158,6 +164,8 @@ Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter.
 - `public/view.js`, `public/art/`, `public/maps.js` and `public/sound.js` render the game, map and soundscape.
 
 Run `npm test` for the Node tests. For browser tests, install dev dependencies with `npm ci`, run `npx playwright install chromium`, start the local server and run `npm run test:browser` in a second terminal. The runner accepts a `CHROMIUM` executable path and a `GAME_URL` override. It uses isolated test profiles and writes screenshots under `test-results/`.
+
+Run `npm run test:app` for the Home Screen interface and offline launch. Run `npm run test:atlas` for map timing, gestures, pinning and the fallback for browsers without workers. Set `BASELINE_URL` to a second running build to compare opening times.
 
 Run `npm run test:expansion` for click and touch actions, `npm run test:space` for free flight and `npm run test:frontier` for shared raids and trade. Run `npm run test:wiki` for the illustrated guide, `npm run test:flight` for pirate boarding, `npm run test:mobile` for same-network save transfer over a loopback fixture and `npm run test:friends` for an isolated two-player server. Run `npm run build` for static files or `npm run package` for the portable ZIP and checksum. See [deployment and release instructions](DEPLOYMENT.md).
 

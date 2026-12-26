@@ -30,7 +30,7 @@ export async function phonePanel(body,save,show){
   const status=element('p','Checking your connection…','desc')
   status.setAttribute('role','status')
   const steps=element('ol','','shareSteps')
-  for(const s of ['Connect both devices to the same trusted Wi-Fi.','Create a link, then scan the code with your phone camera.','Keep the computer running and turn the phone sideways.'])steps.append(element('li',s))
+  for(const s of ['Connect both devices to the same trusted Wi-Fi.','Create a link, then scan the code with your phone camera.','On iPhone, open in Safari and use Share → Add to Home Screen. Turn on Open as Web App if shown.','Keep the computer and Wi-Fi sharing on.'])steps.append(element('li',s))
   const options=element('div','','actions'),result=element('div','','shareLink')
   body.append(steps,options,result,status)
   const stop=action('Stop sharing',async()=>{
@@ -85,10 +85,19 @@ export async function phonePanel(body,save,show){
     if(lan)status.textContent+=' The server is already open on the LAN.'
   }catch(e){status.textContent=e.message}
 }
-export async function receiveCopy(validate,offer,error){
-  const token=/^#voyage=([\w-]{32})$/.exec(location.hash)?.[1]
-  if(!token)return
+export function takeLink(){
+  if(!/^#voyage=[\w-]{32}$/.test(location.hash))return ''
+  const link=location.href
   history.replaceState(null,'',location.pathname)
+  return link
+}
+export async function receiveCopy(link,validate,offer,error){
+  let token
+  try{
+    const url=new URL(link)
+    if(url.origin===location.origin&&url.pathname===new URL('./',location.href).pathname)token=/^#voyage=([\w-]{32})$/.exec(url.hash)?.[1]
+  }catch{}
+  if(!token)return error('Paste the complete one-time link from this computer and port.')
   try{
     const {save}=await request({op:'claim',token})
     validate(save)

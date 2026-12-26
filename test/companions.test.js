@@ -6,6 +6,7 @@ import {care,companionArt,companionPages,createCompanion,flying,hire,mixBait,rid
 
 const play=()=>new Game(newGame(21))
 const reload=g=>new Game(JSON.parse(JSON.stringify(g.s)))
+const gap=g=>Math.hypot(g.trailPet.x-g.s.x,g.trailPet.y-g.s.y)
 function stock(g){
   Object.assign(g.s.bag,{flower:5,ore:3,crystal:3,coin:180})
   Object.assign(g.s.workshop,{parts:4,hide:1,rations:4,essence:3})
@@ -45,6 +46,33 @@ test('a fox can be befriended through ordinary interaction, costs bait and colle
   assert.equal(g.s.bag.flower,1)
   assert.deepEqual(reload(g).s.companions,g.s.companions)
 })
+test('companions keep clear of the courier at rest, through reversals and when crossing regions',()=>{
+  for(const fps of [30,60]){
+    const g=play()
+    stock(g)
+    assert.ok(createCompanion(g,'beetle'))
+    g.face=[1,0]
+    tickCompanions(g,1/fps)
+    assert.ok(g.trailPet.x<g.s.x)
+    assert.ok(gap(g)>29)
+    for(const dir of [[-1,0],[0,1],[0,-1],[Math.SQRT1_2,Math.SQRT1_2]]){
+      g.face=dir
+      for(let f=0;f<fps;f++){
+        const {x,y}=g.trailPet
+        tickCompanions(g,1/fps)
+        assert.ok(gap(g)>29)
+        assert.ok(Math.hypot(g.trailPet.x-x,g.trailPet.y-y)<250/fps)
+      }
+      assert.ok(gap(g)<31)
+      assert.ok((g.trailPet.x-g.s.x)*dir[0]+(g.trailPet.y-g.s.y)*dir[1]<-26)
+      assert.equal(g.trailPet.moving,false)
+    }
+    g.jump(1,0,-260,-60)
+    tickCompanions(g,1/fps)
+    assert.equal(g.trailPet.key,g.zone.key)
+    assert.ok(gap(g)>29&&gap(g)<31)
+  }
+})
 test('sky eggs incubate in the save, hatch once, fly over obstacles and can only land in clear terrain',()=>{
   let g=play()
   assert.equal(createCompanion(g,'drake'),false)
@@ -58,6 +86,7 @@ test('sky eggs incubate in the save, hatch once, fly over obstacles and can only
   tickCompanions(g,42)
   assert.equal(g.s.companions.active,'drake')
   assert.equal(g.s.companions.egg,null)
+  assert.ok(gap(g)>35)
   assert.ok(ride(g))
   assert.ok(flying(g)&&rideSpeed(g)>1.7)
   const rock=g.zone.objects.find(o=>o.kind==='rock')
@@ -74,6 +103,7 @@ test('sky eggs incubate in the save, hatch once, fly over obstacles and can only
   assert.equal(flying(g),false)
   tickCompanions(g,.01)
   assert.equal(g.s.companions.riding,false)
+  assert.ok(gap(g)>35&&gap(g)<39)
   assert.equal(g.s.companions.roster.length,1)
 })
 test('a tame elk speeds travel, responds to training and needs feeding after a long ride',()=>{

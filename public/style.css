@@ -52,7 +52,7 @@ button:disabled{cursor:default;filter:saturate(.6);opacity:.55}
 .slot small{top:2px;left:4px;color:#e5c4db}
 .slot.active small,.slot strong{color:var(--cream)}
 .slot strong{bottom:2px;right:4px;font-size:clamp(17px,1.5vw,26px)}
-#quest{left:max(var(--pad),env(safe-area-inset-left));bottom:calc(var(--pad) + 2px);gap:10px;text-align:left;background:linear-gradient(90deg,#21142fd6 55%,#21142f00);padding:8px 26px 8px 10px;border-left:3px solid #facc67}
+#quest{left:max(var(--pad),env(safe-area-inset-left));bottom:calc(var(--pad) + 2px);gap:10px;text-align:left;background:linear-gradient(90deg,#21142fd6 55%,#21142f00);padding:8px 26px 8px 10px;border-radius:5px}
 #quest b{color:var(--gold);display:block;font:inherit;font-size:clamp(22px,1.9vw,36px)}
 #quest canvas{width:calc(var(--unit)*.65)}
 #objective{font-size:clamp(18px,1.53vw,26px)}
@@ -307,3 +307,33 @@ a.action{display:inline-flex;align-items:center;color:var(--cream);text-decorati
 .actions input[type=checkbox]{accent-color:var(--gold);width:18px;height:18px;vertical-align:middle}
 .actions select{background:#251530;padding:4px}
 @container(max-height:465px){#choices{gap:4px;margin-top:3cqh}#choices button{height:8.6cqh;min-height:31px}.shareSteps{font-size:19px}}
+
+@media (pointer:coarse){
+  #choices{width:76%}
+  #choices button{padding-left:12%;white-space:nowrap}
+  #choices canvas{width:9%;left:7%}
+  #choices .play{left:9%}
+}
+.appCard{display:flex;align-items:center;gap:14px;margin:4px 0 12px}
+.appCard img{border-radius:14px;box-shadow:0 3px var(--ink);image-rendering:pixelated}
+.appCard strong{font:28px var(--font);color:var(--gold)}
+.saveLink{background:#1b132b;min-height:40px;padding:5px 10px;font-size:19px;border-radius:5px;flex:1;min-width:120px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.shareSteps+small,.shareSteps~small{display:block;margin:10px 0 3px}
+.homeApp #world{overscroll-behavior:none}
+@media (orientation:landscape){
+  .homeApp #touch,.homeApp #joystick,.homeApp #hotbar{bottom:max(12px,env(safe-area-inset-bottom))}
+  .homeApp #titleContent{left:max(23.5%,calc(20cqw + env(safe-area-inset-left)))}
+  .homeApp #panel{max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)}
+}
+@media (orientation:portrait) and (pointer:coarse){
+  .homeApp #links,.homeApp #titleSound{right:max(3cqw,env(safe-area-inset-bottom))}
+  .homeApp #links{top:4cqh}
+  .homeApp #titleContent{left:max(23.5%,calc(19cqw + env(safe-area-inset-top)))}
+  .homeApp #version{left:max(3cqw,env(safe-area-inset-top))}
+  .homeApp #panel{max-width:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px)}
+}
+@container(max-height:460px){
+  .appCard img{width:46px;height:46px;border-radius:10px}
+  .appCard strong{font-size:23px}
+  .appCard .desc,.shareSteps~small{font-size:17px}
+}

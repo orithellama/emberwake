@@ -140,7 +140,7 @@ export function guidePages() {
   add('mobile','Move to mobile',['icon','compass'],
     'On the computer, run npm start and open its local solo address. Connect both devices to the same trusted Wi-Fi. In Settings choose Move to mobile, tick Include a copy of world and choose Create link.',
     {Transfer:'One-time save copy','Claim window':'5 minutes',Network:'Local Wi-Fi over HTTP',Progress:'Separate after copying'},
-    'Scan the QR code with the phone camera and accept the copy. Anyone with the link can claim it, so keep it private. Keep the computer running while playing, then choose Stop sharing.',
+    'Scan the QR code. On iPhone, tap Copy for app if you included a save. In Safari, use Share → Add to Home Screen and leave Open as Web App on. Launch Emberwake and paste the link in Bring a save. Choose Load here to play in Safari instead. Keep the link private and the computer running. Choose Stop sharing when finished.',
     ['guide-saves','guide-start'])
   return pages
 }

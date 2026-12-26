@@ -242,8 +242,34 @@ function help(g,o){
   o.bond=value(o.bond+.6)
   return true
 }
+
+// Keep a little space off the courier's shoulder. The two large sprites
+// need more room for their wings and antlers when walking alongside.
+function follow(g,o,dt){
+  const {s,zone,time}=g
+  const gap=kinds[o.kind].speed?37:30
+  const heading=Math.atan2(g.face[1],g.face[0])+Math.PI-.38
+  const tx=s.x+Math.cos(heading)*gap,ty=s.y+Math.sin(heading)*gap
+  if(g.trailPet?.id!==o.id||g.trailPet.key!==zone.key)
+    g.trailPet={id:o.id,key:zone.key,x:tx,y:ty,left:tx>s.x}
+  const p=g.trailPet
+  // Ease around a turn in an arc so reversing never pulls a pet through
+  // the player. Keep the normal trailing lag as the courier moves away.
+  const x=p.x-s.x,y=p.y-s.y,angle=Math.atan2(y,x)
+  const delta=Math.atan2(Math.sin(heading-angle),Math.cos(heading-angle))
+  const ease=1-Math.exp(-9*dt)
+  const direction=angle+Math.max(-8*dt,Math.min(8*dt,delta*ease))
+  const radius=gap+Math.max(0,Math.hypot(x,y)-gap)*(1-ease)
+  const nextX=s.x+Math.cos(direction)*radius
+  p.moving=Math.hypot(tx-p.x,ty-p.y)>3
+  if(Math.abs(nextX-p.x)>.15)p.left=nextX<p.x
+  p.x=nextX
+  p.y=s.y+Math.sin(direction)*radius
+  if(p.leap?.until<=time)p.leap=null
+}
+
 export function tickCompanions(g,dt){
-  const {s,time,zone:z}=g,c=s.companions
+  const {s,time}=g,c=s.companions
   if(c.egg){
     c.egg=Math.max(0,c.egg-dt)
     if(!c.egg){c.egg=null;recruit(g,'drake')}
@@ -251,18 +277,8 @@ export function tickCompanions(g,dt){
   if(s.inside)c.riding=false
   const o=active(s)
   if(!o){g.trailPet=null;return}
-  if(g.trailPet?.id!==o.id||g.trailPet?.key!==z.key)
-    g.trailPet={id:o.id,key:z.key,x:s.x-15,y:s.y+5,left:false}
+  follow(g,o,dt)
   const p=g.trailPet
-  let tx=s.x-17*g.face[0]-10*g.face[1],ty=s.y-16*g.face[1]+4*g.face[0]+3
-  if(p.leap?.until>time){
-    const k=Math.sin((p.leap.until-time)/.45*Math.PI)
-    tx+=(p.leap.x-tx)*k;ty+=(p.leap.y-ty)*k
-  }
-  const dx=tx-p.x,dy=ty-p.y
-  p.moving=Math.hypot(dx,dy)>3
-  if(Math.abs(dx)>1)p.left=dx<0
-  p.x+=dx*Math.min(1,dt*9);p.y+=dy*Math.min(1,dt*9)
   if(g.walking&&fed(o)){
     const before=o.energy
     o.energy=value(o.energy-dt*(c.riding?.16:.085))
@@ -451,8 +467,10 @@ export function paintCompanions(g,game,ox,oy){
     if(c.riding&&!s.inside){
       show(o.kind,s.x+ox,s.y+oy+6,s.dir===3,Math.floor(t*7)%4,o.variant)
     }else if(p&&p.id===o.id&&p.key===game.zone.key){
-      const leap=p.leap?.until>time?Math.sin((p.leap.until-time)/.45*Math.PI)*9:0
-      show(o.kind,p.x+ox,p.y+oy-leap,p.left,p.moving?Math.floor(t*8)%4:frame,o.variant)
+      const leap=p.leap?.until>time?Math.sin((p.leap.until-time)/.45*Math.PI):0
+      const x=leap?p.x+(p.leap.x-p.x)*leap:p.x
+      const y=leap?p.y+(p.leap.y-p.y-9)*leap:p.y
+      show(o.kind,x+ox,y+oy,leap?x<p.x:p.left,p.moving?Math.floor(t*8)%4:frame,o.variant)
     }
     if(o.kind==='beetle'&&o.order==='help'&&fed(o)){
       for(const ore of game.zone.objects)if(ore.kind==='ore'&&!ore.gone&&distance(s,ore)<115){

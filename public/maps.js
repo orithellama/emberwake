@@ -1,7 +1,7 @@
 import {worlds} from './lore.js'
 import {areaName,areaAt,zoneKey,hash,random,distance,monsters,W,H,region} from './world.js'
 import {walkable,surfaceAt} from './art/terrain.js'
-import {landscape} from './art/continents.js'
+import {previewColor,sampleRows} from './map-terrain.js'
 import {wards} from './districts.js'
 import {icon} from './art/icons.js'
 
@@ -104,62 +104,179 @@ function flag(ctx,x,y){
   diamond(ctx,x,y,2,ink);diamond(ctx,x,y,1,mint)
 }
 
-// Keep only the pixels of the terrain, even when panning many days from home.
-// Adjacent tiles share a sample lattice and a single scaled destination image.
+// Both charts share a bounded cache of finished pixels. Never keep a live
+// zone (and therefore the terrain sampler's elevation lattice) in this cache.
 const samples=new Map()
-const mapColors={
-  grass:['#d86677','#ad533c','#a0b590','#69558a'],
-  water:['#3198a5','#497591','#4985b6','#343466'],
-  sand:['#e8bc78','#ea8650','#f4dd9e','#bc98af'],
-  moss:['#417968','#7e4943','#629987','#413e76'],
-  dirt:['#f5b572','#ce7340','#dec28c','#b58598'],
-  stone:'#8c7c88',gravel:'#756875',ash:'#664652',snow:'#ebeed9',moonstone:'#bdb5de',
-  crystal:'#75dbda',wood:'#b47753',lava:'#fb6b36',road:'#ffda96',mud:'#88645f'
-}
-const inks=[0,1,2,3].map(r=>Object.fromEntries(Object.entries(mapColors).map(([k,c])=>{
-  const hex=Array.isArray(c)?c[r]:c
-  const n=parseInt(hex.slice(1),16)
-  return [k,Array.from({length:5},(_,i)=>{
-    const v=(i-2)*6
-    return [n>>16,(n>>8)&255,n&255].map(t=>Math.max(0,Math.min(255,t+v)))
-  })]
-})))
-function landTile(z,n,m){
-  const key=[z.worldSeed,z.r,z.i,z.j,n,m].join(':')
-  const cached=samples.get(key)
-  if(cached)return cached
-  const tile=new Uint8ClampedArray(n*m*4)
-  const palette=inks[z.r]
-  for(let y=0;y<m;y++)for(let x=0;x<n;x++){
-    const u=(x+.5)/n-.5,v=(y+.5)/m-.5
-    const type=landscape(z,u*W,v*H)
-    const a=z.i+u,b=z.j+v
-    const h=Math.sin(a*4+b*2.7)+Math.cos(b*7-a*3)+.48*Math.sin(a*13+b*15)
-    const rgb=(palette[type]||palette.grass)[Math.min(4,Math.max(0,Math.round(h+2)))]
-    const p=(y*n+x)*4
-    tile[p]=rgb[0];tile[p+1]=rgb[1];tile[p+2]=rgb[2];tile[p+3]=255
+let bytes=0,worker,busy=false
+const tileKey=(s,i,j,n)=>[s.seed,s.r,i,j,n].join(':')
+const tileSize=sx=>sx<20?5:sx<39?10:sx<80?20:sx<148?32:56
+const active={mini:null,chart:null,warm:null}
+
+function install(target,x,y,tile){
+  const {n,m,img}=target
+  for(let k=0;k<m;k++){
+    const start=4*((y+k)*img.width+x)
+    img.data.set(tile.subarray(k*n*4,(k+1)*n*4),start)
   }
-  if(samples.size>=2400)samples.delete(samples.keys().next().value)
-  samples.set(key,tile)
-  return tile
 }
-function landSheet(s,i0,j0,i1,j1,n){
+function complete(key,tile){
+  while(samples.size>=4096||bytes+tile.byteLength>3*1024*1024){
+    const first=samples.keys().next().value
+    bytes-=samples.get(first).byteLength
+    samples.delete(first)
+  }
+  samples.set(key,tile)
+  bytes+=tile.byteLength
+  for(const view of Object.values(active)){
+    const job=view?.pending.get(key)
+    if(!job)continue
+    view.pending.delete(key)
+    if(!view.img)continue
+    install(view,job.x,job.y,tile)
+    view.changed=true
+  }
+}
+function flush(view){
+  if(view.changed){
+    view.sheet.getContext('2d').putImageData(view.img,0,0)
+    view.changed=false
+    if(!view.pending.size)view.img=null
+  }
+}
+// Keep at most one batch in flight. A quick pan replaces pending work before
+// the worker starts the next batch. A stale result can only populate a view
+// with an exact seed, realm, coordinate and resolution match.
+function pump(){
+  if(busy)return
+  if(active.chart&&!active.chart.owner.isConnected)active.chart=null
+  const view=active.mini?.pending.size?active.mini:active.chart?.pending.size?active.chart:active.warm
+  if(!view?.pending.size)return
+  if(worker===undefined){
+    try{
+      worker=new Worker(new URL('./map-worker.js',import.meta.url),{type:'module'})
+    }catch{worker=null}
+  }
+  if(!worker){
+    active.warm=null
+    if(view.img){
+      busy=true
+      requestAnimationFrame(workSlice)
+    }
+    return
+  }
+  const {worldSeed,r,n,m}=view
+  const jobs=[]
+  for(const item of view.pending){
+    jobs.push(item)
+    if(jobs.length*n*m>=2200||jobs.length>=100)break
+  }
+  busy=true
+  const failed=()=>{
+    worker?.terminate()
+    worker=null
+    busy=false
+    pump()
+  }
+  worker.onerror=failed
+  worker.onmessageerror=failed
+  worker.onmessage=({data})=>{
+    const size=n*m*4
+    // Copy each entry into its own buffer so eviction releases its memory.
+    for(let k=0;k<jobs.length;k++)complete(jobs[k][0],data.slice(k*size,(k+1)*size))
+    busy=false
+    pump()
+  }
+  try{
+    worker.postMessage({worldSeed,r,n,m,points:jobs.map(([,p])=>[p.i,p.j])})
+  }catch{failed()}
+}
+function workSlice(){
+  const deadline=performance.now()+3
+  do{
+    const view=active.mini?.pending.size?active.mini:active.chart
+    if(!view?.pending.size||view.owner&&!view.owner.isConnected)break
+    const [key,job]=view.pending.entries().next().value
+    const {n,m,worldSeed,r}=view
+    if(!job.pixels){
+      job.zone={worldSeed,r,i:job.i,j:job.j}
+      job.pixels=new Uint8ClampedArray(n*m*4)
+      job.row=0
+    }
+    sampleRows(job.zone,n,m,job.pixels,job.row,job.row+1)
+    if(++job.row===m)complete(key,job.pixels)
+  }while(performance.now()<deadline)
+  busy=false
+  pump()
+}
+
+function landSheet(s,i0,j0,i1,j1,n,owner){
   const m=Math.round(n*H/W),w=(i1-i0+1)*n,h=(j1-j0+1)*m
-  const sheet=canvas(w,h),ctx=sheet.getContext('2d')
-  const img=ctx.createImageData(w,h),zones=[]
+  const sheet=canvas(w,h),img=sheet.getContext('2d').createImageData(w,h)
+  const view={sheet,img,owner,n,m,i0,j0,i1,j1,worldSeed:s.seed,r:s.r,zones:[],changed:true}
+  const jobs=[]
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
     const z=region(s.seed,s.r,i,j)
-    const tile=landTile(z,n,m)
-    for(let k=0;k<m;k++){
-      const start=4*((j-j0)*m*w+(i-i0)*n+k*w)
-      img.data.set(tile.subarray(k*n*4,(k+1)*n*4),start)
+    view.zones.push(z)
+    const key=tileKey(s,i,j,n),tile=samples.get(key)
+    const x=(i-i0)*n,y=(j-j0)*m
+    if(tile){
+      samples.delete(key);samples.set(key,tile)
+      install(view,x,y,tile)
+    }else{
+      const [red,green,blue]=previewColor(z)
+      for(let v=y;v<y+m;v++){
+        let p=(v*w+x)*4
+        for(let u=0;u<n;u++){
+          img.data[p++]=red;img.data[p++]=green;img.data[p++]=blue;img.data[p++]=255
+        }
+      }
+      jobs.push([key,{i,j,x,y,d:(x+n/2-w/2)**2+(y+m/2-h/2)**2}])
     }
-    // Drop the terrain sampler's per-region elevation lattice after rasterizing.
-    // The survey holds only small metadata records for labels and waystones.
-    zones.push({...z})
   }
-  ctx.putImageData(img,0,0)
-  return {sheet,zones,n}
+  view.pending=new Map(jobs.sort((a,b)=>a[1].d-b[1].d))
+  if(owner)active.warm=null
+  active[owner?'chart':'mini']=view
+  pump()
+  return view
+}
+
+function boundsScale(c){return Math.max(9,c.width/52,c.height/30*W/H)}
+function framing(s,landmarks,target,c){
+  const points=[[s.i,s.j],...landmarks]
+  if(target)points.push(target)
+  if(s.pin?.r===s.r)points.push([s.pin.i,s.pin.j])
+  const xs=points.map(a=>a[0]),ys=points.map(a=>a[1])
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys)
+  const fit=Math.min((c.width-95)/(x1-x0+2),(c.height-66)/(y1-y0+2)*W/H)
+  const zoom=Math.max(boundsScale(c),Math.min(96,fit))
+  let i=(x0+x1)/2,j=(y0+y1)/2
+  if(fit<boundsScale(c)&&(Math.abs(s.i-i)*zoom>c.width*.42||Math.abs(s.j-j)*zoom*H/W>c.height*.41)){
+    i=s.i;j=s.j
+  }
+  return {i,j,zoom}
+}
+
+// Warm the first overview once per realm. Only a coarse estimate of the
+// panel size is needed since adjacent zoom values use the same tile grid.
+// The actual panel always replaces this low-priority request on open.
+let warmed=''
+function warmMap(game){
+  const {s}=game,key=s.seed+':'+s.r
+  if(warmed===key||worker===null)return
+  warmed=key
+  const root=document.getElementById('world')
+  const width=Math.min(root.clientWidth*.94,830)-32
+  const height=Math.max(125,Math.min(520,root.clientHeight*.57,root.clientHeight*.94-166))
+  const {i,j,zoom}=framing(s,[[0,0],[0,-1],...Object.values(game.goals)],game.goal()[1],{width,height})
+  const n=tileSize(zoom),m=Math.round(n*H/W)
+  const dx=width/(2*zoom)+1.5,dy=height/(2*zoom)*W/H+1.5
+  const pending=new Map()
+  for(let a=Math.floor(i-dx);a<=i+dx;a++)for(let b=Math.floor(j-dy);b<=j+dy;b++){
+    const id=tileKey(s,a,b,n)
+    if(!samples.has(id))pending.set(id,{i:a,j:b})
+  }
+  active.warm={worldSeed:s.seed,r:s.r,n,m,pending}
+  pump()
 }
 
 const materials={
@@ -232,6 +349,7 @@ function localMap(ctx,game){
   const s=game.s
   ctx.save()
   ctx.beginPath();ctx.arc(mid+.5,mid+.5,52,0,Math.PI*2);ctx.clip()
+  flush(miniSheet)
   const {sheet,zones}=miniSheet
   const scale=.2
   const x=s.x/W,y=s.y/H
@@ -239,7 +357,7 @@ function localMap(ctx,game){
     3*W*scale,3*H*scale)
   for(const z of zones){
     const cx=mid+((z.i-s.i)*W-s.x)*scale,cy=mid+((z.j-s.j)*H-s.y)*scale
-    if(Math.abs(cx)>W*scale/2+57||Math.abs(cy)>H*scale/2+57)continue
+    if(Math.abs(cx-mid)>W*scale/2+57||Math.abs(cy-mid)>H*scale/2+57)continue
     const live=game.zones.get(z.key)
     if(!live)continue
     const project=o=>[cx+o.x*scale,cy+o.y*scale]
@@ -281,6 +399,8 @@ export function updateMini(game){
   if(miniZone!==z){
     miniZone=z;miniBase=miniGround(z)
     miniSheet=z.continent&&!z.inside?landSheet(s,s.i-1,s.j-1,s.i+1,s.j+1,70):null
+    if(miniSheet)warmMap(game)
+    else active.mini=null
     const label='Open world map · '+areaName(z)
     b.setAttribute('aria-label',label);b.title=label
   }
@@ -345,8 +465,12 @@ function repaint(c,draw){
   // until the panel is detached, without accumulating timers on reopen.
   let prev=-Infinity
   function loop(now){
-    if(!c.isConnected)return
-    if(now-prev>125){draw(checkSize(c),now);prev=now}
+    if(!c.isConnected){
+      if(active.chart?.owner===c)active.chart=null
+      return
+    }
+    const updated=active.chart?.owner===c&&active.chart.changed
+    if(now-prev>125||updated&&now-prev>32){draw(checkSize(c),now);prev=now}
     requestAnimationFrame(loop)
   }
   loop(performance.now())
@@ -398,20 +522,10 @@ function worldChart(game,close,c,field,footer,count){
   const pinned=(i,j)=>pinHere()&&s.pin.i===i&&s.pin.j===j
   const landmarks=continuous?[[0,0],[0,-1],...Object.values(game.goals)]:[]
   const docked=(i,j)=>s.waystones?.[zoneKey(s.r,i,j)]
-  const boundsScale=()=>Math.max(9,c.width/52,c.height/30*W/H)
   function overview(){
-    const points=[[s.i,s.j],...landmarks]
-    if(target)points.push(target)
-    if(pinHere())points.push([s.pin.i,s.pin.j])
-    const xs=points.map(a=>a[0]),ys=points.map(a=>a[1])
-    const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys)
-    const fit=Math.min((c.width-95)/(x1-x0+2),(c.height-66)/(y1-y0+2)*W/H)
-    zoom=Math.max(boundsScale(),Math.min(96,fit))
-    center.i=(x0+x1)/2;center.j=(y0+y1)/2
-    if(fit<boundsScale() && (Math.abs(s.i-center.i)*zoom>c.width*.42 ||
-        Math.abs(s.j-center.j)*zoom*H/W>c.height*.41)){
-      center.i=s.i;center.j=s.j
-    }
+    const fit=framing(s,landmarks,target,c)
+    zoom=fit.zoom
+    center.i=fit.i;center.j=fit.j
   }
   function inspect(i,j){
     zoom=Math.max(zoom,Math.min(140,c.height*.52))
@@ -508,10 +622,12 @@ function worldChart(game,close,c,field,footer,count){
     const j0=Math.floor(center.j+.5-c.height/(2*sy))
     const i1=Math.floor(center.i+.5+c.width/(2*sx))
     const j1=Math.floor(center.j+.5+c.height/(2*sy))
-    const n=sx<20?5:sx<39?10:sx<80?20:sx<148?32:56
+    const n=tileSize(sx)
     if(!land||land.n!==n||i0<land.i0||j0<land.j0||i1>land.i1||j1>land.j1){
-      land={...landSheet(s,i0-1,j0-1,i1+1,j1+1,n),i0:i0-1,j0:j0-1,i1:i1+1,j1:j1+1}
+      land=landSheet(s,i0-1,j0-1,i1+1,j1+1,n,c)
     }
+    flush(land)
+    c.setAttribute('aria-busy',String(land.pending.size>0))
     if(!staticLayer||staticLayer.width!==c.width||staticLayer.height!==c.height)
       staticLayer=canvas(c.width,c.height)
     const b=staticLayer.getContext('2d')
@@ -630,7 +746,7 @@ function worldChart(game,close,c,field,footer,count){
       if(!zoom)overview()
       if(resized)dirty=true
       sx=zoom;sy=sx*H/W
-      if(dirty)continentChart()
+      if(dirty||land?.changed)continentChart()
       ctx.drawImage(staticLayer,0,0)
       const project=o=>coord(s.i+o.x/W,s.j+o.y/H)
       if(sx>=120&&!s.inside)positionDots(ctx,game,project,sx>=180)
@@ -659,9 +775,16 @@ function worldChart(game,close,c,field,footer,count){
     }
     player(ctx,...project(s),s.dir)
   }
+  // Pinch and drag can produce several pointer events in one frame.
+  // Render the last position once, keeping the live zoom for hit testing.
   function refresh(){
+    if(continuous){sx=zoom;sy=zoom*H/W}
+    if(dirty)return
     dirty=true
-    draw(checkSize(c),performance.now())
+    if(continuous)c.setAttribute('aria-busy','true')
+    requestAnimationFrame(now=>{
+      if(c.isConnected&&dirty)draw(checkSize(c),now)
+    })
   }
   function select(i,j,follow=false){
     selected.i=i;selected.j=j
@@ -669,7 +792,7 @@ function worldChart(game,close,c,field,footer,count){
     controls();refresh()
   }
   function changeZoom(next){
-    zoom=continuous?Math.max(boundsScale(),Math.min(420,next)):Math.min(3.4,Math.max(.58,next));refresh()
+    zoom=continuous?Math.max(boundsScale(c),Math.min(420,next)):Math.min(3.4,Math.max(.58,next));refresh()
   }
   const dock=el('div','atlasDock')
   for(const [text,label,handler] of [
