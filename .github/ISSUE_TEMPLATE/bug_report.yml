@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a problem with Emberwake and help others reproduce it.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share only the details needed to reproduce the bug. Keep full save files, credentials and personal information private.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with New Game, Continue or Import. Mention the controls you used and how often the problem occurs.
+      placeholder: |
+        1. Continue a voyage in Bloomreach.
+        2. Open the map and set a pin.
+        3. Rotate the phone and close the map.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: Include a cropped screenshot or a short error message if useful.
+    validations:
+      required: true
+  - type: input
+    id: world
+    attributes:
+      label: World and location
+      description: For world or quest issues, copy the World number from Settings. Add the realm, landmark and quest step.
+      placeholder: 413, Bloomreach, near the ship before collecting the first letter
+  - type: textarea
+    id: setup
+    attributes:
+      label: Device and game setup
+      description: Include the game version or revision if known, device, operating system, browser, input method and graphics setting. For phones, mention orientation.
+      placeholder: Laptop, Windows 11, Firefox, keyboard and mouse, High
+    validations:
+      required: true

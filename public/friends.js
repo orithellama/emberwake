@@ -1,0 +1,243 @@
+// Private keys live in this browser profile, separately from exportable saves.
+// The host receives a public key and a signature for a single login only.
+async function identity(){
+  const {ml_dsa65:ml}=await import('./vendor/post-quantum/ml-dsa.js')
+  const db=await new Promise((ok,fail)=>{
+    const req=indexedDB.open('Emberwake identity',1)
+    req.onupgradeneeded=()=>req.result.createObjectStore('players')
+    req.onerror=()=>fail(new Error('Could not open private player storage.'))
+    req.onsuccess=()=>ok(req.result)
+  })
+  const seed=await new Promise((ok,fail)=>{
+    const tx=db.transaction('players','readwrite')
+    const keys=tx.objectStore('players'),req=keys.get('seed')
+    let value
+    req.onsuccess=()=>{
+      value=req.result||crypto.getRandomValues(new Uint8Array(32))
+      if(!req.result)keys.add(value,'seed')
+    }
+    tx.oncomplete=()=>ok(value)
+    tx.onabort=()=>fail(new Error('Could not save your player ID.'))
+  })
+  db.close()
+  const keys=ml.keygen(seed)
+  seed.fill(0)
+  return {ml,keys}
+}
+const encode=bytes=>btoa(String.fromCharCode(...bytes))
+const n=(tag,text='',cls='')=>{
+  const e=document.createElement(tag);e.textContent=text;e.className=cls;return e
+}
+const element=(label,fn,primary=false)=>{
+  const b=n('button',label,'action'+(primary?' primary':''))
+  b.type='button';b.onclick=fn;return b
+}
+function input(label,limit,secret=false){
+  const field=n('input')
+  field.placeholder=label;field.maxLength=limit;field.setAttribute('aria-label',label)
+  field.autocomplete='off'
+  if(secret)field.type='password'
+  field.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()}
+  return field
+}
+function address(raw){
+  const u=new URL(raw)
+  if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||
+    !(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))
+    throw Error('Use an HTTPS server address or a local test server.')
+  return u.origin
+}
+async function rpc(data,token){
+  const headers={'Content-Type':'application/json'}
+  if(token)headers.Authorization='Bearer '+token
+  const res=await fetch(new URL('/party',location.origin),{
+    method:'POST',redirect:'error',credentials:'omit',cache:'no-store',
+    headers,body:JSON.stringify(data),signal:AbortSignal.timeout(7000)
+  })
+  if([404,405,501].includes(res.status))throw Error('Solo server. Open the address printed by npm run friends.')
+  const result=await res.json()
+  if(!res.ok)throw Object.assign(Error(result.error||'Server unavailable'),{status:res.status})
+  return result
+}
+function locationOf(g){
+  const {x,y,i,j,r,inside,dir,slot,style}=g.s
+  const tool=slot===1?'axe':slot===2?'pick':slot===6?'bow':style
+  return {x,y,i,j,r,inside,dir,style:tool,walking:g.walking,swing:!!g.swing&&g.time-g.swing.start<g.swing.ttl}
+}
+export function friends({current,onJoin,onLeave,show,toast}){
+  let session=null,renderRoster=null,peer=null,busy=false
+  const history=new Map()
+  function record(id,line){
+    const messages=history.get(id)||[]
+    messages.push(line);history.set(id,messages.slice(-30))
+  }
+  async function connect(name,invite){
+    if(!isSecureContext)throw Error('Open the server over HTTPS or loopback.')
+    const {ml,keys}=await identity()
+    let signature,id
+    try{
+      const data=await rpc({op:'challenge',invite,name,publicKey:encode(keys.publicKey)})
+      id=data.id
+      const msg=new TextEncoder().encode(JSON.stringify(['Emberwake/v1/login',location.origin,id,name,data.nonce]))
+      signature=encode(ml.sign(msg,keys.secretKey))
+      const login=await rpc({op:'login',nonce:data.nonce,signature})
+      session={...login,players:[],blocked:[],ack:[],failures:0}
+    }finally{keys.secretKey.fill(0)}
+    localStorage.setItem('ember:pilot',name)
+    onJoin(session.seed,session.id)
+    void sync(session)
+  }
+  function leave(){
+    const prev=session
+    if(!prev)return
+    session=null;renderRoster=null;peer=null;history.clear()
+    clearTimeout(prev.timer)
+    rpc({op:'leave'},prev.token).catch(()=>{})
+    onLeave()
+  }
+  async function sync(s){
+    if(s!==session)return
+    try{
+      const update=await rpc({op:'sync',pos:locationOf(current()),ack:s.ack},s.token)
+      if(s!==session)return
+      const g=current()
+      s.players=update.players;s.blocked=update.blocked;s.failures=0
+      s.ack=update.events.map(e=>e.id)
+      for(const e of update.events){
+        if(e.kind==='message'){
+          record(e.from,e.name+' · '+e.text)
+          if(peer!==e.from||!renderRoster?.root.isConnected)toast('Message from '+e.name+' · P')
+        }else if(e.kind==='pulse'){
+          if(!g.fallen&&g.s.hp>0){
+            g.heal(Math.min(12,g.max-g.s.hp))
+            g.fx.push({x:g.s.x,y:g.s.y-12,nova:56,color:'#72ffe2',life:.65,ttl:.65})
+            g.emit('save')
+          }
+          toast(e.name+' sent a healing pulse')
+        }else toast(e.name+(e.kind==='request'?' sent a friend request':' accepted your request'))
+      }
+      const updated=new Map()
+      for(const p of s.players){
+        const prev=g.peers?.get(p.id)
+        if(!p.pos)continue
+        const {i,j,r,inside,x,y}=p.pos
+        const same=prev&&prev.i===i&&prev.j===j&&prev.r===r&&prev.inside===inside
+        updated.set(p.id,{...p.pos,name:p.name,friend:p.friend,at:performance.now(),
+          fromX:same?prev.x:x,fromY:same?prev.y:y})
+      }
+      g.peers=updated
+      if(renderRoster?.root.isConnected)renderRoster.update()
+    }catch(error){
+      if(s!==session)return
+      if(error.status===401||++s.failures>=4){
+        leave();toast('Server disconnected. Co-op progress saved on this device.')
+        return
+      }
+    }
+    if(s===session)s.timer=setTimeout(()=>sync(s),document.hidden?3000:240)
+  }
+  function panel(body){
+    body.classList.add('friends')
+    const note=n('p','','serverNotice')
+    note.setAttribute('role','status')
+    async function run(fn){
+      if(busy)return
+      busy=true;note.textContent=''
+      try{await fn()}catch(err){note.textContent=err.message}finally{busy=false}
+    }
+    if(!session){
+      const name=input('Pilot name',20),invite=input('Server invite',128,true)
+      name.value=localStorage.getItem('ember:pilot')||''
+      const form=n('form','','actions')
+      const join=n('button','Join server','action primary')
+      form.append(name,invite,join)
+      form.onsubmit=e=>{
+        e.preventDefault()
+        run(async()=>{
+          if(!name.value.trim()||!invite.value.trim())throw Error('Enter your pilot name and the host’s invite.')
+          join.disabled=true
+          try{await connect(name.value.trim(),invite.value.trim())}finally{invite.value='';join.disabled=false}
+        })
+      }
+      body.append(n('h3','Join this server'),n('div',location.origin,'desc'),form,note,
+        n('div','Join only a host you trust. Your solo slot stays separate. Other players see your name, player ID and position.','desc'),
+        n('h3','Saved servers'))
+      let saved=[]
+      try{saved=JSON.parse(localStorage.getItem('ember:servers')||'[]').map(address).slice(0,12)}catch{}
+      const update=()=>{localStorage.setItem('ember:servers',JSON.stringify(saved));show()}
+      for(const url of saved){
+        const line=n('div','','row')
+        line.append(n('div',url,'info'),element('Open',()=>window.open(url,'_blank','noopener,noreferrer')),
+          element('Forget',()=>{saved=saved.filter(u=>u!==url);update()}))
+        body.append(line)
+      }
+      const field=input('Server URL',180)
+      const add=n('div','','actions')
+      add.append(field,element('Add server',()=>run(()=>{
+        let url
+        try{url=address(field.value)}catch{throw Error('Enter a full HTTPS or loopback server address.')}
+        if(saved.includes(url))throw Error('Server already saved.')
+        if(saved.length>=12)throw Error('Remove a server first.')
+        saved.push(url);update()
+      })))
+      body.append(add,n('p','Host from a terminal with npm run friends. Share the server address and private invite with your group. Bookmarks open that server in a separate tab.'))
+      return
+    }
+    const s=session
+    const action=(op,to,text)=>run(async()=>{
+      await rpc({op,to,text},s.token)
+      if(s!==session)return
+      if(op==='message'){record(to,'You · '+text);entry.value='';paint()}
+      if(op==='block'||op==='remove'){history.delete(to);peer=null;show()}
+      if(op==='pulse')note.textContent='Pulse sent.'
+      if(['request','accept','decline','unblock'].includes(op))note.textContent='Updated.'
+    })
+    const line=n('div','','row')
+    line.append(n('div',s.name+' · '+s.id.slice(0,8)+' · Seed '+s.seed,'info'),element('Disconnect',leave))
+    body.append(line,note)
+    const roster=n('div'),chat=n('div','','chat'),entry=input('Message',240)
+    let stamp=''
+    function paint(){
+      if(peer){
+        const p=s.players.find(o=>o.id===peer)
+        chat.replaceChildren(...(history.get(peer)||[]).map(line=>n('div',line)))
+        entry.disabled=!p?.online||!p.friend
+        chat.scrollTop=chat.scrollHeight
+        return
+      }
+      const next=JSON.stringify([s.players.map(({pos,...p})=>[p,pos?.r,pos?.i,pos?.j,pos?.inside]),s.blocked])
+      if(next===stamp)return
+      stamp=next
+      roster.replaceChildren(n('h3','Pilots · '+(1+s.players.filter(p=>p.online).length)+' online'))
+      if(!s.players.length)roster.append(n('p','Waiting for another pilot. Share the invitation from the host terminal privately.'))
+      for(const p of s.players){
+        const row=n('div','','row'),actions=n('div','','actions')
+        const where=p.pos?' · '+(p.pos.inside||'Surface')+' '+p.pos.i+', '+(-p.pos.j):' · Offline'
+        const who=n('div',p.name+(p.friend?' ★':''),'info')
+        who.append(n('div',p.id.slice(0,8)+where,'desc'))
+        const add=(name,op)=>actions.append(element(name,()=>action(op,p.id)))
+        if(p.friend){
+          actions.append(element('Chat',()=>{peer=p.id;show()},true))
+          if(p.online)add('Heal pair','pulse')
+          add('Remove','remove')
+        }else if(p.incoming){add('Accept','accept');add('Decline','decline')}
+        else if(p.sent)actions.append(n('span','Sent','desc'))
+        else add('Add friend','request')
+        add('Block','block')
+        row.append(who,actions);roster.append(row)
+      }
+      for(const p of s.blocked)roster.append(element('Unblock '+p.name,()=>action('unblock',p.id)))
+      roster.append(n('p','Heal pair restores up to 12 HP to both friends in the same area. Stay within 90 steps. Cooldown is 30 seconds.'))
+    }
+    if(peer){
+      const form=n('form','','actions')
+      form.append(entry,n('button','Send','action primary'))
+      form.onsubmit=e=>{e.preventDefault();if(entry.value.trim())action('message',peer,entry.value.trim())}
+      body.append(element('‹ Friends',()=>{peer=null;show()}),n('h3',s.players.find(p=>p.id===peer)?.name||'Chat'),chat,form,
+        n('div','Online friends only. The host can read messages. This chat clears on disconnect.','desc'))
+    }else body.append(roster)
+    paint()
+    renderRoster={root:body,update:paint}
+  }
+  return {panel,leave,get connected(){return !!session}}
+}

@@ -1,0 +1,262 @@
+import { W, H, hash, distance, solid } from './world.js'
+import { weather } from './climate.js'
+
+const people = [
+  {
+    names: ['Elm', 'Wren'], trade: 'Glassblower', work: 'Blowing glass', sites: ['fire', 'market'], speed: 15,
+    line: 'I blew windows for the houses in Lowbell. Every pane survived the fall. I keep thinking about that.',
+    tips: ['Salvage spare equipment for its original material. A fine piece can supply another project.', 'Take the glowshrooms to a campfire. Once you know your way around a pan, you can make glow stew with a fish and sunleaf.'],
+    nell: 'She made me a little glass bird. It whistles when the kettle boils.',
+    call: 'Hot glass!',
+  },
+  {
+    names: ['Luma', 'Reed'], trade: 'Ferryman', work: 'Hauling cargo', sites: ['ship', 'market'], speed: 19,
+    line: 'I once carried a wedding party across a flooded meadow. The groom got seasick before we left the gate.',
+    tips: ['Wade into a pool and cast a handline. A spring rod gives you another chance when a fish slips the hook.', 'Every realm has four local fish. Sell the extras from your pack or take them to the fire.'],
+    nell: 'She booked a seat for a sack of pears. Said they bruised easily. She stood the whole way.',
+    call: 'Last load!',
+  },
+  {
+    names: ['Jun', 'Sorrel'], trade: 'Gardener', work: 'Tending beds', sites: ['flower', 'bush', 'tree'], speed: 13,
+    line: 'Did you know a glowshroom can remember where the sun went down? Mine all lean west in the dark.',
+    tips: ['Look in the low bushes for sunleaf. A little goes a long way in a tonic.', 'A good axe gives you extra wood each time you harvest. Choose one in your gear pack and equip it.'],
+    nell: 'She carried a whole orchard in one pocket. Apple pips in wax paper, with all the names written in tiny letters.',
+    call: 'Fresh herbs!',
+  },
+  {
+    names: ['Hedda', 'Finch'], trade: 'Trail guard', work: 'On patrol', sites: ['shrine', 'tower', 'sign'], speed: 23,
+    line: 'I took this post when the night patrol lost its way. I still tell the recruits to count their steps in fog.',
+    tips: ['When a guardian raises a red circle, blink clear of it. Come back swinging after the blast.', 'Deep vaults hold five floors of trouble. Clear a floor before you try the next stair.'],
+    nell: 'The last time I stood here with Nell, she was teaching a slime to fetch. It swallowed the stick.',
+    call: 'Road clear!',
+  },
+  {
+    names: ['Ori', 'Puck'], trade: 'Tinkerer', work: 'Mending tools', sites: ['market', 'ship', 'house'], speed: 18,
+    line: 'I built the starboard engine on that ship of yours. I’d know that lopsided landing anywhere.',
+    tips: ['Look at the engraving before choosing a weapon. Sparks adds punch to your gun.', 'Trees, ore and monsters all yield different materials. Check the forge to see where each one comes from.'],
+    nell: 'She had a spare bolt after every repair. We kept them all in a biscuit tin marked “Probably important”.',
+    call: 'All fixed!',
+  },
+  {
+    names: ['Ivo', 'Dot'], trade: 'Cartographer', work: 'Surveying', sites: ['tower', 'sign', 'shrine'], speed: 20,
+    line: 'I draw the roads in ink and the rivers in pencil. You only make that mistake once.',
+    tips: ['If you see a strange landmark, look closer. Find eight different kinds and your fieldbook will tell a story.', 'The gold marker on your map points toward your next objective. You can follow it across open country.'],
+    nell: 'She kept asking where the roads went after my paper ran out. I gave her the pencil.',
+    call: 'New charts!',
+  },
+  {
+    names: ['Bram', 'Aster'], trade: 'Bellsmith', work: 'Tuning bells', sites: ['tower', 'fire', 'ore'], speed: 14,
+    line: 'Someone rang a chapel bell through my anvil last night. Two little knocks.',
+    tips: ['The special stones in your forge come from defeated monsters. Guardians carry a whole handful.', 'A torch won’t set a checkpoint. Rest beside a campfire, or make your own from two pieces of heartwood.'],
+    nell: 'Nell put her ear to a bell I hadn’t cast yet and told me what note it would ring. She was right.',
+    call: 'Mind your ears!',
+  },
+]
+const greetings = {
+  clear: 'Beautiful light today. You can see the seams in the sky.',
+  rain: 'You’re soaked! Come in out of the rain.',
+  wind: 'Hold on to that scarf. The wind stole my hat twice today.',
+  snow: 'The snow muffles every step. I barely heard you coming.',
+  ash: 'Ash in my tea again. Keep your water bottle corked.',
+  mist: 'Even our lamplighters go out in pairs when the mist rolls in.',
+}
+const local = [
+  'The first petals came down this morning. It’ll be pear season soon.',
+  'We bake bread in the hillsides here. Saves a fortune in firewood.',
+  'Up by the falls you can watch snow drift right back into the clouds.',
+  'Once your eyes adjust, you’ll see thousands of little lights in the dark.',
+]
+
+// Keep routes and dialogue timers out of the save. Streaming a region out of
+// memory also releases its navigation grid and residents.
+const neighborhoods = new WeakMap()
+const residents = new WeakMap()
+const step = 8, cols = Math.floor(W / step) + 1, rows = Math.floor(H / step) + 1
+const cellX = cell => (cell % cols) * step - W / 2
+const cellY = cell => Math.floor(cell / cols) * step - H / 2
+const xIndex = x => Math.max(1, Math.min(cols - 2, Math.round((x + W / 2) / step)))
+const yIndex = y => Math.max(1, Math.min(rows - 2, Math.round((y + H / 2) / step)))
+const facing = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2)
+
+function streets(zone) {
+  if (neighborhoods.has(zone)) return neighborhoods.get(zone)
+  const walls = new Uint8Array(cols * rows)
+  for (let i = 0; i < walls.length; i++) {
+    if (i < cols || i >= walls.length - cols || i % cols === 0 || i % cols === cols - 1 ||
+        (!zone.continent && (cellX(i) / 216) ** 2 + (cellY(i) / 131) ** 2 > 1)) walls[i] = 1
+  }
+  const places = {}
+  for (const o of zone.objects) {
+    if (o.gone) continue
+    places[o.kind] ??= []
+    places[o.kind].push(o)
+    const r = solid[o.kind] || (!o.resident && ['villager', 'angel', 'letter', 'fire'].includes(o.kind) ? 10 : 0)
+    if (!r) continue
+    for (let j = yIndex(o.y - r - 6); j <= yIndex(o.y + r + 6); j++) {
+      for (let i = xIndex(o.x - r - 6); i <= xIndex(o.x + r + 6); i++) {
+        const k = j * cols + i
+        if (Math.hypot(cellX(k) - o.x, (cellY(k) - o.y + r * .3) * 1.6) < r + 6) walls[k] = 1
+      }
+    }
+  }
+  const map = { walls, places, queue: new Int16Array(walls.length), parent: new Int16Array(walls.length), nextCall: 0 }
+  neighborhoods.set(zone, map)
+  return map
+}
+
+// Plan only when starting a new errand. A blocked destination falls back to
+// the closest reachable point, so villagers never keep pushing into a wall.
+function route(map, e, x, y) {
+  const { walls, parent, queue } = map
+  const first = xIndex(e.x) + cols * yIndex(e.y)
+  parent.fill(-1)
+  parent[first] = first
+  queue[0] = first
+  let end = 1, best = first, score = Infinity
+  for (let pos = 0; pos < end; pos++) {
+    const k = queue[pos]
+    const d = (cellX(k) - x) ** 2 + (cellY(k) - y) ** 2
+    if (d < score) { score = d; best = k }
+    if (d <= step ** 2 / 2) break
+    for (const n of [k + 1, k - 1, k + cols, k - cols]) {
+      if (walls[n] || parent[n] !== -1) continue
+      queue[end++] = n
+      parent[n] = k
+    }
+  }
+  const path = []
+  for (let k = best; k !== first; k = parent[k]) path.push(k)
+  return path
+}
+
+function profile(game, e) {
+  if (residents.has(e)) return residents.get(e)
+  const person = people[(e.resident - 1) % people.length]
+  const objects = game.zone.objects
+  const index = objects.indexOf(e)
+  const duplicate = objects.slice(0, index).some(o => o.resident === e.resident)
+  const id = hash(game.zone.seed, e.resident, index)
+  const p = {
+    id, person, name: person.names[duplicate ? 1 : 0], homeX: e.homeX ?? e.x, homeY: e.homeY ?? e.y,
+    next: 0, nextCall: 0, near: false, route: [], trip: 0,
+  }
+  residents.set(e, p)
+  return p
+}
+
+function errand(game, e, p, map, shift, sky) {
+  const { person, id, homeX, homeY } = p
+  const hour = (game.s.minutes % 1440) / 60
+  const guard = person.trade === 'Trail guard'
+  let activity, sites
+  if (sky === 'rain' || ((sky === 'snow' || sky === 'ash') && (shift + id) % 3 === 0)) {
+    activity = 'Sheltering'
+    sites = ['house', 'market', 'tower', 'ship']
+  } else if (hour < 5 || hour >= 21) {
+    activity = guard ? 'Night watch' : 'Resting'
+    sites = guard ? person.sites : []
+  } else if (hour < 8) {
+    activity = 'Breakfast'
+    sites = ['fire', 'market']
+  } else if (hour >= 12 && hour < 14) {
+    activity = 'At market'
+    sites = ['market']
+  } else if (hour >= 18) {
+    activity = 'By the fire'
+    sites = ['fire']
+  } else {
+    activity = person.work
+    sites = person.sites
+  }
+  p.shift = shift
+  if (activity === e.activity && p.route.length) return
+  e.activity = activity
+  const n = hash(id, shift, p.trip++)
+  const options = sites.flatMap(k => map.places[k] ?? []).filter(o => !o.gone)
+  const target = options.length ? options[n % options.length] : null
+  const x = target ? target.x + (id % 5 - 2) * 9 : homeX + (n % 37 - 18)
+  const y = target ? target.y + 17 + ((n >> 8) & 3) * 6 : homeY + ((n >> 8) & 31) - 15
+  p.route = route(map, e, x, y)
+  p.target = target
+  p.next = game.time + 5 + n % 9
+}
+
+export function roam(game, e, dt) {
+  const p = profile(game, e), map = streets(game.zone)
+  const now = game.time, s = game.s, shift = Math.floor(s.minutes / 30)
+  if (map.shift !== shift) {
+    map.shift = shift
+    map.sky = weather(s)
+  }
+  if (shift !== p.shift || (!p.route.length && now >= p.next)) errand(game, e, p, map, shift, map.sky)
+  const d = distance(e, s)
+  e.walking = false
+  if (d < 80 && now >= map.nextCall && now >= p.nextCall) {
+    const greeting = d < 32 && !p.near
+    const phrase = greeting ? 'Courier!' : e.activity === 'Sheltering' ? 'Under here!' :
+      e.activity === p.person.work ? p.person.call : e.activity === 'At market' ? 'How much?' : ''
+    if (phrase) {
+      game.pop(e, phrase, '#fff3bb')
+      p.nextCall = now + 22 + p.id % 17
+      map.nextCall = now + 7
+    }
+  }
+  p.near = d < 32
+  if (p.near) {
+    e.facing = facing(s.x - e.x, s.y - e.y)
+    return
+  }
+  const cell = p.route.at(-1)
+  if (cell == null) {
+    e.facing = p.target ? facing(p.target.x - e.x, p.target.y - e.y) : 0
+    return
+  }
+  const dx = cellX(cell) - e.x, dy = cellY(cell) - e.y
+  const length = Math.hypot(dx, dy), travel = dt * p.person.speed * (e.activity === 'Sheltering' ? 1.55 : 1)
+  const step = length ? Math.min(1, travel / length) : 0
+  e.x += dx * step
+  e.y += dy * step
+  e.walking = step > 0
+  e.facing = facing(dx, dy)
+  if (length <= travel) {
+    p.route.pop()
+    if (!p.route.length) p.next = now + 4 + p.id % 7
+  }
+}
+
+export function talk(game, e) {
+  const { person, name } = profile(game, e)
+  const s = game.s, p = game.p
+  const title = name + ' · ' + person.trade
+  const hour = s.minutes % 1440 / 60
+  const time = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  if (!Array.isArray(p.friends)) p.friends = []
+  const familiar = p.friends.includes(name)
+  if (!familiar) {
+    p.friends.push(name)
+    game.xp(3)
+    game.emit('save')
+  }
+  const sky = weather(s)
+  const after = p.boss ? 'I heard the guardian fall. The sky feels a little closer now.' :
+    sky === 'clear' && familiar ? local[s.r] : greetings[sky]
+  const hello = familiar ? 'Good to see you again.' : 'I’m ' + name + '.'
+  const note = p.letter ? person.nell : 'Look in ' + game.w.village + ' for a letter tied with yellow ribbon. ' + person.nell
+  const tip = (Math.floor(s.minutes / 360) + Number(familiar)) % 2
+  const goodbye = ['Goodbye', () => {}]
+  const answer = text => game.dialog(title, text, [['Ask more', menu], goodbye])
+  function advice(index) {
+    game.dialog(title, person.tips[index], [['Another tip', () => advice(1 - index)], ['Ask more', menu], goodbye])
+  }
+  function menu() {
+    game.dialog(title, `${time}, Courier. ${hello} ${after}`, [
+      ['Your story', () => answer(person.line)],
+      ['Any advice?', () => advice(tip)],
+      ['About Nell', () => answer(note)],
+      goodbye,
+    ])
+  }
+  e.facing = facing(s.x - e.x, s.y - e.y)
+  e.walking = false
+  menu()
+}

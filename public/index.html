@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#211931">
+<title>Emberwake · The Lost Letters</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="preload" href="./jersey.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./maps.css">
+<link rel="stylesheet" href="./flight.css">
+</head>
+<body>
+<main id="world">
+  <canvas id="scene" aria-label="Emberwake game world"></canvas>
+  <canvas id="effects"></canvas>
+  <div id="hud">
+    <button id="player" data-panel="skills" aria-label="Character and skills">
+      <span class="portrait frame"><span id="avatar"></span><span id="level"></span></span>
+      <span id="vitals">
+        <span id="hearts"></span>
+        <span id="xp" class="meter"><i></i></span>
+        <span id="wallet"><i data-icon="coin"></i><span id="coin"></span><i data-icon="crystal"></i><span id="crystal"></span></span>
+      </span>
+    </button>
+    <button id="region" data-panel="map">
+      <span class="regionTitle"><i></i><span id="location"></span><i></i></span>
+      <span id="clock"><i data-icon="sun"></i><span id="time"></span></span>
+    </button>
+    <nav id="nav" aria-label="Game menu"></nav>
+    <button id="minimap" data-panel="map" aria-label="Explore the map"></button>
+    <button id="quest" data-panel="journal"><i data-icon="mail"></i><span><b>The Lost Letters</b><span id="objective"></span></span></button>
+    <div id="hotbar"></div>
+    <div id="combat">
+      <button id="switch" class="menu" aria-label="Change weapon" title="Q · Change weapon"><small>Q</small></button>
+      <button id="special" class="menu" aria-label="Special attack" title="F · Special attack"><small>F</small></button>
+      <button id="blink" class="menu" aria-label="Teleport" title="T · Teleport forward"><small>T</small></button>
+    </div>
+    <div id="hints"><span><kbd>WASD</kbd> Move</span><span><kbd>E</kbd> Interact</span><span><kbd>Space</kbd> Attack</span></div>
+    <div id="joystick"><span></span></div>
+    <div id="touch">
+      <button id="dodge" class="frame" aria-label="Dodge" data-icon="boots"></button>
+      <button id="use" class="frame" aria-label="Interact">E</button>
+      <button id="attack" class="frame" aria-label="Attack" data-icon="sword"></button>
+    </div>
+    <button id="prompt"></button>
+    <div id="bossBar" hidden><span></span><div class="meter"><i></i></div></div>
+    <div id="notice" role="status"></div>
+    <div id="arrival"></div>
+  </div>
+  <section id="landing" aria-label="Emberwake main menu">
+    <div id="embers"></div>
+    <div id="titleContent">
+      <h1 aria-label="Emberwake"><canvas id="logo"></canvas></h1>
+      <div id="subtitle"><i></i>The Lost Letters<i></i></div>
+      <nav id="choices" aria-label="Main menu"></nav>
+    </div>
+    <button id="titleSound" class="menu" aria-label="Toggle sound"></button>
+    <nav id="links"><button id="titleFriends">Friends</button><a href="./wiki.html" target="_blank" rel="noopener">Wiki ↗</a></nav>
+    <span id="version">v1.3</span>
+  </section>
+  <div id="modal" hidden><section id="panel" class="frame" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+  <div id="toast" role="status"></div>
+  <div id="transition"></div>
+  <div id="loading">Emberwake</div>
+</main>
+<script type="module" src="./main.js"></script>
+</body></html>

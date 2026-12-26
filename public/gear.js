@@ -1,0 +1,368 @@
+import { icon } from './art/icons.js'
+import { hash, random } from './world.js'
+import { worlds } from './lore.js'
+
+// Each realm supplies a timber, a metal and a rare stone. The catalogue order
+// is part of the save format. A save holds only design IDs and quantities.
+export const materials = [
+  { name: 'Plumwood', trait: 'magic', lore: 'Sawn across the grain, the growth rings spell out next spring’s first song.' },
+  { name: 'Rose iron', trait: 'attack', lore: 'Petalport smiths hammer this iron between layers of fallen blossom.' },
+  { name: 'Honeyglass', trait: 'defense', lore: 'The orchard bees seal their oldest hives in panes of golden sugar.' },
+  { name: 'Coalheart', trait: 'defense', lore: 'The old trees of Sootbank grow an inch deeper into the fire each year.' },
+  { name: 'Cindersteel', trait: 'gun', lore: 'The smiths of Furnace Row cool their steel under a rain of sparks.' },
+  { name: 'Pyrestone', trait: 'attack', lore: 'A coal from the Iron Maw. Hold it to your ear and hear a forge at work.' },
+  { name: 'Kitewood', trait: 'gun', lore: 'In Kite End, each branch is tethered to the trunk with a silver thread.' },
+  { name: 'Bell bronze', trait: 'defense', lore: 'Every casting bears the pitch of the bell that gave up its metal.' },
+  { name: 'Sky opal', trait: 'magic', lore: 'Clouds trapped beneath the surface cast tiny shadows on your palm.' },
+  { name: 'Lampthorn', trait: 'attack', lore: 'An orchard in the dark. Thorn by thorn, it drinks the lanterns dry.' },
+  { name: 'Quiet silver', trait: 'magic', lore: 'The locksmiths of Last Watch use this silver to make keys that turn in silence.' },
+  { name: 'Nightglass', trait: 'gun', lore: 'Inside each shard, a single yellow window burns at the end of Lantern Lane.' },
+]
+
+const slots = [
+  { id: 'sword', label: 'Sword', stat: 'attack', forms: ['Sabre', 'Cutlass', 'Longsword', 'Claymore', 'Sunblade'] },
+  { id: 'gun', label: 'Gun', stat: 'gun', forms: ['Pistol', 'Carbine', 'Rifle', 'Repeater', 'Railgun'] },
+  { id: 'staff', label: 'Staff', stat: 'magic', forms: ['Rod', 'Wand', 'Staff', 'Sceptre', 'Crozier'] },
+  { id: 'armor', label: 'Armor', stat: 'defense', forms: ['Vest', 'Jerkin', 'Cuirass', 'Hauberk', 'Aegis'], icon: 'shield' },
+  { id: 'charm', label: 'Charm', forms: ['Token', 'Brooch', 'Pendant', 'Locket', 'Talisman'], icon: 'relic' },
+  { id: 'pick', label: 'Pick', stat: 'ore', forms: ['Pick', 'Ice Pick', 'Pickaxe', 'Mattock', 'Drill'] },
+  { id: 'axe', label: 'Axe', stat: 'wood', forms: ['Hatchet', 'Axe', 'Splitter', 'Broad Axe', 'Labrys'] },
+]
+
+const tiers = [
+  { name: 'Common', color: '#ffedca', level: 1, cost: 1, coin: 5, crystal: 0 },
+  { name: 'Fine', color: '#9cf3b0', level: 2, cost: 2, coin: 9, crystal: 0 },
+  { name: 'Rare', color: '#86dbff', level: 3, cost: 3, coin: 18, crystal: 1 },
+  { name: 'Epic', color: '#efacff', level: 5, cost: 5, coin: 30, crystal: 2 },
+  { name: 'Legendary', color: '#ffca61', level: 8, cost: 8, coin: 48, crystal: 3 },
+]
+
+const runes = [
+  ['Fangs', 'attack'], ['Sparks', 'gun'], ['Echoes', 'magic'], ['Shelter', 'defense'],
+  ['Dawn', 'attack', 'magic'], ['Dusk', 'magic', 'gun'],
+  ['Thunder', 'gun', 'attack'], ['Roots', 'attack', 'defense'],
+]
+
+const labels = { attack: 'Melee', defense: 'Guard', gun: 'Gun', magic: 'Magic', wood: 'Wood', ore: 'Ore' }
+export const gearCount = materials.length * slots.length * tiers.length * runes.length
+const validId = id => Number.isInteger(id) && id >= 0 && id < gearCount
+const catalogue = new Map()
+const design = (material, slot, tier, rune) =>
+  ((material * slots.length + slot) * tiers.length + tier) * runes.length + rune
+
+// The weapon, material and engraving each contribute separate bonuses.
+// Defense is calculated in percentage points before conversion to a fraction.
+export function gearInfo(id) {
+  if (!validId(id)) throw new RangeError('Unknown gear design')
+  if (catalogue.has(id)) return catalogue.get(id)
+  let index = id
+  function digit(size) {
+    const n = index % size
+    index = Math.floor(index / size)
+    return n
+  }
+  const rune = digit(runes.length), tier = digit(tiers.length), slot = slots[digit(slots.length)]
+  const material = index, realm = Math.floor(material / 3), metal = materials[material]
+  const [engraving, first, second] = runes[rune]
+  const bonus = {}
+  const add = (stat, n) => { bonus[stat] = (bonus[stat] || 0) + n }
+  if (slot.id === 'armor') add('defense', 6 + 4 * tier + realm)
+  else if (slot.id === 'charm') {
+    for (const stat of ['attack', 'gun', 'magic']) add(stat, 1 + Math.floor((tier + realm) / 3))
+  } else if (slot.id === 'axe' || slot.id === 'pick') add(slot.stat, 1 + Math.floor((tier + realm) / 3))
+  else add(slot.stat, 2 + 2 * tier + realm)
+  add(metal.trait, 1)
+  const strength = 1 + Math.floor(tier / 2)
+  add(first, second ? strength : strength + 1)
+  if (second) add(second, 1)
+  if (bonus.defense) bonus.defense /= 100
+  const info = Object.freeze({
+    id, material, tier, rune, realm, slot: slot.id, type: slot.label, icon: slot.icon || slot.id,
+    level: tiers[tier].level + realm, rarity: tiers[tier].name, bonus: Object.freeze(bonus),
+    name: `${metal.name} ${slot.forms[tier]} of ${engraving}`,
+  })
+  catalogue.set(id, info)
+  return info
+}
+
+// Rebuild the saved inventory using only known catalogue IDs. Older saves have
+// no armory, and imported files never get to supply their own combat bonuses.
+export function initGear(s) {
+  const saved = s.armory || {}
+  const count = n => Number.isSafeInteger(n) && n > 0 ? Math.min(n, 1e9) : 0
+  const stock = materials.map((_, i) => count(saved.stock?.[i]))
+  const owned = [], equipped = {}, seen = new Set()
+  if (Array.isArray(saved.owned)) {
+    for (const record of saved.owned) {
+      if (!validId(record?.id) || !count(record.count) || seen.has(record.id)) continue
+      seen.add(record.id)
+      owned.push({ id: record.id, count: count(record.count) })
+    }
+  }
+  for (const { id } of slots) {
+    const code = saved.equipped?.[id]
+    if (seen.has(code) && gearInfo(code).slot === id && gearInfo(code).level <= s.level) equipped[id] = code
+  }
+  s.armory = { turn: count(saved.turn), stock, owned, equipped }
+  return s.armory
+}
+
+function receive(a, id) {
+  const index = a.owned.findIndex(item => item.id === id)
+  const record = index < 0 ? { id, count: 0 } : a.owned.splice(index, 1)[0]
+  record.count++
+  a.owned.unshift(record)
+}
+
+const sources = { tree: .06, ore: .08, monster: .27, chest: 1, guardian: 1 }
+export function dropGear(s, source) {
+  if (!Object.hasOwn(sources, source)) return ''
+  const a = s.armory ?? initGear(s)
+  const rng = random(hash(s.seed, s.r, s.i, s.j, ++a.turn, Object.keys(sources).indexOf(source)))
+  const harvest = source === 'tree' || source === 'ore'
+  const material = 3 * s.r + (source === 'tree' ? 0 : source === 'ore' ? 1 :
+    source === 'guardian' || source === 'monster' ? 2 : Math.floor(rng() * 3))
+  const quantity = source === 'guardian' ? 3 : source === 'chest' ? 2 : source === 'monster' && rng() > .5 ? 0 : 1
+  a.stock[material] += quantity
+  const loot = quantity ? [`+${quantity} ${materials[material].name}`] : []
+  if (rng() < sources[source]) {
+    const roll = rng()
+    const tier = source === 'guardian' ? (roll < .15 ? 4 : roll < .6 ? 3 : 2) :
+      roll < .012 ? 4 : roll < .075 ? 3 : roll < .25 ? 2 : roll < .52 ? 1 : 0
+    const slot = harvest ? slots.findIndex(o => o.id === (source === 'tree' ? 'axe' : 'pick')) : Math.floor(rng() * slots.length)
+    const id = design(material, slot, tier, Math.floor(rng() * runes.length))
+    receive(a, id)
+    const item = gearInfo(id)
+    loot.push(`${item.rarity} ${item.name}`)
+  }
+  return loot.join(' · ')
+}
+
+export function stats(s) {
+  const result = { attack: 0, defense: 0, magic: 0, gun: 0, wood: 0, ore: 0 }
+  for (const id of Object.values(s.armory?.equipped ?? {})) {
+    const item = gearInfo(id)
+    if (item.level <= s.level) for (const [k, n] of Object.entries(item.bonus)) result[k] += n
+  }
+  result.defense = Math.min(45, Math.round(result.defense * 100)) / 100
+  return result
+}
+
+function forgeBlock(s, item) {
+  if (s.level < item.level) return `Requires level ${item.level}`
+  const price = tiers[item.tier]
+  if (s.armory.stock[item.material] < price.cost) return `Need more ${materials[item.material].name}`
+  if (s.bag.coin < price.coin) return 'Need more crowns'
+  if (s.bag.crystal < price.crystal) return 'Need more aether'
+  return ''
+}
+
+function commit(game, message) {
+  game.emit('save')
+  game.emit('toast', message)
+  return true
+}
+
+export function forge(game, id) {
+  const s = game.s, item = gearInfo(id)
+  if (forgeBlock(s, item)) return false
+  const price = tiers[item.tier]
+  s.armory.stock[item.material] -= price.cost
+  game.gain('coin', -price.coin)
+  game.gain('crystal', -price.crystal)
+  receive(s.armory, id)
+  game.xp(12 + item.tier * 6, 'craft')
+  game.sound('mine')
+  return commit(game, 'Forged · ' + item.name)
+}
+
+export function equip(game, id) {
+  const s = game.s, a = s.armory, item = gearInfo(id)
+  if (s.level < item.level || !a.owned.some(o => o.id === id)) return false
+  const wearing = a.equipped[item.slot] === id
+  if (wearing) delete a.equipped[item.slot]
+  else a.equipped[item.slot] = id
+  game.sound('loot')
+  return commit(game, (wearing ? 'Removed · ' : 'Equipped · ') + item.name)
+}
+
+const salvageYield = item => Math.max(1, Math.floor(tiers[item.tier].cost / 2))
+export function salvage(game, id) {
+  const a = game.s.armory, item = gearInfo(id)
+  const index = a.owned.findIndex(o => o.id === id)
+  if (index < 0 || (a.equipped[item.slot] === id && a.owned[index].count === 1)) return false
+  if (--a.owned[index].count === 0) a.owned.splice(index, 1)
+  a.stock[item.material] += salvageYield(item)
+  game.sound('mine')
+  return commit(game, `Salvaged · +${salvageYield(item)} ${materials[item.material].name}`)
+}
+
+const ui = new WeakMap()
+const pageSize = 8
+function bonuses(values) {
+  return Object.entries(values).filter(([, n]) => n).map(([k, n]) =>
+    `${labels[k]} +${k === 'defense' ? Math.round(n * 100) + '%' : n}`).join(' · ')
+}
+function el(tag, cls, text = '') {
+  const node = document.createElement(tag)
+  node.className = cls
+  node.textContent = text
+  return node
+}
+function button(text, fn, cls = 'action') {
+  const b = el('button', cls, text)
+  b.onclick = fn
+  return b
+}
+function picker(label, values, index, change) {
+  const field = el('label', 'desc', label)
+  field.style.minWidth = '0'
+  const select = el('select', 'action')
+  Object.assign(select.style, { display: 'block', width: '100%', marginTop: '3px', backgroundColor: '#281832' })
+  for (const text of values) select.append(el('option', '', text))
+  select.selectedIndex = index
+  select.onkeydown = e => e.stopPropagation()
+  select.onchange = () => change(select.selectedIndex)
+  field.append(select)
+  return field
+}
+export function card(item, count = 1, equipped = false) {
+  const row = el('div', 'row')
+  const info = el('div', 'info', item.name + (count > 1 ? ` ×${count}` : ''))
+  info.style.color = tiers[item.tier].color
+  info.append(el('div', 'desc', `${equipped ? 'Equipped · ' : ''}${item.rarity} · ${item.type} · Lv. ${item.level}`))
+  info.append(el('div', 'price', bonuses(item.bonus)))
+  row.append(icon(item.icon), info)
+  return row
+}
+
+export function gearPanel(game, body, show) {
+  const s = game.s, a = s.armory ?? initGear(s)
+  if (!ui.has(game)) ui.set(game, {
+    tab: 'Pack', filter: 0, order: 0, page: 0, detail: null,
+    material: null, slot: 0, tier: 0, rune: 0,
+  })
+  const view = ui.get(game)
+  function update(patch) {
+    Object.assign(view, patch)
+    show()
+  }
+  const tabs = el('div', 'tabs')
+  const equipped = Object.values(a.equipped)
+  for (const [tab, name] of [['Pack', 'Pack · ' + a.owned.length], ['Equipped', 'Equipped · ' + equipped.length + '/7'], ['Forge', 'Forge']]) {
+    tabs.append(button(name, () => {
+      if (tab === 'Forge' && view.tab !== tab) {
+        const first = s.r * 3
+        view.material = [first, first + 1, first + 2].find(i => a.stock[i]) ?? first
+      }
+      update({ tab, page: 0, detail: null })
+    }, view.tab === tab ? 'current' : ''))
+  }
+  body.append(tabs)
+
+  function compare(item) {
+    const material = materials[item.material]
+    body.append(el('p', 'desc', material.lore))
+    const current = a.equipped[item.slot]
+    if (current != null && current !== item.id) {
+      body.append(el('small', '', 'In use'), card(gearInfo(current)))
+    }
+  }
+
+  if (view.tab === 'Forge') {
+    const fields = el('div', 'grid')
+    fields.append(
+      picker('Material · owned', materials.map((m, i) => m.name + ' ×' + a.stock[i]), view.material, material => update({ material })),
+      picker('Equipment', slots.map(o => o.label), view.slot, slot => update({ slot })),
+      picker('Quality', tiers.map(t => t.name), view.tier, tier => update({ tier })),
+      picker('Engraving', runes.map(([name]) => name), view.rune, rune => update({ rune })),
+    )
+    const item = gearInfo(design(view.material, view.slot, view.tier, view.rune))
+    const material = materials[view.material], price = tiers[view.tier]
+    const origin = worlds[item.realm].name
+    const source = ['Chop trees', 'Mine ore', 'Defeat monsters'][view.material % 3]
+    body.append(fields, card(item))
+    const cost = [`${material.name} ${a.stock[view.material]}/${price.cost}`, `Crowns ${s.bag.coin}/${price.coin}`]
+    if (price.crystal) cost.push(`Aether ${s.bag.crystal}/${price.crystal}`)
+    const blocked = forgeBlock(s, item)
+    const make = button(blocked || 'Forge · +' + (12 + item.tier * 6) + ' craft XP', () => {
+      if (forge(game, item.id)) update({ tab: 'Pack', page: 0, filter: 0, order: 0, detail: item.id })
+    }, 'action primary')
+    make.disabled = Boolean(blocked)
+    const actions = el('div', 'actions')
+    actions.append(make)
+    body.append(el('div', 'price', cost.join(' · ')), actions, el('div', 'desc', source + ' in ' + origin + '.'))
+    compare(item)
+    return
+  }
+
+  const selected = a.owned.find(o => o.id === view.detail)
+  if (selected) {
+    const item = gearInfo(selected.id)
+    const wearing = a.equipped[item.slot] === item.id
+    const actions = el('div', 'actions')
+    const locked = s.level < item.level
+    const wear = button(locked ? 'Requires level ' + item.level : wearing ? 'Remove' : 'Equip', () => {
+      if (equip(game, item.id)) update({ detail: null })
+    }, 'action primary')
+    wear.disabled = locked
+    actions.append(wear, button('Back', () => update({ detail: null })))
+    body.append(card(item, selected.count, wearing), actions)
+    compare(item)
+    if (!wearing || selected.count > 1) {
+      const label = `Salvage one · +${salvageYield(item)} ${materials[item.material].name}`
+      const recycle = button(label, () => {
+        game.dialog('Salvage this item?', `${item.name} will be dismantled for ${salvageYield(item)} ${materials[item.material].name}.`, [
+          ['Cancel', show],
+          ['Salvage', () => { salvage(game, item.id); update({ detail: null }) }],
+        ])
+      })
+      body.append(recycle)
+    } else body.append(el('small', '', 'Remove this piece before salvaging it.'))
+    return
+  }
+
+  body.append(el('div', 'price', bonuses(stats(s)) || 'Equip gear to improve your skills and weapons.'))
+  let list = a.owned
+  if (view.tab === 'Equipped') {
+    list = list.filter(o => equipped.includes(o.id))
+    const empty = slots.filter(o => a.equipped[o.id] == null)
+    if (empty.length) body.append(el('div', 'desc', 'Free slots · ' + empty.map(o => o.label).join(', ')))
+  } else if (list.length) {
+    const filters = el('div', 'grid')
+    filters.style.marginTop = '8px'
+    filters.append(
+      picker('Slot', ['All gear', ...slots.map(o => o.label)], view.filter, filter => update({ filter, page: 0 })),
+      picker('Sort', ['Newest', 'Rarest', 'Level', 'Name'], view.order, order => update({ order, page: 0 })),
+    )
+    body.append(filters)
+    if (view.filter) list = list.filter(o => gearInfo(o.id).slot === slots[view.filter - 1].id)
+    const compare = [null, (x, y) => y.tier - x.tier, (x, y) => x.level - y.level, (x, y) => x.name.localeCompare(y.name)][view.order]
+    if (compare) list = [...list].sort((x, y) => compare(gearInfo(x.id), gearInfo(y.id)))
+  }
+  if (!list.length) {
+    const hint = !a.owned.length ? 'Open a chest to find your first piece or collect materials to forge one.' :
+      view.tab === 'Pack' ? 'No matching gear. Try another slot or visit the forge.' : 'Choose a piece from your pack to equip it.'
+    body.append(el('p', '', hint))
+    return
+  }
+  const pages = Math.ceil(list.length / pageSize)
+  view.page = Math.min(view.page, pages - 1)
+  for (const { id, count } of list.slice(view.page * pageSize, (view.page + 1) * pageSize)) {
+    const item = gearInfo(id)
+    const row = card(item, count, a.equipped[item.slot] === id)
+    const inspect = button('Inspect', () => update({ detail: id }))
+    inspect.setAttribute('aria-label', 'Inspect ' + item.name)
+    row.append(inspect)
+    body.append(row)
+  }
+  if (pages > 1) {
+    const nav = el('div', 'actions')
+    const prev = button('Previous', () => update({ page: view.page - 1 }))
+    const next = button('Next', () => update({ page: view.page + 1 }))
+    prev.disabled = view.page === 0
+    next.disabled = view.page + 1 === pages
+    nav.append(prev, el('small', '', `${view.page + 1} / ${pages}`), next)
+    body.append(nav)
+  }
+}

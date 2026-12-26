@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest a change to the adventure, controls or development experience.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe a specific moment in Emberwake and what gets in the way today.
+      placeholder: I keep losing track of the guild patrol count when I leave town.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would a small first version look like?
+      description: Walk through how it would work and how you would know it helped.
+      placeholder: Show the remaining patrol count in the journal until I return to the guild.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Controls and saves
+      description: If relevant, explain how this would work on touchscreens and desktop, with local play and existing voyages.

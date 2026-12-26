@@ -1,0 +1,30 @@
+# Contributing to Emberwake
+
+A reproducible bug report, a small fix, or a test of a tricky world seed all help. For a larger change, describe the player experience in an issue so others can weigh in early.
+
+## Run a local voyage
+
+Use Node.js 22 or newer with npm. From the repository root, run
+
+```sh
+npm ci
+npm start
+```
+
+Open [Emberwake](http://127.0.0.1:4281/). The server serves the game directly from `public/`. Keep play and saves local by default. The Supabase migration is optional and unused by the game. Local development needs no credentials.
+
+Each browser, host and port has its own save. Use **Settings → Export** before replacing a voyage. For a world bug, record the **World** number in Settings, the realm, the nearest landmark and the steps that trigger it.
+
+## Test a change
+
+- Run `npm test`. For a gameplay fix, add a focused case under `test/` with a fixed seed and the relevant starting state.
+- For rendering, input or menu changes, leave the server running. In another terminal, run `npx playwright install chromium` once, then `npm run test:browser`. Screenshots go to `test-results/`.
+- Check keyboard and touch controls where relevant. For a phone on trusted Wi-Fi, restart with `npm start -- --lan` and open the printed LAN address. Try rotating the phone while a menu is open.
+- For guide and network features, run `npm run test:wiki`, `npm run test:mobile` and `npm run test:friends`. The latter two use temporary loopback ports 4289 and 4287.
+- For save changes, load an older voyage, perform the affected action, reload and verify that progress survives.
+
+## Open a pull request
+
+Keep the change focused. Explain what players will notice, include the checks you ran, and mention anything you could not verify. Keep personal saves, credentials and generated test output out of the patch.
+
+Project code uses the [MIT license](LICENSE). Contribute code you can share under those terms. For new art, audio, fonts or dependencies, include the source, license and any required attribution.

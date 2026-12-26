@@ -1,0 +1,135 @@
+#minimap{
+  position:absolute;
+  right:max(var(--pad),env(safe-area-inset-right));
+  top:calc(max(var(--pad),env(safe-area-inset-top)) + var(--unit) + 18px);
+  width:clamp(110px,10.2vw,170px);aspect-ratio:1;
+  border-radius:50%;filter:drop-shadow(0 3px #1e13299c)
+}
+#minimap canvas{width:100%;height:auto;pointer-events:none}
+#minimap:hover{filter:brightness(1.13) drop-shadow(0 3px #1e13299c)}
+#panel .atlas{
+  display:flex;flex-direction:column;min-height:0;gap:8px;
+  overflow-x:hidden
+}
+.atlasTabs{margin:0;flex-wrap:nowrap;flex-shrink:0}
+.atlasTabs button{white-space:nowrap;min-width:0}
+.atlasCount{margin-left:auto;color:var(--mint);font-size:20px;white-space:nowrap}
+.atlasStage{
+  position:relative;isolation:isolate;overflow:hidden;
+  background:#21162e;box-shadow:0 0 0 2px var(--ink),0 2px 0 2px #65496b;
+  border-radius:4px;height:clamp(150px,48dvh,340px);min-height:125px;
+  flex:0 1 auto;container-type:size
+}
+.atlasStage .atlasCanvas{
+  position:absolute;inset:0;width:100%;height:100%;
+  cursor:grab;touch-action:none
+}
+.atlasCanvas:active{cursor:grabbing}
+.atlasCanvas:focus-visible{outline:2px solid #92f3e7;outline-offset:-2px}
+.atlasDock{
+  position:absolute;right:8px;top:8px;
+  display:flex;flex-direction:column;gap:5px
+}
+.atlasTool{
+  font-size:26px;line-height:1;height:35px;min-width:35px;
+  background:#2a1c3bea;border:2px solid #956f8e;
+  box-shadow:0 2px var(--ink);border-radius:5px;touch-action:manipulation
+}
+.atlasFind{
+  position:absolute;bottom:8px;left:8px;font-size:18px;
+  color:var(--gold);gap:4px;padding:2px 6px;min-height:30px;height:auto
+}
+.atlasFind canvas{width:20px}
+.atlasNorth{
+  position:absolute;top:14px;left:14px;color:var(--cream);
+  text-shadow:var(--shadow);font-size:19px;pointer-events:none
+}
+.atlasNorth:before{
+  content:'';background:#ff8259;position:absolute;
+  width:12px;height:8px;left:50%;top:-6px;transform:translateX(-50%);
+  clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)
+}
+.atlasFooter{flex-shrink:0}
+.atlasInfo,.atlasLegend,.atlasLegend span{display:flex;align-items:center}
+.atlasInfo{gap:7px;min-height:53px;padding:5px 0 6px}
+.atlasCopy{flex:1;min-width:0}
+.atlasName{font-size:24px;color:var(--gold)}
+.atlasInfo small{display:block;color:#edd7e5}
+.atlasInfo button{white-space:nowrap}
+.atlasLegend{
+  gap:15px;min-height:25px;border-top:1px solid #634361;
+  padding-top:5px;color:#d4b8d5;font-size:18px
+}
+.atlasLegend span{gap:5px}
+.atlasLegend span:last-child{margin-left:auto}
+.atlasLegend i{width:8px;height:8px;border:1px solid #241736;transform:rotate(45deg)}
+.atlasGalaxy .atlasCanvas{cursor:auto}
+.atlasPlanet{
+  position:absolute;transform:translate(-50%,-50%);flex-direction:column;
+  min-width:19%;white-space:nowrap;line-height:1;
+  font-size:clamp(17px,4.2cqw,25px);color:var(--cream)
+}
+.atlasPlanet canvas{width:min(22cqw,58cqh);height:auto;pointer-events:none}
+.atlasPlanet span,.atlasPlanet small{display:block;text-align:center}
+.atlasPlanet small{color:var(--mint);font-size:clamp(16px,3.8cqw,21px)}
+.atlasPlanet.sealed small{color:#dab8db}
+.atlasPlanet.sealed canvas{filter:saturate(.8) brightness(.92)}
+.atlasPlanet[aria-pressed=true] span{color:var(--gold)}
+.atlasPlanet[aria-pressed=true] canvas{filter:drop-shadow(0 0 7px #f7b7625c)}
+@media(pointer:coarse),(max-width:800px),(max-height:520px){
+  #minimap{width:clamp(75px,21dvh,113px);top:64px}
+}
+@media(orientation:portrait) and (pointer:coarse){
+  #minimap{right:max(12px,env(safe-area-inset-bottom));width:clamp(75px,21dvw,113px)}
+  .atlasStage{height:clamp(150px,48dvw,340px)}
+}
+@media(max-height:500px),(orientation:portrait) and (pointer:coarse) and (max-width:500px){
+  #panel .atlas{gap:6px;padding-bottom:1px}
+  .atlasTabs button{min-height:30px;font-size:19px;padding:3px 9px}
+  .atlasCount,.atlasInfo small{font-size:17px}
+  .atlasInfo{min-height:42px;padding:2px 0 3px}
+  .atlasInfo button{min-height:33px;padding:4px 9px}
+  .atlasName{font-size:21px}
+  .atlasLegend{font-size:16px;min-height:19px;padding-top:2px}
+  .atlasTool{min-width:33px;height:32px}
+  .atlasFind{height:27px;min-height:27px}
+  .atlasDock{gap:4px;top:6px;right:6px}
+}
+@media(max-width:480px) and (pointer:fine){
+  .atlasTabs button{font-size:18px;padding:3px 6px}
+  .atlasCount{font-size:16px}
+  .atlasLegend .atlasTip{display:none}
+  .atlasInfo{flex-wrap:wrap}
+  .atlasCopy{min-width:50%}
+  .atlasInfo button{font-size:18px}
+}
+
+/* The continental survey needs space for distant roads and settlements. */
+#panel:has(.atlasLand){width:min(830px,94dvw)}
+#panel:has(.atlasLand) .atlasStage{height:clamp(150px,57dvh,520px)}
+.atlasSearch{
+  position:absolute;bottom:7px;left:8px;display:flex;gap:4px;
+  max-width:calc(100% - 60px);flex-wrap:wrap
+}
+.atlasSearch .atlasTool{min-width:0;font-size:19px;height:32px;padding:2px 8px;gap:4px}
+.atlasSearch canvas{width:19px;height:auto}
+.atlasSearch .atlasTool:has(canvas){color:var(--gold)}
+.atlasSearch .atlasPinFind{color:var(--mint)}
+.atlasLand .atlasNorth{pointer-events:none}
+.atlasStones{color:#e999ff}
+@media(orientation:portrait) and (pointer:coarse){
+  #panel:has(.atlasLand){width:min(830px,94dvh)}
+  #panel:has(.atlasLand) .atlasStage{height:clamp(150px,57dvw,520px)}
+}
+@media(max-height:500px),(orientation:portrait) and (pointer:coarse) and (max-width:500px){
+  .atlasSearch .atlasTool{height:28px;font-size:17px}
+  .atlasSearch canvas{width:16px}
+  .atlasLand+.atlasFooter .atlasInfo{gap:4px}
+  .atlasLand+.atlasFooter .atlasInfo button{font-size:18px;padding:3px 7px}
+}
+@media(max-width:510px) and (pointer:fine){
+  .atlasSearch .atlasTool{height:29px;font-size:17px;padding:2px 5px}
+  .atlasSearch canvas{display:none}
+  .atlasLand+.atlasFooter .atlasInfo{gap:5px}
+  .atlasLand+.atlasFooter .atlasCopy{flex-basis:100%}
+}

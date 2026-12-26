@@ -1,0 +1,136 @@
+# Emberwake · The Lost Letters
+
+[Download v1.3.0](https://github.com/orithellama/emberwake/releases/tag/v1.3.0) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+![A courier in the rose meadows of Bloomreach](docs/images/bloomreach.png)
+
+A local-first adventure built with Three.js, native-resolution pixel art and Web Audio. You play a courier following the trail of your missing sister Nell. The old mailship has returned without her. Somewhere inside its broken bell, you hear two knocks.
+
+## Play
+
+Use Node.js 22 or newer and npm. From a source checkout run
+
+```sh
+npm ci
+npm start
+```
+
+Open [the local game](http://127.0.0.1:4281/). The server binds to this computer by default. If you have the portable ZIP with the runtime files included, unzip it and run `node server.js` directly. No build, third-party account or API key is required. All game assets are served locally.
+
+Select **Wiki** on the title screen, or open [the local illustrated guide](http://127.0.0.1:4281/wiki.html). Search by item name, material or effect. Filter equipment by slot or rarity, bookmark favorites, and reveal puzzle answers only when you want them.
+
+For a phone, join the same trusted Wi-Fi and select **Move to mobile → Create link** on the host computer. Scan the QR code and play in landscape. You can include a single-use copy of your solo save. Claim it within five minutes. Keep the computer running. The original and copy progress separately. Close access with **Stop sharing**.
+
+To serve solo play on all network adapters manually, stop the default server and run
+
+```sh
+npm start -- --lan
+```
+
+Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
+
+## First trip
+
+1. Walk north from the ship to visit the nearest town. Talk to the person behind the inn counter, check the guild board and light the waystone. Look for a mug over the inn door.
+2. Follow the gold arrow to the village. Take Nell's letter, solve the two seals in order and fight the guardian. The journal tracks the next step.
+3. Hold the action prompt beside a tree for four or five strokes. Mine star ore and craft your warp drive after recovering the first sigil. Board with **E**, walk north to the helm and choose a destination on the Galaxy chart.
+4. Venture off the main route to find the eight fieldbook encounters and optional five-floor expeditions in quarries and ruins.
+
+Each world seed places the four story landmarks at different bearings and distances. Crossing a region streams more terrain. Towns, their roads, encounters, interiors and the story are assembled from designed layouts and scripts. Each planet has continuous land, with space travel between planets. The terrain is traversable, including shallow rivers. Stepping in water lets you fish. Cook at a campfire and rest to set your checkpoint.
+
+## Life between voyages
+
+| World | Gravity | Local currency | Capital |
+| --- | ---: | --- | --- |
+| Bloomreach | 1.00 g | Dewmarks | Petalport |
+| Cinderdeep | 1.45 g | Hellfire | Furnace Row |
+| Highmere | 0.62 g | Skychimes | Aureole |
+| The Hush | 0.82 g | Dark Gold | Last Watch |
+| Vesper, the moon | 0.22 g | Dark Matter | Vesper |
+
+Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Find regional money by chopping, mining, defeating monsters or looting chests. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
+
+- **Make a home.** Head into open country with 6 heartwood, 2 star ore and 10 crowns. Use **Backpack → Town** to place a house, set a return point and expand up to ten buildings on each planet. Collect production from the ledger.
+- **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. Slot 6 makes a campfire for 2 heartwood. Ordinary enemies remain dangerous.
+- **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Your decisions determine the ending and its daily reward.
+- **Explore the ship.** Visit the hold, sleep in your bunk to set a checkpoint, or install three tiers of blink engine, medbay, salvage scanner and warp core improvements. Installed modules carry across hulls.
+- **Intercept pirates.** Between planets, steer around comets and shoot the pirate escorts and flagship. Board the disabled ship, find both deck relays and reach the treasury. You can skip the encounter and land without the bounty.
+
+| The capital | Inside the mailship |
+| --- | --- |
+| ![Petalport](docs/images/petalport.png) | ![Moth's crew deck](docs/images/cabin.png) |
+| **Vesper** | **The illustrated wiki** |
+| ![The lunar skyline](docs/images/vesper.png) | ![The wiki and gear catalogue](docs/images/wiki.png) |
+
+| Pirate interception | Treasury deck |
+| --- | --- |
+| ![Dogfight above Cinderdeep](docs/images/dogfight.png) | ![Boarding the flagship](docs/images/raid.png) |
+
+## Controls
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Walk | WASD or arrows | Left thumbstick |
+| Interact or gather | E, hold for woodcutting | Context prompt or E |
+| Attack | Space or left mouse button | Hold attack |
+| Change fighting style | Q | Weapon icon |
+| Special attack | F | Star |
+| Dodge or blink | Shift or T | Boots or portal |
+| Select tools and use supplies | 1–7 | Quick slots |
+| Inventory, gear and crafting | B, G, C | Backpack tabs |
+| Skills, quest and fieldbook | K, J | Portrait or journal |
+| World map and galaxy | M | Minimap |
+| Town and return points | U | Backpack → Town |
+| Friends and chat | P | Friends icon |
+| Settings and pause | Esc | Cog |
+
+A mint pin takes priority over the story arrow and clears when you arrive. Light waystones in person to unlock fast travel from the map. Recall returns you to the ship. Leave combat before travelling.
+
+The [wiki](http://127.0.0.1:4281/wiki.html) has 3,652 illustrated entries. The game generates 3,360 named equipment designs from 12 local materials, seven equipment types, eight engravings and five rarities. Gear bonuses affect combat and harvesting. Six weapon and tool families have their own grips and attack poses. Ship designs share your fleet upgrades.
+
+| Guardian | Permanent trophy |
+| --- | --- |
+| Briar Stag | Briarheart restores up to 4 health per kill |
+| Iron Maw | Cinder Coil adds 3 damage per hit |
+| Gilded Heron | Heron Plume cuts Blink cooldown to 2 seconds |
+| Lantern Eater | Lowbell Chime prevents one lethal blow per game day |
+
+## Play with friends
+
+Start `npm run friends` and open [the private server](http://127.0.0.1:4283/). Select **Friends**, choose a pilot name and use the invitation from the host terminal. Try two browser profiles for a local test. For friends on other devices follow the [HTTPS setup](DEPLOYMENT.md). No public servers are bundled.
+
+Up to 16 connected pilots can explore the same seed, see one another, add or block friends, send online messages and heal nearby friends. Each pilot keeps separate combat, quests, loot, construction and saves. The host can read messages. This is experimental private co-op. See [security and privacy](SECURITY.md) for identity and hosting details.
+
+<details>
+<summary>Inside an inn and a guardian vault</summary>
+
+| The Drowsy Fox | The Briar Stag |
+| --- | --- |
+| ![Inside the inn](docs/images/inn.png) | ![The first guardian fight](docs/images/guardian.png) |
+
+</details>
+
+## Saves and settings
+
+The solo slot is `emberwake:slot:1` in browser local storage. Autosave runs on important actions and every four seconds during play. Different browsers, devices, hosts and ports use separate storage. Use **Settings → Export** and **Import** to copy or back up a voyage. Clearing browser data removes local progress.
+
+The first island-format save encountered is backed up as `emberwake:backup:islands` before conversion. Its pilot, inventory, levels, story, ship and matching major-site progress carry forward. Old wilderness camps and positions stay in the backup. The converted player returns to port. Use **Export backup** to retrieve the original JSON.
+
+There is no active cloud sync. An optional, unapplied Supabase schema lives in `supabase/migrations/001_emberwake_saves.sql`. It defines one JSON save per authenticated user and slot, with row-level policies. A later cloud client will need authentication, sync and conflict handling.
+
+Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter. Ultra uses a 3× output with additional glow. Use Low for slower devices. On browsers without WebGL2 the game can draw sprites with Canvas 2D and omit the GPU filters.
+
+## Development
+
+- `public/world.js`, `public/districts.js` and `public/art/continents.js` generate and populate the world.
+- `public/game.js`, `public/enemies.js` and `public/bosses.js` run simulation, combat and progression.
+- `public/town.js`, `public/services.js`, `public/wilds.js`, `public/contracts.js` and `public/lore.js` hold dialogue, quests and town services.
+- `public/view.js`, `public/art/`, `public/maps.js` and `public/sound.js` render the game, map and soundscape.
+
+Run `npm test` for the Node tests. For browser tests, install dev dependencies with `npm ci`, run `npx playwright install chromium`, start the local server and run `npm run test:browser` in a second terminal. The runner accepts a `CHROMIUM` executable path and a `GAME_URL` override. It uses isolated test profiles and writes screenshots under `test-results/`.
+
+Run `npm run test:wiki` for the illustrated guide, `npm run test:flight` for pirate boarding, `npm run test:mobile` for same-network save transfer over a loopback fixture and `npm run test:friends` for an isolated two-player server. Run `npm run build` for static files or `npm run package` for the portable ZIP and checksum. See [deployment and release instructions](DEPLOYMENT.md).
+
+## License and assets
+
+The project code uses the [MIT license](LICENSE). Three.js, qrcode-generator and the Noble libraries use MIT. Jersey 10 uses the SIL Open Font License. Their license files are in the corresponding npm packages. Original code draws the world and sprites. The title illustration and soundtrack were generated for this game. The environmental audio and action effects are synthesized during play.

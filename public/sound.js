@@ -1,0 +1,371 @@
+// One audio graph for the whole session. Only a pointer or keyboard gesture
+// creates the context, so the first gesture can also unlock audio on iOS.
+let ctx, master, music, tone, noise, song, loading
+let silent = false, paused = false, realm = 0, inside = false
+let lastCrackle = 0, retryAt = 0
+const active = new Set()
+const last = new Map()
+const feet = []
+
+function updateMusic() {
+  const t = ctx.currentTime
+  const gain = inside ? .37 : [.58, .50, .58, .45][realm] ?? .54
+  const cutoff = inside ? 1700 : [12400, 5400, 15200, 3200][realm] ?? 12000
+  music.gain.setTargetAtTime(gain, t, .25)
+  tone.frequency.setTargetAtTime(cutoff, t, .35)
+}
+
+async function loadMusic() {
+  if (song || loading || silent || paused || performance.now() < retryAt) return
+  loading = true
+  try {
+    const response = await fetch(new URL('./emberwake.wav', import.meta.url))
+    if (!response.ok) throw Error('Soundtrack unavailable')
+    const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+    // The full recording is an exact number of bars. Brief tapers prevent
+    // clicks at the join without shortening the beat or scheduling timers.
+    const fade = Math.min(Math.floor(buffer.length / 2), Math.round(buffer.sampleRate * .036))
+    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+      const data = buffer.getChannelData(ch)
+      for (let i = 0; i < fade; i++) {
+        const ramp = .5 - .5 * Math.cos(Math.PI * i / fade)
+        data[i] *= ramp
+        data[data.length - 1 - i] *= ramp
+      }
+    }
+    song = ctx.createBufferSource()
+    song.buffer = buffer
+    song.loop = true
+    song.connect(tone)
+    song.start()
+  } catch {
+    song = null
+    retryAt = performance.now() + 30000
+  } finally {
+    loading = false
+  }
+}
+
+function resume(force = false) {
+  // A fast pause/unpause can queue the resume before suspend has resolved.
+  if (force || ctx.state !== 'running') ctx.resume().catch(() => {})
+  loadMusic()
+}
+
+export function unlock() {
+  if (!ctx) {
+    const Audio = window.AudioContext || window.webkitAudioContext
+    if (!Audio) return
+    try { ctx = new Audio() } catch { return }
+    master = ctx.createGain()
+    master.gain.value = silent || paused ? 0 : 1
+    master.connect(ctx.destination)
+    for (const pan of [-.14,.14]) {
+      if (!ctx.createStereoPanner) { feet.push(master); continue }
+      const channel = ctx.createStereoPanner()
+      channel.pan.value = pan
+      channel.connect(master)
+      feet.push(channel)
+    }
+    music = ctx.createGain()
+    music.connect(master)
+    tone = ctx.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.Q.value = .45
+    tone.connect(music)
+    updateMusic()
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const samples = noise.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    if (silent || paused) ctx.suspend().catch(() => {})
+  }
+  if (!silent && !paused) resume()
+}
+
+// Each action shapes a transient in real time. Filtered noise gives impacts
+// and movement texture, while very short pitch sweeps mark interface events.
+function transient(type, start, end, duration, level, delay = 0, attack = .003, bus = master, q = .7) {
+  const t = ctx.currentTime + delay
+  const env = ctx.createGain()
+  env.gain.setValueAtTime(0, t)
+  env.gain.linearRampToValueAtTime(level, t + attack)
+  env.gain.exponentialRampToValueAtTime(.0001, t + duration)
+  env.connect(bus)
+  let source, pitch
+  if (type === 'noise') {
+    source = ctx.createBufferSource()
+    source.buffer = noise
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.Q.value = q
+    pitch = filter.frequency
+    source.connect(filter)
+    filter.connect(env)
+    source.start(t, Math.random() * (1 - duration))
+  } else {
+    source = ctx.createOscillator()
+    source.type = type
+    pitch = source.frequency
+    source.connect(env)
+    source.start(t)
+  }
+  pitch.setValueAtTime(start, t)
+  pitch.exponentialRampToValueAtTime(end, t + duration)
+  active.add(source)
+  source.onended = () => {
+    active.delete(source)
+    source.disconnect()
+    env.disconnect()
+  }
+  source.stop(t + duration)
+}
+
+// A step starts with the low heel impulse, followed by surface displacement.
+export function step(surface, foot = 0, speed = 1) {
+  if (!ctx || silent || paused || ctx.state === 'closed') return
+  const pace = Math.min(1.7, Math.max(.45, speed))
+  const volume = (.75 + pace * .25) * (.92 + Math.random()*.16)
+  const pitch = (.94 + Math.random()*.12) * (foot & 1 ? 1.03 : .97)
+  const time = Math.min(1.25, 1 / Math.sqrt(pace))
+  const sound = (type, from, to, length, gain, delay = 0, attack = .003, q) =>
+    transient(type, from*pitch, to*pitch, length*time, gain*volume, delay*time, attack*time, feet[foot&1], q)
+  const grit = (from, to, ...params) => sound('noise', from, to, ...params)
+  const body = (from, to, ...params) => sound('sine', from, to, ...params)
+  // Several tiny displaced grains break up the contact so repeated strides
+  // never land on quite the same crunch.
+  const grains = (count, base, span, length, gain) => {
+    for (let i=0; i<count; i++) {
+      const hz = base + Math.random()*span
+      grit(hz, hz*.54, length*(.75+Math.random()*.5), gain*(.6+Math.random()*.4),
+        .007 + (i+Math.random())*.023, .001, 1.1 + Math.random())
+    }
+  }
+  switch (surface) {
+    case 'grass':
+      body(145, 63, .115, .096)
+      grit(610, 245, .167, .255, 0, .009)
+      grit(3650, 1120, .187, .147, .009, .021)
+      grit(1770, 3950, .106, .10, .061, .016)
+      break
+    case 'sand':
+      body(126, 62, .095, .08)
+      grit(480, 1050, .158, .217, 0, .012)
+      grit(2720, 830, .241, .198, .029, .028)
+      grains(4, 1780, 2300, .043, .115)
+      break
+    case 'gravel':
+      body(156, 79, .109, .096)
+      grit(1170, 315, .158, .265, 0, .004)
+      grains(5, 720, 2050, .066, .247)
+      body(490, 395, .037, .046, .078+Math.random()*.023)
+      break
+    case 'moss':
+      body(115, 58, .168, .102, 0, .013)
+      grit(414, 120, .25, .237, 0, .019)
+      grit(929, 258, .169, .157, .044, .017)
+      break
+    case 'ash':
+      body(117, 52, .127, .082, 0, .009)
+      grit(630, 161, .19, .23, 0, .006)
+      grit(1390, 3050, .31, .128, .008, .053)
+      grains(2, 1460, 790, .037, .09)
+      break
+    case 'snow':
+      body(150, 65, .133, .096)
+      grit(780, 1610, .187, .232, .002, .018)
+      grit(2920, 1810, .195, .17, .013, .031)
+      grit(880, 1650, .172, .255, .035, .031, 5)
+      grains(3, 2240, 1900, .054, .112)
+      break
+    case 'crystal': {
+      const glint = 1320 + Math.random()*390
+      body(211, 81, .113, .098)
+      grit(3610, 1140, .079, .217, 0, .002)
+      body(glint, glint*.98, .242, .049, .007)
+      body(glint*1.83, glint*1.79, .136, .028, .031)
+      grit(1800, 3780, .152, .096, .039, .01, 2)
+      break
+    }
+    case 'stone':
+      body(192, 87, .1, .128)
+      grit(3150, 530, .082, .29, 0, .001)
+      body(655, 622, .097, .04, .005)
+      grit(1760, 880, .055, .15, .043)
+      break
+    case 'water':
+      body(134, 54, .16, .11)
+      grit(385, 2180, .21, .29, 0, .029)
+      grit(2850, 530, .26, .21, .03, .04)
+      for (let i=0; i<3; i++) {
+        const bubble = 355 + Math.random()*690
+        body(bubble, bubble*1.82, .057, .055, .06+i*.05+Math.random()*.024)
+      }
+      break
+    case 'moonstone':
+      grit(2350, 330, .093, .25, 0, .001)
+      body(167, 75, .125, .11)
+      body(815, 806, .48, .06, .005)
+      body(1775, 1760, .27, .028, .009)
+      break
+    case 'wood':
+      body(163, 106, .19, .145)
+      body(322, 267, .131, .074)
+      grit(1180, 370, .09, .27, 0, .002)
+      grit(420, 360, .15, .158, .047, .003, 2)
+      break
+    case 'dirt':
+    default:
+      body(146, 66, .122, .11)
+      grit(790, 320, .18, .24, 0, .009)
+      grit(1860, 830, .125, .145, .034, .012)
+      grains(2, 930, 830, .044, .089)
+  }
+}
+
+export function play(name) {
+  if (!ctx || silent || paused || ctx.state === 'closed') return
+  const t = ctx.currentTime
+  if (t - (last.get(name) ?? -1) < (name === 'step' ? .16 : .045)) return
+  last.set(name, t)
+  const v = .91 + .18 * Math.random()
+  const fx = transient
+  switch (name) {
+    case 'step':
+      step(inside ? 'stone' : 'dirt')
+      break
+    case 'gun':
+      fx('noise', 5100, 480, .1, .31)
+      fx('triangle', 1080*v, 96, .16, .175)
+      fx('sine', 190, 46, .22, .18)
+      fx('sine', 710*v, 145, .105, .072, .057)
+      break
+    case 'staff':
+      fx('sine', 285*v, 1440*v, .32, .109, 0, .042)
+      fx('noise', 690, 5140, .39, .245, 0, .062)
+      fx('triangle', 1350*v, 195, .41, .105, .084, .012)
+      fx('sine', 2350*v, 2160*v, .44, .039, .124, .006)
+      break
+    case 'ui':
+      fx('sine', 640, 1040, .058, .069)
+      break
+    case 'swipe':
+      fx('noise', 400*v, 4100, .18, .38, 0, .048)
+      fx('noise', 2900, 550, .12, .15, .057)
+      break
+    case 'bow':
+      fx('triangle', 460*v, 90, .14, .14)
+      fx('noise', 5400, 900, .24, .24, .019, .025)
+      break
+    case 'door':
+      fx('noise',1200,410,.18,.24)
+      fx('triangle',123,79,.14,.12)
+      fx('sine',1280,1260,.37,.075,.09)
+      break
+    case 'timber':
+      for(let i=0;i<5;i++)fx('noise',1400*v+i*350,200,.22,.11,.08*i)
+      fx('triangle',147,49,.35,.19,.28)
+      fx('noise',110,45,.28,.41,.42)
+      break
+    case 'defeat':
+      fx('noise',1600,164,.28,.2)
+      fx('triangle',312*v,44,.31,.12)
+      break
+    case 'chop':
+      fx('noise', 2800*v, 410, .13, .45)
+      fx('triangle', 215*v, 67, .15, .18)
+      fx('noise', 900, 140, .22, .21, .061)
+      break
+    case 'mine':
+      fx('noise', 5600, 430, .145, .38)
+      fx('sine', 1800*v, 1450*v, .31, .092)
+      fx('sine', 2460*v, 940*v, .14, .045, .032)
+      break
+    case 'hurt':
+      fx('triangle', 249, 47, .28, .23)
+      fx('noise', 1140, 150, .28, .42)
+      break
+    case 'loot':
+      fx('sine', 930*v, 1900*v, .12, .097)
+      fx('noise', 6700, 3100, .1, .097)
+      break
+    case 'heal':
+      fx('sine', 312, 1200, .36, .12, 0, .07)
+      fx('noise', 1450, 4800, .42, .11, 0, .09)
+      break
+    case 'level':
+      fx('triangle', 300, 1800, .38, .13, 0, .11)
+      fx('sine', 1750, 2360, .47, .086, .14, .045)
+      fx('noise', 850, 5800, .53, .125, 0, .13)
+      break
+    case 'warp':
+      fx('sine', 76, 630, .7, .145, 0, .31)
+      fx('noise', 240, 4600, .86, .32, 0, .38)
+      fx('sine', 175, 42, .54, .205, .38)
+      break
+  }
+}
+
+export function mix(muted, stopped, world, interior, nearFire) {
+  const wasOff = silent || paused
+  const changed = world !== realm || !!interior !== inside
+  silent = !!muted
+  paused = !!stopped
+  realm = world
+  inside = !!interior
+  if (!ctx) return
+  if (changed) updateMusic()
+  if (silent || paused) {
+    if (!wasOff) {
+      master.gain.cancelScheduledValues(ctx.currentTime)
+      master.gain.setValueAtTime(0, ctx.currentTime)
+      for (const source of active) source.stop()
+      last.clear()
+      ctx.suspend().catch(() => {})
+    }
+    return
+  }
+  if (wasOff) {
+    master.gain.setTargetAtTime(1, ctx.currentTime, .008)
+    resume(true)
+  }
+  if (nearFire && ctx.state === 'running' && ctx.currentTime > lastCrackle) {
+    lastCrackle = ctx.currentTime + Math.random() * .28
+    transient('noise', 420, 180, .55, .058, 0, .094)
+    if (Math.random() < .72) {
+      transient('noise', 1400 + Math.random()*2900, 640, .03 + .055*Math.random(), .11, Math.random()*.17)
+    }
+  }
+}
+
+// A continuous filtered wind bed, with a second layer for rain and blowing snow.
+// Both follow the same clock, master gain and mute switch as the world.
+let weatherNodes
+export function ambience(kind, t, nearPool=false){
+  if(!ctx||silent||paused)return
+  if(!weatherNodes){
+    const sample=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate)
+    const data=sample.getChannelData(0)
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+    weatherNodes=[0,1].map(i=>{
+      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+      filter.type=i?'highpass':'bandpass'
+      filter.Q.value=i?.2:1.75;gain.gain.value=0
+      src.loop=true;src.buffer=sample
+      src.connect(filter);filter.connect(gain);gain.connect(master)
+      src.start(0,i*1.77)
+      return {gain,filter}
+    })
+  }
+  const gust=.69+.19*Math.sin(t*.73)+.11*Math.sin(t*1.51)
+  const [cutoff,volume,hiss]=({
+    wind:[550,.115,.004],snow:[310,.105,.007],rain:[700,.1,.036],ash:[140,.19,.012],
+    clear:[380,.032,.001],mist:[225,.09,.003],cave:[103,.11,0],off:[240,0,0]
+  })[kind]||[300,.02,0]
+  for(const [i,{gain,filter}] of weatherNodes.entries()){
+    gain.gain.setTargetAtTime(i?hiss+(nearPool?.01:0):volume*gust,ctx.currentTime,.5)
+    filter.frequency.setTargetAtTime(i?3600:cutoff*(.68+gust*.45),ctx.currentTime,.65)
+  }
+  if(kind==='rain'&&Math.random()<.66)transient('noise',3800,1200,.08,.04)
+  if(nearPool&&Math.random()<.18)transient('sine',530,900,.095,.028)
+  if(kind==='cave'&&Math.random()<.022)transient('sine',730,1550,.24,.048)
+}

@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game, newGame } from '../public/game.js'
+import { initMoney } from '../public/currency.js'
+import { initUpgrades, installUpgrade } from '../public/upgrades.js'
+
+function pilot(){
+  const s=newGame(34)
+  initMoney(s)
+  initUpgrades(s)
+  const saves=[]
+  const game=new Game(s,type=>{
+    if(type==='save')saves.push(JSON.stringify(s))
+  })
+  return {game,s,saves}
+}
+
+test('older fleets receive the four modules at zero, invalid tiers never enable extra perks',()=>{
+  assert.deepEqual(initUpgrades({}),{engine:0,medbay:0,scanner:0,core:0})
+  const s={upgrades:{engine:-10,medbay:2,scanner:90,core:'1',hull:99}}
+  assert.deepEqual(initUpgrades(s),{engine:0,medbay:2,scanner:3,core:0})
+})
+
+test('a stale quote or a missing component never charges either wallet or consumes parts',()=>{
+  const {game,s,saves}=pilot()
+  assert.equal(installUpgrade(game,'engine',0),false)
+  assert.equal(s.bag.coin,24)
+  game.gain('ore',5)
+  assert.ok(installUpgrade(game,'engine',0))
+  assert.equal(s.bag.coin,10)
+  assert.equal(s.bag.ore,3)
+  game.gain('coin',50)
+  const before=JSON.stringify(s)
+  for(const [key,tier] of [['engine',0],['engine',1],['engine',2],['prototype',0],['__proto__',0],['core',undefined]]){
+    assert.equal(installUpgrade(game,key,tier),false)
+    assert.equal(JSON.stringify(s),before)
+  }
+  assert.equal(saves.length,1)
+  s.money.bloom=3
+  assert.ok(installUpgrade(game,'engine',1))
+  assert.equal(s.money.bloom,0)
+  assert.equal(s.bag.coin,34)
+  assert.equal(s.bag.ore,0)
+  assert.equal(JSON.parse(saves[1]).upgrades.engine,2)
+})
+
+test('all twelve installations persist across hull changes and save loads',()=>{
+  const {game,s,saves}=pilot()
+  for(const id of Object.keys(s.bag))s.bag[id]=500
+  for(const id of Object.keys(s.money))s.money[id]=10
+  s.fleet=[0,1,2]
+  s.hp=22
+  for(const key of ['engine','medbay','scanner','core']){
+    for(let i=0;i<3;i++){
+      s.shipIndex=i
+      assert.equal(installUpgrade(game,key,i),true)
+      assert.equal(installUpgrade(game,key,i),false)
+    }
+    assert.equal(installUpgrade(game,key,3),false)
+  }
+  assert.equal(saves.length,12)
+  const saved=JSON.parse(saves.at(-1))
+  assert.deepEqual(initUpgrades(saved),{engine:3,medbay:3,scanner:3,core:3})
+  assert.equal(saved.hp,67)
+  assert.equal(saved.money.darkMatter,6)
+  assert.equal(saved.bag.coin,500-(14+26+45+16+28+42+20+32+50+24+35+55))
+})

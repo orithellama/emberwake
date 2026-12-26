@@ -1,0 +1,153 @@
+import { items, recipes, weapons } from './game.js'
+import { worlds, relics } from './lore.js'
+import { trophies } from './bosses.js'
+import { materials } from './gear.js'
+import { fishGuide, fishRarity, fishValue, dishes } from './fishing.js'
+import { currencyNames, traders, rates } from './currency.js'
+
+const supplies = {
+  wood: [4,'Split heartwood holds a warm coal all night. Save some for a campfire before a long expedition.',
+    'Chop a tree in four or five strokes, pick up a log or visit a market.',{Tree:'3 base',Log:'1 base',Skill:'Woodcutting'}],
+  ore: [9,'A silver vein runs through each piece. Smiths use it for tools, starplate and ship parts.',
+    'Mine ore deposits outdoors or underground. Also sold at markets.',{Deposit:'2 base + 1 aether',Skill:'Mining'}],
+  crystal: [16,'A bright shard of condensed starlight. Keep one for the warp drive and another for the forge.',
+    'Mine star ore, open a chest, solve the daily library riddle or defeat a guardian.',{Deposit:1,Guardian:3}],
+  shroom: [4,'Soft caps that glow through a coat pocket. Eat one in a pinch or save two for a tonic.',
+    'Gather clusters in the wild, grow them in a garden or buy them at market.',{Healing:'14 HP',Cluster:'2 base',Slot:5}],
+  flower: [5,'These leaves hold the heat of the afternoon. Mix one into glow stew or bring one to a chapel to heal.',
+    'Gather flowers, bushes or cacti. Gardens produce sunleaf every six game hours.',{Plant:'1 base',Skill:'Foraging'}],
+  potion: [14,'A corked bottle of concentrated mushroom broth. A quick drink can turn a losing fight.',
+    'Brew a tonic, open chests, buy one at market or defeat every third foe.',{Healing:'36 HP',Slot:4}],
+}
+const recipeNotes = {
+  potion: ['Turn two bright caps and a leaf into one portable dose.',{Output:'1 tonic'}],
+  fire: ['A camp restores health and sets a return point. Rest there to cook fresh fish. A new fire replaces your earlier one in the same area.',
+    {Healing:'Full',Slot:6}],
+  bow: ['Loose arrows of light without carrying ammunition. The bow shares the damage bonus from gun gear.',
+    {Range:'122 px',Interval:'0.55 s',Slot:7}],
+  blade: ['Reheat your blade with star ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],
+  shield: ['Fit a plate of star ore under your coat. Its protection combines with armor and wards.',{Mitigation:'30%'}],
+  warp: ['A salvaged engine that carries Moth between realms. Guardians hold the sigils that open later routes.',{Requires:'Seed Sigil'}],
+  boots: ['Light, leaf-lined boots that let a courier outrun the weather.',{Speed:'+24%'}],
+}
+const traits = {magic:'Magic',gun:'Gun damage',attack:'Melee damage',defense:'Defense'}
+const places = ['Landing site','Echo Cavern','Sealed Vault']
+const sigilUses = [
+  'Enables the warp drive recipe and the route to Cinderdeep.',
+  'Opens the route to Highmere.',
+  'Opens the route to the Hush.',
+  'Completes the set. Bring all four pieces back to Moth.',
+]
+const namedTools = [
+  ['axe','Axe','A short-handled axe for cutting heartwood. Hold the action button by a tree to keep swinging.',{Slot:2,Skill:'Woodcutting'}],
+  ['pick','Pickaxe','Crack star ore to collect metal and an aether shard in one stroke.',{Slot:3,Skill:'Mining'}],
+  ['gun','Pulse pistol','Fast shots at long range. Barrage strikes up to four foes for five times normal damage.',
+    {Range:'139 px',Interval:'0.24 s',Special:'Barrage'}],
+  ['staff','Arc staff','Lightning arcs to a nearby second enemy for half damage. Starfall briefly stuns its targets.',
+    {Range:'109 px',Interval:'0.63 s',Special:'Starfall'}],
+]
+const caseItems = [
+  ['seal','Royal seal','relic','A warm wax seal bearing Orren’s crest. Show it to the captain outside the palace.','Accept the king’s errand in any capital.'],
+  ['key','Archive key','book','A scrap of paper wrapped round the key bears a familiar house number.','Speak to Captain Ives after accepting the royal seal.'],
+  ['ledger','Relief ledger','book','The ink conceals a second set of accounts. Your decision in the archive affects a printer on Vesper.','At the royal archive use two glowshrooms and one sunleaf.'],
+  ['horn','Listening horn','sound','A brass horn built for picking out faint signals among the relay keys.','Ask Oona on Vesper about the relief receipts.'],
+  ['cylinder','Wax cylinder','relic','A fragile recording. Consult Oona before carrying the evidence to the palace.','Solve the three-key Vesper relay.'],
+  ['spur','The Captain’s Spur','boots','Train with Ives for 24 mastery XP in your current weapon style and one tonic each day.','Demand a trial at the end of The Black Post.'],
+  ['purse','The Black Purse','bag','Visit King Orren once a day to collect a pension of 30 crowns.','Sell the cylinder at the end of The Black Post.'],
+  ['press','The Vesper Press','mail','Oona offers two aether and 18 Crafting XP each day on Vesper.','Protect Oona, then send the clean copy at the end of The Black Post.'],
+]
+const pic = icon => ['icon',icon]
+const specimen = (type,id) => ['specimen',type,id]
+const price = cost => Object.entries(cost).map(([k,n])=>n+' '+items[k].toLowerCase()).join(' · ')
+
+// The wiki reads the same tables as the game. It can also be generated by
+// Node without a running game, an active save or any browser globals.
+export function itemPages() {
+  const pages = []
+  function add(id,name,category,description,stats,art,source) {
+    pages.push({id,name,category,description,stats,art,source})
+  }
+  for (const [id,[buy,description,source,details]] of Object.entries(supplies)) {
+    add('item-'+id,items[id],'Supplies',description,{...details,Buy:buy+' crowns',Sell:Math.floor(buy/2)+' crowns'},
+      pic(id==='flower'?'sun':id),source)
+  }
+  for (const r of recipes) {
+    const [text,stats] = recipeNotes[r.id]
+    const skill = r.id === 'fire' ? 'Firemaking' : 'Crafting'
+    add('recipe-'+r.id,r.title,'Crafting',text,{Ingredients:price(r.cost),...stats,Experience:'15 '+skill+' XP'},
+      pic(r.icon),'Backpack → Craft. '+r.desc)
+  }
+  for (const [i,name] of weapons.entries()) {
+    const previous = i ? weapons[i-1] : ''
+    add('blade-'+i,name,'Supplies',
+      i ? 'The next temper of the '+previous+'. Whirlwind sweeps nearby foes in a wide circle.' :
+        'A mail carrier’s first weapon. Switch to this blade for close combat and the Whirlwind special.',
+      {Rank:i,'Level 1 damage':11+i*7,Range:'39 px',Interval:'0.31 s'},pic('sword'),
+      i ? 'Use Temper blade on the '+previous+' in Backpack → Craft.' : 'Carried from the start.')
+  }
+  for (const [id,name,text,stats] of namedTools) {
+    add('item-'+id,name,'Supplies',text,{...stats},pic(id),stats.Slot ?
+      'Available in your quick slots from the start.' : 'Available from the start. Cycle fighting styles with Q or the weapon icon.')
+  }
+
+  add('currency-coin',currencyNames.coin,'Currency','The common mint used in every market. Spend crowns on supplies, gear, local services and exchange orders.',
+    {Starting:24,Monster:6,Guardian:65},specimen('currency','coin'),'Sell goods or fish, finish jobs, open chests or defeat enemies.')
+  for (const [r,[id,info]] of Object.entries(traders).entries()) {
+    const name = currencyNames[id], region = worlds[r]?.name || 'Vesper', lunar = id === 'darkMatter'
+    const sealed = rates({tradeSeals:[id]},id).sell
+    add('currency-'+id,name,'Currency',info.story,
+      {Origin:region,Buy:info.ask+' crowns',Sell:info.bid+' crowns','With seal':sealed+' crowns'},specimen('currency',id),
+      lunar ? 'Earn on Vesper, from guardians and in expedition vaults. Also sold at the exchange.' :
+        'Harvest trees or ore, open chests or fight in '+region+'. Also sold at the exchange.')
+    add('seal-'+id,info.trader+' seal','Treasures','A permanent trading agreement. Sell '+name+' for more crowns and get one extra unit of each material in this trader’s crates.',
+      {Cost:info.seal+' '+name,'Sale price':sealed+' crowns'},pic('mail'),'Currency Exchange → Traders → '+info.trader+'.')
+    const goods = materials.filter((m,i)=>lunar ? i%3===2 : Math.floor(i/3)===r)
+    add('crate-'+id,region+' forge crate','Materials','Delivers '+goods.map(m=>m.name).join(', ')+' directly to the Armory.',
+      {Cost:(lunar?1:4)+' '+name,Standard:'2 each','With seal':'3 each'},pic('bag'),'Currency Exchange → Forge crates.')
+  }
+  for (const [i,m] of materials.entries()) {
+    const region = worlds[Math.floor(i/3)].name
+    const action = ['Chop trees','Mine star ore','Defeat monsters and guardians'][i%3]
+    add('material-'+i,m.name,'Materials',m.lore,{Realm:region,Trait:traits[m.trait],Use:'Armory forge'},
+      specimen('material',i),action+' in '+region+'. Also found in chests, matching forge crates and salvaged gear.')
+  }
+
+  add('fishing-line','Handline','Fishing','Read the wake, then respond to the tension on the line. Sell a catch or cook it over a fire.',
+    {Cost:'Free',Stages:2},pic('fish'),'Wade into water and use the action button. Every courier carries a line.')
+  add('fishing-rod','Spring rod','Fishing','A spring in the grip lets the float recover from one mistake per cast. It also improves the odds of rare catches.',
+    {Cost:'3 heartwood · 1 star ore',Retries:1,Experience:'12 Crafting XP'},pic('fish'),'Backpack → Fish → Catch. Craft once to equip automatically.')
+  for (const [i,[name,length,text]] of fishGuide.entries()) {
+    const region = worlds[Math.floor(i/4)].name, k = i%4
+    add('fish-'+i,name,'Fishing',text,
+      {Realm:region,Rarity:fishRarity[k],Length:Math.round(length*.75)+'–'+Math.round(length*1.4)+' cm',
+        Sell:fishValue[k]+' crowns',Cooking:dishes[k][0],Experience:(8+4*k)+' Fishing XP'},
+      specimen('fish',i),'Cast a line in '+region+'. Read both water and line clues to land the catch.')
+  }
+  for (const [i,[name,hp]] of dishes.entries()) {
+    const stew = i===4
+    add('meal-'+i,name,'Fishing','A packed meal that restores up to '+hp+' HP. Eat it from Backpack → Fish → Meals.',
+      {Ingredients:stew ? '1 fish · 1 glowshroom · 1 sunleaf' : '1 '+fishRarity[i].toLowerCase()+' fish',
+        Healing:hp+' HP',Cooking:stew?'Level 2':'Level 1',Experience:(12+i*3)+' Cooking XP'},
+      specimen('meal',i),stew ? 'Cook by a campfire or buy a pot from a bakery for 12 crowns.' : 'Cook a matching catch beside a campfire.')
+  }
+
+  for (const [i,m] of relics.entries()) {
+    const region = worlds[Math.floor(i/3)].name, location = places[i%3]
+    add('relic-'+i,m.name,'Treasures',m.description,{Realm:region,Location:location,Collection:(i+1)+' / '+relics.length},
+      specimen('relic',i),'Open the chest at the '+location.toLowerCase()+' in '+region+'.')
+  }
+  for (const [r,w] of worlds.entries()) {
+    const trophy = trophies[r]
+    add('sigil-'+r,w.sigil,'Treasures',sigilUses[r],{Realm:w.name,Guardian:w.boss,Collection:(r+1)+' / 4'},
+      pic(['sun','fire','feather','moon'][r]),'Read Nell’s letter, open the cave and dungeon seals, then defeat '+w.boss+'.')
+    add('trophy-'+r,trophy.name,'Treasures',trophy.power,{Realm:w.name,Guardian:w.boss,Duration:'Permanent'},
+      specimen('trophy',r),'Defeat '+w.boss+' in the Sealed Vault. The effect activates automatically.')
+    add('letter-'+r,w.letter.title,'Treasures','Nell’s letter awakens the first seal. Reread it in your Postbag.',
+      {Realm:w.name,Sender:w.letter.from,Location:w.village},pic('mail'),'Find the envelope in '+w.village+'.')
+  }
+  for (const [id,name,icon,text,source] of caseItems) {
+    add('post-'+id,name,'Treasures',text,{Quest:'The Black Post',Type:['spur','purse','press'].includes(id)?'Daily reward':'Quest item'},
+      pic(icon),source)
+  }
+  return pages
+}

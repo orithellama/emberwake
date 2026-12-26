@@ -1,0 +1,77 @@
+import {random} from '../world.js'
+
+// Bake stonework into the same texture as the native landscape. Each public
+// building has a small apron of flagstones that meets its own garden walk.
+export function streets(tile,z){
+  const w=tile.width,h=tile.height,g=tile.getContext('2d')
+  const rng=random(z.seed^30567)
+  const [u,v,a,b]=z.plaza
+  const buffer=new Uint8Array(w*h),X=w/2,Y=h/2
+  const set=(x,y,n)=>{if(x>=0&&y>=0&&x<w&&y<h)buffer[x+y*w]=n}
+  if(z.type!=='harbor'){
+    for(const o of z.objects){
+      if(o.gone||(!o.doorway&&!['palace','market','shuttle'].includes(o.kind)))continue
+      const dx=o.kind==='palace'?67:o.kind==='market'?32:o.kind==='house'?33:43
+      for(let x=-dx;x<=dx;x++)for(let y=-23;y<=16;y++){
+        const edge=Math.min(dx-Math.abs(x),16-y,y+23,dx+14-Math.abs(x)-Math.abs(y+4))
+        if(edge<0)continue
+        set(o.x+X+x,o.y+Y+y,edge<1?2:edge<3?3:1)
+      }
+    }
+  }
+  for(const [x,y,x2,y2,n] of z.roads){
+    const l=Math.round(Math.min(x,x2)-n/2),r=Math.round(Math.max(x,x2)+n/2)
+    const t=Math.round(Math.min(y,y2)-n/2),d=Math.round(Math.max(y,y2)+n/2)
+    for(let j=t;j<=d;j++)for(let i=l;i<=r;i++){
+      const edge=Math.min(i-l,r-i,j-t,d-j)
+      if(z.rural&&edge<rng()*4)continue
+      if(buffer[i+X+(j+Y)*w]!==1)set(i+X,j+Y,edge<1?2:edge<3?3:1)
+    }
+  }
+  for(let y=-b;y<=b;y++)for(let x=-a;x<=a;x++){
+    const r=Math.sqrt(x*x/a/a+y*y/b/b)
+    if(r>1)continue
+    const theta=Math.atan2(y/b,x/a),arc=Math.abs(Math.sin(8*theta))
+    const base=x*x/a/a+(y+10)*(y+10)/b/b
+    const color=r>.976?2:r>.93?3:r>.9?4:r>.88?2:
+      base<.083?5:base<.108?4:base<.125?3:
+      !z.rural&&r<.36+.19*Math.pow(1-arc,2)?6:1
+    set(X+x+u,Y+y+v,color)
+  }
+  const palette=[
+    ['#9b6b72','#c59482','#d8a88d','#daac91','#cca08e','#e7bb9c','#98575d','#64516a','#705e74','#8e7381'],
+    ['#623444','#925145','#a55949','#bd624c','#ac604c','#db7f51','#7e3e41','#372339','#53303f','#613442'],
+    ['#967495','#ccabb2','#edcbb2','#efc5aa','#cba3a5','#f9dfbb','#aa89a2','#5b5480','#69648c','#9884a1'],
+    ['#382457','#5a3f77','#6b518e','#76578b','#5b4278','#92689c','#493267','#2d274f','#363563','#424074']
+  ][z.r]
+  const edge=['#594259','#705267','#ae806e','#edc990','#794556','#f3cc89']
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const n=buffer[y*w+x]
+    if(!n)continue
+    const row=Math.floor(y/8),col=Math.floor((x+row%2*7)/14),ix=(x+row%2*7)%14,iy=y%8
+    let val=Math.abs((row*7189+col*19423+z.seed)|0)%17
+    let fill=palette[1+val%4]
+    if(ix===0||iy===7)fill=palette[0]
+    else if(iy===0||ix===1)fill=palette[val%2?5:3]
+    if(n===5){
+      fill=palette[iy===7||ix===0?7:iy===0?9:8]
+    }else if(n>1){
+      fill=edge[n===2?ix===0||iy===7?0:1:n===3?2:n===4?3:5]
+    }
+    if(z.rural&&n===1)fill=palette[rng()<.04?5:rng()<.06?2:3]
+    g.fillStyle=fill;g.fillRect(x,y,1,1)
+  }
+  // Wayfinding studs and flower petals soften the joins.
+  for(let i=0;i<12;i++){
+    const theta=i*Math.PI/6
+    const x=Math.round(u+X+Math.cos(theta)*a*.917),y=Math.round(v+Y+Math.sin(theta)*b*.917)
+    g.fillStyle='#ffcd75';g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)
+    g.fillStyle='#ffffb6';g.fillRect(x,y,1,1)
+  }
+  for(let i=0;i<260;i++){
+    const x=Math.floor(rng()*w),y=Math.floor(rng()*h)
+    if(!buffer[x+y*w])continue
+    g.fillStyle=i%2?'#ffb380':'#fff2a1';g.fillRect(x,y,i%3+1,1)
+  }
+  return tile
+}
