@@ -14,7 +14,7 @@ import {packPanel,bankPanel} from './pack-panel.js'
 import {settlePack} from './pack.js'
 import {adventurePanel,guard,sneak} from './adventure.js'
 import * as mates from './companions.js'
-import {startBuild,endBuild,drawBuild} from './build.js'
+import {startBuild,endBuild,drawBuild} from './build-editor.js'
 import {exploreSpace,outerSystem} from './space.js'
 import {surfaceFlight} from './hover.js'
 import {launchIssue,ready,besideShip,reachable} from './airfield.js'
@@ -415,8 +415,8 @@ function showMenus(){
   const focus=directory.querySelector('[aria-current]')||directory.querySelector('.menuLink')
   focus.focus({preventScroll:true})
 }
-function build(){
-  resetTownTab(game);close();startBuild(game,view)
+function build(options){
+  resetTownTab(game);close();startBuild(game,view,options)
 }
 function launch(warpTo){
   if(inFlight)return

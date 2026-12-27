@@ -255,7 +255,7 @@ function buildingsAndFacilities(add){
     const [timber,ore,crowns]=plan.cost
     const requires=kind==='house'?'Dry wilderness':townPlans[plan.needs||'house'].name
     const yieldText=Object.entries(plan.yield||{}).map(([k,n])=>n+' '+({coin:'crowns',flower:'local flowers',shroom:'local mushrooms',ore:'local ore',potion:'tonic',crystal:'aether'})[k]).join(' · ')
-    add('town-plot-'+kind,plan.name+' · Town plot','Places',sprite(kind),'Town → Build · Requires '+requires,
+    add('town-plot-'+kind,plan.name+' · Town plot','Places',sprite(kind),'Build mode → Village · Requires '+requires,
       plan.help+(yieldText?' Collect up to four deliveries in Town → Ledger.':''),
       {Timber:timber,Ore:ore,Crowns:crowns,...(yieldText?{'Every 3 minutes':yieldText}:{})})
   }

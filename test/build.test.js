@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
-import { buildIssue, placeCamp, packCamp, tickCamp, populateCamp, useCamp, buildPages } from '../public/build.js'
+import { buildIssue, clearObstacle, placeCamp, packCamp, tickCamp, populateCamp, useCamp, buildPages } from '../public/build.js'
 import { nightState } from '../public/night.js'
 import { landscape, onRoute } from '../public/art/continents.js'
 import { monsters } from '../public/world.js'
+import { occupiedBase } from '../public/obstacles.js'
 import { setReturn } from '../public/homestead.js'
 
 function game(state){
@@ -58,6 +59,81 @@ test('build checks enforce geometry and cost before spending, including in an ou
   g.jump(0,0,0,0,'cave')
   assert.match(buildIssue(g,'fire',x,y),/outdoors/)
   assert.ok(!g.zone.objects.some(o=>o.camp))
+})
+
+test('chopped stumps persist until paid clearance, and the exact same ground supports a saved structure',()=>{
+  const g=game()
+  const tree=g.zone.objects.find(o=>!o.gone&&o.kind==='tree'&&o.x===152)
+  const {x,y,id}=tree
+  Object.assign(g.s,{x:x-32,y})
+  while(tree.kind==='tree'&&tree.cuts<tree.hardness){g.cd=0;g.gather(tree)}
+  assert.equal(tree.kind,'stump')
+  const loaded=game(structuredClone(g.s)),s=loaded.s
+  const stump=loaded.zone.objects.find(o=>o.id===id)
+  assert.equal(stump.kind,'stump')
+  assert.equal(occupiedBase(loaded.zone,x,y),true)
+  assert.equal(buildIssue(loaded,'bench',x,y),'Site occupied')
+  const wallet=s.bag.coin
+  assert.ok(clearObstacle(loaded,stump),'disabled outside build mode')
+  loaded.building=true
+  assert.equal(clearObstacle(loaded,stump),'')
+  assert.equal(occupiedBase(loaded.zone,x,y),false)
+  assert.ok(clearObstacle(loaded,stump),'a second press cannot charge twice')
+  assert.equal(s.bag.coin,wallet-3)
+  assert.equal(placeCamp(loaded,'bench',x,y),'')
+  const next=game(structuredClone(s))
+  assert.ok(next.zone.objects.find(o=>o.id===id).gone)
+  assert.ok(next.zone.objects.some(o=>o.camp?.type==='bench'&&o.x===x&&o.y===y))
+  assert.equal(next.s.bag.coin,wallet-3)
+})
+
+test('land clearing takes the shown crowns once, keeps nearby objects and never pays harvest rewards',()=>{
+  for(const [kind,price] of [['rock',5],['ore',6],['log',2]]){
+    const g=game(),{s}=g
+    const o=g.zone.objects.find(o=>o.kind===kind&&!o.gone)
+    const before=g.zone.objects.filter(p=>!p.gone&&o!==p).map(p=>p.id)
+    Object.assign(s,{x:o.x+27,y:o.y})
+    if(kind==='ore')s.chops[o.id]=1
+    g.building=true
+    s.bag.coin=price-1
+    assert.match(clearObstacle(g,o),/crowns/)
+    assert.ok(!o.gone)
+    assert.equal(s.bag.coin,price-1)
+    s.bag.coin=price
+    const items={...s.bag,coin:0},skills={...s.skill}
+    assert.equal(clearObstacle(g,o),'')
+    assert.equal(s.chops[o.id],undefined)
+    assert.deepEqual(s.bag,items)
+    assert.deepEqual(s.skill,skills)
+    assert.deepEqual(g.zone.objects.filter(p=>!p.gone).map(p=>p.id),before)
+    const next=game(structuredClone(s))
+    assert.ok(next.zone.objects.find(p=>p.id===o.id).gone)
+  }
+})
+
+test('clearing rejects stale targets, valuable nodes, hazards, interiors and distant objects without payment',()=>{
+  const g=game()
+  const rock=g.zone.objects.find(o=>!o.gone&&o.kind==='rock')
+  const funds=g.s.bag.coin
+  g.building=true
+  Object.assign(g.s,{x:rock.x+30,y:rock.y})
+  assert.ok(clearObstacle(g,{...rock}))
+  for(const flag of ['incident','vent','ruin','story','native']){
+    rock[flag]=true
+    assert.ok(clearObstacle(g,rock))
+    delete rock[flag]
+  }
+  for(const o of g.zone.objects.filter(o=>['tree','house','ship','villager','chest'].includes(o.kind))){
+    Object.assign(g.s,{x:o.x,y:o.y})
+    assert.ok(clearObstacle(g,o))
+  }
+  Object.assign(g.s,{x:rock.x+129,y:rock.y})
+  assert.ok(clearObstacle(g,rock))
+  g.jump(0,0,0,0,'cave')
+  assert.ok(clearObstacle(g,rock))
+  assert.ok(clearObstacle(g,g.zone.objects.find(o=>o.kind==='rock')))
+  assert.equal(g.s.bag.coin,funds)
+  assert.ok(!rock.gone)
 })
 
 test('building on a lake or bridge fails even though the game lets pilots wade or cross',()=>{
@@ -239,5 +315,7 @@ test('imported structures have bounded state, valid coordinates and no unexpecte
   assert.equal(o.camp.stash.coin,undefined)
   assert.equal(o.camp.stash.wood,40)
   assert.equal(o.camp.stash.ore,0)
-  assert.equal(buildPages().length,7)
+  const clearing=buildPages().find(p=>p.id==='clear-land')
+  assert.deepEqual([clearing.stats['Fallen log'],clearing.stats.Stump,clearing.stats.Rock,clearing.stats['Ore deposit']],
+    ['2 crowns','3 crowns','5 crowns','6 crowns'])
 })

@@ -1,6 +1,6 @@
 import {available,costPlan,ingredientPlan,localYield,raw} from './harvests.js'
 import {footprint,onStreet} from './art/footprints.js'
-import { W, H, hash, region, zoneKey, monsters, distance } from './world.js'
+import { W, H, hash, region, zoneKey, monsters, distance, fixedBox } from './world.js'
 import { shops } from './districts.js'
 import { townscape } from './art/townscape.js'
 import { scenery } from './art/scenery.js'
@@ -31,6 +31,7 @@ export {plans as townPlans}
 const names = ['Willow Post','Goldfinch','Bellflower','Lark Vale','Hearthpine','Fox Hollow','Lantern Hill','Mossbank','Gilded Glen','Applewick','Copper Vale','Morningstar']
 const units = {wood:'timber',ore:'ore',coin:'crowns',flower:'sunleaf',shroom:'glowshrooms',potion:'tonics',crystal:'aether'}
 const costs = ['wood','ore','coin']
+export const estateCost=kind=>Object.fromEntries(costs.map((k,i)=>[k,plans[kind].cost[i]]))
 const cycle = 360
 const terrain = new Set(['forest','meadow','wetlands','coast','highlands','desert','badlands','tundra','rainforest','elfwood','obsidian','sulfur'])
 const wilderness = z => z.continent && !z.inside && terrain.has(z.type)
@@ -93,25 +94,54 @@ function estates(s) {
   return clean
 }
 
+// Scenery obscured by a lane is temporary. Restore it when a move erases
+// the lane, without reviving harvested objects, opened loot or slain foes.
+const hiddenByEstate=new WeakSet()
+function cover(o){
+  if(!o.gone)hiddenByEstate.add(o)
+  o.gone=true
+}
+function stripEstate(z){
+  z.objects=z.objects.filter(o=>!o.estate)
+  for(const o of z.objects)if(hiddenByEstate.delete(o))delete o.gone
+  for(const key of ['estateName','estateSize','roads','plaza','streets','rural'])delete z[key]
+}
+function streetsFor(plots){
+  const home=plots[0],roads=[]
+  for(let i=1;i<plots.length;i++){
+    const p=plots[i],b=p.y+26
+    let near=home
+    for(let n=1;n<i;n++)if(distance(plots[n],p)<distance(near,p))near=plots[n]
+    roads.push([p.x,b,near.x,b,15],[near.x,b,near.x,near.y+26,15])
+  }
+  return {roads,plaza:[home.x,home.y+26,32,18]}
+}
+const plotBox=o=>o.camp?[22,44]:footprint(o)||fixedBox(o)||[12,20]
+function crossesCamp(z,plots){
+  const lanes=streetsFor(plots)
+  return z.objects.some(o=>!o.gone&&(o.camp||o.placed||o.kind==='chest'||o.kind==='ship'||o.kind==='pickup')&&
+    onStreet(lanes,o.x,o.y,plotBox(o))&&!onStreet(z,o.x,o.y,plotBox(o)))
+}
+
 export function populateEstate(s,z) {
   const t = estates(s)[z.r]
-  if (!t || !wilderness(z) || !atTown(z,t) || z.estateSize === t.plots.length) return
-  const home = t.plots[0], d = s.realms[z.r].d
+  if (!t || !wilderness(z) || !atTown(z,t) || z.estateSize) return
+  const d = s.realms[z.r].d
   z.estateName = t.name
-  z.estateSize = t.plots.length
-  z.objects = z.objects.filter(o => !o.estate)
+  // Both terrain texture and surface caches use estateSize. A move
+  // changes the streets even when the number of buildings stays fixed.
+  z.estateSize = t.plots.map(p=>[p.kind,p.x,p.y].join(',')).join('|')
   z.streets = z.rural = true
-  z.plaza = [home.x,home.y+26,32,18]
-  z.roads = []
+  Object.assign(z,streetsFor(t.plots))
   function add(kind,x,y,v,id,fields={}) {
     z.objects.push({kind,x,y,v,id:z.key+'@estate-'+id,estate:true,...fields})
   }
   for (const o of z.objects) {
-    if (monsters.includes(o.kind)) o.gone = true
+    if (monsters.includes(o.kind)) cover(o)
     if (['flower','tree','shroom','ore','log','bush','rock','cactus','stump'].includes(o.kind) &&
-        t.plots.some(p => Math.abs(o.x-p.x)<extent(p.kind)+12 && Math.abs(o.y-p.y+4)<49)) o.gone = true
+        t.plots.some(p => Math.abs(o.x-p.x)<extent(p.kind)+12 && Math.abs(o.y-p.y+4)<49)) cover(o)
   }
-  for (const [i,p] of t.plots.entries()) {
+  for (const p of t.plots) {
     const {x,y,kind} = p, worker = plans[kind].worker
     // The same paving mask is used by the town painter and by collision.
     if (!fits(z,[],p,levelGround)) z.roads.push([x-11,y+4,x+11,y+4,56])
@@ -123,15 +153,11 @@ export function populateEstate(s,z) {
     if (shops.includes(kind)) add('lantern',x+extent(kind)-6,y+9,z.r,kind+'-lamp')
     if (kind === 'garden') add('flowers',x-12,y+13,v,'sprouts')
     if (kind === 'market') add('awning',x-29,y+7,v,'stall')
-    if (!i) continue
-    let near = home
-    for (let n=1;n<i;n++) if (distance(t.plots[n],p)<distance(near,p)) near = t.plots[n]
-    z.roads.push([x,b,near.x,b,15],[near.x,b,near.x,near.y+26,15])
   }
   // A new lane can cross earlier scenery even far from the house plots.
   for(const o of z.objects){
     if(o.gone||o.estate||o.kind==='chest'||o.camp||o.placed)continue
-    if(onStreet(z,o.x,o.y,footprint(o)))o.gone=true
+    if(onStreet(z,o.x,o.y,footprint(o)))cover(o)
   }
   dressCitizens(z)
   if(d.wall)fortify(s,z,t,add)
@@ -172,15 +198,15 @@ function fortify(s,z,t,add){
 
 export function refreshEstate(game){
   const {s}=game,t=estates(s)[s.r]
-  if(!t)return
-  const key=siteKey(s,t),original=game.zones.get(key)
+  const key=siteKey(s,t||s),original=game.zones.get(key)
   if(!original)return
-  const next = {...original,estateSize:undefined}
-  populateEstate(s,next)
+  const next = {...original}
+  if(original.estateSize)stripEstate(next)
+  if(t)populateEstate(s,next)
   game.zones.set(key,next)
   if(game.current===original){
     game.current=next
-    if(occupiedBase(next,s.x,s.y)&&!occupiedBase(original,s.x,s.y)){
+    if(t&&occupiedBase(next,s.x,s.y)&&!occupiedBase(original,s.x,s.y)){
       const home=position(s.r,t)
       s.x=home.x;s.y=home.y
     }
@@ -246,16 +272,82 @@ function site(game,kind,auto=false) {
   return 'No clear plot to the north. Walk closer to open ground.'
 }
 
-export function buildEstate(game,kind,{auto=false,name}={}) {
+// Recalculate the player's lanes when testing a move. Public routes and
+// natural cliffs remain off limits even beneath a previous town plaza.
+const unpaved=new WeakMap()
+function terrainOnly(z){
+  if(!z.estateSize)return z
+  if(!unpaved.has(z))unpaved.set(z,{...z,roads:undefined,streets:false})
+  return unpaved.get(z)
+}
+const heights={house:72,well:38,garden:23,market:53,bank:64,forge:81,bakery:78,inn:94,chapel:96,library:94,guild:96}
+function editIssue(game,town){
+  const {s,zone:z}=game
+  if(s.inside||!wilderness(z))return 'Choose open wilderness outside towns and landmarks'
+  if(z.r!==s.r||!atTown(z,s)||game.fallen||game.victory)return 'Cannot build now'
+  if(town&&!atTown(s,town))return 'Return to '+town.name+' to edit your village'
+  if(!levelGround(z,s.x,s.y))return 'Stand on level, dry land'
+  if(z.objects.some(o=>!o.gone&&monsters.includes(o.kind)&&o.alert>game.time&&distance(s,o)<80))return 'Finish the fight first'
+  return ''
+}
+export function estateReady(game,kind,moving=false){
+  if(typeof kind!=='string'||!Object.hasOwn(plans,kind))return 'Unknown plan'
+  const {s}=game,town=estates(s)[s.r],plan=plans[kind]
+  const issue=editIssue(game,town)
+  if(issue)return issue
+  if(moving)return has(town,kind)?'':'Select a building in your village'
+  if(has(town,kind))return 'Already built · Choose Move to rearrange'
+  if(!ready(town,kind))return 'Build the '+plans[plan.needs||'house'].name.toLowerCase()+' first'
+  return ''
+}
+export function estateSiteIssue(game,kind,x,y,moving=false){
+  const issue=estateReady(game,kind,moving)
+  if(issue)return issue
+  const {s,zone:z}=game,plots=estates(s)[s.r]?.plots||[]
+  const old=plots.find(p=>p.kind===kind)
+  if(moving&&old.x===x&&old.y===y)return 'Choose a new location'
+  if(!integer(x,W/2-58)||!integer(y,H/2-55))return 'Keep the plot inside this area'
+  const width=extent(kind),height=heights[kind],p={kind,x,y}
+  if(Math.abs(s.x-x)<width+10&&s.y>y-height-3&&s.y<y+28)return 'Leave room to stand'
+  for(const q of plots){
+    if(q===old)continue
+    const gap=width+extent(q.kind)
+    // Protect the rear building's entrance from the lower building's roof.
+    const roof=y>q.y?height:heights[q.kind]
+    if(Math.abs(q.x-x)<gap+10&&Math.abs(q.y-y)<Math.max(Math.min(gap,80),roof+30))return 'Leave more space beside the '+plans[q.kind].name
+  }
+  for(const o of z.objects){
+    if(o.estate||o.gone&&!hiddenByEstate.has(o)||monsters.includes(o.kind))continue
+    const box=plotBox(o)
+    if(Math.abs(x-o.x)<width+box[0]+3&&y-height<o.y+4&&y+27>o.y-box[1])return 'Occupied · Clear the plot first'
+  }
+  const ground=terrainOnly(z)
+  const invalid='Find dry, level land off paths and bridges'
+  if(!fits(ground,[],p,vacantPlot)||!levelGround(ground,x,y+30))return invalid
+  for(let dx=6-width;dx<=width-6;dx+=5)for(let dy=-23;dy<=16;dy+=5){
+    if(!vacantPlot(ground,x+dx,y+dy))return invalid
+  }
+  if(crossesCamp(z,moving?plots.map(q=>q===old?p:q):[...plots,p]))return 'Keep the village lane clear'
+  return ''
+}
+export function estateIssue(game,kind,x,y,moving=false){
+  const issue=estateSiteIssue(game,kind,x,y,moving)
+  if(issue||moving)return issue
+  return costs.some((k,i)=>available(game.s,k)<plans[kind].cost[i])?'Gather the missing supplies first':''
+}
+
+export function buildEstate(game,kind,options={}) {
   if (typeof kind !== 'string' || !Object.hasOwn(plans,kind)) return 'Unknown plan.'
-  const {s} = game, plot = site(game,kind,auto)
+  const {s}=game,{auto=false,name,x,y}=options
+  const plot=Object.hasOwn(options,'x')||Object.hasOwn(options,'y')?
+    estateIssue(game,kind,x,y)||{kind,x,y,last:now(s)}:site(game,kind,auto)
   if(kind==='house'&&name!=null&&(typeof name!=='string'||name.trim()&&!validName(name)))return nameHint
   if (typeof plot === 'string') return plot
   const plan = plans[kind]
   if (costs.some((k,i) => available(s,k)<plan.cost[i])) return 'Gather the missing supplies first.'
   const list = estates(s)
   const town = list[s.r] ??= {i:s.i,j:s.j,name:validName(name)||names[hash(s.seed,s.r,s.i,s.j)%names.length],plots:[]}
-  const bill=Object.fromEntries(costs.map((k,i)=>[k,plan.cost[i]]))
+  const bill=estateCost(kind)
   for(const [id,n] of Object.entries(costPlan(s,bill)))game.gain(id,-n)
   town.plots.push(plot)
   // Refresh the navigation grid for townspeople without regenerating
@@ -270,6 +362,70 @@ export function buildEstate(game,kind,{auto=false,name}={}) {
   game.sound('level')
   game.emit('save')
   game.emit('toast',plan.name+' built · '+town.name+' · '+title(game))
+  return ''
+}
+
+function returnsHome(s,t){
+  const p=s.respawn
+  return p&&!p.inside&&p.r===s.r&&atTown(p,t)&&distance(p,position(s.r,t))<4
+}
+export function moveEstate(game,kind,x,y){
+  const issue=estateIssue(game,kind,x,y,true)
+  if(issue)return issue
+  const {s}=game,t=estates(s)[s.r],home=kind==='house'&&returnsHome(s,t)
+  Object.assign(t.plots.find(p=>p.kind===kind),{x,y})
+  if(kind==='house'){
+    if(home)s.respawn=position(s.r,t)
+    s.waystones[siteKey(s,t)]={...position(s.r,t),name:t.name}
+  }
+  refreshEstate(game)
+  game.sound('mine')
+  game.emit('save')
+  game.emit('toast',plans[kind].name+' moved')
+  return ''
+}
+const walls=works.find(w=>w.id==='wall')
+export function estateRefund(game,kind){
+  if(kind!=='wall'&&!Object.hasOwn(plans,kind))return {}
+  const [wood,ore]=kind==='wall'?[walls.cost.wood,walls.cost.ore]:plans[kind].cost
+  const goods={wood:Math.floor(wood/2)}
+  if(ore>=2)goods.ore=Math.floor(ore/2)
+  return localYield(game.s,goods)
+}
+export function removalIssue(game,kind){
+  const {s}=game,t=estates(s)[s.r],issue=editIssue(game,t)
+  if(issue)return issue
+  if(!t)return 'Select a village building'
+  if(kind==='wall'){
+    if(!realm(s).d.wall)return 'No walls to dismantle'
+  }else{
+    const plot=t.plots.find(p=>p.kind===kind)
+    if(!plot)return 'Select a village building'
+    const child=t.plots.find(p=>p.kind!=='house'&&(plans[p.kind].needs||'house')===kind)
+    if(child)return 'Dismantle the '+plans[child.kind].name+' first'
+    if(kind==='house'&&realm(s).d.wall)return 'Dismantle the city walls first'
+    if(plans[kind].yield&&now(s)-plot.last>=cycle)return 'Collect business income in the town ledger first'
+    if(t.plots.length>2&&crossesCamp(game.zone,t.plots.filter(p=>p!==plot)))return 'Clear the new village lane first'
+  }
+  return fitsPack(s,estateRefund(game,kind))?'':packFull
+}
+export function removeEstate(game,kind){
+  const issue=removalIssue(game,kind)
+  if(issue)return issue
+  const {s}=game,t=estates(s)[s.r],refund=estateRefund(game,kind)
+  if(kind==='wall')realm(s).d.wall=false
+  else if(kind==='house'){
+    if(returnsHome(s,t))s.respawn=null
+    delete s.waystones[siteKey(s,t)]
+    // Hires, stores and jobs belong to the realm. They pause while it has
+    // no home and resume at the player's next house on this world.
+    delete s.estates[s.r]
+  }else t.plots.splice(t.plots.findIndex(p=>p.kind===kind),1)
+  for(const [id,n] of Object.entries(refund))game.gain(id,n)
+  refreshEstate(game)
+  game.sound('mine')
+  game.emit('save')
+  game.emit('toast',(kind==='wall'?walls:plans[kind]).name+' dismantled · '+labels(refund))
   return ''
 }
 
@@ -426,7 +582,7 @@ export function estatePanel(game,body,show,close,build){
     b.onclick=()=>visit(label)
     nav.append(b)
   }
-  const quick=button('Build mode',build,true)
+  const quick=button('Build mode',()=>build({village:true}),true)
   quick.prepend(icon('house'))
   nav.append(quick)
   const content=el('div','townContent')
@@ -472,7 +628,7 @@ export function estatePanel(game,body,show,close,build){
     banner.append(stats)
     if(!local)banner.append(pin(town,'home'))
   }else{
-    summary.append(el('b','','Found a settlement'),el('small','','Build a house to create a waystone and set your return point. For a tent and fire, choose Build mode.'))
+    summary.append(el('b','','Found a settlement'),el('small','','Place a house to create a waystone and set your return point. Choose Camp for tents and fires.'))
     if(!wilderness(game.zone)&&!s.inside){
       const site=nearestWilderness(s)
       if(site)banner.append(pin(site,'wilderness'))
@@ -537,9 +693,9 @@ export function estatePanel(game,body,show,close,build){
   body.append(list)
   function offer(kind,plan,bill,missing,fn){
     const pay=Object.entries(bill).every(([id,n])=>available(s,id)>=n)
-    const action=button(missing?'Locked':'Build',fn,pay&&!missing)
+    const action=button(missing?'Locked':kind==='wall'?'Build':'Preview',fn,pay&&!missing)
     action.setAttribute('aria-label','Build '+plan.name)
-    action.disabled=!!missing||!pay
+    action.disabled=!!missing||kind==='wall'&&!pay
     const image=kind==='wall'?townscape('fence',s.r,4):art(kind,s.r)
     const card=row(image,plan.name,plan.help||plan.detail,action)
     const cost=el('div','price')
@@ -554,15 +710,20 @@ export function estatePanel(game,body,show,close,build){
     list.append(card)
   }
   if(town&&!d.wall){
-    const wall=works.find(w=>w.id==='wall')
-    offer('wall',wall,wall.cost,false,()=>run('wall'))
+    offer('wall',walls,walls.cost,false,()=>run('wall'))
+  }else if(town){
+    list.append(row(townscape('fence',s.r,4),walls.name,'Follows your buildings. Preview the refund for the entire perimeter.',
+      button('Dismantle walls',()=>build({village:true,walls:true}))))
   }
   const availablePlans=Object.entries(plans).filter(([kind])=>!has(town,kind))
   availablePlans.sort(([a],[b])=>Number(ready(town,b))-Number(ready(town,a)))
   for(const [kind,plan] of availablePlans){
-    const bill=Object.fromEntries(costs.map((id,i)=>[id,plan.cost[i]]))
-    offer(kind,plan,bill,!ready(town,kind),()=>result(buildEstate(game,kind,{auto:true,name:name.value})))
+    const bill=estateCost(kind)
+    offer(kind,plan,bill,!ready(town,kind),()=>{
+      if(!town&&name.value.trim()&&!validName(name.value))return result(nameHint)
+      build({village:true,kind,name:name.value})
+    })
   }
   if(!list.children.length)body.append(el('p','','All plots complete. Open Domain to manage trade, farming and armies.'))
-  else body.append(el('small','','Builders find a nearby dry lot and clear brush. Each world supports one settlement.'))
+  else body.append(el('small','','Preview a plan, choose a site, then confirm with Place. Open Build mode to move or dismantle your buildings.'))
 }

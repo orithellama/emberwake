@@ -20,7 +20,7 @@ import {nextXP,skillLevel,xpCurve,migrateProgression} from './progression.js'
 import {initWaypoints,teleport} from './waypoints.js'
 import {hitsBase,occupiedBase} from './obstacles.js'
 import * as mates from './companions.js'
-import {populateCamp,useCamp,tickCamp,quickFire} from './build.js'
+import {populateCamp,useCamp,tickCamp,quickFire,CLEARED} from './build.js'
 import {spaceColonies} from './space.js'
 import {initScarcity,findRare,rares} from './scarcity.js'
 import * as adv from './adventure.js'
@@ -244,7 +244,7 @@ export class Game{
         if(o.kind==='letter'&&this.p.letter)o.gone=true
         if(!s.changes[o.id])continue
         if(o.kind==='chest')o.v=1
-        else if(o.kind==='tree')o.kind='stump'
+        else if(o.kind==='tree'&&s.changes[o.id]!==CLEARED)o.kind='stump'
         else o.gone=true
       }
       if(s.camps[key])z.objects.push({...s.camps[key],kind:'fire',placed:true,id:key+'@camp'})

@@ -123,6 +123,7 @@ async function play(mobile,portrait=false){
   await shot('domain')
   await button('Build mode')
   await button('Trail tent')
+  await button('Find spot')
   await page.waitForTimeout(300)
   await shot('building')
   await button('Place')

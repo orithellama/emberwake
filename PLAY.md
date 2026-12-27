@@ -110,9 +110,24 @@ Before upgrading an existing world, use **Settings → Export** for a backup. Wh
 3. Press **L** to pin an event in **Dispatch**. Visit **Town** to set a return point, **Council** for trade and conflict or **Domain** to improve a settlement. Choose **Menus → Professions** for workshops or **Menus → Companions** to tame, recruit, train and ride.
 4. Use **X** for Survival, **R** for a timed guard and **V** to sneak. Choose an element in Spells. Hit with another element within four seconds to trigger a reaction.
 
+### Place, move and dismantle
+
+Press **Z** outdoors. Use **Camp** for travel gear or **Village** for a settlement. Pick a plan and click or tap the spot where its base should sit. **Find spot** suggests an open site. Review the preview and confirm with **Place**. In Village, drag the map to see the rest of the area. **Manage** opens the Town menu.
+
+- **Move** selects a structure. Tap another one or use **Next target**, choose its destination, then confirm with **Move here**. Moving is free. Chests keep their contents, businesses keep their production timers and a bound checkpoint follows its structure.
+- **Dismantle** shows the return before you confirm **Pack up** for camp gear or **Remove** for a village building. You recover half the timber and ore rounded down, plus stored chest contents. Collect any outstanding business income in **Ledger** and dismantle dependent buildings first.
+- Walls follow your plots. Dismantling the walls removes the entire perimeter. Removing the last house clears its waystone and pauses hired villagers until you rebuild.
+- **V** switches modes, **M** moves, **X** dismantles and **F** finds a site or cycles targets. Use arrow keys for fine adjustments and **Enter** to confirm. **Done**, **Esc** or **Z** closes the editor.
+
+### Clear a building site
+
+Press **Z → Clear land** or **Z** then **C**. Select a nearby obstacle or use **Next target** (**F**). Choose **Pay** to permanently remove just the highlighted object. Fallen logs cost 2 crowns, stumps 3, rocks 5 and ordinary ore deposits 6. Choose a plan to build on the freed spot. Normal ground and spacing rules still apply.
+
+Chop down a tree before clearing its stump. If you want the materials, pick up logs and mine ore in regular play. Paid clearing gives no loot or XP.
+
 ### From tent to town
 
-In open wilderness press **U**, or choose **Village** from the building toolbar. If you’re still in town, choose **Pin wilderness** to mark a nearby region. Enter a name and build a house for 6 timber, 2 ore and 10 crowns. Builders choose a clear site and register your waystone. Add a market to unlock **Crown Bank**. Visit its teller to use your shared vault.
+In open wilderness press **U**, or choose **Village → Manage** from the building toolbar. If you’re still in town, choose **Pin wilderness** to mark a nearby region. Enter a name and preview a house for 6 timber, 2 ore and 10 crowns. Choose its site and confirm with **Place** to register the waystone. Add a market to unlock **Crown Bank**. Visit its teller to use your shared vault.
 
 In **Town → People**, hire villagers for 8 crowns each. Choose a job beside each name. A grower makes two meals every 90 seconds of play, enough for six hires. Without food, happiness falls. Miners, woodcutters and herbalists stop delivering below 30%. Assign sentries and build walls to help protect the treasury. Open **Ledger** at home to collect materials and business income.
 

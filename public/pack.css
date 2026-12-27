@@ -45,18 +45,18 @@
   border-radius:7px;border:2px solid #180e24;background:#251a33;box-shadow:inset 0 0 0 2px #5a3b56,0 2px #755070
 }
 .packShelf{overflow:auto;padding:9px;scrollbar-width:thin}
-.packGrid{
-  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;
-  height:100%;grid-auto-rows:minmax(44px,1fr)
-}
-/* Expand the scroll content by a row per upgrade. Four rows fill the shelf
-   at every tier, including the three gaps between them. */
-.packLeft .packGrid{
-  --gap:6px;gap:var(--gap);
-  height:calc((100% + var(--gap)) * var(--rows) / 4 - var(--gap))
-}
+/* The seven columns set slot size. Extra rows grow the scroll content. */
+.packGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .packFrame{display:grid;grid-template-rows:minmax(0,1fr);padding:6px}
 .packFrame .packShelf{overflow-x:hidden;scrollbar-color:#bf8797 #21142f;padding:3px}
+/* On a roomy screen the backpack fits its contents until the shared
+   menu height is reached. Inspecting a different item keeps it steady. */
+@container (min-width:801px) and (min-height:571px){
+  #modal[data-panel] #panel:has(.packLeft .packGrid){
+    height:auto;min-height:min(515px,94cqh);max-height:min(682px,94cqh)
+  }
+  .packStage:has(.packGrid) .packDetail{contain:size}
+}
 .packLeft .packTools{white-space:nowrap}
 .packPager{display:flex;align-items:center;gap:6px;color:var(--gold);white-space:nowrap}
 .packPager button{
@@ -67,6 +67,7 @@
 .packPager button:last-child::before{transform:rotate(180deg)}
 .packPager span{text-align:center;min-width:3.6em}
 .packSlot{
+  width:100%;aspect-ratio:1;align-self:start;
   position:relative;background:linear-gradient(#50334f,#382840);
   border:2px solid #160f21;border-radius:5px;min-width:0;min-height:0;
   box-shadow:inset 0 0 0 2px #80607b,inset 0 -6px #281a35,0 2px #120b1d
@@ -156,10 +157,12 @@
   .packUpgrade canvas{width:44px}
   .packCopy{gap:5px;line-height:1.04}
   .packActions button,.packDetail button.action{font-size:19px;min-height:34px;padding:3px}
-  .packGrid{gap:3px;grid-auto-rows:minmax(34px,1fr)}
-  .packLeft .packGrid{--gap:3px}
-  .packFrame{padding:3px}
+  .packGrid{gap:3px}
+  .packFrame{padding:3px;container-type:size}
   .packFrame .packShelf{padding:2px}
+  /* Fit the original four rows on short screens. Leave space for the
+     shelf padding and 3px gaps between the seven square columns. */
+  .packFrame .packGrid{max-width:max(235px,calc(175cqh - 6px));margin-inline:auto}
   .packPager{gap:3px}
   .packPager button{width:27px;height:27px}
   .packTools:has(.packPager:not([hidden]))>span{display:none}
@@ -180,7 +183,6 @@
   .packFilters button,.packPicker>button,.packOptions button{font-size:17px;padding:1px 3px}
   .packTools:has(.packPicker+.packPicker) .packPager span{font-size:14px}
   .packDetail button.action{font-size:17px}
-  .packGrid{grid-auto-rows:minmax(31px,1fr)}
   #panel:has(.packStage,.bankShelves) header .close{height:28px}
   #panel .body:has(.packStage)>.tabs:first-child{gap:2px}
   #panel .body:has(.packStage)>.tabs:first-child button{font-size:17px}
@@ -220,7 +222,6 @@
   .bankTitle{margin-bottom:3px;font-size:18px;min-height:21px}
   .bankFind{padding:2px 8px}
   .bankShelves{gap:6px}
-  .bankPane .packGrid{grid-auto-rows:minmax(30px,1fr)}
   .bankTransfer{gap:6px;padding:4px 6px}
   .bankSummary{font-size:18px}
   .bankTransfer canvas{width:36px}

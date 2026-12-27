@@ -179,9 +179,9 @@ export function guidePages() {
     'Check the wallet in a backpack, market or ship. Guardians, expedition caches and the Vesper still yield Dark Matter.',
     ['place-still','currency-darkMatter','station-money'])
   add('housing','Housing & town building',['entity','house',1,0],
-    'Press U outdoors or choose Village in Build mode. In town, Pin wilderness points to a nearby region to explore. In open country, enter a name and build a house. Builders find a dry lot for each addition. Rename your home on the Build tab to update its waystone.',
+    'Press Z and select Village. Choose Manage or press U outdoors to name your home. In town, Pin wilderness marks a nearby region. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.',
     {House:'6 timber · 2 ore · 10 crowns',Limit:'1 town per world','Town size':'Up to 11 plots',Income:'Every 3 minutes of active play',Storage:'4 deliveries per business'},
-    'Build a well for the garden and inn. A market unlocks the forge and Crown Bank. Enter the bank and use the teller to move items. The Ledger collects local income separately. Sleep at home from the Ledger inside your house.',
+    'A well unlocks the garden and inn. A market unlocks the forge and Crown Bank. Use the teller to move items. Collect earnings in Ledger and dismantle dependent buildings before removing a parent plot. Walls follow the village perimeter. Removing the last house clears its waystone and pauses hires until you rebuild.',
     ['place-homestead','town-plot-bank','guide-villagers','guide-respawn','outdoor-building','guide-stable'])
   add('stable','Stable, foraging & saddlebags',['entity','companion-horse',0,0],
     'Open Menus → Companions → Stable outdoors in a settlement, including your own. A dog fetches logs and berries. Cats pick flowers and mushrooms. Eagles scout far ahead. Owls double their reach from 21:00 to 05:00. Hares and dragonflies can gather cactus fruit. Bring one partner along and choose Help me or Follow only.',

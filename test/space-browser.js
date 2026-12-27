@@ -12,6 +12,37 @@ const saved=page=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const shot=(page,name)=>page.screenshot({path:'test-results/space-'+name+'.png'})
 
+async function scrollChart(page,touch,filter){
+  const list=page.locator('.chartList')
+  await filter.selectOption('worlds')
+  const row=list.locator('.chartEntry').nth(2)
+  const selected=()=>list.locator('[aria-pressed=true]').getAttribute('data-focus')
+  const initial=await selected()
+  const session=touch&&await page.context().newCDPSession(page)
+  // Scroll directly over the text. Aiming at the icon alone misses dead
+  // zones on the name, access badge and desktop distance label.
+  const targets=['.chartLabel span:first-child','.chartAccess','.chartThumb','.chartLaunch']
+  if(!touch)targets.push('.chartLabel small')
+  for(const target of targets){
+    const box=await row.locator(target).boundingBox()
+    const x=box.x+box.width/2,y=box.y+box.height/2
+    if(touch){
+      const swipe=(type,d)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:d==null?[]:[{x,y:y-d}]})
+      await swipe('touchStart',0)
+      for(const d of [15,30,45,60,75])await swipe('touchMove',d)
+      await page.waitForTimeout(100) // Lift after stopping, without a fling.
+      await swipe('touchEnd')
+    }else{
+      await page.mouse.move(x,y)
+      await page.mouse.wheel(0,200)
+    }
+    await page.waitForFunction(()=>document.querySelector('.chartList')?.scrollTop>25,null,{timeout:2500})
+    assert.equal(await selected(),initial,'Scrolling over '+target+' changed destination')
+    await list.evaluate(el=>el.scrollTop=0)
+  }
+  if(session)await session.detach()
+}
+
 async function play(touch){
   const page=await browser.newPage({
     viewport:touch?{width:844,height:390}:{width:1320,height:800},
@@ -67,6 +98,7 @@ async function play(touch){
   await launch()
   await press(command('Chart'))
   const filter=page.getByLabel('Filter destinations')
+  await scrollChart(page,touch,filter)
   await filter.selectOption('locked')
   assert.equal(await page.locator('.chartEntry').count(),4)
   await filter.selectOption('trade')

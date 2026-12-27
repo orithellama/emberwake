@@ -1,15 +1,14 @@
 import {available,costPlan,ingredientPlan,raw,localYield} from './harvests.js'
-import {cargoArt} from './cargo.js'
 import { W, H, distance, monsters, solid, zoneKey, fixedBox } from './world.js'
 import { walkable, surfaceAt } from './art/terrain.js'
 import { landscape, onRoute } from './art/continents.js'
 import { footprint } from './art/footprints.js'
 import { actor } from './art/actors.js'
-import { icon } from './art/icons.js'
 import { paving } from './districts.js'
 import { rest, nourish } from './adventure.js'
 import { updateNight, nightRules } from './night.js'
 import { fitsPack, packFull } from './pack.js'
+import { invalidateStreets } from './town.js'
 
 const plans={
   fire:{name:'Campfire',size:10,cost:{wood:2},icon:'fire',prompt:'Rest',help:'Light a fire, set a checkpoint and shelter from night hunters. Rest beside it to cook your catch.'},
@@ -26,7 +25,6 @@ const catalog={...plans,camp:{
   name:'Quick camp',help:'Pitch a tent beside a fire, set your checkpoint and return to play.',
   cost:{wood:plans.fire.cost.wood+plans.tent.cost.wood,flower:plans.tent.cost.flower}
 }}
-const choices=Object.keys(catalog)
 function layout(type,x,y,flip){
   return type==='camp'?[{type:'tent',x:x+(flip?32:-32),y:y-24},{type:'fire',x,y}]:[{type,x,y}]
 }
@@ -45,9 +43,15 @@ const saved=new WeakMap()
 
 export function buildPages(){
   return [{id:'outdoor-building',name:'Build mode',category:'Guides',art:['icon','hammer'],
-    description:'Press Z outdoors. Quick camp pitches a tent and lights a fire for 7 timber and 2 flowers. Quick camp sets a checkpoint and exits placement. Pack the pieces separately. Choose Village for permanent buildings and villagers.',
-    source:'Use Find spot or aim on open ground. Mint means ready. Click or tap Place to build. Dismantle a structure to recover half its timber and ore, rounded down.',
-    stats:{Move:'WASD or arrows',Plan:'1–7',Turn:'R','Find spot':'F',Confirm:'Enter or Place',Dismantle:'X',Exit:'Done, Esc or Z'}},
+    description:'Press Z outdoors. Pick Camp for travel gear or Village for permanent buildings. Quick camp pitches a tent and lights a fire for 7 timber and 2 flowers, sets a checkpoint and closes the toolbar. Edit each piece separately.',
+    source:'Tap a site or use Find spot, then confirm with Place. Drag to pan in Village. Choose Move, select a structure and tap a destination. Move here is free. Dismantle returns half the timber and ore, rounded down. Check the refund before confirming.',
+    stats:{Aim:'WASD or arrows',Plan:'Number keys',Mode:'V',Move:'M',Turn:'R','Find spot':'F',Confirm:'Enter or Place',Dismantle:'X','Clear land':'C',Exit:'Done, Esc or Z'},
+    related:['clear-land','guide-housing']},
+    {id:'clear-land',name:'Clear land · Stumps, stones & logs',category:'Guides',art:['entity','rock',0,0],
+      description:'Open Build mode outdoors with Z and choose Clear land. Tap a marked obstacle or use Next target to cycle. Check the price and choose Pay to permanently free the spot. Pick a building plan to use the cleared ground.',
+      source:'Chop down live trees first. To keep the materials, gather logs or mine ore outside Build mode for free. Paid clearing gives no loot or XP. Cliffs, vents, buildings and special deposits stay in place. Paths and water still block construction.',
+      stats:{...Object.fromEntries(Object.values(obstacles).map(o=>[o.name,o.price+' crowns'])),Range:'128 px',Controls:'C · Clear land, F · Next target, Enter · Pay'},
+      related:['outdoor-building','guide-housing']},
     ...types.map(type=>{
       const p=plans[type]
       return {id:'outpost-'+type,name:p.name+' · Camp',category:'Crafting',art:['icon',p.icon],description:p.help,
@@ -122,7 +126,7 @@ export function populateCamp(s,z){
   }
 }
 
-function site(game,type,x,y){
+function site(game,type,x,y,moving){
   const {s,zone:z}=game
   if(!validType(type))return 'Unknown plan'
   if(z.inside||z.moon||z.shop||z.cabin||s.inside)return 'Find open ground outdoors'
@@ -131,11 +135,15 @@ function site(game,type,x,y){
   if(!integer(x,W/2-size-3)||!integer(y,H/2-18))return 'Keep inside this area'
   if(distance(s,p)>128)return 'Move closer to the site'
   if(distance(s,p)<size+6)return 'Leave room to stand'
-  if(records(s).length>=256)return 'Pack up an old camp first'
-  return clearance(z,type,x,y)
+  if(!moving&&records(s).length>=256)return 'Pack up an old camp first'
+  return clearance(z,type,x,y,false,moving)
 }
-function clearance(z,type,x,y,replacing=false){
+// The walking radius alone allows a small chest to vanish behind a tent
+// or the roof of a village house. Reserve the visible sprite as well.
+const campBoxes={tent:[22,44],fire:[13,27],chest:[15,24],rack:[18,30],bench:[20,32],snare:[13,16]}
+function clearance(z,type,x,y,replacing=false,moving){
   const {size}=plans[type]
+  const [w,h]=campBoxes[type]
   // Match the entire 26×27 sprite, including the flame above the logs.
   if(type==='fire'&&z.continent){
     if(!landscape.clearBase(z,x,y,size,[13,27]))return 'Find level, dry land off paths and bridges'
@@ -143,15 +151,15 @@ function clearance(z,type,x,y,replacing=false){
     if(!walkable(x,y+6,z.seed,'',z))return 'Leave room for a checkpoint'
   }
   for(const o of z.objects){
-    if(o.gone||replacing&&o.placed)continue
+    if(o.gone||o===moving||replacing&&o.placed)continue
     const radius=o.camp?plans[o.camp.type].size:solid[o.kind]||6
     const npc=o.resident||['angel','villager','king','guard'].includes(o.kind)
     const gap=npc||monsters.includes(o.kind)?26:o.doorway||o.role==='archive'?20:5
     if(Math.hypot(o.x-x,(o.y-y)*1.24)<radius+size+gap)return npc?'Leave room for people':'Site occupied'
     if(o.doorway&&Math.abs(o.x-x)<size+20&&y>=o.y&&y<o.y+45)return 'Keep doorways clear'
-    if(type==='fire'){
-      const box=footprint(o)||fixedBox(o)
-      if(box&&Math.abs(o.x-x)<box[0]+13&&y-27<o.y&&o.y-box[1]<y+6)return 'Site occupied'
+    if(type==='fire'||o.camp||o.placed||o.doorway||o.estate){
+      const box=campBoxes[campType(o)]||footprint(o)||fixedBox(o)
+      if(box&&Math.abs(o.x-x)<box[0]+w&&y-h<o.y&&o.y-box[1]<y+6)return 'Site occupied'
     }
   }
   for(const dx of [-size,-size/2,0,size/2,size])for(const dy of [-12,-5,0,2,11]){
@@ -214,6 +222,43 @@ function mirrorFire(s,z){
 function changed(game,message,sound='mine'){
   game.sound(sound);game.emit('save');game.emit('toast',message)
 }
+// A harvested tree (1) still has a solid stump. A paid clearance (2)
+// removes its base as well, without changing any procedural object IDs.
+export const CLEARED=2
+const obstacles={
+  log:{name:'Fallen log',price:2,wood:true},
+  stump:{name:'Stump',price:3,wood:true},
+  rock:{name:'Rock',price:5},
+  ore:{name:'Ore deposit',price:6}
+}
+function clearable(z,o){
+  return !o.gone&&Object.hasOwn(obstacles,o.kind)&&o.id?.startsWith(z.key+'#')&&
+    !o.vent&&!o.native&&!o.ruin&&!o.incident&&!o.story&&!o.saga&&!o.relief&&!o.camp&&!o.estate
+}
+function clearingIssue(g,o){
+  const {zone:z,s}=g
+  if(!g.building||s.inside||!sameArea(z,s)||g.fallen||g.victory)return 'Open Build mode outdoors'
+  if(!o||!z.objects.includes(o)||!clearable(z,o))return 'Choose a nearby stump, rock, ore deposit or log'
+  if(distance(s,o)>128)return 'Move closer to clear this spot'
+  const {price}=obstacles[o.kind]
+  if(!Number.isSafeInteger(s.bag.coin)||s.bag.coin<price)return 'Need '+price+' crowns to clear this spot'
+  return ''
+}
+export function clearObstacle(game,o){
+  const error=clearingIssue(game,o)
+  if(error)return error
+  const {s,zone:z}=game,{name,price,wood}=obstacles[o.kind]
+  game.gain('coin',-price)
+  s.changes[o.id]=CLEARED
+  delete s.chops[o.id]
+  o.gone=true
+  invalidateStreets(z)
+  game.fx.push({x:o.x,y:o.y-4,life:.38,ttl:.38,...(wood?{chips:true}:{nova:19,color:'#bfcbea'})})
+  game.pop(o,'−'+price+' crowns','#ffcf73')
+  changed(game,name+' cleared',wood?'chop':'mine')
+  return ''
+}
+
 export function placeCamp(game,type,x,y,flip=false){
   const reason=buildIssue(game,type,x,y,flip)
   if(reason)return reason
@@ -240,29 +285,89 @@ export function placeCamp(game,type,x,y,flip=false){
     game.train?.('construction',p.type==='fire'?3:10)
     game.pop(p,plans[p.type].name,'#91ffcf')
   }
+  invalidateStreets(z)
   changed(game,plan.name+(fire?' ready · Checkpoint set':' built'))
   return ''
 }
 function salvage(p){
   return Object.fromEntries(['wood','ore'].map(k=>[k,Math.floor((plans[p.type].cost[k]||0)/2)]).filter(([,n])=>n))
 }
-export function packCamp(game,o){
-  const {s,zone:z}=game, p=o?.camp, list=records(s)
-  if(!p||!list.includes(p)||!sameArea(z,p)||!z.objects.includes(o)||distance(s,o)>128)return 'Select a nearby camp structure'
-  const refunds=localYield(s,salvage(p))
-  if(p.type==='chest')for(const [k,n] of Object.entries(p.stash)){
-    if(n)refunds[k]=(refunds[k]||0)+n
+// Fires crafted with the shortcut live in the checkpoint ledger rather
+// than the outpost list. Never treat a town's permanent hearth as ours.
+export function campType(o){
+  return o?.placed&&o.kind==='fire'?'fire':o?.camp?.type
+}
+function campTargetIssue({s,zone:z,fallen,victory},o){
+  if(s.inside||!sameArea(z,s)||fallen||victory)return 'Cannot edit camp now'
+  const error='Select a nearby camp structure'
+  if(!validType(campType(o))||o.gone||!z.objects.includes(o)||distance(s,o)>128)return error
+  const p=o.placed?s.camps?.[z.key]:o.camp
+  if(!p||p.x!==o.x||p.y!==o.y)return error
+  if(o.placed){
+    if(o.kind!=='fire'||p.outpost||o.id!==z.key+'@camp')return error
+  }else if(!records(s).includes(p)||!sameArea(z,p)||o.id!==tag(p))return error
+  return ''
+}
+function boundHere(s,z,o){
+  const r=s.respawn
+  // The town ledger uses a three-pixel doorstep, resting uses six.
+  return ['tent','fire'].includes(campType(o))&&r&&!r.inside&&sameArea(z,r)&&
+    r.x===o.x&&(r.y===o.y+3||r.y===o.y+6)
+}
+export function moveCampIssue(game,o,x,y,flip=false){
+  const error=campTargetIssue(game,o)
+  if(error)return error
+  if(o.x===x&&o.y===y&&(o.placed||!!o.camp.flip===flip))return 'Choose a different spot'
+  return site(game,campType(o),x,y,o)
+}
+export function moveCamp(game,o,x,y,flip=false){
+  const error=moveCampIssue(game,o,x,y,flip)
+  if(error)return error
+  const {s,zone:z}=game,type=campType(o)
+  if(boundHere(s,z,o))Object.assign(s.respawn,{x,y:y+(s.respawn.y-o.y)})
+  if(o.placed)Object.assign(s.camps[z.key],{x,y})
+  else {
+    Object.assign(o.camp,{x,y,flip:flip===true})
+    o.id=tag(o.camp)
   }
-  if(!fitsPack(s,refunds))return packFull
-  list.splice(list.indexOf(p),1)
-  z.objects.splice(z.objects.indexOf(o),1)
-  if(p.type==='fire'){
+  Object.assign(o,{x,y,built:game.time})
+  if(type==='fire'){
     mirrorFire(s,z)
     updateNight(game,0)
   }
-  // Quick-camp entries in the town ledger use a three-pixel doorstep.
-  if((p.type==='fire'||p.type==='tent')&&s.respawn&&sameArea(s.respawn,p)&&distance(s.respawn,checkpoint(p))<4)s.respawn=null
+  invalidateStreets(z)
+  changed(game,plans[type].name+' moved')
+  return ''
+}
+export function campRefund(game,o){
+  const type=campType(o)
+  if(!validType(type))return {}
+  const refunds=localYield(game.s,salvage({type}))
+  if(type==='chest')for(const [k,n] of Object.entries(o.camp.stash)){
+    if(n)refunds[k]=(refunds[k]||0)+n
+  }
+  return refunds
+}
+export function packCampIssue(game,o){
+  return campTargetIssue(game,o)||(!fitsPack(game.s,campRefund(game,o))?packFull:'')
+}
+export function packCamp(game,o){
+  const error=packCampIssue(game,o)
+  if(error)return error
+  const {s,zone:z}=game,refunds=campRefund(game,o)
+  if(boundHere(s,z,o))s.respawn=null
+  if(o.placed)delete s.camps[z.key]
+  else {
+    const list=records(s)
+    list.splice(list.indexOf(o.camp),1)
+  }
+  z.objects.splice(z.objects.indexOf(o),1)
+  if(campType(o)==='fire'){
+    mirrorFire(s,z)
+    updateNight(game,0)
+  }
   for(const [k,n] of Object.entries(refunds))game.gain(k,n)
+  invalidateStreets(z)
   changed(game,'Packed up · '+costText(refunds))
   return ''
 }
@@ -353,9 +458,6 @@ export function useCamp(game,o){
   }
 }
 
-export function startBuild(game,view){return begin(game,view)}
-export function drawBuild(game,view){if(game.building)preview(game,view)}
-export function endBuild(){finish()}
 export function campArt(o,f=0,t=0){return sprite(o,f,t)}
 
 // Cache the four idle frames and five construction stages per orientation.
@@ -495,253 +597,4 @@ function drawPlan(type,f,lit){
   return c
 }
 
-let current
-const el=(tag,cls,text='')=>{
-  const e=document.createElement(tag);e.className=cls;e.textContent=text;return e
-}
-function control(label,onclick,cls=''){
-  const b=el('button',cls,label)
-  b.type='button';b.onclick=onclick
-  return b
-}
-function finish(){
-  if(!current)return
-  const {game,root,abort}=current
-  abort.abort()
-  root.remove()
-  delete game.building
-  current=null
-  game.emit('freeze')
-}
-function pointAtCursor(mode){
-  return mode.game.zone.objects.filter(o=>o.camp&&distance(o,mode.game.s)<=128&&
-    Math.abs(o.x-mode.x)<plans[o.camp.type].size+8&&mode.y>o.y-(o.camp.type==='tent'?40:26)&&mode.y<o.y+12)
-    .sort((a,b)=>distance(a,mode)-distance(b,mode))[0]
-}
-// Search only on demand. Prefer nearby, visible sites, away from the
-// character and the top and bottom controls on short screens.
-const offsets=[]
-function selectSpot(mode,next=false){
-  const {game,type}=mode,s=game.s
-  mode.lastTap=null
-  mode.noSpot=false
-  if(mode.remove){
-    const targets=game.zone.objects.filter(o=>o.camp&&distance(o,s)<=128).sort((a,b)=>distance(a,s)-distance(b,s))
-    if(!targets.length)return
-    const index=next?targets.indexOf(pointAtCursor(mode))+1:0
-    const {x,y}=targets[index%targets.length]
-    Object.assign(mode,{x,y})
-    return
-  }
-  if(!offsets.length){
-    for(let dx=-128;dx<=128;dx+=8)for(let dy=-128;dy<=128;dy+=8){
-      const d=Math.hypot(dx,dy)
-      if(d>=24&&d<=128)offsets.push({dx,dy,score:d+Math.abs(dy)*.4+Math.max(0,Math.abs(dy)-48)*3})
-    }
-    offsets.sort((a,b)=>a.score-b.score)
-  }
-  const start=next?(mode.spot??-1)+1:0
-  let fallback
-  for(let n=0;n<offsets.length;n++){
-    const spot=(start+n)%offsets.length,{dx,dy}=offsets[spot]
-    const x=Math.round(s.x+dx),y=Math.round(s.y+dy)
-    for(const flip of type==='camp'?[mode.flip,!mode.flip]:[mode.flip]){
-      if(siteIssue(game,type,x,y,flip))continue
-      if(next&&Math.hypot(x-mode.x,y-mode.y)<24){fallback??={x,y,spot,flip};continue}
-      Object.assign(mode,{x,y,spot,flip})
-      return
-    }
-  }
-  if(fallback)Object.assign(mode,fallback)
-  else mode.noSpot=true
-}
-function begin(game,view){
-  finish()
-  if(game.s.inside||game.fallen||game.victory)return game.emit('toast','Find open ground outdoors')
-  game.emit('freeze')
-  if(!document.getElementById('camp-style')){
-    const link=el('link','')
-    link.id='camp-style';link.rel='stylesheet';link.href='./build.css'
-    document.head.append(link)
-  }
-  const root=el('section','buildMode'), abort=new AbortController()
-  const touch=matchMedia('(pointer:coarse)').matches
-  const mode={game,root,abort,x:Math.round(game.s.x)+40,y:Math.round(game.s.y),type:'fire',flip:false,remove:false}
-  current=mode
-  game.building=true
-  root.setAttribute('aria-label','Camp building')
-  const header=el('div','campHeader'), plansBar=el('div','campPlans frame')
-  const tray=el('div','campTray'),title=el('span','campTitle'),cost=el('span','campCost')
-  const turn=()=>{mode.flip=!mode.flip;mode.lastTap=null;mode.noSpot=false}
-  function select(type){
-    mode.type=type
-    mode.remove=false
-    mode.lastTap=null
-    mode.noSpot=false
-    if(siteIssue(game,type,mode.x,mode.y,mode.flip))selectSpot(mode)
-    game.sound('ui')
-  }
-  function toggle(){
-    mode.remove=!mode.remove
-    selectSpot(mode)
-    game.sound('ui')
-  }
-  function apply(){
-    const err=mode.remove?packCamp(game,pointAtCursor(mode)):placeCamp(game,mode.type,mode.x,mode.y,mode.flip)
-    if(err)return game.emit('toast',err)
-    if(!mode.remove&&mode.type==='camp')return finish()
-    selectSpot(mode)
-  }
-  const options=[]
-  const labels={camp:'Quick camp',fire:'Fire',tent:'Tent',chest:'Chest',rack:'Rack',bench:'Bench',snare:'Snare'}
-  for(const [type,label] of Object.entries(labels)){
-    const number=choices.indexOf(type)+1
-    const b=control('',()=>select(type),'campPlan')
-    b.title=catalog[type].name+' ('+number+') · '+catalog[type].help
-    b.setAttribute('aria-label',catalog[type].name)
-    b.dataset.plan=type
-    const art=el('span','campMini')
-    for(const part of layout(type,0,0,false)){
-      const mini=campArt({camp:{type:part.type,armed:type==='snare',ready:type==='rack'}},1)
-      // Keep the Three.js texture detached.
-      const picture=mini.cloneNode()
-      picture.getContext('2d').drawImage(mini,0,0)
-      art.append(picture)
-    }
-    b.append(art,el('span','campLabel',label),el('small','',number))
-    options.push(b)
-    plansBar.append(b)
-  }
-  const rotate=control('Turn',turn),remove=control('Dismantle',toggle),place=control('Place',apply,'campPlace')
-  const find=control('Find spot',()=>selectSpot(mode,true),'campFind')
-  find.title='Select the next clear site (F)'
-  const village=control('Village',()=>{finish();game.emit('panel','estate')},'campVillage')
-  village.title='Manage permanent buildings and villagers'
-  const exit=control('Done',finish,'campDone')
-  const close=el('span','','×')
-  close.setAttribute('aria-hidden','true')
-  exit.prepend(close)
-  exit.title='Exit build mode (Esc or Z)'
-  const status=el('div','campStatus')
-  status.setAttribute('role','status')
-  mode.ui={title,cost,options,rotate,remove,place,status,touch,find}
-  const materials=el('div','campMaterials frame'),actions=el('div','campActions'),tools=el('div','campTools')
-  materials.append(icon('hammer'),title,cost)
-  actions.append(village,exit)
-  header.append(materials,actions)
-  tools.append(rotate,remove,find)
-  plansBar.append(tools,place)
-  tray.append(status,plansBar)
-  root.append(header,tray)
-  document.getElementById('world').append(root)
-  root.tabIndex=-1
-  root.focus({preventScroll:true})
-  selectSpot(mode)
-  function point(e){
-    const box=root.getBoundingClientRect()
-    const spun=matchMedia('(orientation:portrait) and (pointer:coarse)').matches
-    const px=spun?(e.clientY-box.top)/box.height:(e.clientX-box.left)/box.width
-    const py=spun?(box.right-e.clientX)/box.width:(e.clientY-box.top)/box.height
-    mode.x=Math.round(px*view.w-view.ox)
-    mode.y=Math.round(py*view.h-view.oy)
-    mode.noSpot=false
-  }
-  root.onpointermove=e=>{
-    if(e.target!==root||e.pointerType==='touch'||mode.lastTap)return
-    point(e)
-  }
-  root.onpointerdown=e=>{
-    if(e.target!==root)return
-    if(e.button===2){if(!mode.remove)turn();return}
-    if(e.button!==0)return
-    point(e)
-    if(e.pointerType==='touch'||mode.remove){
-      if(mode.lastTap&&distance(mode,mode.lastTap)<10){apply();return}
-      mode.lastTap={x:mode.x,y:mode.y}
-    }else apply()
-  }
-  root.oncontextmenu=e=>e.preventDefault()
-  const keys={a:[-1,0],d:[1,0],w:[0,-1],s:[0,1],arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}
-  window.addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.altKey||e.metaKey)return
-    const k=e.key.toLowerCase()
-    e.stopPropagation()
-    if(k==='tab'||(k==='enter'||k===' ')&&e.target.matches('button:focus-visible')&&root.contains(e.target))return
-    e.preventDefault()
-    if(Object.hasOwn(keys,k)){
-      const [x,y]=keys[k],step=e.shiftKey?1:6
-      mode.lastTap=null
-      mode.noSpot=false
-      mode.x=Math.round(game.s.x+clamp(mode.x-game.s.x+128+step*x,256)-128)
-      mode.y=Math.round(game.s.y+clamp(mode.y-game.s.y+128+step*y,256)-128)
-    }else if(!e.repeat){
-      if(['enter',' ','e'].includes(k))apply()
-      else if(k==='escape'||k==='z')finish()
-      else if(k==='r'&&!mode.remove)turn()
-      else if(k==='f')selectSpot(mode,true)
-      else if(k==='x')toggle()
-      else if(/^[1-7]$/.test(k))select(choices[Number(k)-1])
-    }
-  },{capture:true,signal:abort.signal})
-  preview(game,view)
-}
-
-function preview(game,view){
-  const m=current
-  if(!m||m.game!==game)return
-  if(game.s.inside||game.fallen||game.victory||!m.root.isConnected)return finish()
-  const {g,ox,oy}=view, time=game.time
-  const target=m.remove?pointAtCursor(m):null
-  let issue=m.remove?target?'':'Select a camp structure':buildIssue(game,m.type,m.x,m.y,m.flip)
-  if(m.noSpot&&issue)issue='No clear spot nearby · Move to open ground'
-  const type=target?.camp.type||m.type
-  const x=(target?.x??m.x)+ox,y=(target?.y??m.y)+oy
-  const color=issue?'#ff8b89':m.remove?'#ffd36c':'#80ffd0'
-  const {title,cost,options,rotate,remove,place,status,touch,find}=m.ui
-  const key=[issue,type,m.remove,!!target,m.flip,...['wood','ore','flower'].map(k=>available(game.s,k))].join()
-  if(m.last!==key){
-    m.last=key
-    for(const b of options)b.setAttribute('aria-pressed',String(b.dataset.plan===type&&!m.remove))
-    title.textContent=m.remove&&!target?'Dismantle':catalog[type].name
-    cost.replaceChildren()
-    const bill=m.remove?target?localYield(game.s,salvage(target.camp)):{}:ingredientPlan(game.s,catalog[type].cost)
-    cost.title=(m.remove?'Recover ':'Cost · ')+costText(bill)
-    cost.classList.toggle('compact',Object.keys(bill).length>=3)
-    for(const [k,n] of Object.entries(bill)){
-      const held=game.s.bag[k]||0,price=el('span',held<n&&!m.remove?'short':'')
-      price.append(raw[k]?cargoArt(k,raw):icon(k),el('small','',supplyNames[k]),m.remove?'+'+n:held+'/'+n)
-      price.title=supplyNames[k]
-      cost.append(price)
-    }
-    rotate.disabled=m.remove
-    rotate.setAttribute('aria-pressed',String(!m.remove&&m.flip))
-    find.textContent=m.remove?'Next target':'Find spot'
-    find.title=m.remove?'Select the next nearby camp structure (F)':'Select the next clear site (F)'
-    remove.setAttribute('aria-pressed',String(m.remove))
-    place.disabled=!!issue;place.textContent=m.remove?'Pack up':'Place'
-    status.style.color=color
-    status.textContent=issue||(m.remove?'Pack up to reclaim supplies':type==='camp'?'Tent + fire · Place to set your checkpoint and exit':
-      touch?'Tap to aim · Tap again or Place':'Click to build · WASD aim · R turn · F find spot · Esc or Z exit')
-  }
-  if(m.remove)marker(g,target?.camp.type||'fire',x,y,color,issue,m,time)
-  else for(const part of layout(type,x,y,m.flip))marker(g,part.type,part.x,part.y,color,issue,m,time)
-}
-function marker(g,type,x,y,color,issue,m,time){
-  const a=plans[type].size+3
-  g.save()
-  g.fillStyle=issue?'#ff485a55':m.remove?'#ffbd4266':'#75ffe377'
-  g.beginPath();g.ellipse(x,y,a,8,0,0,2*Math.PI);g.fill()
-  g.strokeStyle=color;g.lineWidth=1.5;g.stroke()
-  if(!m.remove){
-    const image=campArt({camp:{type,flip:m.flip,armed:type==='snare'}},Math.floor(time*5)%4,time)
-    g.globalAlpha=.72+.13*Math.sin(time*5)
-    g.drawImage(image,x-Math.floor(image.width/2),y-image.height-2)
-    g.globalAlpha=1
-  }
-  for(const dx of [-1,1])for(const dy of [-1,1]){
-    const u=x+dx*(a+2),v=y+dy*10
-    g.fillStyle='#21142e';g.fillRect(u-1,v-1,3,3)
-    g.fillStyle=color;g.fillRect(u,v,-dx*6,2);g.fillRect(u,v,2,-dy*5)
-  }
-  g.restore()
-}
+export {catalog,layout,campBoxes,supplyNames,siteIssue,obstacles,clearable,clearingIssue}

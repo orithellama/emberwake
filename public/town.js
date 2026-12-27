@@ -70,6 +70,7 @@ const greetings = {
 // Keep routes and dialogue timers out of the save. Streaming a region out of
 // memory also releases its navigation grid and residents.
 const neighborhoods = new WeakMap()
+export const invalidateStreets = zone => neighborhoods.delete(zone)
 const residents = new WeakMap()
 const step = 8, cols = Math.floor(W / step) + 1, rows = Math.floor(H / step) + 1
 const cellX = cell => (cell % cols) * step - W / 2

@@ -102,7 +102,7 @@ Open **Menus** with **N** or tap the grid. Press **L** for the Realm tabs coveri
 
 - **Dispatch** marks a timed encounter on your map. Follow the mint diamond to the marker. An unresolved breach can disrupt markets, and the Orchard Reaver can destroy a settlement.
 - **Council** tracks trade, wars and truces. Watch prices change as local stocks run down. Merchants transport cargo between settlements. Send relief or dispatch your own army.
-- **Build mode** opens with **Z**. Quick camp places a tent and fire together. Choose **Find spot** to get a valid site, then **Place**. **Done**, **Esc** and **Z** close the toolbar.
+- **Build mode** opens with **Z**. Choose **Camp** for a tent, fire and equipment or **Village** for permanent buildings. Tap to preview a location or use **Find spot**, then confirm with **Place**. Drag to pan in Village. **Move** relocates your structures for free. **Dismantle** recovers half the timber and ore, rounded down. **Clear land** lets you remove individual stumps, rocks, fallen logs and ordinary ore deposits for crowns. Select a target to see the cost before paying. **Done**, **Esc** and **Z** close the toolbar.
 - **Town** opens with **U**. Name a settlement and build up to 11 plots per world. Add a market and a branch of Crown Bank. Hire villagers, assign jobs and feed them in **People**. Collect local deliveries and treasury income in **Ledger**. Walls and sentries defend against raids.
 - **Domain** takes a house through village, town, city, kingdom and civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the domain skyline and ledger.
 - **Professions** tracks 24 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
@@ -199,7 +199,7 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 | Survival and stealth | X and V | Menus → Survival |
 | Events and settlements | L | Menus → Dispatch, Town, Domain or Council |
 | Professions and companions | N | Menus → Professions or Companions |
-| Build a camp | Z | Menus → Build mode |
+| Build a camp or village | Z | Menus → Build mode |
 | Change fighting style | Q | Weapon icon |
 | Cast prepared spell | 8 | Spell on the quick bar |
 | Special attack | F | Special icon |
@@ -261,7 +261,7 @@ Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter.
 
 ## Development
 
-- `public/path.js`, `public/build.js` and `public/fishing.js` handle click routes, camps and lines.
+- `public/build-editor.js` handles placement for camps in `public/build.js` and villages in `public/homestead.js`. `public/path.js` and `public/fishing.js` handle click routes and lines.
 - `public/realms.js`, `public/professions.js`, `public/companions.js` and `public/adventure.js` manage towns, training, followers and survival.
 - `public/space.js` runs the outer system. `public/frontier.js` handles survey access and local saves. The root `frontier.js` is the shared simulation served by `party.js`.
 - `public/cargo.js` defines regional materials, `public/imports.js` handles market orders and `public/ocean.js` runs underwater exploration.

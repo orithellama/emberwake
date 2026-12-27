@@ -423,8 +423,9 @@ export class View{
     const {w,h,stage,g}=this, s=game.s,t=game.time,z=game.zone
     const roomView=z.shop||z.cabin
     const day=daylight(s),q=this.budget.detail
-    const ox=round(w/2-(z.shop?0:z.cabin?s.x*Math.max(0,1-w/575):s.x))
-    const oy=round(z.cabin?h/2-s.y*Math.max(0,1-h/425):h*.53-(z.shop?0:s.y))
+    const focus=game.buildCamera||s
+    const ox=round(w/2-(z.shop?0:z.cabin?s.x*Math.max(0,1-w/575):focus.x))
+    const oy=round(z.cabin?h/2-s.y*Math.max(0,1-h/425):h*.53-(z.shop?0:focus.y))
     this.ox=ox;this.oy=oy
     const skyR=s.inside?4:s.r
     const backdrop=!z.moon&&(!s.continent||s.inside||w>2*W||h>1.85*H)

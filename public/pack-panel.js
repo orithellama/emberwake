@@ -73,8 +73,6 @@ const orderings={
 }
 
 function rowControls(shelf,grid,tools,rows,scroll,{btn,el}){
-  grid.style.setProperty('--rows',rows)
-  shelf.scrollTop=scroll
   shelf.tabIndex=0
   shelf.setAttribute('aria-label','Backpack slots')
   const pager=el('div','packPager'), range=el('span')
@@ -84,6 +82,9 @@ function rowControls(shelf,grid,tools,rows,scroll,{btn,el}){
   down.setAttribute('aria-label','Scroll items down')
   pager.append(up,range,down)
   tools.append(pager)
+  // Restore after the footer has its final height, or the last row can
+  // slip below the shelf when equipping an item on a short screen.
+  shelf.scrollTop=scroll
   let step=0
   function shift(direction){
     shelf.scrollTop=(Math.round(shelf.scrollTop/step)+direction)*step

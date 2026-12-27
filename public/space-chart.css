@@ -83,7 +83,9 @@
 .chartFocus{justify-content:flex-start;text-align:left;gap:7px;padding:6px;min-width:0}
 .chartFocus .chartThumb{width:clamp(35px,4cqw,54px);height:clamp(37px,6.5cqh,60px)}
 .chartLabel{flex:1;grid-template-columns:minmax(0,1fr) auto}
-.chartLabel span,.chartLabel small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Keep the list as the only scroll container. With overflow:hidden the
+   global overscroll rule traps wheel and touch input on the text. */
+.chartLabel span,.chartLabel small{min-width:0;white-space:nowrap;overflow:clip;text-overflow:ellipsis}
 .chartLabel span{color:var(--cream)}
 .chartLabel small{grid-column:1/-1}
 .chartLabel small,.chartData small{font-size:max(.84em,15px);color:var(--chart-muted)}

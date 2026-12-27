@@ -6,6 +6,17 @@ import {capacity,packUpgrades,stacks} from '../public/pack.js'
 
 const url=process.env.GAME_URL||'http://127.0.0.1:4281/'
 const key='emberwake:slot:1'
+async function checkSquares(page){
+  // Measure every slot, including empty cells and rows below the fold.
+  const cells=await page.locator('.packSlot').evaluateAll(nodes=>nodes.map(node=>{
+    const {width,height}=node.getBoundingClientRect()
+    return [width,height]
+  }))
+  assert.ok(cells.length)
+  for(const [w,h] of cells)assert.ok(w>0&&h>0&&Math.abs(w-h)<=1,
+    'Expected square slots at '+page.viewportSize().width+'px, got '+w+' × '+h)
+}
+
 async function visit(browser,width,height){
   const mobile=width<1000,errors=[]
   const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
@@ -42,6 +53,7 @@ async function visit(browser,width,height){
   await at('[data-panel=bank] .bankShelves').waitFor()
   await press('Backpack')
   assert.equal(await at('.packSlot').count(),28)
+  await checkSquares(page)
   await click(at('[data-item="dewpear"]'))
   await shot('inventory')
   await click(at('[data-item="gear:3362"]'))
@@ -55,7 +67,9 @@ async function visit(browser,width,height){
   await press('Buy · '+packUpgrades[0].coin+' crowns')
   assert.equal((await saved()).bag.coin,40)
   assert.equal(await at('.packSlot').count(),35)
+  await checkSquares(page)
   await press('Gear')
+  await checkSquares(page)
   await click(at('[data-item="gear:3362"]'))
   await press('Equip')
   assert.equal((await saved()).armory.equipped.sword,3362)
@@ -119,6 +133,7 @@ async function visit(browser,width,height){
   await press('Deposit 5')
   assert.equal((await saved()).bag.wood,43)
   await click(at('.bankPane:last-child [data-item=wood]'))
+  await checkSquares(page)
   await shot('bank')
   await press('×1')
   await press('Withdraw 1')
@@ -192,7 +207,7 @@ async function visit(browser,width,height){
 async function checkShelf(browser,width,height){
   const mobile=width<1000
   let base
-  for(const tier of [0,2,6]){
+  for(const tier of [0,2,packUpgrades.length]){
     const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
     page.setDefaultTimeout(7000)
     const click=node=>mobile?node.tap():node.click()
@@ -200,7 +215,12 @@ async function checkShelf(browser,width,height){
     const slots=page.locator('.packLeft .packSlot'), shelf=page.locator('.packLeft .packShelf')
     const read=()=>shelf.evaluate(el=>({
       y:el.scrollTop,max:el.scrollHeight-el.clientHeight,
-      height:el.querySelector('.packSlot').offsetHeight,
+      size:el.querySelector('.packSlot').getBoundingClientRect().width,
+      scrollbar:el.offsetWidth-el.clientWidth,
+      controls:[...document.querySelectorAll('.packTools,.packFilters')].every(o=>{
+        const r=o.getBoundingClientRect()
+        return r.height>0&&r.left>=-1&&r.top>=-1&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1
+      }),
       overflow:[...document.querySelectorAll('#panel,.packShelf,.packTools,.packFilters,.packDetail')].filter(o=>o.scrollWidth>o.clientWidth+1).map(o=>o.className),
       fixed:[...document.querySelectorAll('.packTools,.packFilters,.packDetail')].map(o=>[o.offsetTop,o.offsetHeight])
     }))
@@ -215,12 +235,19 @@ async function checkShelf(browser,width,height){
     await page.keyboard.press('b')
     await shelf.waitFor()
     assert.equal(await slots.count(),capacity(s))
+    await checkSquares(page)
     const initial=await read()
-    base??=initial.height
-    assert.ok(Math.abs(base-initial.height)<=1)
+    base??=initial
+    assert.ok(Math.abs(base.size-initial.size)<=1+Math.abs(base.scrollbar-initial.scrollbar)/7)
+    assert.ok(initial.controls)
     assert.deepEqual(initial.overflow,[])
-    if(!tier){await page.close();continue}
-    assert.ok(initial.max>0)
+    if(tier===packUpgrades.length)assert.ok(initial.max>1)
+    assert.equal(await page.locator('.packPager').isVisible(),initial.max>1)
+    if(initial.max<=1){
+      await page.screenshot({path:'test-results/scroll-'+width+'-'+capacity(s)+'.png'})
+      await page.close()
+      continue
+    }
     await press('Scroll items down')
     assert.ok((await read()).y>0)
     await press('Scroll items up')
@@ -229,12 +256,19 @@ async function checkShelf(browser,width,height){
       await shelf.hover()
       await page.mouse.wheel(0,2500)
     }else{
-      for(let i=0;i<tier;i++)await press('Scroll items down')
+      const down=page.getByRole('button',{name:'Scroll items down'})
+      for(let i=0;i<capacity(s)/7&&await down.isEnabled();i++)await click(down)
     }
     await page.waitForFunction(()=>document.querySelector('.packPager button:last-child').disabled)
+    // Playwright would scroll an offscreen button into view before clicking it.
+    assert.ok(await slots.last().evaluate(o=>{
+      const last=o.getBoundingClientRect(),frame=o.closest('.packShelf').getBoundingClientRect()
+      return last.top>=frame.top-1&&last.bottom<=frame.bottom+1
+    }))
     await click(slots.last())
     const down=await read()
     assert.ok(Math.abs(down.y-down.max)<=1)
+    assert.ok(down.controls)
     assert.deepEqual(down.fixed,initial.fixed)
     await page.screenshot({path:'test-results/scroll-'+width+'-'+capacity(s)+'.png'})
     await press('Equip')
