@@ -30,15 +30,23 @@ async function check(browser,width,height){
   await press('Continue')
   await at('#health.critical').waitFor()
   assert.equal(await at('#health b').textContent(),'12 / 50 HP')
+  assert.equal(await at('#mana b').textContent(),'100 / 100 MP')
+  if(mobile){
+    const vitals=await at('#vitals').boundingBox(),quest=await at('#quest').boundingBox()
+    assert.ok(vitals.y+vitals.height<=quest.y,'Wallet overlaps the quest')
+  }
   await shot('hp')
   await use(at('#nav [aria-label^="Backpack"]'))
   for(const id of [shield,wand]){
     await use(at('[data-item="gear:'+id+'"]'))
+    assert.match(await at('.packBonus').innerText(),new RegExp('Max mana \\+'+gearInfo(id).bonus.magic*2))
     await press('Equip')
     assert.equal(await at('[data-item="gear:'+id+'"]').count(),0)
   }
   assert.equal(await at('.packCount').textContent(),(count-2)+' / 28')
   assert.deepEqual((await saved()).armory.equipped,{shield,wand})
+  await at('#mana b:has-text("100 / 108 MP")').waitFor()
+  assert.ok(Math.abs(await at('#mana i').evaluate(n=>parseFloat(n.style.width))-100*100/108)<.01)
   await press('Gear')
   await use(at('.packFilters button:has-text("Equipped")'))
   const equip=id=>press('Equip '+gearInfo(id).name)
@@ -53,6 +61,9 @@ async function check(browser,width,height){
   assert.equal(w.slot,6)
   assert.deepEqual(w.armory.equipped,{shield,crossbow})
   await use(at('.wearActions button:has-text("Fighting book")'))
+  await press('Magic')
+  await at('.rankLabel:has-text("100 / 104 MP")').waitFor()
+  await shot('magic')
   await press('Ranging')
   await at('.artPage:has-text("Pinning shot")').waitFor()
   await shot('ranging')

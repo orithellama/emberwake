@@ -1,5 +1,6 @@
 // Courier XP is the remainder in this level. Skill XP is a lifetime total.
 export const xpCurve=2
+export const manaGrowth={base:100,courier:3,magic:5,gear:2}
 export const nextXP=s=>160+50*(s.level-1)+4*Math.max(0,s.level-8)**2
 const base=48
 export const skillThreshold=level=>base*(level-1)**2

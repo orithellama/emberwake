@@ -1,7 +1,7 @@
 import {companionPages} from './companions.js'
 import {disciplines,tempo} from './disciplines.js'
 import {professionPages} from './professions.js'
-import {skillThreshold} from './progression.js'
+import {skillThreshold,manaGrowth} from './progression.js'
 import {realmPages} from './realm-panel.js'
 import {spacePages} from './space.js'
 import {sharedPages} from './shared.js'
@@ -59,6 +59,7 @@ function gearPage(id) {
   if(rightHand.includes(g.slot))lines.Hand='Right'
   if(g.slot==='shield')lines.Hand='Left'
   for (const [k,v] of Object.entries(g.bonus)) lines[stats[k]] = '+'+(k==='defense'? Math.round(v*100)+'%' : v)
+  if(g.bonus.magic)lines['Max mana']='+'+g.bonus.magic*manaGrowth.gear
   if(g.nightfire)return {
     id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],
     description:'Embers shine through a lattice of nightglass. Each hit sets the target alight for four seconds. Another hit refreshes the same flame.',

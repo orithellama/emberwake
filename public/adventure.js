@@ -7,8 +7,10 @@ import {icon} from './art/icons.js'
 import {hasRangedWeapon} from './disciplines.js'
 import {available,costPlan,ingredientPlan,raw} from './harvests.js'
 import {cargoArt} from './cargo.js'
+import {maxMana} from './gear.js'
+import {manaGrowth} from './progression.js'
 
-// Persistent bars range from 0 to 100. Hunger, thirst and exhaustion measure
+// All bars except mana range from 0 to 100. Hunger, thirst and exhaustion measure
 // need, while temperature measures exposure from freezing (0) to burning (100).
 // Encounter clocks and pending strikes belong only to the running Game.
 const clamp=(n,max=100)=>Math.min(max,Math.max(0,n))
@@ -29,11 +31,12 @@ const A=game=>game.s.adventure
 
 export function initAdventure(s){
   const old=s.adventure||{}
+  const capacity=maxMana(s)
   const supplies=(key,n,max)=>Math.floor(number(old[key],n,max))
   const a=s.adventure={
     hunger:number(old.hunger,0),thirst:number(old.thirst,0),temperature:number(old.temperature,50),
     exhaustion:number(old.exhaustion,0),oxygen:number(old.oxygen,100),
-    stamina:number(old.stamina,100),mana:number(old.mana,100),
+    stamina:number(old.stamina,100),mana:number(old.mana,capacity,capacity),
     water:supplies('water',3,3),rations:supplies('rations',2,12),air:supplies('air',1,5),
     torch:number(old.torch,0,180),stealth:old.stealth===true,
     element:elements.includes(old.element)?old.element:'cycle',
@@ -59,7 +62,7 @@ export function nourish(game,n=35){
 }
 export function rest(game){
   const a=A(game)
-  a.exhaustion=0;a.mana=a.stamina=a.oxygen=100;a.temperature=50;a.stealth=false
+  a.exhaustion=0;a.mana=maxMana(game.s);a.stamina=a.oxygen=100;a.temperature=50;a.stealth=false
   game.guardUntil=0;game.envDamageAt=game.time+12
 }
 const powered=g=>(generatorPoint(g.s)?.d??Infinity)<=nightRules.shelter
@@ -170,7 +173,7 @@ export function tickAdventure(game,dt){
   }
   const penalty=(a.exhaustion>80?.6:1)*(a.hunger>80?.72:1)*(a.thirst>80?.72:1)
   if(!(game.guardUntil>t))a.stamina=clamp(a.stamina+dt*16*penalty)
-  a.mana=clamp(a.mana+dt*(6+Math.min(3,rank(game,'magic')*.08))*penalty)
+  a.mana=clamp(a.mana+dt*(6+Math.min(3,rank(game,'magic')*.08))*penalty,maxMana(s))
   const warn=crisis(a)
   if(warn!==game.condition){
     game.condition=warn
@@ -348,7 +351,7 @@ export function supply(game,name){
     if(!canDrink(a)||(fizz&&!pay(fizzCost)))return false
     a.water--
     a.thirst=clamp(a.thirst-(fizz?80:55))
-    if(fizz)a.mana=clamp(a.mana+35)
+    if(fizz)a.mana=clamp(a.mana+35,maxMana(s))
   }else if(name==='fill'){
     if(a.water===3||!waterSource(game))return false
     a.water=3
@@ -412,6 +415,7 @@ export function adventurePanel(game,body,show,close){
   }
   const part=(cls,text)=>node('div',text,cls)
   function draw(tab,selected,scroll=0){
+    const mana='Mana '+Math.floor(a.mana)+' / '+maxMana(s)
     const nav=part('tabs'),book=part('panelBook survivalBook'),list=part('pageList'),right=node('section','','pageRight')
     right.setAttribute('aria-live','polite')
     for(const page of pages){
@@ -507,7 +511,7 @@ export function adventurePanel(game,body,show,close){
       const ready=canBuy(s,fizzCost)
       choice('ionFizz','ionFizz','Ion fizz',blocked||(ready?'Ready':'Missing'),
         '−80 thirst · +35 mana',
-        [thirst+' · Mana '+pct(a.mana),
+        [thirst+' · '+mana,
           'Infuse 1 flask drink with 1 aether and drink immediately.',
           table({flask:1,...fizzCost}),
           note(!a.water?'Refill the water flask first.':a.thirst<1?'Fully hydrated. Save your aether until you’re thirsty.':
@@ -518,7 +522,7 @@ export function adventurePanel(game,body,show,close){
       need('temperature','fire','Temperature',outfits[a.outfit]+' · Trending toward '+trend,
         'Aim for 50. Extreme cold and heat cause damage. Wear a fleece cloak in the cold or a heat mantle in the heat.',
         [button('Choose outfit',()=>draw('Kit',trend<50?'cloak':'mantle'),false,true)],a.temperature>=86||a.temperature<=14)
-      need('exhaustion','boots','Exhaustion','Stamina '+pct(a.stamina)+' · Mana '+pct(a.mana),
+      need('exhaustion','boots','Exhaustion','Stamina '+pct(a.stamina)+' · '+mana,
         'Stop moving to recover. Rest by a fire or in a bunk for a full recovery.',
         [button('Combat basics',()=>draw('Combat'))],a.exhaustion>=80)
       if(!selected&&danger)selected=['oxygen','temperature','thirst','hunger','exhaustion']
@@ -563,7 +567,7 @@ export function adventurePanel(game,body,show,close){
         choice(id,id==='rations'?'rations':id==='air'?'air':pic,title,status,subtitle,text,[use(id,label,blocked)])
       }
     }else if(tab==='Combat'){
-      group('Stamina '+pct(a.stamina)+' · Mana '+pct(a.mana))
+      group('Stamina '+pct(a.stamina)+' · '+mana)
       choice('stance','shield','Guard & stealth',a.stealth?'Sneaking':'Ready','R · Guard    V · Sneak',[
         'Guard costs 14 stamina, or 10 with a shield. Face the foe and guard for 0.9 seconds. Parry in the first 0.24 seconds, then strike within two seconds to break armor faster.',
         note('Move to aim. Sneaking quiets your steps. Approach an unaware foe from behind and strike with your sword for a backstab.')],
@@ -579,7 +583,7 @@ export function adventurePanel(game,body,show,close){
           [use('repair:'+k,'Repair',!available(s,'ore')||condition>=100)],condition<25)
       }
     }else{
-      group('Arc staff · '+spells[a.element])
+      group('Arc staff · '+spells[a.element]+' · '+mana)
       const images={cycle:'staff',frost:'ice',spark:'spark',fire:'fire'}
       const bookLink=()=>button('Fighting book',()=>game.emit('panel','grimoire'))
       const hints={
@@ -784,7 +788,9 @@ export function adventurePages(){
   add('climate','Temperature and air','heart','Wear fleece in snow, a mantle in ash and a pressure suit on Vesper. Underground floors B3–B5 also consume oxygen. Restore air by a fire, near a generator or on the surface.',
     {Comfort:50,Freezing:'4 or below',Burning:'96 or above',Canister:'+70 air'},'Check Needs and craft protective clothing in Kit.')
   add('stamina','Exhaustion and recovery','boots','Long walks cause exhaustion. Stand still to recover or rest at a campfire or bunk. Hunger, thirst and exhaustion slow stamina and mana recovery.',
-    {Dodge:'16 stamina',Special:'20 stamina',Spell:'7 mana',Starfall:'24 mana'},'Open Survival → Combat to see your reserves.')
+    {Dodge:'16 stamina',Special:'20 stamina','Arc staff':'7 mana',Starfall:'24 mana','Base mana':manaGrowth.base,
+      'Per Courier level':'+'+manaGrowth.courier+' mana','Per Magic level':'+'+manaGrowth.magic+' mana',
+      'Per Magic point on gear':'+'+manaGrowth.gear+' mana'},'Open Survival → Combat to see your reserves. Rest to refill mana. Equipping gear raises the limit without refilling it.')
   add('night','Blood moon','moon','From the fourth evening onward, every fourth night draws stronger hunters. They vanish when you reach a campfire, generator or town. A torch improves visibility but hunters can still track you.',
     {Hunt:'20:00–05:00',Shelter:'72 px',Hunters:'Up to five'},'Carry two logs to light a fire, or deploy a generator.')
   add('storms','Storm hazards','crystal','Blizzards, gales, cinder storms and thunderstorms mark a patch of ground before they strike. Leave the red circle or return to shelter.',

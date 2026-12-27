@@ -1,4 +1,4 @@
-import {skillLevel} from './progression.js'
+import {skillLevel,manaGrowth} from './progression.js'
 import {capacity,fitsPack,packFull,stacks} from './pack.js'
 import {rares,rareCost,missingRare,consumeRare} from './scarcity.js'
 import { gearArt } from './art/gear.js'
@@ -215,6 +215,22 @@ export function dropGear(s, source) {
   return loot.join(' · ')
 }
 
+// A quick cast can use mana while a different attack is selected. Count
+// the gear being worn, independently of the active attack's damage stats.
+export function gearMana(s){
+  let magic=0
+  const worn=s.armory?.equipped
+  for(const slot in worn){
+    const item=gearInfo(worn[slot])
+    if(item.level<=s.level)magic+=item.bonus.magic||0
+  }
+  return magic*manaGrowth.gear
+}
+export function maxMana(s){
+  const magic=skillLevel(s.mastery?.staff||0)
+  return manaGrowth.base+((s.level||1)-1)*manaGrowth.courier+(magic-1)*manaGrowth.magic+gearMana(s)
+}
+
 export function stats(s, tool = weaponStyle(s), technique = s.arts?.[tool]) {
   const result = { attack: 0, defense: 0, magic: 0, gun: 0, bow: 0, wood: 0, ore: 0 }
   for (const id of Object.values(s.armory?.equipped ?? {})) {
@@ -302,6 +318,8 @@ export function equip(game, id) {
     }
     a.equipped[item.slot] = id
   }
+  // Apply the final loadout once. Swapping gear never restores spent mana.
+  if(s.adventure)s.adventure.mana=Math.min(s.adventure.mana,maxMana(s))
   game.sound('loot')
   return commit(game, (wearing ? 'Removed · ' : 'Equipped · ') + item.name)
 }
@@ -325,9 +343,11 @@ export function salvage(game, id) {
 }
 
 const ui = new WeakMap()
-export function bonuses(values) {
-  return Object.entries(values).filter(([, n]) => n).map(([k, n]) =>
-    `${labels[k]} +${k === 'defense' ? Math.round(n * 100) + '%' : n}`).join(' · ')
+export function bonuses(values, mana=(values.magic||0)*manaGrowth.gear) {
+  const lines=Object.entries(values).filter(([, n]) => n).map(([k, n]) =>
+    `${labels[k]} +${k === 'defense' ? Math.round(n * 100) + '%' : n}`)
+  if(mana)lines.push('Max mana +'+mana)
+  return lines.join(' · ')
 }
 function el(tag, cls, text = '') {
   const node = document.createElement(tag)

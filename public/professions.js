@@ -1,4 +1,4 @@
-import {skillProgress,skillLevel,xpCap} from './progression.js'
+import {skillProgress,skillLevel,xpCap,manaGrowth} from './progression.js'
 import {fitsPack,packFull} from './pack.js'
 import {raw,costPlan,localYield,ingredientPlan} from './harvests.js'
 
@@ -25,7 +25,7 @@ const entries=[
   ['Enchanting','relic','Recover aether from ore veins and defeat night creatures. Bound runes raise damage on every weapon.','Inlay a rune',{crystal:2,ore:1},{rune:1}],
   ['Swordsmanship','sword','Strike with the blade. Mastery raises melee damage.','Counter drill',{coin:4},{focus:1}],
   ['Archery','bow','Land hits with a bow, crossbow or gun. Hit an enemy to gain mastery.','Fletch a quiver',{wood:2},{quiver:1}],
-  ['Magic','staff','Land spells with a wand or staff. Each hit builds mastery.','Prepare a spell',{crystal:1},{focus:2}],
+  ['Magic','staff','Land spells with a wand or staff. Each Magic level adds '+manaGrowth.magic+' max mana. Each point of Magic on equipped gear adds '+manaGrowth.gear+' more.','Prepare a spell',{crystal:1},{focus:2}],
   ['Defense','shield','Block incoming hits or parry just before impact. Wards halve incoming damage.','Brace armor',{ore:1},{ward:1}],
   ['Stealth','moon','Sneak in Survival and ambush an unaware enemy. Use the bait recipe to tame animals.','Scout tracks',{coin:4},{bait:2}],
   ['Summoning','star','Defeat night creatures, bond with animal companions, or hatch a drake.','Bind a spirit',{crystal:1,flower:1},{essence:2}],

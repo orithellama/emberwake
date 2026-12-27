@@ -1,8 +1,8 @@
 #world{container-type:size}
-#energy{display:flex;width:100%;gap:3px;margin:-3px 0}
+#energy{display:flex;width:100%;gap:3px}
 #energy span{flex:1;background:#23172f;height:7px;box-shadow:0 2px #160f2580;padding:1px 2px 2px}
 #energy i{display:block;height:100%;background:#a5ec6d}
-#energy span+span i{background:#9eafff}
+#xp i{background:#41ccbd}
 #guard.guarding{border-color:#b6ffe7;box-shadow:0 0 12px #61f5ef}
 #scene{cursor:crosshair}
 .dispatch{display:flex;align-items:center;gap:14px;padding:13px;border:2px solid #aa7288;box-shadow:0 3px #20152b,inset 0 0 0 3px #362139;border-radius:6px;background:linear-gradient(105deg,#572e4b,#2a1e3d 72%);margin:10px 0 14px}
@@ -24,10 +24,8 @@
   .dispatchArt canvas{width:42px}
   .realms .action,.realms .tabs button{padding:5px 8px;min-height:32px;font-size:18px}
 }
-@container(max-height:500px){
-  #energy{margin:-4px 0}
+@media(pointer:coarse),(max-width:760px),(max-height:520px){
   #energy span{height:5px;padding:1px}
-  #vitals{gap:5px}
 }
 @container(max-width:705px){
   #nav button.menu{width:30px;height:30px}

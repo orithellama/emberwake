@@ -2,7 +2,7 @@ import {icon} from './art/icons.js'
 import {actor} from './art/actors.js'
 import {heroPose} from './art/motion.js'
 import {gearArt} from './wiki-art.js'
-import {bonuses,canEquip,equip,equippedWeapon,gearInfo,rightHand,stats,tiers,handNotes} from './gear.js'
+import {bonuses,canEquip,equip,equippedWeapon,gearInfo,gearMana,rightHand,stats,tiers,handNotes} from './gear.js'
 import {capacity,packUpgrades,stacks,upgradePack} from './pack.js'
 
 // The weapon hand accepts several weapon families, but only one physical item.
@@ -88,7 +88,7 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
     }
     const choices=s.armory.owned.map(o=>gearInfo(o.id)).filter(g=>id==='weapon'?rightHand.includes(g.slot):g.slot===id)
     choices.sort((a,b)=>Number(b.id===active)-Number(a.id===active)||b.tier-a.tier||a.level-b.level)
-    const totals=bonuses(stats(s))
+    const totals=bonuses(stats(s),gearMana(s))
     if(totals)scroll.append(node('div','wearStats',totals))
     if(!choices.length){
       scroll.append(node('strong','','Empty slot'),node('div','wearNote',hints[id]||'This armor protects you from incoming attacks.'),

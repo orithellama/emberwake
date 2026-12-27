@@ -100,8 +100,8 @@ function initial(){
 function save(){
   if(!landing.hidden)return false
   if(settlePack(game.s,game))toast('Extra loot on the ground')
-  // Equipping gear also changes the portrait while a menu pauses the HUD.
-  updatePortrait(game.s)
+  // Equipment changes both the portrait and mana while menus pause the HUD.
+  updatePlayer(game.s)
   try{localStorage.setItem(key,JSON.stringify(game.s));hasSave=true;return true}
   catch{toast('Storage unavailable. Export your save from Settings.')}
 }
@@ -182,14 +182,34 @@ function buildBar(){
     $('#hotbar').append(cast)
   }
 }
+function label(id,text){
+  const a=$(id)
+  if(a.textContent!==String(text))a.textContent=text
+}
+function updatePlayer(s){
+  updatePortrait(s)
+  $('#stamina i').style.width=s.adventure.stamina+'%'
+  const capacity=game.maxMana,mana=Math.floor(s.adventure.mana)
+  $('#mana i').style.width=(s.adventure.mana/capacity*100)+'%'
+  label('#mana b',mana+' / '+capacity+' MP')
+  label('#level','Lv. '+s.level);label('#coin',s.bag.coin);label('#crystal',s.bag.crystal)
+  $('#xp i').style.width=(s.xp/nextXP(s)*100)+'%'
+  const max=game.max,hp=Math.max(0,Math.min(s.hp,max))
+  const health=$('#health')
+  if(health.dataset.hp!==hp+'/'+max){
+    health.dataset.hp=hp+'/'+max
+    health.firstElementChild.style.width=(hp/max*100)+'%'
+    health.classList.toggle('critical',hp<=max*.25)
+    label('#health b',Math.ceil(hp)+' / '+max+' HP')
+  }
+  const vitals='Character and skills · '+Math.ceil(hp)+' / '+max+' HP  ·  '+mana+' / '+capacity+' mana  ·  '+Math.floor(s.adventure.stamina)+' stamina  ·  '+s.xp+' / '+nextXP(s)+' XP'
+  const player=$('#player')
+  if(player.title!==vitals)describe(player,vitals)
+}
 function hud(){
   const s=game.s
-  updatePortrait(s)
-  const label=(id,text)=>{const a=$(id);if(a.textContent!==String(text))a.textContent=text}
-  $('#energy span:first-child i').style.width=s.adventure.stamina+'%'
-  $('#energy span:last-child i').style.width=s.adventure.mana+'%'
+  updatePlayer(s)
   $('#guard').classList.toggle('guarding',game.guardUntil>game.time)
-  label('#level','Lv. '+s.level);label('#coin',s.bag.coin);label('#crystal',s.bag.crystal)
   label('#location',areaName(game.zone))
   $('#hud').classList.toggle('indoors',!!game.zone.shop||!!game.zone.cabin)
   const hour=Math.floor(s.minutes/60)%24,minute=Math.floor(s.minutes%60)
@@ -214,17 +234,6 @@ function hud(){
     label('#bossBar span',(boss.native?.lair?boss.native.name:boss.incident?'Orchard Reaver':boss.champion?'Vault sentinel':game.w.boss)+'  ·  '+(boss.warning?trophies[s.r].attack:boss.hp+' / '+boss.max))
     $('#bossBar i').style.width=100*boss.hp/boss.max+'%'
   }
-  $('#xp i').style.width=(s.xp/nextXP(s)*100)+'%'
-  const max=game.max,hp=Math.max(0,Math.min(s.hp,max))
-  const health=$('#health')
-  if(health.dataset.hp!==hp+'/'+max){
-    health.dataset.hp=hp+'/'+max
-    health.firstElementChild.style.width=(hp/max*100)+'%'
-    health.classList.toggle('critical',hp<=max*.25)
-    label('#health b',Math.ceil(hp)+' / '+max+' HP')
-    $('#player').setAttribute('aria-label','Character and skills · '+Math.ceil(hp)+' of '+max+' HP')
-  }
-  $('#player').title=Math.ceil(hp)+' / '+max+' HP  ·  '+s.xp+' / '+nextXP(s)+' XP'
   $('#region').title=game.ground+'  ·  '+weather(s)
   if($('#hotbar').children.length!==(hasRangedWeapon(s)?7:6)+(s.fighting.spell?1:0))buildBar()
   Array.from($('#hotbar').children).forEach((b,i)=>{

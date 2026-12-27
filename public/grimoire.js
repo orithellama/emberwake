@@ -38,7 +38,7 @@ function stats(game,tool,entry){
   const damage=game.damageFor(tool,entry),magic=tool==='staff'
   const sheet=make('dl','artStats')
   for(const [name,value] of [
-    ['Damage',damage],['Reach',entry.range+' px'],[magic?'Mana':'Stamina',entry.cost],
+    ['Damage',damage],['Reach',entry.range+' px'],[magic?'Mana cost':'Stamina',entry.cost],
     ['Interval',seconds(delay)],['Velocity',speed?Math.round(speed)+' px/s':'Contact'],['Gravity',game.gravity+' g']
   ]){
     const pair=make('div','')
@@ -241,7 +241,7 @@ export function grimoire(game,body,{btn,close,openPanel}){
       const image=make('div','artSeal')
       image.append(icon(entry.icon))
       const info=make('div','')
-      if(magic)info.append(make('div','rankLabel',entry.school.toUpperCase()+' · Rank '+entry.rank+' / 6'))
+      if(magic)info.append(make('div','rankLabel',entry.school.toUpperCase()+' · Rank '+entry.rank+' / 6 · '+Math.floor(s.adventure.mana)+' / '+game.maxMana+' MP'))
       info.append(make('h3','',entry.name),make('div','',entry.detail))
       heading.append(image,info)
       detail.append(heading,...stats(game,tool,entry))

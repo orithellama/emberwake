@@ -16,7 +16,7 @@ import {initCargo,findCargo,cargo} from './cargo.js'
 import {attack,advanceShots,advanceBurns} from './combat.js'
 import {plants,initPlants,harvestId,brews} from './botany.js'
 import {initDisciplines,selected,wandPower,hasRangedWeapon} from './disciplines.js'
-import {nextXP,skillLevel,xpCurve,migrateProgression} from './progression.js'
+import {nextXP,skillLevel,xpCurve,migrateProgression,manaGrowth} from './progression.js'
 import {initWaypoints,teleport} from './waypoints.js'
 import {hitsBase,occupiedBase} from './obstacles.js'
 import * as mates from './companions.js'
@@ -43,7 +43,7 @@ import {W,H,layout,areaName,generate,zoneKey,distance,monsters,resources,solid,f
 import {footprint} from './art/footprints.js'
 import {walkable,surfaceAt} from './art/terrain.js'
 import {contract} from './contracts.js'
-import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials} from './gear.js'
+import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana} from './gear.js'
 import {initPack,settlePack,packFull,fitsPack,populateLoot,placeLoot,takeLoot} from './pack.js'
 import {talk,roam} from './town.js'
 import {trophies,impact,windUp} from './bosses.js'
@@ -146,7 +146,7 @@ export class Game{
     initGear(state)
     initPlants(state)
     initFishing(state)
-    initScarcity(state);initBook(state);adv.initAdventure(state);initRealms(state)
+    initScarcity(state);initBook(state);initRealms(state)
     state.continent=state.continent===true
     state.waystones??={}
     initWaypoints(state)
@@ -154,6 +154,7 @@ export class Game{
     if(!['sword','gun','staff'].includes(state.style))state.style='sword'
     state.mastery=Object.fromEntries(['sword','staff','gun'].map(id=>[id,Math.min(1e6,Math.max(0,Number(state.mastery?.[id])||0))]))
     migrateProgression(state)
+    adv.initAdventure(state)
     initDisciplines(state)
     this.specialCD=0;this.blinkCD=0
     initPack(state,gearCount);mates.initCompanions(state)
@@ -185,6 +186,7 @@ export class Game{
     const s=this.s,before=rank(s,id),earned=train(s,id,n)
     if(!earned)return
     const level=rank(s,id)
+    if(id==='magic'&&level>before)s.adventure.mana+=(level-before)*manaGrowth.magic
     // Keep frequent combat hits quiet between milestones. Float gathering
     // progress above the loot label so rare drops keep their own message.
     if(level>before||['woodcutting','mining','herbalism','fishing'].includes(id)){
@@ -209,6 +211,7 @@ export class Game{
   get p(){return onFrontier(this.s)?this.s.fieldRecord:this.s.progress[this.s.r]}
   get blessing(){return this.s.blessing?.until>this.s.minutes?this.s.blessing:null}
   get max(){return maxHP(this.s)}
+  get maxMana(){return maxMana(this.s)}
   refreshEstate(){refreshEstate(this)}
   get zone(){return this.current}
   get player(){return this.s}
@@ -338,7 +341,8 @@ export class Game{
     s.xp+=n
     while(s.xp>=nextXP(s)){
       s.xp-=nextXP(s);s.level++;s.hp=this.max
-      this.emit('toast','Level '+s.level+'  ·  Health restored');this.sound('level')
+      s.adventure.mana+=manaGrowth.courier
+      this.emit('toast','Level '+s.level+'  ·  Health restored  ·  +'+manaGrowth.courier+' max mana');this.sound('level')
     }
   }
   sound(name){this.emit('sound',name)}

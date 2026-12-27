@@ -54,7 +54,8 @@ export function usePlant(game,id,fruit=plants[id]){
   for(const [stat,change] of Object.entries(plant.effects)){
     const target=stat==='hp'?s:s.adventure
     const before=target[stat]
-    const after=change>0?Math.min(stat==='hp'?game.max:100,before+change)
+    const limit=stat==='hp'?game.max:stat==='mana'?game.maxMana:100
+    const after=change>0?Math.min(limit,before+change)
       :Math.max(stat==='temperature'?50:0,before+change)
     // Never warm a cold courier with cooling gel or spend a fruit on a full bar.
     if((after-before)*change<=0)continue
