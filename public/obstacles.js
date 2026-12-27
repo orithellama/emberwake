@@ -15,16 +15,18 @@ Object.assign(bases,{
   flower:[base(5)],shroom:[base(7)]
 })
 const gear={tent:[base(19,3,7)],rack:[base(11,7)],bench:[base(11,9)],chest:bases.chest}
-export const basesOf=o=>o.kind==='camp'?gear[o.camp?.type]:bases[o.kind]
+const coach=[base(10,4,5)]
+const narrowCoach=[base(8,0,5)]
+export const basesOf=o=>o.caravan?(o.facing%2?coach:narrowCoach):o.kind==='camp'?gear[o.camp?.type]:bases[o.kind]
 
 export function baseDistance(dx,dy,span){
   const u=Math.max(0,Math.abs(dx)-span)
   return u*u+dy*dy
 }
 
-export function occupiedBase(zone,x,y,pad=0){
+export function occupiedBase(zone,x,y,pad=0,ignore){
   for(const o of zone.objects){
-    if(o.gone||o.exit)continue
+    if(o.gone||o.exit||o===ignore)continue
     const shapes=basesOf(o)
     if(!shapes)continue
     for(const {r,span,lift,dx} of shapes){

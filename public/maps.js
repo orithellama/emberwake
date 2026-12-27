@@ -1,9 +1,29 @@
 import {worlds} from './lore.js'
+import {pad,launchIssue,reachable} from './airfield.js'
+import {outerSystem} from './space.js'
+import {access,biomes,onFrontier} from './frontier.js'
+import {hubs,surveys} from './starfields.js'
+import {gravity} from './orbit.js'
+import {cargo,cargoArt} from './cargo.js'
+import {deepSky,planet,seal} from './space-chart.js'
+import {drawPlanet,surveyOffset} from './art/planet.js'
+import {atlasRelief} from './art/atlas.js'
+import {regionInfo} from './regions.js'
+import {habitat,lairs,speciesHP,trainingGrounds} from './frontier-ecology.js'
+import {activeTool,selected} from './disciplines.js'
+import {huntDelay} from './respawn.js'
+import {ranks} from './lairs.js'
+import {frontierSprite} from './art/frontier-fauna.js'
+import {fishGuide,fishingGround} from './fish-species.js'
+import {rodWorld,pinRod} from './fishing.js'
+import {fishSprite} from './art/fish.js'
+import {waterKind} from './art/continents.js'
 import {areaName,areaAt,zoneKey,hash,random,distance,monsters,W,H,region} from './world.js'
 import {walkable,surfaceAt} from './art/terrain.js'
 import {previewColor,sampleRows} from './map-terrain.js'
 import {wards} from './districts.js'
 import {icon} from './art/icons.js'
+import {discovered,location,exploredPlaces,secondsLeft,travelBlock,savePoint,editPoint} from './waypoints.js'
 
 const ink='#1a122c',cream='#fff5cf',gold='#ffd25d',mint='#7df4e7'
 const el=(tag,cls='',text='')=>{
@@ -77,6 +97,9 @@ function positionDots(ctx,game,project,all=true,zone=game.zone){
       stoneMarker(ctx,x,y)
     }else if(o.kind==='fire'){
       diamond(ctx,x,y,3,ink);diamond(ctx,x,y,2,'#ff9348');box(ctx,x,y-1,1,2,'#ffdf76')
+    }else if(o.kind==='bank'){
+      disk(ctx,x,y,5,ink);disk(ctx,x,y,4,gold);disk(ctx,x,y,2,'#af5739')
+      box(ctx,x-1,y-3,3,1,cream);box(ctx,x,y-1,1,3,gold)
     }else if(o.kind==='console'||o.kind==='shuttle'||o.kind==='relay'){
       diamond(ctx,x,y,4,ink);diamond(ctx,x,y,3,o.exit?'#ffbf6a':'#5ee4fe')
     }else if(['angel','villager','king','lunar','guard'].includes(o.kind)){
@@ -108,15 +131,19 @@ function flag(ctx,x,y){
 // zone (and therefore the terrain sampler's elevation lattice) in this cache.
 const samples=new Map()
 let bytes=0,worker,busy=false
-const tileKey=(s,i,j,n)=>[s.seed,s.r,i,j,n].join(':')
-const tileSize=sx=>sx<20?5:sx<39?10:sx<80?20:sx<148?32:56
+const tileKey=(s,i,j,n)=>[s.seed,s.r,s.frontier,i,j,n].join(':')
+const tileSize=sx=>sx<20?7:sx<39?13:sx<80?22:sx<148?36:62
 const active={mini:null,chart:null,warm:null}
 
 function install(target,x,y,tile){
-  const {n,m,img}=target
+  const {n,m,img,marks}=target
   for(let k=0;k<m;k++){
     const start=4*((y+k)*img.width+x)
     img.data.set(tile.subarray(k*n*4,(k+1)*n*4),start)
+    if(marks){
+      const offset=4*n*m+k*n
+      marks.set(tile.subarray(offset,offset+n),start/4)
+    }
   }
 }
 function complete(key,tile){
@@ -165,6 +192,7 @@ function pump(){
     return
   }
   const {worldSeed,r,n,m}=view
+  const relief=view!==active.mini
   const jobs=[]
   for(const item of view.pending){
     jobs.push(item)
@@ -180,14 +208,14 @@ function pump(){
   worker.onerror=failed
   worker.onmessageerror=failed
   worker.onmessage=({data})=>{
-    const size=n*m*4
+    const size=n*m*(relief?5:4)
     // Copy each entry into its own buffer so eviction releases its memory.
     for(let k=0;k<jobs.length;k++)complete(jobs[k][0],data.slice(k*size,(k+1)*size))
     busy=false
     pump()
   }
   try{
-    worker.postMessage({worldSeed,r,n,m,points:jobs.map(([,p])=>[p.i,p.j])})
+    worker.postMessage({worldSeed,r,frontier:view.frontier,n,m,relief,points:jobs.map(([,p])=>[p.i,p.j])})
   }catch{failed()}
 }
 function workSlice(){
@@ -198,8 +226,8 @@ function workSlice(){
     const [key,job]=view.pending.entries().next().value
     const {n,m,worldSeed,r}=view
     if(!job.pixels){
-      job.zone={worldSeed,r,i:job.i,j:job.j}
-      job.pixels=new Uint8ClampedArray(n*m*4)
+      job.zone={worldSeed,r,frontier:view.frontier,i:job.i,j:job.j,continent:true}
+      job.pixels=new Uint8ClampedArray(n*m*(view.marks?5:4))
       job.row=0
     }
     sampleRows(job.zone,n,m,job.pixels,job.row,job.row+1)
@@ -209,13 +237,35 @@ function workSlice(){
   pump()
 }
 
+// A coarse lattice bridges the few frames before the terrain worker finishes.
+// Sampling both edges keeps the interpolation continuous across region seams.
+function previewTile(view,z,left,top){
+  const {n,m,img}=view
+  const colors=[]
+  for(let v=0;v<4;v++)for(let u=0;u<4;u++)colors.push(previewColor(z,u/3-.5,v/3-.5))
+  for(let y=0;y<m;y++){
+    const v=3*(y+.5)/m,j=Math.floor(v),t=v-j
+    let p=((top+y)*img.width+left)*4
+    for(let x=0;x<n;x++){
+      const u=3*(x+.5)/n,i=Math.floor(u),k=4*j+i,f=u-i
+      const a=colors[k],b=colors[k+1],c=colors[k+4],d=colors[k+5]
+      for(let ch=0;ch<3;ch++){
+        const north=a[ch]+f*(b[ch]-a[ch]),south=c[ch]+f*(d[ch]-c[ch])
+        img.data[p++]=north+t*(south-north)
+      }
+      img.data[p++]=255
+    }
+  }
+}
+
 function landSheet(s,i0,j0,i1,j1,n,owner){
   const m=Math.round(n*H/W),w=(i1-i0+1)*n,h=(j1-j0+1)*m
   const sheet=canvas(w,h),img=sheet.getContext('2d').createImageData(w,h)
-  const view={sheet,img,owner,n,m,i0,j0,i1,j1,worldSeed:s.seed,r:s.r,zones:[],changed:true}
+  const view={sheet,img,owner,n,m,i0,j0,i1,j1,worldSeed:s.seed,r:s.r,frontier:s.frontier,zones:[],changed:true}
+  if(owner)view.marks=new Uint8Array(w*h)
   const jobs=[]
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
-    const z=region(s.seed,s.r,i,j)
+    const z=region(s.seed,s.r,i,j,s.frontier)
     view.zones.push(z)
     const key=tileKey(s,i,j,n),tile=samples.get(key)
     const x=(i-i0)*n,y=(j-j0)*m
@@ -223,13 +273,7 @@ function landSheet(s,i0,j0,i1,j1,n,owner){
       samples.delete(key);samples.set(key,tile)
       install(view,x,y,tile)
     }else{
-      const [red,green,blue]=previewColor(z)
-      for(let v=y;v<y+m;v++){
-        let p=(v*w+x)*4
-        for(let u=0;u<n;u++){
-          img.data[p++]=red;img.data[p++]=green;img.data[p++]=blue;img.data[p++]=255
-        }
-      }
+      previewTile(view,z,x,y)
       jobs.push([key,{i,j,x,y,d:(x+n/2-w/2)**2+(y+m/2-h/2)**2}])
     }
   }
@@ -275,7 +319,7 @@ function warmMap(game){
     const id=tileKey(s,a,b,n)
     if(!samples.has(id))pending.set(id,{i:a,j:b})
   }
-  active.warm={worldSeed:s.seed,r:s.r,n,m,pending}
+  active.warm={worldSeed:s.seed,r:s.r,frontier:s.frontier,n,m,pending}
   pump()
 }
 
@@ -430,7 +474,7 @@ function titleAt(ctx,text,x,y,tint,size=18){
   ctx.strokeText(text,Math.round(x),Math.round(y))
   ctx.fillStyle=tint;ctx.fillText(text,Math.round(x),Math.round(y));ctx.restore()
 }
-function space(w,h,seed,galaxy=false){
+function space(w,h,seed){
   const bg=canvas(w,h),ctx=bg.getContext('2d')
   box(ctx,0,0,w,h,'#201833')
   const rng=random(seed)
@@ -439,9 +483,7 @@ function space(w,h,seed,galaxy=false){
     for(let y=0;y<h;y+=3){
       const drift=Math.sin(x*.038+y*.049)+.67*Math.cos(x*.054-y*.075)
       const f=4-Math.abs(y-mid)/(h*.08)+drift+rng()*.75
-      if(f>0)box(ctx,x,y,3,3,(galaxy?
-        ['#261e43','#29244b','#302754','#392c61','#4c346e','#65407d','#804f8f']:
-        ['#251c39','#291f3f','#302345','#36264c','#3d2c54','#42315b','#4a3463'])[Math.min(6,f|0)])
+      if(f>0)box(ctx,x,y,3,3,['#251c39','#291f3f','#302345','#36264c','#3d2c54','#42315b','#4a3463'][Math.min(6,f|0)])
     }
   }
   stars(ctx,w,h,seed^44814)
@@ -475,29 +517,349 @@ function repaint(c,draw){
   }
   loop(performance.now())
 }
-function atlas(game,body,close,galaxy){
+function teleportButton(game,close,point,label='Teleport'){
+  const b=button(game,label,()=>{if(game.travel(point))close()},label==='Teleport'?'action primary':'action')
+  const reason=travelBlock(game,point)
+  b.title=reason||'Shares a 24 minute recharge with Recall and waystones'
+  b.disabled=!!reason||secondsLeft(game.s)>0
+  if(!reason)b.classList.add('atlasTravel')
+  return b
+}
+function chargeClock(game,body,tabs){
+  const clock=el('span','atlasCharge')
+  clock.title='Shared by Teleport, waystones and Recall · 24 real minutes'
+  tabs.append(clock)
+  function refresh(){
+    if(!clock.isConnected)return
+    const sec=secondsLeft(game.s)
+    const mm=String(Math.floor(sec/60)).padStart(2,'0'),ss=String(sec%60).padStart(2,'0')
+    clock.textContent=sec?'Teleport '+mm+':'+ss:'Teleport ready'
+    clock.classList.toggle('charging',sec>0)
+    if(sec)setTimeout(refresh,Math.min(1000,game.s.teleportReadyAt-Date.now()))
+    else for(const b of body.querySelectorAll('.atlasTravel'))b.disabled=false
+  }
+  refresh()
+}
+
+function placeList(game,body,close,point){
+  const {s}=game,places=exploredPlaces(s)
+  const panel=el('section','atlasPlaces'),form=el('form','atlasEditor'),filters=el('div','tabs placeFilters')
+  const input=el('input'),search=el('input'),list=el('div','placeList')
+  const status=el('small','placeStatus')
+  status.setAttribute('role','status')
+  input.maxLength=32;input.autocomplete='off';input.setAttribute('aria-label','Point name')
+  search.type='search';search.placeholder='Find a place or world';search.setAttribute('aria-label','Find a place or world')
+  const submit=el('button','action primary')
+  submit.type='submit'
+  const cancel=button(game,'Cancel',()=>edit())
+  form.append(input,submit,cancel)
+  let editing,tab=s.waypoints.length?'Saved':'Explored'
+  function edit(target){
+    editing=target
+    const rename=s.waypoints.includes(target)
+    input.placeholder=target?.name||location(s,s).name
+    input.value=rename?target.name:''
+    submit.textContent=rename?'Rename':target?'Save point':'Save here'
+    input.disabled=submit.disabled=!target&&!!s.inside
+    cancel.hidden=!target
+    status.textContent=rename?'Enter a new name.':target?'Save '+target.name+' · '+target.i+', '+(-target.j):
+      s.inside?'Step outside to save a point or teleport.':'Save your exact position. Teleport and Recall share a 24 minute recharge.'
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const name=input.value.trim()||input.placeholder
+    const saved=s.waypoints.includes(editing)?editPoint(game,editing,name):savePoint(game,name,editing)
+    if(!saved){status.textContent='This point is unavailable.';return}
+    game.sound('ui');search.value='';edit();tab='Saved';draw()
+    status.textContent='Saved · '+name
+  }
+  function draw(){
+    list.replaceChildren()
+    for(const b of filters.querySelectorAll('button'))b.classList.toggle('current',b.textContent===tab)
+    const query=search.value.trim().toLowerCase()
+    const items=tab==='Saved'?s.waypoints:tab==='Cities'?places.filter(o=>wards.includes(o.type)):places
+    for(const p of items){
+      const world=s.planetName||worlds[p.r].name
+      const coords=p.i+', '+(-p.j)
+      if(query&&!(p.name+' '+world+' '+coords).toLowerCase().includes(query))continue
+      const row=el('div','placeRow'),details=el('div','atlasCopy')
+      const here=!s.inside&&s.r===p.r&&s.i===p.i&&s.j===p.j&&(tab!=='Saved'||distance(s,p)<2)
+      details.append(el('strong','',p.name),el('small','',world+' · '+coords+(here?' · Here':'')))
+      row.append(icon(tab==='Saved'?'star':wards.includes(p.type)?'house':p.type==='harbor'?'warp':'compass'),details)
+      if(tab==='Saved'){
+        const remove=button(game,'Remove',()=>{
+          row.replaceChildren(details,button(game,'Cancel',draw),button(game,'Delete',()=>{
+            if(editing===p)edit()
+            editPoint(game,p,null);draw()
+          }))
+        })
+        row.append(button(game,'Edit',()=>{edit(p);input.focus();input.select()}),remove)
+      }else if(!here)row.append(button(game,'Save',()=>{edit(p);input.focus()}))
+      const go=teleportButton(game,close,p,here?'Here':'Teleport')
+      if(here){go.disabled=true;go.classList.remove('atlasTravel')}
+      row.append(go);list.append(row)
+    }
+    if(!list.childElementCount)list.append(el('p','',query?'No matching places.':tab==='Saved'?'Use Save here to remember a favorite spot.':'Explore a town to add it here.'))
+  }
+  for(const name of ['Saved','Cities','Explored'])filters.append(button(game,name,()=>{tab=name;search.value='';draw()},''))
+  search.oninput=draw
+  filters.append(search);panel.append(form,status,filters,list);body.append(panel)
+  edit(point);draw()
+}
+
+function atlas(game,body,close,galaxy,point,helm){
   body.classList.add('atlas')
   const tabs=el('div','tabs atlasTabs')
   const count=el('span','atlasCount')
-  const field=el('div','atlasStage'),footer=el('div','atlasFooter')
-  const c=canvas(1,1,'atlasCanvas')
-  const choose=(isGalaxy)=>{
+  const choose=(isGalaxy,point)=>{
     body.replaceChildren()
-    atlas(game,body,close,isGalaxy)
+    atlas(game,body,close,isGalaxy,point,helm)
   }
-  for(const [name,value] of [['World map',false],['Galaxy',true]]){
+  for(const [name,value] of [['World map',false],['Places','places'],['Galaxy',true]]){
     const b=button(game,name,()=>choose(value),galaxy===value?'current':'')
     b.setAttribute('aria-pressed',String(galaxy===value));tabs.append(b)
   }
-  tabs.append(count);field.append(c);body.append(tabs,field,footer)
-  if(galaxy)galaxyChart(game,close,c,field,footer,count)
-  else worldChart(game,close,c,field,footer,count)
+  body.append(tabs)
+  if(galaxy==='places')placeList(game,body,close,point)
+  else if(galaxy){
+    tabs.append(count)
+    galaxyChart(game,body,close,count,choose)
+  }
+  else{
+    const field=el('div','atlasStage'),footer=el('div','atlasFooter')
+    const c=canvas(1,1,'atlasCanvas')
+    tabs.append(count);field.append(c);body.append(field,footer)
+    worldChart(game,close,c,field,footer,count,p=>choose('places',p),point)
+  }
+  if(galaxy!==true)chargeClock(game,body,tabs)
+  if(helm)tabs.append(helm)
 }
 
 export function mapPanel(game,body,close){atlas(game,body,close,false)}
-export function galaxyPanel(game,body,close){atlas(game,body,close,true)}
+export function mapFocus(game,body,close,i,j){atlas(game,body,close,false,{i,j})}
+export function galaxyPanel(game,body,close){atlas(game,body,close,true,null,body.querySelector('.action'))}
 
-function worldChart(game,close,c,field,footer,count){
+// Layer queries use lightweight region descriptors. Opening the atlas must
+// never populate a remote area, move its enemies or mark it as explored.
+function regionAtlas(game,field,inspect,refresh,threats,rods){
+  const {s}=game
+  const layers={hunts:false,caves:true,towns:true,fishing:!!rods.length,biomes:false,pins:true,quest:true,stones:true,saved:true}
+  const stage=el('div','atlasExplorer'),side=el('aside','atlasDetails')
+  const bar=el('div','atlasFilters'),legend=el('div','atlasLayers'),facts=el('div','atlasRegion')
+  const quick=el('div','atlasQuick'),section=el('div','atlasNotes')
+  const roster=el('div','atlasBossIndex'),training=el('div','atlasTraining')
+  const water=new Map(),jumps=new Map()
+  function shore(z){
+    if(water.has(z.key))return water.get(z.key)
+    // Sample the same shoreline used for casting. A dry sample is
+    // inconclusive, so the key describes likely fishing spots only.
+    let point=null
+    for(const x of [0,100,-100,200,-200]){
+      for(const y of [0,-84,84,-168,168]){
+        const kind=waterKind(z,x,y)
+        if(kind){point={x,y,kind};break}
+      }
+      if(point)break
+    }
+    if(water.size>=384)water.clear()
+    water.set(z.key,point)
+    return point
+  }
+  const zone=(i,j)=>region(s.seed,s.r,i,j,s.frontier)
+  function destinations(id){
+    if(id==='pins')return [s.pin,...s.waypoints].filter(p=>p?.r===s.r)
+    if(id==='caves')return [zone(...game.goals.cave),zone(...game.goals.dungeon)]
+    if(id==='towns')return [zone(...game.goals.city),zone(...game.goals.village),zone(0,-1)]
+    if(jumps.has(id))return jumps.get(id)
+    const spots=[],found=new Set(),limit=id==='biomes'?23:8
+    const nearby=[]
+    for(let i=-limit;i<=limit;i++)for(let j=-limit;j<=limit;j++){
+      if(i||j)nearby.push({i:s.i+i,j:s.j+j,d:i*i*W*W+j*j*H*H})
+    }
+    for(const {i,j} of nearby.sort((a,b)=>a.d-b.d)){
+      const z=zone(i,j)
+      if(id==='hunts'){
+        const pack=habitat(z)
+        if(!pack.length||found.has(pack)&&!onFrontier(s))continue
+        found.add(pack)
+      }else if(id==='biomes'){
+        if(found.has(z.biome))continue
+        found.add(z.biome)
+      }else if(!shore(z))continue
+      spots.push(z)
+      if(spots.length>=8)break
+    }
+    if(id==='fishing')spots.unshift(...rods)
+    jumps.set(id,spots)
+    return spots
+  }
+  function switchView(tab='Region'){
+    side.classList.toggle('layersOpen',tab==='Layers')
+    side.classList.toggle('indexOpen',tab==='Bosses'||tab==='Train')
+    for(const b of bar.children)b.setAttribute('aria-pressed',String(b.textContent===tab))
+    roster.hidden=tab!=='Bosses'
+    training.hidden=tab!=='Train'
+    if(!training.hidden&&!training.childElementCount)listTraining()
+    facts.hidden=legend.hidden=!roster.hidden||!training.hidden
+    side.scrollTop=0
+  }
+  const next={},buttons={}
+  function jump(id){
+    const list=destinations(id)
+    if(!list.length)return
+    const k=(next[id]||0)%list.length
+    next[id]=k+1
+    const {i,j}=list[k]
+    layers[id]=true
+    inspect(i,j,id)
+  }
+  function portrait(species){
+    const src=frontierSprite(species,2),art=canvas(src.width,src.height)
+    art.getContext('2d').drawImage(src,0,0)
+    return art
+  }
+  function listTraining(){
+    const tool=activeTool(s),art=selected(s,tool)
+    const hit=game.damageFor(tool,art,s.slot===1||s.slot===2)
+    const title=el('div','atlasBossTitle','Veteran hunts')
+    title.append(el('small','',huntDelay/60+' min respawn'))
+    training.append(title,el('small','',art.name+' · '+hit+' base damage'))
+    for(const {name,z,low,high,pack} of trainingGrounds(s)){
+      const card=button(game,'',()=>{
+        layers.hunts=true
+        inspect(z.i,z.j,'hunts')
+      },'atlasHuntCard')
+      const info=el('div'),lo=Math.ceil(low/hit),hi=Math.ceil(high/hit)
+      info.append(el('strong','','Rank '+name+' · '+areaName(z)),
+        el('span','',low+'–'+high+' HP · ~'+(lo===hi?lo:lo+'–'+hi)+' hits'),
+        el('small','',pack[0].name+' · '+z.i+', '+(-z.j)))
+      card.append(portrait(pack[0]),info,el('span','atlasGo','›'))
+      card.setAttribute('aria-label','Find veteran rank '+name)
+      training.append(card)
+    }
+    training.append(el('small','','Select a hunt, then set a pin. Elements, gear condition and special attacks can change the hit count.'))
+  }
+  function bossCard(lair,link){
+    const {boss,defeated,stats}=lair
+    const card=link?button(game,'',()=>inspect(lair.i,lair.j,'boss'),'atlasBossCard'):el('div','atlasBossCard')
+    const info=el('div'),location=lair.name+' · '+lair.i+', '+(-lair.j)
+    const state=defeated?'Defeated':'Danger'
+    card.classList.toggle('defeated',defeated)
+    info.append(el('strong','',boss.name),el('span','',stats),el('small','',state+' · '+(link?location:boss.attack)))
+    card.append(portrait(boss),info)
+    if(link){
+      card.setAttribute('aria-label','Find '+boss.name+' · '+stats+' · '+state)
+      card.append(el('span','atlasGo','›'))
+    }
+    return card
+  }
+  function update(z,focus,lair){
+    for(const [id,b] of Object.entries(buttons)){
+      b.setAttribute('aria-pressed',String(layers[id]))
+      if(id==='pins')b.nextSibling.disabled=!destinations(id).length
+    }
+    const info=regionInfo(z),pack=habitat(z).filter(o=>o!==lair?.boss),water=shore(z)
+    const block=el('div','atlasBiome')
+    block.style.setProperty('--biome',info.color)
+    block.append(el('strong','',info.name),el('small','',info.climate+' · '+info.material))
+    const tip=el('div','atlasRegionTip',info.tip)
+    section.replaceChildren(block,tip)
+    const hunting=el('div')
+    const rank=pack[0]?.veteran
+    const heading=el('div','atlasHeading',lair?'Lair guards':rank?'Danger · Veteran '+ranks[rank-1].name:pack.length?'Hunting':'Nearby hunts')
+    hunting.append(heading)
+    if(!pack.length){
+      // Give safe regions a useful next step without marking the targets as seen.
+      for(const target of destinations('hunts').slice(0,2)){
+        const b=button(game,'',()=>{
+          layers.hunts=true
+          inspect(target.i,target.j,'hunts')
+        },'atlasSpecies atlasNearby')
+        const monster=habitat(target)[0],text=el('div')
+        text.append(el('span','',monster.name),el('small','',areaName(target)+' · '+target.i+', '+(-target.j)))
+        b.append(portrait(monster),text,el('span','','›'))
+        hunting.append(b)
+      }
+    }
+    for(const species of pack){
+      const line=el('div','atlasSpecies'),desc=el('div')
+      const damage=species.veteran?' · '+(species.damage+z.r*2)+' damage':''
+      desc.append(el('span','',species.name),el('small','',speciesHP(z,species)+' HP'+damage+' · '+species.attack))
+      line.append(portrait(species),desc);hunting.append(line)
+    }
+    if(focus==='hunts')section.prepend(hunting)
+    else section.append(hunting)
+    if(water){
+      const start=fishingGround(z,z)*4
+      const row=el('div','atlasCatch')
+      const heading=el('div','atlasHeading','Fishing · '+water.kind)
+      for(let id=start;id<start+4;id++){
+        const name=fishGuide[id][0],item=el('span','',name)
+        item.prepend(fishSprite(id));row.append(item)
+      }
+      if(focus==='fishing')section.prepend(heading,row)
+      else section.append(heading,row)
+    }
+    if(lair)section.prepend(bossCard(lair,false),el('div','atlasRegionTip',lair.boss.hint))
+    for(const rod of rods.filter(l=>l.i===z.i&&l.j===z.j)){
+      const row=el('div','atlasRod'),label=el('div')
+      label.append(el('span','','Rod '+rod.n+' · '+(rod.remaining?Math.ceil(rod.remaining)+'s':'Bite!')),
+        el('small','',rod.x+', '+(-rod.y)+(rod.inside?' · '+rod.inside:'')))
+      const mark=button(game,s.fishing.track===rod.n?'Unpin rod':'Pin rod',()=>{
+        pinRod(game,rod)
+        layers.pins=true
+        inspect(z.i,z.j,'fishing')
+      })
+      row.append(label,mark)
+      section.prepend(row)
+    }
+    switchView()
+  }
+  for(const name of ['Region','Layers'])bar.append(button(game,name,()=>switchView(name),'atlasFilter'))
+  const train=button(game,'Train',()=>switchView(training.hidden?'Train':'Region'),'atlasFilter atlasTrainTab')
+  train.prepend(icon('sword'))
+  bar.append(train)
+  if(threats.length){
+    const bosses=button(game,'Bosses',()=>switchView(roster.hidden?'Bosses':'Region'),'atlasFilter atlasBossTab')
+    bosses.prepend(icon('skull'));bar.append(bosses)
+    const title=el('div','atlasBossTitle','World bosses')
+    title.append(el('small','',threats.filter(o=>o.defeated).length+'/'+threats.length+' defeated'))
+    roster.append(title)
+    for(const lair of threats)roster.append(bossCard(lair,true))
+    roster.append(el('small','','Select a lair, then set a pin to follow it. Damage is shown before armor.'))
+  }
+  const layerOptions=[
+    ['hunts','Hunts','sword','hunting region'],['caves','Caves','crystal','cave or dungeon'],
+    ['towns','Towns','house','settlement'],['fishing','Fishing','fish','fishing spot'],
+    ['biomes','Biomes','flower','biome'],['pins','Pins','map','pin or saved point']
+  ]
+  for(const [id,name,img,word] of layerOptions){
+    const row=el('div','atlasLayerRow')
+    const b=button(game,name,()=>{
+      layers[id]=!layers[id]
+      b.setAttribute('aria-pressed',String(layers[id]))
+      refresh()
+    },'atlasLayer')
+    b.dataset.layer=id;b.prepend(icon(img))
+    buttons[id]=b
+    const find=button(game,'›',()=>jump(id),'atlasNext')
+    find.title='Find next '+word;find.setAttribute('aria-label',find.title)
+    row.append(b,find);legend.append(row)
+  }
+  for(const [id,text,img] of [['hunts','Find hunt','sword'],['caves','Find cave','crystal']]){
+    const b=button(game,text,()=>jump(id),'atlasTool')
+    b.prepend(icon(img));quick.append(b)
+  }
+  const guide=el('small','atlasLayerHint','Tap a layer to show or hide it. Use › to find a nearby location.')
+  legend.append(guide)
+  facts.append(quick,section)
+  field.before(stage);stage.append(field,side)
+  side.append(bar,legend,facts,roster,training)
+  switchView()
+  return {layers,shore,update}
+}
+
+function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   const {s}=game,ctx=c.getContext('2d')
   const continuous=!!s.continent
   if(continuous)field.classList.add('atlasLand')
@@ -505,43 +867,64 @@ function worldChart(game,close,c,field,footer,count){
   count.textContent=visited.length+' explored'
   const [mission,target]=game.goal()
   const icons={harbor:'warp',city:'coin',village:'mail',cave:'crystal',dungeon:'skull',outpost:'fire'}
-  const pics=Object.fromEntries([...Object.values(icons),'compass'].map(name=>[name,icon(name)]))
-  const selected={i:s.i,j:s.j},center={i:s.i,j:s.j}
-  let zoom=continuous?0:1,sx=1,sy=1,background,staticLayer,dirty=true,land
+  const pics=Object.fromEntries([...Object.values(icons),'compass','sword','house','fish'].map(name=>[name,icon(name)]))
+  const center={i:focus?.i??s.i,j:focus?.j??s.j},selected={...center,spot:null}
+  let zoom=continuous?(focus?125:0):1,sx=1,sy=1,background,staticLayer,dirty=true,land
   const active=()=>selected.i===s.i&&selected.j===s.j
   const seen=(i,j)=>!!s.seen[zoneKey(s.r,i,j)]
   const quest=(i,j)=>target&&target[0]===i&&target[1]===j
   const known=(i,j)=>seen(i,j)||Math.abs(i)+Math.abs(j)<=1
   const coord=(i,j)=>[Math.round(c.width*.5+(i-center.i)*sx),Math.round(c.height*.5+(j-center.j)*sy)]
   function zone(i,j){
-    if(continuous)return region(s.seed,s.r,i,j)
+    if(continuous)return region(s.seed,s.r,i,j,s.frontier)
     if(i===s.i&&j===s.j)return game.zone
     return {i,j,r:s.r,seed:hash(s.seed,s.r,i,j,30),type:areaAt(s.seed,s.r,i,j)}
   }
   const pinHere=()=>s.pin?.r===s.r
   const pinned=(i,j)=>pinHere()&&s.pin.i===i&&s.pin.j===j
   const landmarks=continuous?[[0,0],[0,-1],...Object.values(game.goals)]:[]
+  const berth=pad(s),hasShip=(i,j)=>i===berth.i&&j===berth.j
+  const hatch={...berth,y:berth.y+24}
+  if(continuous&&!landmarks.some(([i,j])=>hasShip(i,j)))landmarks.push([berth.i,berth.j])
   const docked=(i,j)=>s.waystones?.[zoneKey(s.r,i,j)]
+  const threats=continuous?lairs(s.seed,s.r,s.frontier).map(site=>({
+    ...site,defeated:!!s.changes[site.id],
+    stats:site.boss.hp.toLocaleString('en-US')+' HP · '+(site.boss.damage+s.r*2)+' damage'
+  })):[]
+  const localWorld=onFrontier(s)?'planet'+s.frontier:'realm'+s.r
+  const rods=s.fishing.lines.filter(o=>rodWorld(o)===localWorld)
+  const lairAt=(i,j)=>threats.find(site=>site.i===i&&site.j===j)
+  const inspector=continuous&&regionAtlas(game,field,inspect,refresh,threats,rods)
+  const layers=inspector.layers
+  const markers=[]
+  const captions=[]
   function overview(){
     const fit=framing(s,landmarks,target,c)
     zoom=fit.zoom
     center.i=fit.i;center.j=fit.j
   }
-  function inspect(i,j){
+  function inspect(i,j,mode){
     zoom=Math.max(zoom,Math.min(140,c.height*.52))
-    select(i,j,true)
+    select(i,j,true,null,mode)
   }
   function continentControls(){
-    const {i,j}=selected,z=zone(i,j),home=!i&&!j,stone=docked(i,j)
-    const tag=home?'Ship':z.type==='village'?'Village':z.type==='city'?'City':z.type==='cave'?'Cave':z.type==='dungeon'?'Dungeon':z.biome[0].toUpperCase()+z.biome.slice(1)
-    const title=(stone?.name||areaName(z))+'  ·  '+i+', '+(-j)
+    const {i,j}=selected,z=zone(i,j),home=hasShip(i,j),stone=docked(i,j)
+    const tag=home?'Ship':z.type==='village'?'Village':z.type==='city'?'City':z.type==='cave'?'Cave':z.type==='dungeon'?'Dungeon':regionInfo(z).climate
+    const lair=lairAt(i,j)
+    inspector.update(z,selected.mode,lair)
+    const bookmark=s.waypoints.find(o=>o.r===s.r&&o.i===i&&o.j===j&&
+      (!selected.spot||distance(o,selected.spot)*sx/W<9))
+    const title=(lair?.name||bookmark?.name||stone?.name||areaName(z))+'  ·  '+i+', '+(-j)
     const buttons=[]
     const held=pinned(i,j)
     let detail=quest(i,j)?mission:[tag,active()?'Here':stone?'Waystone':seen(i,j)?'Visited':'Unexplored'].join(' · ')
+    if(lair)detail=lair.boss.name+' · '+(lair.defeated?'Defeated':'World boss')
     if(held)detail='Following pin · '+detail
     const clear=held||active()&&pinHere()
     const setPin=button(game,clear?'Clear pin':'Set pin',()=>{
+      if(s.pin?.fish!==undefined)s.fishing.track=null
       s.pin=clear?null:{r:s.r,i,j}
+      if(!clear)layers.pins=true
       game.emit('save')
       controls();refresh()
     },clear?'action':'action primary')
@@ -549,29 +932,28 @@ function worldChart(game,close,c,field,footer,count){
     buttons.push(setPin)
     if(s.inside)buttons.push(button(game,game.zone.cabin?'Disembark':game.zone.moon?'Return shuttle':game.zone.shop?'Step outside':'Leave chamber',()=>{close();game.leaveRoom()}))
     else {
-      const blocked=combat(game)
-      if(stone&&!active()){
-        const go=button(game,'Travel',()=>{
-          if(combat(game))return
-          close();game.travel(stone)
-        },'action primary')
-        go.disabled=blocked;buttons.push(go)
+      const point=selected.spot||(home?hatch:{r:s.r,i,j})
+      if(discovered(s,point)){
+        const here=active()&&!selected.spot
+        if(!bookmark||here)buttons.push(button(game,here?'Save here':'Save point',()=>openPlaces(here?undefined:{...location(s,point),...point})))
+        if(!here||bookmark&&distance(s,bookmark)>=2)buttons.push(teleportButton(game,close,bookmark||point))
       }
-      if((s.i||s.j)&&!home){
-        const recall=button(game,'Recall',()=>{
-          if(combat(game))return
-          close();game.travel(docked(0,0))
-        })
-        recall.title='Recall to ship'
-        recall.disabled=blocked;buttons.push(recall)
-      }
-      if(blocked&&buttons.length>1)detail='Leave combat to travel'
+      if(!hasShip(s.i,s.j)&&!home)buttons.push(teleportButton(game,close,hatch,'Recall'))
+      if((game.cd>0||!game.canRest())&&buttons.length>1)detail='Leave combat to teleport'
     }
     footer.replaceChildren(infoRow(title,detail,buttons))
     const legend=el('div','atlasLegend')
-    for(const [color,label] of [[cream,'You'],[gold,'Quest'],[mint,'Pin'],['#e999ff','Waystone']]){
-      const span=el('span','',label),mark=el('i')
-      mark.style.background=color;span.prepend(mark);legend.append(span)
+    for(const [color,label,id] of [[cream,'You'],[gold,'Quest','quest'],[mint,'Pin','pins'],['#e999ff','Waystones','stones'],['#ff8c73','Saved','saved']]){
+      const key=button(game,label,()=>{
+        if(!id)return inspect(s.i,s.j)
+        layers[id]=!layers[id]
+        if(id==='saved'&&layers.saved)layers.pins=true
+        controls();refresh()
+      },'atlasKey')
+      key.setAttribute('aria-label',id?'Toggle '+label.toLowerCase()+' markers':'Show my location')
+      if(id)key.setAttribute('aria-pressed',String(layers[id]&&(id!=='saved'||layers.pins)))
+      const mark=el('i')
+      mark.style.background=color;key.prepend(mark);legend.append(key)
     }
     legend.append(el('span','atlasTip','Drag to pan · Tap to select'))
     footer.append(legend)
@@ -588,22 +970,14 @@ function worldChart(game,close,c,field,footer,count){
     if(quest(i,j))detail=mission
     if(!here&&charted){
       const blocked=s.inside||combat(game)
-      const go=button(game,'Travel',()=>{
-        if(s.inside||combat(game)||!seen(i,j))return
-        close();game.jump(i,j,0,i===0&&j===0?-42:0)
-      },'action primary')
-      go.disabled=!!blocked
+      const go=teleportButton(game,close,{r:s.r,i,j})
       if(blocked)detail=s.inside?'Leave the chamber to travel':'Lose nearby enemies to travel'
       buttons.push(go)
     }
     if(s.inside)buttons.push(button(game,'Leave chamber',()=>{close();game.leaveRoom()}))
-    else if(s.i||s.j){
-      const recall=button(game,'Recall to Moth',()=>{
-        if(combat(game))return
-        close();game.jump(0,0,0,-42)
-      })
-      recall.disabled=combat(game)
-      if(recall.disabled)detail='Lose nearby enemies to travel'
+    else if(!hasShip(s.i,s.j)){
+      const recall=teleportButton(game,close,hatch,'Recall to Moth')
+      if(combat(game))detail='Lose nearby enemies to travel'
       buttons.push(recall)
     }
     footer.replaceChildren(infoRow(title,detail,buttons))
@@ -617,6 +991,82 @@ function worldChart(game,close,c,field,footer,count){
     c.setAttribute('aria-label',title+'. '+detail+'. Use arrow keys to select islands and plus or minus to zoom.')
   }
 
+  function mapLayers(b){
+    // A loose lattice keeps the overview legible. Zoom in to reveal all
+    // regional hunting grounds and individual sampled stretches of water.
+    const stride=Math.max(1,Math.ceil(112/sx))
+    const blocked=(x,y)=>x<9||x>c.width-9||y<9||y>c.height-12||
+      markers.some(m=>Math.abs(x-m.x)<26&&Math.abs(y-m.y)<27)||
+      captions.some(l=>Math.abs(x-l.x)<l.r+12&&Math.abs(y-l.y)<22)
+    const badge=(name,x,y,z,color,mode,art=pics[name])=>{
+      if(blocked(x,y))return
+      markers.push({x,y,i:z.i,j:z.j,mode})
+      disk(b,x,y,12,ink);disk(b,x,y,10,color)
+      const size=name==='sword'?22:16
+      b.drawImage(art,x-size/2,y-size/2,size,size)
+    }
+    const labels=[]
+    if(layers.fishing)for(const rod of rods){
+      const [x,y]=coord(rod.i+rod.x/W,rod.j+rod.y/H)
+      if(blocked(x,y))continue
+      badge('fish',x,y,rod,rod.remaining?'#1769a7':'#b26933','fishing')
+      titleAt(b,'Rod '+rod.n+(rod.remaining?'':' !'),x,y-18,rod.remaining?mint:gold,16)
+    }
+    for(const z of land.zones){
+      const {i,j}=z,[x,y]=coord(i,j)
+      if(layers.towns&&['borough','hamlet','outpost'].includes(z.type)&&sx>=72){
+        badge('house',x,y,z,'#ae7548')
+        if(sx>=105)titleAt(b,areaName(z),x,y+22,cream,15)
+        continue
+      }
+      const selectedHere=i===selected.i&&j===selected.j
+      if(!selectedHere&&(i%stride||j%stride))continue
+      if(layers.fishing){
+        const p=inspector.shore(z)
+        if(p){
+          const [u,v]=coord(i+p.x/W,j+p.y/H)
+          badge('fish',u,v,z,'#15758b','fishing')
+        }
+      }
+      if(layers.biomes&&!blocked(x,y-19)){
+        const info=regionInfo(z)
+        if(!labels.some(m=>Math.abs(x-m.x)<100&&Math.abs(y-m.y)<28||m.id===info.id&&Math.hypot(x-m.x,y-m.y)<159)){
+          labels.push({id:info.id,x,y})
+          titleAt(b,info.climate,x,y-19,info.color,18)
+        }
+      }
+      if(layers.hunts){
+        const creature=habitat(z)[0]
+        if(creature)badge('sword',x,y,z,'#a84355','hunts',frontierSprite(creature,2))
+      }
+    }
+  }
+  function nameLandmarks(b){
+    // Keep labels clear of other markers, zoom controls and the bottom dock.
+    // On a very small overview, try shorter names before omitting a label.
+    const size=sx<30?15:18
+    b.font=size+'px Jersey,monospace'
+    const free=(x,y,r)=>x>r+3&&x<c.width-r-3&&y>10&&y<c.height-10&&
+      !(x+r>c.width-50&&y<138)&&!(x-r<36&&y<39)&&
+      !(x-r<Math.min(262,c.width-35)&&y>c.height-47)&&
+      !markers.some(m=>Math.abs(x-m.x)<r+m.half&&Math.abs(y-m.y)<10+m.half)&&
+      !captions.some(l=>Math.abs(x-l.x)<l.r+r+5&&Math.abs(y-l.y)<size+3)
+    for(const m of markers){
+      const {x,y,half,name,short,tint}=m
+      if(!name||x<0||x>=c.width||y<0||y>=c.height)continue
+      for(const word of new Set([name,short])){
+        if(!word)continue
+        const r=Math.ceil(b.measureText(word).width/2)+3
+        const offsets=[[0,half+11],[0,-half-11],[half+r+3,0],[-half-r-3,0]]
+        const fit=offsets.find(([u,v])=>free(x+u,y+v,r))
+        if(!fit)continue
+        const [u,v]=fit
+        titleAt(b,word,x+u,y+v,tint,size)
+        captions.push({x:x+u,y:y+v,r})
+        break
+      }
+    }
+  }
   function continentChart(){
     const i0=Math.floor(center.i+.5-c.width/(2*sx))
     const j0=Math.floor(center.j+.5-c.height/(2*sy))
@@ -633,32 +1083,22 @@ function worldChart(game,close,c,field,footer,count){
     const b=staticLayer.getContext('2d')
     const [left,top]=coord(land.i0-.5,land.j0-.5)
     const [right,bottom]=coord(land.i1+.5,land.j1+.5)
+    // Interpolate only the geographic samples. Keep markers and labels sharp.
+    b.imageSmoothingEnabled=true
     b.drawImage(land.sheet,left,top,right-left,bottom-top)
-    b.fillStyle='#160f2738';b.fillRect(0,0,c.width,c.height)
+    b.imageSmoothingEnabled=false
+    b.fillStyle='#160f272a';b.fillRect(0,0,c.width,c.height)
+    atlasRelief(b,land,left,top,right-left,bottom-top)
+    markers.length=0;captions.length=0
     for(const z of land.zones){
       const {i,j}=z
       const [x,y]=coord(i,j)
-      if(wards.includes(z.type)&&sx>=18){
-        const d=Math.round(sx*.35),e=Math.round(sy*.31)
-        box(b,x-d,y-e,2*d,2*e,'#412f48af')
-        box(b,x-d,y-1,d*2,2,'#bf865f')
-        box(b,x-1,y-e,2,e*2,'#bf865f')
-        for(const a of [-1,1])for(const q of [-1,1]){
-          box(b,x+a*d*.5-d*.16,y+q*e*.5-e*.2,d*.32,e*.4,'#dfa46c')
-        }
-      }
       if(seen(i,j)){
-        const [u,v]=coord(i-.5,j-.5),[a,d]=coord(i+.5,j+.5)
-        box(b,u,v,a-u,d-v,'#fffada22')
-        if(sx<32)disk(b,x,y,1,'#ffecb6')
+        disk(b,x,y,2,'#20183299');disk(b,x,y,1,'#ffecb6')
       }
-      if(sx>=52){
-        const [u,v]=coord(i-.5,j-.5)
-        box(b,u-2,v,5,1,'#ffe9d355');box(b,u,v-2,1,5,'#ffe9d355')
-      }
-      if(sx>=105 && !icons[z.type])titleAt(b,areaName(z),x,y+sy*.27,'#f9dfbe',15)
+      if(sx>=148&&!icons[z.type]&&!layers.biomes&&!wards.includes(z.type)&&!lairAt(i,j))titleAt(b,areaName(z),x,y+sy*.30,'#f9dfbe',15)
     }
-    const follow=pinHere()?[s.pin.i,s.pin.j]:target
+    const follow=pinHere()?(layers.pins?[s.pin.i,s.pin.j]:null):layers.quest&&target
     if(follow){
       const [x,y]=coord(s.i+(s.inside?0:s.x/W),s.j+(s.inside?0:s.y/H))
       const [a,d]=coord(...follow)
@@ -672,27 +1112,49 @@ function worldChart(game,close,c,field,footer,count){
       }
     }
     const [u,v]=coord(selected.i,selected.j)
-    const dx=Math.max(7,Math.round(sx*.47)),dy=Math.max(7,Math.round(sy*.47))
+    const dx=Math.max(11,Math.round(sx*.47)),dy=Math.max(11,Math.round(sy*.47))
+    box(b,u-dx,v-dy,dx*2,dy*2,'#83f5d632')
     for(const a of [-1,1])for(const d of [-1,1]){
       const width=Math.min(10,dx-2),height=Math.min(10,dy-2)
+      box(b,u+a*dx-(a>0?width-2:0)-1,v+d*dy-1,width+2,4,ink)
+      box(b,u+a*dx-1,v+d*dy-(d>0?height-2:0)-1,4,height+2,ink)
       box(b,u+a*dx-(a>0?width-2:0),v+d*dy,width,2,mint)
       box(b,u+a*dx,v+d*dy-(d>0?height-2:0),2,height,mint)
     }
     for(const [i,j] of landmarks){
-      const home=!i&&!j,z=zone(i,j)
-      if(z.type==='haven'&&sx<39)continue
+      const home=hasShip(i,j),z=zone(i,j)
+      if(!home&&(wards.includes(z.type)&&!layers.towns||['cave','dungeon'].includes(z.type)&&!layers.caves))continue
+      if(!home&&z.type==='haven'&&sx<78)continue
       const [x,y]=coord(i,j)
-      const [px,py]=home?coord(-94/W,-62/H):[x,y]
+      const [px,py]=home?coord(i+berth.x/W,j+berth.y/H):[x,y]
       const size=sx<19?14:sx<48?18:26
+      const short={city:'City',village:'Village',cave:'Cave',dungeon:'Vault'}
+      markers.push({x:px,y:py,i,j,half:Math.ceil(size*.54),name:home?'Ship':areaName(z),
+        short:short[z.type],tint:quest(i,j)?gold:home?mint:cream})
       disk(b,px,py,Math.ceil(size*.54),ink)
       disk(b,px,py,Math.ceil(size*.54)-2,home?'#425784':'#584067')
-      b.drawImage(pics[icons[z.type]||'compass'],px-size/2,py-size/2,size,size)
-      if(home||quest(i,j)||sx>=55){
-        const name=home?'Ship':areaName(z)
-        titleAt(b,name,px,py+size*.5+9,quest(i,j)?gold:home?mint:cream,sx<40?15:18)
+      b.drawImage(pics[home?'warp':icons[z.type]||'compass'],px-size/2,py-size/2,size,size)
+    }
+    // Boss markers stay visible even when regular hunting grounds are hidden.
+    for(const site of threats){
+      const {i,j,boss,defeated}=site,[x,y]=coord(i,j)
+      if(x< -sx||y< -sy||x>c.width+sx||y>c.height+sy)continue
+      const [a,d]=coord(i-.5,j-.5),[u,v]=coord(i+.5,j+.5)
+      const accent=defeated?mint:'#ff977e',size=sx<42?20:34
+      box(b,a,d,u-a,v-d,defeated?'#3eb7ac50':'#ed20266b')
+      markers.push({x,y,i,j,mode:'boss',half:size/2+3})
+      disk(b,x,y,size/2+3,ink)
+      disk(b,x,y,size/2+1,accent)
+      disk(b,x,y,size/2-1,defeated?'#1c605e':'#702033')
+      b.drawImage(frontierSprite(boss,2),x-size/2,y-size/2,size,size)
+      if(sx>=42){
+        b.drawImage(pics.skull,x-23,y-20,16,16)
+        titleAt(b,defeated?'Defeated':boss.hp.toLocaleString('en-US')+' HP',x,y+28,accent,17)
       }
     }
-    for(const z of land.zones){
+    nameLandmarks(b)
+    mapLayers(b)
+    if(layers.stones)for(const z of land.zones){
       const stone=docked(z.i,z.j)
       if(!stone||(!z.i&&!z.j))continue
       const [x,y]=coord(z.i+(stone.x||0)/W,z.j+(stone.y||0)/H)
@@ -750,13 +1212,24 @@ function worldChart(game,close,c,field,footer,count){
       ctx.drawImage(staticLayer,0,0)
       const project=o=>coord(s.i+o.x/W,s.j+o.y/H)
       if(sx>=120&&!s.inside)positionDots(ctx,game,project,sx>=180)
-      if(target){
+      if(target&&layers.quest){
         const [x,y]=coord(...target)
         const same=!s.inside&&!pinHere()&&s.i===target[0]&&s.j===target[1]
         const xy=same&&sx>=100&&game.target()?project(game.target()):[x+7,y-8]
         goalPin(ctx,...xy,now%1000<500)
       }
-      if(pinHere())flag(ctx,...coord(s.pin.i,s.pin.j))
+      if(pinHere()&&layers.pins)flag(ctx,...coord(s.pin.i,s.pin.j))
+      if(layers.pins&&layers.saved)for(const p of s.waypoints){
+        if(p.r!==s.r)continue
+        const [x,y]=coord(p.i+p.x/W,p.j+p.y/H)
+        if(x<0||x>c.width||y<0||y>c.height)continue
+        disk(ctx,x,y,5,ink);star(ctx,x,y,'#ff8c73')
+        if(sx>=150)titleAt(ctx,p.name,x,y-13,'#ffb3a3',16)
+      }
+      if(selected.spot){
+        const p=selected.spot,[x,y]=coord(p.i+p.x/W,p.j+p.y/H)
+        disk(ctx,x,y,5,ink);disk(ctx,x,y,4,mint);disk(ctx,x,y,2,ink)
+      }
       player(ctx,...(s.inside?coord(s.i,s.j):project(s)),s.dir)
       return
     }
@@ -786,8 +1259,8 @@ function worldChart(game,close,c,field,footer,count){
       if(c.isConnected&&dirty)draw(checkSize(c),now)
     })
   }
-  function select(i,j,follow=false){
-    selected.i=i;selected.j=j
+  function select(i,j,follow=false,spot=null,mode=''){
+    selected.i=i;selected.j=j;selected.spot=spot;selected.mode=mode
     if(follow){center.i=i;center.j=j}
     controls();refresh()
   }
@@ -805,12 +1278,21 @@ function worldChart(game,close,c,field,footer,count){
   field.append(dock,el('div','atlasNorth','N'))
   if(continuous){
     const find=el('div','atlasSearch')
-    const pin=button(game,'Pin',()=>{if(pinHere())inspect(s.pin.i,s.pin.j)},'atlasTool atlasPinFind')
-    const home=button(game,'Ship',()=>inspect(0,0),'atlasTool')
+    const pin=button(game,'Pin',()=>{layers.pins=true;if(pinHere())inspect(s.pin.i,s.pin.j)},'atlasTool atlasPinFind')
+    const home=button(game,'Ship',()=>inspect(berth.i,berth.j),'atlasTool')
     const all=button(game,'Overview',()=>{overview();select(s.i,s.j)},'atlasTool')
     home.prepend(icon('warp'));find.append(all,home)
+    if(rods.length){
+      let next=0
+      const rodsKey=button(game,'Rods',()=>{
+        const rod=rods[next++%rods.length]
+        layers.fishing=true
+        inspect(rod.i,rod.j,'fishing')
+      },'atlasTool')
+      rodsKey.prepend(icon('fish'));find.append(rodsKey)
+    }
     if(target){
-      const quest=button(game,'Quest',()=>inspect(...target),'atlasTool')
+      const quest=button(game,'Quest',()=>{layers.quest=true;inspect(...target)},'atlasTool')
       quest.prepend(icon('star'));find.append(quest)
     }
     const stones=Object.values(s.waystones||{}).filter(o=>o.r===s.r&&(o.i||o.j))
@@ -818,7 +1300,7 @@ function worldChart(game,close,c,field,footer,count){
       let next=0
       const stone=button(game,'Stones',()=>{
         const {i,j}=stones[next]
-        inspect(i,j)
+        layers.stones=true;inspect(i,j)
         next=(next+1)%stones.length
       },'atlasTool atlasStones')
       stone.title='Cycle through discovered waystones'
@@ -875,7 +1357,11 @@ function worldChart(game,close,c,field,footer,count){
     if(!pointers.delete(e.pointerId)||!drag)return
     if(e.type==='pointerup'&&!drag.pan){
       game.sound('ui')
-      select(Math.round(center.i+(drag.x-c.width/2)/sx),Math.round(center.j+(drag.y-c.height/2)/sy))
+      const u=center.i+(drag.x-c.width/2)/sx,v=center.j+(drag.y-c.height/2)/sy
+      const mark=continuous&&markers.find(m=>Math.hypot(m.x-drag.x,m.y-drag.y)<11)
+      const i=mark?.i??Math.round(u),j=mark?.j??Math.round(v)
+      const spot=continuous&&sx>=100&&seen(i,j)?{r:s.r,i,j,x:Math.round((u-i)*W),y:Math.round((v-j)*H)}:null
+      select(i,j,false,spot,mark?.mode)
     }
     if(!pointers.size)drag=null
   }
@@ -883,141 +1369,163 @@ function worldChart(game,close,c,field,footer,count){
   repaint(c,draw)
 }
 
-const orbs=[
-  ['#352950','#444b7d','#326c92','#3aabb8','#67d9c0','#a0f4ca','#edf9c3'],
-  ['#39203a','#682541','#a02d43','#d74136','#f67539','#ffb54d','#ffec93'],
-  ['#55436c','#8c5883','#bf8097','#f2a88f','#ffd088','#ffefa8','#fffce8'],
-  ['#1f183d','#372858','#4a3980','#6c49ad','#9669df','#e094fb','#ffd5fe']
-]
-
-function globe(which){
-  const c=canvas(108,80),ctx=c.getContext('2d')
-  const palette=orbs[which],rng=random(128+which*722)
-  const radius=[28,25,26,24][which],cx=54,cy=40
-  const ring=(front,angle,color)=>{
-    for(let i=0;i<400;i++){
-      const t=i*Math.PI/400+(front?0:Math.PI)
-      const u=Math.cos(t)*46,v=Math.sin(t)*9
-      const x=cx+u*Math.cos(angle)-v*Math.sin(angle),y=cy+u*Math.sin(angle)+v*Math.cos(angle)
-      box(ctx,x,y,1,1,color)
-      if(i%13>3)box(ctx,x,y+2,1,1,palette[3])
-    }
+// Planet names and locks come from the same seeded system as the flight chart.
+// Previewing a world never visits its surface or grants its landing clearance.
+function galaxyChart(game,body,close,count,choose){
+  const {s}=game,away=onFrontier(s),seed=s.campaign?.seed??s.seed
+  const entries=outerSystem(seed).filter(o=>o.kind==='planet'||o.kind==='realm')
+  const rank=o=>o.index+(o.kind==='planet'?worlds.length:0)
+  entries.sort((a,b)=>rank(a)-rank(b))
+  const here=o=>o.kind==='realm'?!away&&o.index===s.r:o.index===s.frontier
+  const unlocked=o=>here(o)||access(s,o).open
+  const status=o=>here(o)?'Here':unlocked(o)?'Unlocked':'Locked'
+  const open=entries.filter(unlocked).length
+  count.textContent=open+' accessible · '+(entries.length-open)+' locked'
+  const panel=el('div','atlasGalaxy'),index=el('section','atlasDirectory')
+  const list=el('div','atlasPlanets'),filters=el('div','atlasFilters')
+  const profile=el('section','atlasProfile'),details=el('div','atlasFacts')
+  const scroll=el('div','atlasDossier')
+  const hero=el('div','atlasOrbit'),bg=deepSky(630,240,seed)
+  const portrait=canvas(144,144,'atlasGlobe'),title=el('div','atlasIdentity')
+  const controls=el('div','atlasCourse')
+  const cards=new Map()
+  let current=entries.find(here)||entries[0],filter='All'
+  bg.className='atlasSky'
+  hero.append(bg,portrait,title)
+  scroll.append(hero,details)
+  profile.append(scroll,controls)
+  index.append(filters,list);panel.append(index,profile);body.append(panel)
+  const items=Object.values(cargo)
+  const lines=o=>s.fishing.lines.filter(l=>rodWorld(l)===o.id)
+  function command(label,go,primary=false){
+    const b=button(game,label,go,primary?'action primary':'action')
+    controls.append(b)
+    return b
   }
-  if(which===2)ring(false,-.37,palette[5])
-  if(which===3)ring(false,.46,palette[3])
-  disk(ctx,cx,cy,radius+2,ink)
-  for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
-    const u=x/radius,v=y/radius,d=u*u+v*v
-    if(d>1)continue
-    const z=Math.sqrt(1-d),light=.55*z-.63*u-.46*v
-    const n=Math.sin(6*u+4*v+3*z)+.61*Math.cos(12*v-7*z)+.46*Math.cos(17*u+19*v)
-    const band=Math.sin(14*v+3*u+4*z)
-    let value=.9+4.4*light+rng()*.55
-    if(which===0){
-      value+=n>.1?1.1:-.55
-      if(Math.abs(band)<.22&&n<-.1)value+=1.3
-    }else if(which===1){
-      value+=Math.abs(n)<.11?3.5:Math.abs(n)<.25?1.5:-.6
-    }else if(which===2)value+=band*.86+Math.sin(27*v+6*u+4*z)*.45
-    else{
-      value+=n*.5-.4
-      if(Math.abs(n)<.13&&Math.cos(6*u+z)<.21)value+=2.9
-      if(rng()<.04)value+=2.1
-    }
-    if(d>.91)value=light>0?6:2
-    box(ctx,cx+x,cy+y,1,1,palette[Math.min(6,Math.max(0,Math.floor(value)))])
+  function paintGlobe(now){
+    if(!portrait.isConnected)return
+    const g=portrait.getContext('2d')
+    g.clearRect(0,0,144,144)
+    const art=current.kind==='realm'?current.index:surveyOffset+current.index
+    drawPlanet(g,72,72,58,art,now/1000,seed)
   }
-  if(which===0){
-    disk(ctx,85,21,6,ink);disk(ctx,85,21,5,'#b85674')
-    disk(ctx,84,20,4,'#ff9874');disk(ctx,82,18,1,'#ffdf95')
-    star(ctx,18,52,palette[5])
-  }else if(which===1){
-    for(let n=0;n<65;n++){
-      const angle=rng()*Math.PI*2,r=29+rng()*10
-      box(ctx,cx+Math.cos(angle)*r,cy+Math.sin(angle)*r,1+n%2,1+n%2,palette[2+n%5])
+  function select(o){
+    current=o
+    for(const [entry,b] of cards)b.setAttribute('aria-pressed',String(entry===o))
+    const i=o.index,story=o.kind==='realm',local=here(o)
+    const info=story?worlds[i]:biomes[i],rule=access(s,o),held=story&&s.progress[i].boss
+    const tag=el('span','atlasStatus',status(o))
+    tag.classList.toggle('sealed',!unlocked(o));tag.prepend(seal(unlocked(o)))
+    const sector=(story?'Story':'Survey')+' · '+hubs[o.sector][0]
+    title.replaceChildren(el('small','',sector),el('strong','',o.name),el('span','',rule.theme),tag)
+    paintGlobe(performance.now())
+    const facts=el('div','atlasStats')
+    function fact(image,key,value){
+      const stat=el('div','atlasStat'),text=el('div')
+      text.append(el('small','',key),el('span','',value))
+      stat.append(image,text);facts.append(stat)
     }
-    star(ctx,24,17,'#ffb56a')
-  }else if(which===2){
-    ring(true,-.37,palette[6])
-    star(ctx,85,25,'#ffca73');star(ctx,30,15,'#eb95c2')
-  }else{
-    ring(true,.46,palette[5])
-    disk(ctx,88,21,4,palette[5]);disk(ctx,89,20,3,'#30244e')
-    star(ctx,29,60,mint)
-  }
-  return c
-}
-
-function galaxyChart(game,close,c,field,footer,count){
-  const {s}=game,ctx=c.getContext('2d')
-  const complete=s.progress.every(p=>p.boss)
-  const atMoth=()=>game.zone.cabin||s.upgrades?.core>=2&&!s.inside&&!combat(game)||game.nearby?.kind==='ship'&&!game.nearby.encounter
-  const unlocked=r=>r===s.r||!!s.gear.warp&&(r===0||!!s.progress[r-1].boss)
-  count.textContent=s.progress.filter(p=>p.boss).length+' / 4 sigils'
-  field.classList.add('atlasGalaxy')
-  const positions=[[.145,.65],[.38,.33],[.62,.65],[.855,.33]]
-  const dots=[]
-  const orbit=([x,y])=>[x*c.width,y*c.height-Math.min(18,c.height*.11)]
-  let selected=s.r,bg
-  const choose=r=>{
-    selected=r
-    dots.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===r)))
-    const w=worlds[r],here=r===s.r
-    const actions=[]
-    let detail=w.subtitle
-    if(!here&&!unlocked(r))detail=r&&!s.progress[r-1].boss?'Requires the '+worlds[r-1].sigil:'Repair Moth’s warp drive'
-    else if(!here&&!atMoth())detail='Board your ship to warp here'
+    const item=items[rank(o)]
+    fact(icon('house'),'Settlements',info.town+' · '+info.village)
+    fact(icon('skull'),held?'Defeated':'Guardian',info.boss)
+    fact(cargoArt(item.id),item.node==='tree'?'Harvest':'Mine',item.name)
+    fact(icon('compass'),'Gravity',(story?gravity[i]:surveys[i].gravity)+' g')
+    const flavour=story?info.subtitle+' · '+info.sigil+(held?' recovered':''):info.hazard+' · '+info.tip
+    details.replaceChildren()
+    for(const line of lines(o)){
+      const state=line.remaining?Math.ceil(line.remaining)+'s':'Bite!'
+      const row=el('div','atlasRod','Rod '+line.n+' · '+state+' · '+line.i+', '+(-line.j))
+      row.prepend(icon('fish'))
+      if(local)row.append(button(game,'Show rod',()=>choose(false,{i:line.i,j:line.j})))
+      details.append(row)
+    }
+    details.append(facts,el('div','atlasBrief',flavour))
+    scroll.scrollTop=0
+    const issue=launchIssue(game)
+    const before=story&&worlds[i-1]
+    let reason=rule.reason
+    if(before&&!s.progress[i-1].boss)reason='Defeat '+before.boss+' for the '+before.sigil+'.'
+    else if(rule.gear==='mask')reason='Buy a gas mask in Ship → Kit.'
     if(!s.gear.warp){
-      if(here)detail=s.progress[0].boss?'Craft a warp drive to take off':'Free the Seed Sigil to repair Moth'
-      actions.push(button(game,'Crafting kit',()=>game.emit('panel','craft')))
-    }else if(!here){
-      const go=button(game,'Warp',()=>{
-        if(!atMoth()||!unlocked(r))return
-        close();game.warp(r)
-      },'action primary')
-      go.disabled=!atMoth()||!unlocked(r);actions.push(go)
-    }
-    if(complete&&!s.ended){
-      const bell=button(game,'Ring the bell',()=>{
-        if(!atMoth())return
-        close();game.finish()
-      },'action primary')
-      bell.disabled=!atMoth();actions.push(bell)
-      if(!atMoth()&&here)detail='Board your ship to ring the bell'
-    }
-    const readout=el('div','atlasLegend')
-    const status=s.progress[r].boss?w.sigil+' recovered':w.boss+'  ·  '+w.sigil
-    readout.append(el('span','',status),el('span','',s.gear.warp?'Drive ready':'Drive offline'))
-    footer.replaceChildren(infoRow(w.name,detail,actions),readout)
-  }
-  worlds.forEach((world,r)=>{
-    const b=button(game,'',()=>choose(r),'atlasPlanet')
-    const state=r===s.r?'Here':unlocked(r)?'Open':'Locked'
-    b.classList.toggle('sealed',state==='Locked')
-    b.style.left=positions[r][0]*100+'%'
-    b.style.top=positions[r][1]*100+'%'
-    b.append(globe(r),el('span','',world.name),el('small','',state))
-    b.setAttribute('aria-label',world.name+' · '+state)
-    field.append(b);dots.push(b)
-  })
-  choose(selected)
-  repaint(c,(resized,time)=>{
-    if(!bg||resized)bg=space(c.width,c.height,hash(s.seed,34),true)
-    ctx.drawImage(bg,0,0)
-    for(let i=1;i<positions.length;i++){
-      const [x,y]=orbit(positions[i-1]),[u,v]=orbit(positions[i])
-      const steps=Math.round(Math.hypot(u-x,v-y)/7)
-      for(let j=1;j<steps;j++){
-        const k=j/steps,pass=unlocked(i)
-        const hot=pass&&(j-Math.floor(time/150))%5===0
-        box(ctx,x+k*(u-x),y+k*(v-y)+Math.sin(k*Math.PI)*9,hot?4:3,2,hot?cream:pass?gold:'#846092')
+      const need=s.progress[0].boss?'Craft the warp drive to take off.':'Win the Seed Sigil and repair the warp drive.'
+      reason=need+(before&&!s.progress[i-1].boss&&i>1||rule.gear==='mask'?' '+reason:'')
+    }else if(away&&!local)reason=[reason,issue||'Take off and set a course from the orbit chart.'].filter(Boolean).join(' ')
+    else if(local)reason=issue||'You are on this world.'
+    else if(!reason)reason=issue||(story?'Take off and warp, or fly to orbit.':'Fly to orbit and select Land to explore.')
+    else if(issue)reason+=' '+issue
+    const note=el('div','atlasRouteNote',reason)
+    note.setAttribute('role','status')
+    controls.replaceChildren(note)
+    if(!s.gear.warp)command('Crafting kit',()=>game.emit('panel','craft'),true)
+    else if(away&&!local&&!issue)command('Ship controls',()=>game.emit('panel','departure'),true)
+    else if(!local&&!away){
+      if(story&&rule.open){
+        const warp=command('Take off & warp',()=>{
+          if(!launchIssue(game)&&reachable(s,i))game.emit('launch',i)
+        },true)
+        warp.disabled=!!issue
       }
+      const fly=command(rule.open?'Fly to orbit':'Orbit only',()=>{
+        if(!launchIssue(game))game.emit('plot',o.id)
+      },!story&&rule.open)
+      fly.disabled=!!issue
     }
-    const [x,y]=orbit(positions[selected])
-    const size=Math.min(c.height*.207,42)
-    for(let j=0;j<24;j++){
-      const angle=j/12*Math.PI+time*.00024
-      box(ctx,x+size*Math.cos(angle),y+size*Math.sin(angle),2,2,j%3?gold:cream)
+    if(local&&away)command('Planet survey',()=>game.emit('panel','survey'),true)
+    if(local||issue&&s.gear.warp){
+      const {i,j}=pad(s)
+      command(local?'Show surface':'Find ship',()=>choose(false,local?undefined:{i,j}))
     }
-  })
+    if(!away&&!s.ended&&s.progress.every(p=>p.boss)){
+      const bell=command('Ring the bell',()=>{if(!launchIssue(game)){close();game.finish()}},true)
+      bell.disabled=!!issue
+    }
+  }
+  for(const o of entries){
+    const b=button(game,'',()=>select(o),'atlasPlanet')
+    const mark=el('span','atlasPlanetMark'),text=el('span','atlasPlanetText')
+    mark.append(planet(o,seed),seal(unlocked(o)))
+    const terrain=o.kind==='realm'?access(s,o).theme:biomes[o.index].theme
+    const state=el('span','',status(o))
+    const rods=lines(o)
+    text.append(el('strong','',o.name),el('small','',terrain+' · '))
+    text.lastChild.append(state)
+    b.append(mark,text)
+    if(rods.length){
+      const tag=el('span','atlasRodTag',String(rods.length))
+      tag.prepend(icon('fish'))
+      b.append(tag)
+    }
+    b.classList.toggle('sealed',!unlocked(o))
+    b.setAttribute('aria-label',o.name+' · '+status(o)+' · '+terrain+(rods.length?' · Rods '+rods.length:''))
+    b.dataset.destination=o.id
+    cards.set(o,b)
+  }
+  const groups={
+    All:()=>true,Story:o=>o.kind==='realm',Survey:o=>o.kind==='planet',
+    Open:unlocked,Locked:o=>!unlocked(o)
+  }
+  function show(name){
+    filter=name
+    for(const b of filters.children)b.setAttribute('aria-pressed',String(name===b.textContent))
+    const matches=entries.filter(groups[filter])
+    list.replaceChildren(...matches.map(o=>cards.get(o)))
+    if(!matches.includes(current))current=matches[0]
+    select(current)
+    const row=cards.get(current)
+    list.scrollTop=row.offsetTop-list.offsetTop-row.clientHeight
+  }
+  for(const [name,test] of Object.entries(groups)){
+    const b=button(game,name,()=>show(name),'atlasFilter')
+    b.disabled=!entries.some(test)
+    filters.append(b)
+  }
+  show(filter)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const tick=()=>{
+      if(!portrait.isConnected)return
+      paintGlobe(performance.now())
+      setTimeout(tick,230)
+    }
+    setTimeout(tick,230)
+  }
 }

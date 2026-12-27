@@ -1,0 +1,120 @@
+import {W,H,zoneKey,areaAt,areaName,monsters,distance,hash} from './world.js'
+import {surfaceAt,walkable} from './art/terrain.js'
+import {occupiedBase} from './obstacles.js'
+import {worlds} from './lore.js'
+
+export const teleportDelay=24*60*1000
+export const secondsLeft=(s,now=Date.now())=>Math.max(0,Math.ceil((s.teleportReadyAt-now)/1000))
+const validIndex=n=>Number.isInteger(n)&&Math.abs(n)<=1e7
+const validTile=p=>p&&Number.isInteger(p.r)&&worlds[p.r]&&validIndex(p.i)&&validIndex(p.j)
+const validPoint=p=>validTile(p)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=W/2&&Math.abs(p.y)<=H/2
+const sameTile=(a,b)=>a.r===b.r&&a.i===b.i&&a.j===b.j
+const key=p=>zoneKey(p.r,p.i,p.j)
+const cleanName=name=>typeof name==='string'?name.trim().replace(/\s+/g,' ').slice(0,32):''
+
+export function initWaypoints(s){
+  const now=Date.now()
+  s.teleportReadyAt=Number.isSafeInteger(s.teleportReadyAt)?Math.max(0,Math.min(now+teleportDelay,s.teleportReadyAt)):0
+  const saved=Array.isArray(s.waypoints)?s.waypoints:[]
+  s.waypoints=saved.filter(p=>validPoint(p)&&cleanName(p.name)&&discovered(s,p))
+    .map(({r,i,j,x,y,name})=>({r,i,j,x,y,name:cleanName(name)}))
+}
+
+// Revealed quest markers and neighboring terrain are not visits.
+export function discovered(s,p){
+  if(!validTile(p))return false
+  const stone=s.waystones[key(p)]
+  return s.seen[key(p)]===true||!!(validPoint(stone)&&sameTile(stone,p))
+}
+function unlocked(s,r){
+  return r===s.r||!!(s.gear.warp&&(r===0||s.progress[r-1]?.boss))
+}
+export function location(s,{r,i,j}){
+  const stone=s.waystones[zoneKey(r,i,j)]
+  const type=areaAt(s.seed,r,i,j,s.continent,s.frontier)
+  const name=cleanName(stone?.name)||areaName({r,i,j,type,frontier:s.frontier,seed:hash(s.seed,r,i,j,30)})
+  return {r,i,j,type,name}
+}
+export function exploredPlaces(s){
+  const places=[]
+  for(const id of new Set([...Object.keys(s.seen),...Object.keys(s.waystones)])){
+    if(!id.endsWith(':'))continue
+    const [r,i,j]=id.split(':').map(Number)
+    if(id!==zoneKey(r,i,j)||!discovered(s,{r,i,j})||!unlocked(s,r))continue
+    places.push(location(s,{r,i,j}))
+  }
+  return places.reverse()
+}
+function destination(s,p){
+  if(!discovered(s,p)||!unlocked(s,p.r))return null
+  if('x' in p||'y' in p)return validPoint(p)?p:null
+  const stone=s.waystones[key(p)]
+  if(validPoint(stone)&&sameTile(stone,p))return stone
+  return {r:p.r,i:p.i,j:p.j,x:0,y:p.i||p.j?0:-42}
+}
+
+export function savePoint(game,name,target=game.s){
+  const {s}=game
+  const p=target===s?(s.inside?null:s):destination(s,target)
+  name=cleanName(name)
+  if(!name||!validPoint(p)||!discovered(s,p))return false
+  const existing=s.waypoints.find(o=>sameTile(p,o)&&distance(p,o)<1)
+  if(existing)existing.name=name
+  else s.waypoints.unshift({r:p.r,i:p.i,j:p.j,x:p.x,y:p.y,name})
+  game.emit('save')
+  return true
+}
+export function editPoint(game,point,name){
+  const {waypoints}=game.s,index=waypoints.indexOf(point)
+  if(index<0)return false
+  if(name===null)waypoints.splice(index,1)
+  else if(cleanName(name))point.name=cleanName(name)
+  else return false
+  game.emit('save')
+  return true
+}
+
+export function travelBlock(game,target){
+  const {s}=game
+  if(s.inside)return 'Step outside to teleport'
+  if(game.cd>0||!game.canRest())return 'Leave combat to teleport'
+  const p=destination(s,target)
+  if(!p)return 'Explore this region first'
+  if(sameTile(s,p)&&distance(s,p)<2)return 'Already here'
+  return ''
+}
+
+function landing(game,p){
+  const {s}=game,origin=s.r
+  // Build the destination with its own active events and quest state. Do
+  // not enter it, change the save or spend the cooldown until a spot fits.
+  let z
+  try{s.r=p.r;z=game.at(p.i,p.j)}finally{s.r=origin}
+  const foes=z.objects.filter(o=>!o.gone&&monsters.includes(o.kind))
+  const safe=(x,y)=>Math.abs(x)<W/2-5&&Math.abs(y)<H/2-5&&walkable(x,y,z.seed,'',z)&&
+    surfaceAt(x,y,z.seed,z.r,'',z.type==='harbor',z)!=='water'&&!occupiedBase(z,x,y,5)&&
+    !foes.some(o=>Math.hypot(x-o.x,y-o.y)<40)
+  if(safe(p.x,p.y))return p
+  // Saved ground may have flooded or acquired a building since the visit.
+  for(let radius=5;radius<=W;radius+=5){
+    for(let d=-radius;d<radius;d+=5){
+      for(const [dx,dy] of [[d,-radius],[radius,d],[-d,radius],[-radius,-d]]){
+        const x=p.x+dx,y=p.y+dy
+        if(safe(x,y))return {x,y}
+      }
+    }
+  }
+}
+export function teleport(game,target,now=Date.now()){
+  const {s}=game,error=travelBlock(game,target)
+  if(error||secondsLeft(s,now)){
+    game.emit('toast',error||'Teleport is recharging')
+    return false
+  }
+  const point=landing(game,destination(s,target))
+  if(!point){game.emit('toast','No safe landing nearby');return false}
+  s.teleportReadyAt=now+teleportDelay
+  game.sound('warp')
+  game.jump(target.i,target.j,point.x,point.y,'',target.r)
+  return true
+}

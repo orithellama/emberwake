@@ -1,7 +1,10 @@
+import {terrains,climateSample} from './geography.js'
 import {footprint} from './art/footprints.js'
 import {palace,orbitLayout} from './orbit.js'
 import {settle,landing,makeRoom,roomKind,titles,wards} from './districts.js'
 import { worlds } from './lore.js'
+import {biomes} from './frontier.js'
+import {bloomEnemies,bloomPack} from './bloomreach-enemies.js'
 
 export const W=560, H=440
 export const cardinal=[[0,-1],[1,0],[0,1],[-1,0]]
@@ -40,27 +43,41 @@ export function layout(seed,realm,continent=false){
   return Object.fromEntries(kinds.map(kind=>[kind,paths.splice(Math.floor(rng()*paths.length),1)[0]]))
 }
 const climates=[
-  ['forest','meadow','wetlands','coast','highlands','forest','desert','meadow'],
-  ['badlands','highlands','desert','badlands','forest','desert','coast','wetlands'],
+  ['forest','meadow','rainforest','coast','tundra','elfwood','desert','highlands'],
+  ['badlands','obsidian','desert','badlands','obsidian','highlands','sulfur','sulfur'],
   ['tundra','meadow','highlands','tundra','forest','wetlands','coast','highlands'],
   ['wetlands','forest','badlands','highlands','coast','tundra','forest','wetlands']
 ]
 // Scatter climate centres through the world. The cells used for streaming do
 // not determine the size of a landscape or how far apart settlements are.
-export function biomeAt(seed,r,i,j){
+const belts=[
+  'coast forest wetlands', 'tundra tundra highlands forest', 'desert desert badlands coast',
+  'badlands highlands badlands desert','tundra highlands tundra coast','forest forest meadow wetlands',
+  'wetlands forest meadow forest','wetlands coast highlands wetlands','highlands tundra highlands coast',
+  'forest forest wetlands badlands','desert badlands highlands desert','badlands wetlands highlands coast',
+  'wetlands forest coast wetlands','meadow desert highlands meadow','coast wetlands highlands'
+].map(row=>row.split(' '))
+// Drainage and saved foundations predate the new vegetation. Keep the
+// original elevation band for the water and cliff simulation.
+const geology=[
+  ['forest','meadow','wetlands','coast','highlands','forest','desert','meadow'],
+  ['badlands','highlands','desert','badlands','forest','desert','coast','wetlands']
+]
+export function biomeAt(seed,r,i,j,frontier,rock=false){
+  if(!rock&&!Number.isInteger(frontier))return terrains[climateSample(seed,r,i,j)&15]
   const u=i/3.3,v=j/3.7
   let best=Infinity,biome
   for(let a=Math.floor(u)-1;a<=Math.floor(u)+1;a++)for(let b=Math.floor(v)-1;b<=Math.floor(v)+1;b++){
     const n=hash(seed,r,a,b,1853)
     const dx=u-a-(n&1023)/1024,dy=v-b-(n>>10&1023)/1024
     const d=dx*dx+dy*dy
-    if(d<best){best=d;biome=climates[r][n>>>29]}
+    if(d<best){best=d;biome=belts[frontier]?.[(n>>>20)%belts[frontier].length]??(rock&&geology[r]||climates[r])[n>>>29]}
   }
-  if(Math.abs(i)+Math.abs(j)<=1)return ['meadow','badlands','tundra','wetlands'][r]
+  if(Math.abs(i)+Math.abs(j)<=1)return belts[frontier]?.[0]??['meadow','badlands','tundra','wetlands'][r]
   return biome
 }
 const sites=['caravan','observatory','shipwreck','sanctuary','graveyard','oasis','watchpost','fair']
-export function areaAt(seed,r,i,j,continent=false){
+export function areaAt(seed,r,i,j,continent=false,frontier){
   if(!i&&!j)return 'harbor'
   const route=layout(seed,r,continent)
   for(const kind of kinds)if(i===route[kind][0]&&j===route[kind][1])return kind
@@ -83,16 +100,17 @@ export function areaAt(seed,r,i,j,continent=false){
     if(p<28)return 'ruins'
     if(p<33)return 'quarry'
     if(p<38)return 'waystone'
-    return biomeAt(seed,r,i,j)
+    return biomeAt(seed,r,i,j,frontier)
   }
   return ['orchard','quarry','ruins','grove','outpost','marsh'][hash(seed,r,i,j)%6]
 }
-export function region(seed,r,i,j){
-  return {r,i,j,worldSeed:seed,seed:hash(seed,r,i,j,30),key:zoneKey(r,i,j),inside:'',depth:0,
-    biome:biomeAt(seed,r,i,j),type:areaAt(seed,r,i,j,true),continent:true}
+export function region(seed,r,i,j,frontier){
+  return {r,i,j,frontier,worldSeed:seed,seed:hash(seed,r,i,j,30),key:zoneKey(r,i,j),inside:'',depth:0,
+    biome:biomeAt(seed,r,i,j,frontier),type:areaAt(seed,r,i,j,true,frontier),continent:true}
 }
 export function areaName(zone){
-  const {type,r,i,j,inside}=zone, w=worlds[r]
+  const {type,r,i,j,inside}=zone, w=biomes[zone.frontier]??worlds[r]
+  if(zone.placeName)return zone.placeName
   if(inside==='moon')return 'Vesper · Moon City'
   if(inside==='cabin')return 'Crew deck'
   if(zone.estateName&&!inside)return zone.estateName
@@ -103,27 +121,41 @@ export function areaName(zone){
   if(inside) return inside==='cave'?'Echo Cavern':'The Sealed Vault'
   if(type==='village')return w.village
   if(type==='city')return w.town
-  if(type==='harbor')return w.name
+  if(type==='harbor')return w.name||'Landing pad'
   if(type==='cave')return 'Crystal Hollow'
   if(type==='dungeon')return 'Warden’s Gate'
+  if(type==='elfwood')return 'Court of Thorns'
+  if(type==='rainforest')return 'Orchid Jungle'
+  if(type==='obsidian')return 'Glass Spires'
+  if(type==='sulfur')return 'Brimstone Flats'
   const first=['Windfall','Drifting','Stillwater','Broken','Hollow','Silver','Dewdrop','Lost','Starfall','Violet','Raven','Honey','Cobalt','Ghost','Amber','Wildrose','Bleak','Dawn','Saffron','Bell','Ivory','Salt','Ruby','Copper','Sunlit','Fern','Quiet','Ashen','Fox','Verdant','Wolf','Thorn'][hash(zone.seed,i,j)%32]
   return first+' '+type[0].toUpperCase()+type.slice(1)
 }
 export const zoneKey=(r,i,j,inside='')=>[r,i,j,inside].join(':')
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-export const monsters=['slime','bat','demon','wraith','guardian']
+export const monsters=['slime','bat','demon','wraith','guardian',...Object.keys(bloomEnemies)]
+// Distance, expedition depth and blood moon bonuses stack on this base.
+const baseHP={slime:30,bat:48,demon:82,wraith:70}
+const guardianHP=[205,217,300,383]
+export const monsterHP=(kind,r)=>kind==='guardian'?guardianHP[r]:bloomEnemies[kind]?.hp??(baseHP[kind]+13*r)
 export const resources=['tree','ore','shroom','bush','log','cactus','flower']
-export const solid={spire:24,relay:15,shuttle:22,palace:21,tree:9,rock:10,ore:10,house:27,tower:23,market:23,ship:29,cave:23,dungeon:27,shrine:9,chest:8,sign:6,cactus:6,stump:6,peak:32,inn:32,forge:33,chapel:30,library:34,bakery:31,guild:33,well:14,fountain:22,statue:13,lantern:4,wagon:13,bench:9,crates:8,awning:16}
-export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops){
-  const type=areaAt(seed,r,i,j,continent), key=zoneKey(r,i,j,inside)
+export const solid={spire:24,relay:15,shuttle:22,palace:21,tree:9,rock:10,ore:10,house:27,tower:23,market:23,ship:29,cave:23,dungeon:27,shrine:9,chest:8,sign:6,cactus:6,stump:6,peak:32,inn:32,forge:33,chapel:30,library:34,bakery:31,guild:33,bank:27,well:14,fountain:22,statue:13,lantern:4,wagon:13,bench:9,crates:8,awning:16}
+export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,frontier){
+  const type=areaAt(seed,r,i,j,continent,frontier), key=zoneKey(r,i,j,inside)
   const depth=inside.startsWith('deep')?Number(inside.slice(4)):0
   const n=hash(seed,r,i,j,depth?100+depth:inside==='cave'?31:inside?32:30), rng=random(n)
   const objects=[]
+  let pack
   function add(kind,x,y,v=0,extra={}){
+    if(r===0&&continent&&type!=='harbor'&&kind!=='guardian'&&monsters.includes(kind)){
+      pack??=bloomPack(type,biomeAt(seed,r,i,j,frontier),inside,depth,Math.hypot(i,j),random(hash(n,795)))
+      kind=pack.shift()??kind
+    }
     const e={kind,x,y,v,id:key+'#'+objects.length,...extra}
     if(monsters.includes(kind)){
       e.homeX=x;e.homeY=y
-      e.hp=e.max=kind==='guardian'?116+72*r:({slime:24,bat:22,demon:46,wraith:38}[kind]+r*11)
+      e.hp=e.max=monsterHP(kind,r)
+      if(bloomEnemies[kind]?.element)e.element=bloomEnemies[kind].element
       e.phase=rng()*6
     }
     objects.push(e)
@@ -175,7 +207,7 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops){
     scatter(['bat','wraith','demon'],inside==='cave'?3:4,42)
     scatter(['rock','ore','shroom'],9,23)
   }else if(continent && type!=='harbor'){
-    const z=region(seed,r,i,j)
+    const z=region(seed,r,i,j,frontier)
     if(wards.includes(type)){
       settle(z,objects,rng,add,dx=>wards.includes(areaAt(seed,r,i+dx,j,true)))
       if(type==='city')palace({...z,objects},add)
@@ -183,6 +215,10 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops){
     }else{
       placeRegion(z,objects,rng,add,ground)
       clearScenery(z,objects,ground,chops)
+      if(r===1&&!Number.isInteger(frontier)&&type===z.biome){
+        const vents=objects.filter(o=>!o.gone&&o.kind==='rock').slice(0,z.biome==='sulfur'?4:2)
+        for(const o of vents)o.vent=true
+      }
     }
     return {...z,objects}
   }else if(type==='harbor'){
@@ -217,7 +253,7 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops){
     add('angel',-39,-94,r)
     scatter(['flower','bush','rock','shroom'],11,18)
     if(continent){
-      const z=region(seed,r,i,j)
+      const z=region(seed,r,i,j,frontier)
       add('shrine',-149,-70,0,{waystone:true})
       add('villager',-6,76,r,{resident:6,homeX:-6,homeY:76})
       const baker=add('villager',126,100,(r+1)%4,{resident:2})
@@ -319,23 +355,29 @@ function placeRegion(z,objects,rng,add,ground){
 }
 
 const forage={
+  rainforest:['tree','tree','tree','flower','bush','shroom','ore','log'],
+  elfwood:['tree','tree','tree','tree','shroom','shroom','shroom','ore'],
+  obsidian:['peak','peak','rock','ore','ore','tree','shroom'],
+  sulfur:['rock','rock','ore','ore','peak','shroom','tree'],
   forest:['tree','tree','tree','tree','log','bush','shroom','shroom','flower'],
   meadow:['tree','bush','flower','flower','shroom','log','ore'],
   coast:['rock','bush','ore','log','flower','tree'],
   highlands:['peak','rock','tree','rock','ore','flower','ore'],
   desert:['rock','cactus','cactus','ore','bush','log'],
-  badlands:['rock','peak','cactus','ore','ore','shroom'],
+  badlands:['rock','peak','cactus','ore','ore','shroom','tree'],
   wetlands:['shroom','shroom','tree','log','bush','flower'],
   tundra:['peak','tree','shroom','ore','rock','tree','flower']
 }
 function scatterWild(z,objects,rng,add,ground,outer){
-  const {r,type,biome}=z,choices=forage[biome]
+  const {r,type,biome}=z
+  // Preserve both staple resources and the local export in every climate.
+  const choices=Number.isInteger(z.frontier)?[...forage[biome],'tree','ore']:forage[biome]
   const first=objects.length,placement=ground?.placement||ground
   const pick=pool=>pool[Math.floor(rng()*pool.length)]
   const town=['outpost','village','city','fair','caravan','sanctuary','waystone','oasis'].includes(type)
   const danger=Math.min(5,Math.floor(Math.hypot(z.i,z.j)/4))
   const crowd=outer?0:town?0:3+Math.floor(rng()*4)+danger
-  const count=outer?36:town?38:biome==='forest'?99:biome==='meadow'?42:58
+  const count=outer?36:town?38:['rainforest','forest','elfwood'].includes(biome)?99:biome==='meadow'?42:58
   const clusters=Array.from({length:6},()=>[rng()*460-230,rng()*340-170])
   let placed=0
   for(let tries=0;tries<(count+crowd)*7&&placed<count+crowd;tries++){
@@ -369,7 +411,7 @@ function scatterWild(z,objects,rng,add,ground,outer){
 function thinWild(z,objects,chops){
   const {biome,type}=z
   const limit={tree:7,ore:4,log:1,shroom:4,bush:4,flower:5,cactus:5,rock:6,peak:3}
-  if(biome==='forest')Object.assign(limit,{tree:18,shroom:6,log:3})
+  if(['rainforest','forest','elfwood'].includes(biome))Object.assign(limit,{tree:18,shroom:6,log:3})
   if(biome==='wetlands')Object.assign(limit,{shroom:8,log:2})
   if(biome==='coast')limit.log=3
   if(biome==='highlands'||biome==='badlands')limit.ore=7
@@ -392,10 +434,10 @@ function thinWild(z,objects,chops){
 const decor=['crates','flowers','garden','fence','hay']
 const overlaps=(x,y,[w,h],p,other)=>Math.abs(x-p.x)<w+other[0]+2&&y-h<p.y+2&&p.y-other[1]<y+2
 const lots={
-  ship:[43,72],wagon:[23,34],market:[31,53],tower:[32,98],cave:[34,45],dungeon:[37,75],
+  ship:[43,72],wagon:[23,34],market:[31,53],tower:[32,98],cave:[34,45],dungeon:[37,75],relay:[31,81],
   fire:[12,20],shrine:[10,24],lantern:[10,39],sign:[9,17],chest:[13,22],bench:[17,17]
 }
-const fixedBox=o=>lots[o.kind]||(o.doorway?[solid[o.kind]+12,90]:
+export const fixedBox=o=>lots[o.kind]||(o.doorway?[solid[o.kind]+12,90]:
   monsters.includes(o.kind)||o.kind==='villager'||o.kind==='angel'?[9,15]:undefined)
 
 // Keep props in their own lot. Search along planted rows first so an

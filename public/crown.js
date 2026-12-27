@@ -172,7 +172,7 @@ export function intrigue(game, role) {
   }
   if(role==='archive' && c.stage===2){
     const info='The ledger smells of burnt sugar. A bottle of water and a mortar sit in the margin of a map.\n\n'+reagents(s.bag)
-    if(!solvent(s.bag))return ask(info+'\n\nGather mushrooms and flowers outside the walls. Bushes drop sunleaf too.')
+    if(!solvent(s.bag))return ask(info+'\n\nGather glowshrooms outside the walls. The little flowers in the woods give sunleaf.')
     return ask(info,[['Use 2 shrooms and 1 sunleaf',()=>{
       if(!solvent(s.bag))return intrigue(game,role)
       game.gain('shroom',-2);game.gain('flower',-1)

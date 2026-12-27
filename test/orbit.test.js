@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {gravity} from '../public/orbit.js'
+import {paving} from '../public/districts.js'
+import {occupiedBase} from '../public/obstacles.js'
+import {pointTo,follow,hasPath} from '../public/path.js'
+import {royal} from '../public/art/royal.js'
 function interact(g,obj){
   assert.ok(obj)
   g.move(obj.x,obj.y+(obj.exit?-12:14))
@@ -9,6 +13,66 @@ function interact(g,obj){
   g.use()
 }
 const station=(g,name)=>interact(g,g.zone.objects.find(o=>o.station===name))
+test('palace and spire variants keep their entrance, size and four-frame animation loop',t=>{
+  const old=globalThis.document
+  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document})
+  globalThis.document={createElement(){
+    const canvas={}
+    canvas.getContext=()=>({
+      createImageData:(w,h)=>({data:new Uint8ClampedArray(4*w*h)}),
+      putImageData(image){canvas.pixels=new Uint32Array(image.data.buffer)}
+    })
+    return canvas
+  }}
+  for(const [kind,w,h] of [['palace',145,128],['spire',81,116]]){
+    const variants=new Set()
+    for(let n=0;n<4;n++){
+      const draw=f=>royal(kind,kind==='palace'?n:0,n,f)
+      const first=draw(0)
+      assert.deepEqual(draw(4).pixels,first.pixels)
+      variants.add(Buffer.from(first.pixels.buffer).toString('base64'))
+      for(let f=1;f<4;f++){
+        const image=draw(f)
+        assert.deepEqual([image.width,image.height],[w,h])
+        assert.ok(image.pixels[(h-5)*w+(w>>1)])
+        const changed=first.pixels.reduce((n,p,i)=>n+(p!==image.pixels[i]),0)
+        assert.ok(changed>0&&changed<w*h*.05)
+      }
+    }
+    assert.equal(variants.size,4)
+  }
+})
+
+test('the archive has its own paved entrance and remains reachable after loading older capitals',()=>{
+  for(let r=0;r<4;r++){
+    const g=new Game(newGame(413))
+    g.s.r=r
+    const [i,j]=g.goals.city
+    g.jump(i,j,0,-74)
+    const archive=g.zone.objects.find(o=>o.role==='archive')
+    const palace=g.zone.objects.find(o=>o.kind==='palace')
+    assert.ok(archive.x+30<palace.x-72)
+    assert.ok(paving(g.zone,archive.x,archive.y+21))
+    g.s.crown.stage=2
+    g.s.outposts=[{type:'chest',r,i,j,x:archive.x,y:archive.y-4,stash:{ore:7}}]
+    let page
+    const h=new Game(structuredClone(g.s),(type,data)=>{if(type==='dialog')page=data})
+    const chest=h.zone.objects.find(o=>o.camp?.type==='chest')
+    assert.equal(chest.camp.stash.ore,7)
+    assert.ok(Math.hypot(chest.x-archive.x,chest.y-archive.y)>35)
+    assert.equal(occupiedBase(h.zone,archive.x,archive.y+21,3),false)
+    const target=h.zone.objects.find(o=>o.id===archive.id)
+    assert.ok(pointTo(h,target,target))
+    for(let n=0;n<240&&hasPath(h);n++){
+      const [x,y]=follow(h,1/30)
+      h.move(h.s.x+2*x,h.s.y,true)
+      h.move(h.s.x,h.s.y+2*y,true)
+      h.time+=1/30
+    }
+    assert.equal(page?.title,'The royal archive')
+    assert.equal(h.s.crown.stage,2)
+  }
+})
 test('all four capitals lead to the moon, its still pays once a day and the shuttle returns',()=>{
   for(let r=0;r<4;r++){
     const g=new Game(newGame(413))
@@ -17,6 +81,10 @@ test('all four capitals lead to the moon, its still pays once a day and the shut
     const [i,j]=g.goals.city
     g.jump(i,j)
     interact(g,g.zone.objects.find(o=>o.kind==='king'))
+    station(g,'moon')
+    assert.equal(g.s.inside,'')
+    g.s.progress[0].boss=true
+    g.s.gear.warp=1
     station(g,'moon')
     assert.ok(g.zone.moon)
     assert.equal(g.gravity,.22)
@@ -49,6 +117,12 @@ test('board, use stations, return to a remote berth, and respawn in crew quarter
   g.board()
   assert.equal(g.s.inside,'')
   g.s.upgrades.core=1
+  g.board()
+  assert.equal(g.s.inside,'')
+  assert.equal(panels.pop(),'departure')
+  panels.length=0
+  g.s.gear.warp=1
+  g.s.progress[0].boss=true
   g.move(90,-45)
   const {x,y}=g.s
   g.board()

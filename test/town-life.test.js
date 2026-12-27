@@ -110,10 +110,13 @@ test('dusk shutters and actor props reuse the original sprite cache and leave da
 test('idle pets scratch, play, doze and shake off rain while staying ready to travel', t => {
   const { g: ctx, marks } = canvasStub(t)
   const game = new Game(newGame(21))
+  game.jump(2,0,0,0)
+  game.train('hunting',48)
   const s = game.s, fox = wildlifeNear(game)
   s.x = fox.x
   s.y = fox.y
-  s.bag.flower = 1
+  s.bag.flower = 2
+  mixBait(game)
   mixBait(game)
   assert.ok(tame(game, 'fox'))
   function pose(time, expected) {

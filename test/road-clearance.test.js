@@ -33,12 +33,13 @@ test('logs, rocks, chests and forage are kept off trails and the full width of p
 })
 
 test('relocation keeps resource identities, and collected items remain collected',()=>{
-  const game=new Game(newGame(413)),z=region(413,0,-2,1)
+  const game=new Game(newGame(413)),z=region(413,0,1,2)
   const before=generate(413,0,z.i,z.j,'',true,landscape.placement)
   const after=game.at(z.i,z.j)
   const log=after.objects.find(o=>!o.gone&&o.kind==='log'&&
-    before.objects.some(p=>p.id===o.id&&p.kind===o.kind&&(p.x!==o.x||p.y!==o.y)))
+    before.objects.some(p=>p.id===o.id&&p.kind===o.kind&&landscape(after,p.x,p.y)==='dirt'&&(p.x!==o.x||p.y!==o.y)))
   assert.ok(log)
+  assert.ok(!['dirt','wood','water'].includes(landscape(after,log.x,log.y)))
   game.mark(log)
   const loaded=new Game(structuredClone(game.s)).at(z.i,z.j)
   assert.ok(loaded.objects.find(o=>o.id===log.id).gone)

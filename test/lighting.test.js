@@ -1,14 +1,43 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {daylight,lampPower,castShadows,streetLight} from '../public/art/lighting.js'
+import {daylight,lampPower,castShadows,streetLight,nightfall} from '../public/art/lighting.js'
 import {GraphicsBudget} from '../public/art/budget.js'
 import {firePower,weather} from '../public/climate.js'
 import {Game,newGame} from '../public/game.js'
-import {nightState} from '../public/night.js'
+import {nightState,nightRules} from '../public/night.js'
 import {landscape,terrainBlock} from '../public/art/continents.js'
 import {onStreet} from '../public/art/footprints.js'
 import {occupiedBase} from '../public/obstacles.js'
 import {buildIssue,placeCamp,quickFire} from '../public/build.js'
+
+test('camp light stays local while ambient night exposure follows only the clock',()=>{
+  const game=new Game(newGame(413))
+  game.s.minutes=1320
+  game.s.x=game.s.y=0
+  game.zone.objects=[]
+  function render(){
+    const result={glows:[]}
+    const ctx={save(){},restore(){},fillRect(){result.tint=this.fillStyle}}
+    const glow=(x,y,r,c)=>result.glows.push({x,y,r,c})
+    nightfall(ctx,game,nightState(game),[],512,288,256,144,glow)
+    return result
+  }
+  const dark=render()
+  assert.match(dark.tint,/0\.82\)$/)
+  assert.equal(dark.glows.length,1)
+  game.zone.objects.push({kind:'fire',x:game.s.x+28,y:game.s.y})
+  const camp=render()
+  assert.equal(camp.tint,dark.tint)
+  assert.deepEqual(camp.glows[0],dark.glows[0])
+  assert.equal(camp.glows.length,3)
+  for(const {x,r,c} of camp.glows.slice(1)){
+    assert.equal(x,284)
+    assert.ok(r<=nightRules.campGlow&&r>0)
+    assert.notEqual(c,'#fff')
+  }
+  game.s.minutes=720
+  assert.deepEqual(render(),{glows:[]})
+})
 
 test('solar shadows reverse across noon, shorten overhead, and streetlights turn on in sequence',()=>{
   const s=newGame(413)

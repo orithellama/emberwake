@@ -42,13 +42,15 @@ test('preparing the next tile yields between strips and resumes to an identical 
 
 test('bridges, banks and packed streets reproduce the seeded harbors, capitals, villages and wilds',t=>{
   const uploads=canvas(t)
-  // Reviewed native renders include a raised harbor gate, paved capital,
-  // northern village and distant wetland.
+  // Reviewed native renders include the harbor gate, Cinderdeep's obsidian
+  // capital, the village bank walk, and both dry and flooded stretches
+  // of a distant wetland with a lake spilling into a river.
   const cases=[
     [0,0,0,-1979658803],
-    [1,6,2,1813267793],
-    [2,2,-4,-852409629],
-    [3,13112,-4515,252120249]
+    [1,6,2,-1735962303],
+    [2,2,-4,-1317744116],
+    [3,13112,-4515,-1634925774],
+    [3,13112,-4508,1027040191]
   ]
   for(const [r,i,j,expected] of cases){
     const z=generate(413,r,i,j,'',true,landscape)

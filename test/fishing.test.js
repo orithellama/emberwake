@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
-import { initFishing, fish, cook, fishPanel, fishPrompt, fishingTick, paintFishing, fishValue } from '../public/fishing.js'
+import { initFishing, fish, cook, fishPanel, fishPrompt, fishingTick, paintFishing, fishValue, ditchRod, craftRod } from '../public/fishing.js'
+import { overlayTarget, pointTo, follow } from '../public/path.js'
 
 import { surfaceAt } from '../public/art/terrain.js'
 
@@ -81,6 +82,65 @@ test('three independent lines wait offscreen, persist through reload and hold ex
   assert.equal(q.held.reduce((n,a)=>a+n),3)
   assert.match(fishPrompt(g3),/Cast/)
 })
+test('E chains quick casts, then offers to reel in the rod underfoot instead of casting again',()=>{
+  const v=play(),g=v.game,f=g.s.fishing
+  v.pool(0)
+  g.use();g.use()
+  assert.match(g.action,/2\/3 out/)
+  const rod=f.lines[1]
+  Object.assign(g.s,{x:rod.x,y:rod.y})
+  assert.match(g.action,/Reel in · Line 2/)
+  g.use()
+  v.choose('Cast another')
+  assert.equal(f.lines.length,3)
+  g.use()
+  v.choose('Reel in')
+  assert.deepEqual(f.lines.map(l=>l.n),[1,3])
+  assert.equal(f.xp,0)
+  assert.equal(f.casts,3)
+  assert.match(g.action,/Reel in/)
+})
+
+test('an old reel button cannot discard a bite, which takes priority over a nearby resource',()=>{
+  const v=play(),g=v.game,f=g.s.fishing
+  v.pool(0)
+  g.use();g.use();g.use()
+  fishingTick(g,2)
+  const rod=f.lines[0]
+  Object.assign(g.s,{x:rod.x,y:rod.y})
+  g.zone.objects.push({kind:'tree',x:rod.x+14,y:rod.y,cuts:0,hardness:4})
+  g.use()
+  rod.remaining=0
+  v.choose('Reel in')
+  assert.equal(f.lines.length,3)
+  assert.match(g.action,/Collect catch · 1/)
+  g.use()
+  assert.deepEqual(f.lines.map(l=>l.n),[2,3])
+  assert.equal(f.held.reduce((a,b)=>a+b),1)
+})
+
+test('a float controls its own line even when two rods overlap and another fish is ready',()=>{
+  const v=play(),g=v.game,f=g.s.fishing
+  v.pool(0)
+  g.use();g.use()
+  const [first,second]=f.lines
+  first.remaining=0
+  Object.assign(second,{x:first.x,y:first.y})
+  Object.assign(g.s,{x:second.tx,y:second.ty})
+  const tap=()=>{
+    pointTo(g,...overlayTarget(g,{x:second.tx,y:second.ty}))
+    follow(g,1/30)
+  }
+  tap()
+  assert.match(v.dialog.title,/Line 2/)
+  v.choose('Keep fishing')
+  assert.equal(f.lines.length,2)
+  second.remaining=0
+  tap()
+  assert.deepEqual(f.lines,[first])
+  assert.equal(f.casts,2)
+})
+
 test('point casts require nearby water, work from shore and snapshot bait, skill and rod upgrades',()=>{
   const v=play(),g=v.game
   v.pool(0)
@@ -140,26 +200,26 @@ test('the animation paints the cast, waiting lure, splashes, and catch without g
 test('cooking needs a fire, consumes exactly one fish per meal and unlocks herb stew at level two', () => {
   const v = play()
   const g = v.game, f = g.s.fishing
-  f.held[0] = f.caught[0] = 3
+  f.held[0] = f.caught[0] = 5
   g.s.bag.flower = 1
   const before = g.s.bag.shroom
   cook(g)
   assert.ok(!v.dialog)
   v.fire()
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 4; i++) {
     cook(g)
     v.choose('Pollen minnow')
     assert.ok(!v.dialog.buttons.some(([name]) => name.startsWith('Glow stew')))
     v.choose('Grilled fillet')
   }
-  assert.equal(f.cooking, 24)
+  assert.equal(f.cooking, 48)
   cook(g)
   v.choose('Pollen minnow')
   v.choose('Glow stew')
   const loaded = play(JSON.parse(v.save)).game.s
-  assert.deepEqual(loaded.fishing.meals, [2, 0, 0, 0, 1])
+  assert.deepEqual(loaded.fishing.meals, [4, 0, 0, 0, 1])
   assert.equal(loaded.fishing.held[0], 0)
-  assert.equal(loaded.fishing.caught[0], 3)
+  assert.equal(loaded.fishing.caught[0], 5)
   assert.equal(loaded.bag.flower, 0)
   assert.equal(loaded.bag.shroom, before - 1)
   cook(g)
@@ -170,7 +230,7 @@ test('backpack actions spend rod materials, sell without losing records and prev
   // Capture the same button callbacks used by the browser without a renderer.
   const buttons = []
   function element(tag) {
-    const n = { style: {}, append() {}, getContext: () => ({ fillRect() {} }) }
+    const n = { style: {}, append() {}, getContext: () => ({ fillRect() {},createImageData:()=>({data:[]}),putImageData(){} }) }
     if (tag === 'button') buttons.push(n)
     return n
   }
@@ -210,4 +270,74 @@ test('backpack actions spend rod materials, sell without losing records and prev
   assert.equal(g.s.hp, g.max)
   assert.equal(f.meals[0], 0)
   assert.deepEqual(play(JSON.parse(v.save)).game.s.fishing, f)
+})
+
+test('remote rod loss needs confirmation, consumes a slot until repaired and awards no XP',()=>{
+  const v=play(),g=v.game,{s}=g,f=s.fishing
+  v.pool(0)
+  for(let i=0;i<3;i++)assert.ok(fish(g))
+  const [first,second]=f.lines
+  first.remaining=0
+  s.pin={r:0,i:first.i,j:first.j,fish:first.cast}
+  f.track=first.n
+  v.pool(1)
+  const before=[s.xp,s.skill.craft,f.xp,s.bag.coin]
+  assert.ok(ditchRod(g,first))
+  assert.match(v.dialog.body,/Lose this rod.*catch permanently/)
+  const stale=v.dialog.buttons[1][1]
+  v.choose('Keep rod')
+  stale()
+  assert.equal(f.lines.length,3)
+  assert.equal(f.lost,0)
+  assert.ok(ditchRod(g,first))
+  v.choose('Ditch rod')
+  v.choose('Ditch rod')
+  assert.equal(f.lines.length,2)
+  assert.equal(f.lost,1)
+  assert.equal(f.track,null)
+  assert.equal(s.pin,null)
+  assert.equal(fish(g),false)
+  assert.equal(craftRod(g),false)
+  assert.ok(ditchRod(g,second))
+  v.choose('Ditch rod')
+  assert.equal(f.lost,2)
+  assert.ok(ditchRod(g,f.lines[0]))
+  v.choose('Ditch rod')
+  assert.equal(f.lost,3)
+  assert.equal(fish(g),false)
+  assert.match(fishPrompt(g),/replacement/)
+  const next=play(JSON.parse(v.save)).game
+  assert.equal(next.s.fishing.lost,3)
+  Object.assign(next.s.bag,{wood:6,ore:3})
+  for(let k=0;k<3;k++)assert.ok(craftRod(next))
+  assert.equal(craftRod(next),false)
+  assert.equal(next.s.bag.wood,0)
+  assert.equal(next.s.bag.ore,0)
+  assert.equal(next.s.fishing.held.some(Boolean),false)
+  assert.deepEqual([next.s.xp,next.s.skill.craft,next.s.fishing.xp,next.s.bag.coin],before)
+  for(let i=0;i<3;i++)assert.ok(fish(next))
+})
+
+test('legacy deployments from several surfaces migrate once and stay available to recover',()=>{
+  const v=play(),g=v.game
+  v.pool(0)
+  for(let i=0;i<3;i++)assert.ok(fish(g))
+  const f=g.s.fishing
+  f.casts=5
+  delete f.globalRods
+  const extra={...f.lines[0],cast:4,remaining:0}
+  delete extra.ground
+  g.s.surfaces={5:{planetName:'Auri Reach',lines:[extra,{...extra,cast:5,n:2}]}}
+  const loaded=play(structuredClone(g.s))
+  const next=loaded.game.s.fishing
+  assert.equal(next.lines.length,5)
+  assert.equal(new Set(next.lines.map(l=>l.n)).size,5)
+  assert.equal(next.lines[3].planet,'Auri Reach')
+  assert.equal(loaded.game.s.surfaces[5].lines,undefined)
+  assert.equal(fish(loaded.game),false)
+  assert.ok(ditchRod(loaded.game,next.lines[3]))
+  loaded.choose('Ditch rod')
+  const reloaded=play(JSON.parse(loaded.save))
+  assert.equal(reloaded.game.s.fishing.lines.length,4)
+  assert.equal(reloaded.game.s.fishing.lost,1)
 })

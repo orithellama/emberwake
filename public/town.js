@@ -9,7 +9,7 @@ const people = [
   {
     names: ['Elm', 'Wren'], trade: 'Glassblower', work: 'Blowing glass', sites: ['fire', 'market'], speed: 15,
     line: 'I blew windows for the houses in Lowbell. Every pane survived the fall. I keep thinking about that.',
-    tips: ['Salvage spare equipment for its original material. A fine piece can supply another project.', 'Take the glowshrooms to a campfire. Once you know your way around a pan, you can make glow stew with a fish and sunleaf.'],
+    tips: ['Store spare equipment at Crown Bank. A teller in any town with a bank can fetch it for you.', 'Take the glowshrooms to a campfire. Once you know your way around a pan, you can make glow stew with a fish and sunleaf.'],
     nell: 'She made me a little glass bird. It whistles when the kettle boils.',
     call: 'Hot glass!',
   },
@@ -23,7 +23,7 @@ const people = [
   {
     names: ['Jun', 'Sorrel'], trade: 'Gardener', work: 'Tending beds', sites: ['flower', 'bush', 'tree'], speed: 13,
     line: 'Did you know a glowshroom can remember where the sun went down? Mine all lean west in the dark.',
-    tips: ['Look in the low bushes for sunleaf. A little goes a long way in a tonic.', 'A good axe gives you extra wood each time you harvest. Choose one in your gear pack and equip it.'],
+    tips: ['Pick the little flowers for sunleaf. The berries on those bushes are different on every world. Try one from your backpack.', 'A good axe gives you extra wood each time you harvest. Choose one in your gear pack and equip it.'],
     nell: 'She carried a whole orchard in one pocket. Apple pips in wax paper, with all the names written in tiny letters.',
     call: 'Fresh herbs!',
   },
@@ -366,7 +366,7 @@ export function talk(game, e) {
     say(`${time}, Courier. ${hello} ${after}`, [
       ['Your story', () => answer(person.line)],
       ['Any advice?', () => advice(tip)],
-      ['About Nell', () => answer(note)],
+      Number.isInteger(s.frontier)?['About this world', () => answer(game.w.tip)]:['About Nell', () => answer(note)],
       ...(s.realms?[['Family & favors',affairs]]:[]),
       goodbye,
     ])

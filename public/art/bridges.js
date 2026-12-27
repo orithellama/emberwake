@@ -15,17 +15,30 @@ function survey(node,course,site,x,band){
   if(gate&&x!==u)return
   const section=course(x,band)
   if(section.coast>.35||section.radius>41)return
-  const y=8*round(section.middle/8)
+  const dry=section.radius< -22
+  if(!dry&&section.radius<18)return
+  const y=8*round((dry?band*2*H-H/2:section.middle)/8)
   const n=node(x,y)
   if(!gate&&abs(n.laneA)>160)return
+  // Dry passes use only one route through each pair of old survey lanes.
+  // Town gates retain priority on both banks.
+  if(dry&&!gate){
+    const lane=round((x+y*.51)/811)
+    if((Math.imul(floor(lane/2),12349)+Math.imul(band,12871)>>>5&1)!==(lane&1))return
+  }
   let margin=100
   for(let col=-16;col<=16;col+=8){
+    if(dry){
+      for(let k=-span;k<=span;k+=16)if(node(x+col,y+k).shore<16)return
+      continue
+    }
     const near=node(x+col,y-48),far=node(x+col,y+48)
     margin=min(margin,near.shore,far.shore)
     if(margin<2||node(x+col,y).shore> -9)return
   }
   const start=node(x,y-64).laneA,end=node(x,y+64).laneA
-  return {x,y,score:gate?1000:margin*.52-abs(n.laneA)-abs(start-end)*.08}
+  if(dry)margin=0
+  return {x,y,dry,score:gate?1000:margin*.52-abs(n.laneA)-abs(start-end)*.08}
 }
 
 export function crossingPlan(world,node,course,site,linked){
@@ -41,10 +54,9 @@ export function crossingPlan(world,node,course,site,linked){
     return s
   }
   function selected(s,band){
-    for(let d=-320;d<=320;d+=16){
-      if(!d)continue
-      const other=at(s.x+d,band)
-      if(other&&(other.score>s.score||other.score===s.score&&d<0))return false
+    for(let d=16;d<=320;d+=16){
+      const left=at(s.x-d,band),right=at(s.x+d,band)
+      if(left?.score>=s.score||right?.score>s.score)return false
     }
     return linked(s,band)
   }
@@ -53,10 +65,10 @@ export function crossingPlan(world,node,course,site,linked){
     if(plans.has(id))return plans.get(id)
     const band=round((j*128+64+H/2)/(2*H))
     const list=[]
-    if(abs(j*128+64-(band*2*H-H/2))<340){
+    if(abs(j*128+64-(band*2*H-H/2))<390){
       for(let bx=i*128-96;bx<=(i+1)*128+96;bx+=16){
         const s=at(bx,band)
-        if(s&&abs(s.y-j*128-64)<158&&selected(s,band))list.push(s)
+        if(s&&!s.dry&&abs(s.y-j*128-64)<158&&selected(s,band))list.push(s)
       }
     }
     if(plans.size>=1024)plans.delete(plans.keys().next().value)

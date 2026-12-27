@@ -4,7 +4,144 @@ import {rank} from './professions.js'
 // Attack intervals are seconds, distances are world pixels. Power scales the
 // equipped weapon's damage. Specials multiply that result by mult per target.
 const art=(id,name,level,stats)=>({id,name,level,icon:id,element:'',...stats})
-const spell=(id,name,level,stats)=>art(id,name,level,{element:id==='staff'?'cycle':id,...stats})
+const round=n=>Math.round(n*100)/100
+const masteryOffsets=[0,2,4,6,8,11]
+const powerScale=[1,1.18,1.38,1.6,1.84,2.1]
+const manaIncrease=[0,2,4,6,9,12]
+
+// The first ID of each school and Firewave are also keys in older saves.
+// Keep IDs separate from display names so a rename never breaks a binding.
+function school(name,level,base,spells,traits){
+  return spells.map(([id,title,special],i)=>{
+    const rank=i+1
+    return art(id,title,level+masteryOffsets[i],{
+      school:name,rank,icon:'spell-'+name+'-'+rank,element:name,special,
+      power:round(base.power*powerScale[i]),cost:base.cost+manaIncrease[i],
+      delay:base.delay,speed:Math.round(base.speed*(1+i*.04)),range:base.range+5*i,
+      mult:base.mult,radius:base.radius+6*i,limit:base.limit,...traits(i)
+    })
+  })
+}
+
+const spellbook=[
+  ...school('arc',1,{range:109,delay:.63,speed:575,power:1,cost:7,radius:125,limit:12,mult:2.5},[
+    ['staff','Arc staff','Starfall'],
+    ['prism','Prism ray','Meteor veil'],
+    ['orbit','Orbit shard','Comet trail'],
+    ['equinox','Equinox','Crossing stars'],
+    ['supernova','Supernova','Stellar collapse'],
+    ['cosmos','Cosmic rift','Shattered sky']
+  ],i=>{
+    const chain=1+Math.floor(i/2),specialStun=round(1.6+.12*i)
+    return {element:'cycle',chain,specialStun,detail:'Cycle elements. Hit '+(chain+1)+' foes, secondary hits at half power.',
+      effect:'Stun nearby foes for '+specialStun+' s.'}
+  }),
+  ...school('air',1,{range:138,delay:.39,speed:710,power:.65,cost:4,radius:166,limit:6,mult:3.4},[
+    ['air','Air dart','Gale force'],
+    ['gust','Cutting gust','Wind tunnel'],
+    ['squall','Squall','Tailwind'],
+    ['windblade','Wind blade','Razor gust'],
+    ['cyclone','Cyclone','Vortex'],
+    ['typhoon','Typhoon','Eye of the storm']
+  ],i=>({limit:6+i,range:138+9*i,speed:710+60*i,detail:'Strike one distant foe with a swift blade of wind.',
+    effect:'Send cutting winds at up to '+(6+i)+' foes.'})),
+  ...school('water',2,{range:115,delay:.54,speed:460,power:.9,cost:6,radius:130,limit:5,mult:2.2},[
+    ['water','Water lash','Spring tide'],
+    ['torrent','Torrent','Undertow'],
+    ['deluge','Deluge','High water'],
+    ['maelstrom','Maelstrom','King tide'],
+    ['abyss','Abyssal surge','Floodgate'],
+    ['leviathan','Leviathan','World tide']
+  ],i=>{
+    const chill=2+.5*i,specialHeal=12+2*i
+    return {chill,specialHeal,detail:'Slow your target for '+chill+' s.',
+      effect:'Wash over 5 foes and recover '+specialHeal+' HP.'}
+  }),
+  ...school('earth',3,{range:90,delay:.78,speed:320,power:1.35,cost:9,radius:106,limit:6,mult:2},[
+    ['earth','Earth spike','Fault line'],
+    ['flint','Flint shard','Rock slide'],
+    ['basalt','Basalt fist','Deep tremor'],
+    ['monolith','Monolith','Stone circle'],
+    ['bedrock','Bedrock spear','Breaking ground'],
+    ['mountain','Mountain fall','Continental drift']
+  ],i=>{
+    const stun=round(.3+.06*i),specialStun=round(2+.12*i)
+    return {stun,specialStun,detail:'Stone spikes stun for '+stun+' s.',
+      effect:'Stun up to 6 foes for '+specialStun+' s.'}
+  }),
+  ...school('lightning',4,{range:115,delay:.6,speed:760,power:.92,cost:9,radius:143,limit:8,mult:3},[
+    ['spark','Spark','Thunderhead'],
+    ['lightning','Lightning','Sheet lightning'],
+    ['thunder','Thunder','Thunderclap'],
+    ['fork','Forked bolt','Chain lightning'],
+    ['tempest','Tempest','Storm front'],
+    ['skybreaker','Skybreaker','Rolling thunder']
+  ],i=>{
+    const chain=2+i,chainRadius=55+8*i,stun=round(.07*i),specialStun=round(.25*i)
+    return {element:'spark',chain,chainRadius,stun,specialStun,speed:760+50*i,
+      detail:'Arc to '+chain+' more foes within '+chainRadius+' px at half power.'+(i?' Stun for '+stun+' s.':''),
+      effect:'Strike up to 8 foes with lightning.'+(i?' Stun for '+specialStun+' s.':'')}
+  }),
+  ...school('fire',5,{range:127,delay:.59,speed:500,power:1.2,cost:9,radius:144,limit:3,mult:3.5},[
+    ['fire','Fire bolt','Solar flare'],
+    ['firewave','Firewave','Heat surge'],
+    ['bonfire','Bonfire','Ring of fire'],
+    ['wildfire','Wildfire','Firestorm'],
+    ['sunstrike','Sunstrike','White heat'],
+    ['phoenix','Phoenix','Blazing wings']
+  ],i=>{
+    if(!i)return {detail:'A concentrated bolt for a single target.',effect:'Scorch up to 3 foes with searing heat.'}
+    const chain=3+Math.floor((i-1)/2)
+    // A slower wave needs a larger hit than a bolt to improve single-target DPS.
+    return {element:'firewave',power:round(1.8+.24*(i-1)),cost:12+2*i,delay:.85,speed:350+35*(i-1),
+      range:116+6*(i-1),chain,radius:160+5*(i-1),limit:12,mult:2.4,
+      detail:'Flames spread to '+chain+' more foes at half power.',effect:'Flood the battlefield with flame.'}
+  }),
+  ...school('ice',6,{range:140,delay:.68,speed:670,power:1.22,cost:10,radius:145,limit:7,mult:2},[
+    ['ice','Ice lance','Winter lock'],
+    ['sleet','Sleet shard','Whiteout'],
+    ['hail','Hailstone','Hailstorm'],
+    ['iceberg','Iceberg','Frost cage'],
+    ['glacier','Glacier','Deep freeze'],
+    ['permafrost','Permafrost','Eternal winter']
+  ],i=>{
+    const chill=3+.5*i,specialStun=round(2.4+.14*i)
+    return {chill,specialStun,detail:'Slow your target for '+chill+' s.',effect:'Freeze up to 7 foes for '+specialStun+' s.'}
+  }),
+  ...school('death',8,{range:122,delay:.74,speed:410,power:1.31,cost:12,radius:139,limit:1,mult:3.8},[
+    ['death','Death toll','Last rites'],
+    ['wither','Wither','Soul tap'],
+    ['dirge','Dirge','Grave pact'],
+    ['requiem','Requiem','Final bell'],
+    ['harvest','Soul harvest','Tomb seal'],
+    ['oblivion','Oblivion','End of days']
+  ],i=>{
+    const heal=3+2*i,specialHeal=18+4*i
+    return {heal,specialHeal,detail:'Drain '+heal+' HP on a hit.',effect:'Drain one foe and recover '+specialHeal+' HP.'}
+  }),
+  ...school('hell',9,{range:109,delay:.94,speed:450,power:2.12,cost:17,radius:127,limit:4,mult:2.8},[
+    ['hell','Hellfire','Rift furnace'],
+    ['brimstone','Brimstone','Molten core'],
+    ['hellgate','Hellgate','Cinder prison'],
+    ['pitfire','Pit flame','Infernal rain'],
+    ['inferno','Inferno','Sulfur tide'],
+    ['cataclysm','Cataclysm','Crown of ash']
+  ],i=>({burn:i>=2,limit:4+i,detail:i>=2?'Ignite each target for 5 damage per second for 4 s.':'A slow, devastating blast of infernal fire.',
+    effect:'Engulf up to '+(4+i)+' foes in molten rock.'})),
+  ...school('heaven',10,{range:149,delay:.82,speed:790,power:1.53,cost:15,radius:159,limit:8,mult:2.2},[
+    ['heaven','Heaven’s light','Dawn chorus'],
+    ['halo','Halo','First light'],
+    ['radiance','Radiance','Golden hour'],
+    ['seraph','Seraph ray','Celestial choir'],
+    ['ascension','Ascension','Pearly gates'],
+    ['paradise','Paradise','Eternal dawn']
+  ],i=>{
+    const heal=4+i,specialHeal=24+4*i
+    return {heal,specialHeal,detail:'Restore '+heal+' HP on a hit.',effect:'Strike up to 8 foes and recover '+specialHeal+' HP.'}
+  })
+]
+export const schools=[...new Set(spellbook.map(spell=>spell.school))]
+
 export const disciplines={
   sword:[
     art('sword','Courier blade',1,{
@@ -20,52 +157,7 @@ export const disciplines={
       special:'Heartseeker',effect:'Drive both blades into one nearby foe.',radius:40,limit:1,mult:7
     })
   ],
-  staff:[
-    spell('staff','Arc staff',1,{
-      range:109,delay:.63,speed:575,power:1,cost:7,chain:1,detail:'Cycle elements and arc to a second foe.',
-      special:'Starfall',effect:'Stun nearby foes for 1.6 s.',radius:125,limit:12,mult:2.5,specialStun:1.6
-    }),
-    spell('air','Air dart',1,{
-      range:138,delay:.39,speed:710,power:.65,cost:4,detail:'A swift dart with a long reach.',
-      special:'Gale force',effect:'Send cutting winds at up to 6 foes.',radius:166,limit:6,mult:3.4
-    }),
-    spell('water','Water lash',2,{
-      range:115,delay:.54,speed:460,power:.9,cost:6,chill:2,detail:'Slow your target for 2 s.',
-      special:'Spring tide',effect:'Wash over 5 foes and recover 12 HP.',radius:130,limit:5,mult:2.2,specialHeal:12
-    }),
-    spell('earth','Earth spike',3,{
-      range:90,delay:.78,speed:320,power:1.35,cost:9,stun:.3,detail:'Stone spikes stun for 0.3 s.',
-      special:'Fault line',effect:'Stun up to 6 foes for 2 s.',radius:106,limit:6,mult:2,specialStun:2
-    }),
-    spell('spark','Spark',4,{
-      range:115,delay:.6,speed:760,power:.92,cost:9,chain:2,detail:'Lightning leaps to 2 more foes at half power.',
-      special:'Thunderhead',effect:'Call lightning on up to 8 foes.',radius:143,limit:8,mult:3
-    }),
-    spell('fire','Fire bolt',5,{
-      range:127,delay:.59,speed:500,power:1.2,cost:9,detail:'A concentrated bolt for a single target.',
-      special:'Solar flare',effect:'Scorch up to 3 foes with searing heat.',radius:144,limit:3,mult:3.5
-    }),
-    spell('ice','Ice lance',6,{
-      range:140,delay:.68,speed:670,power:1.22,cost:10,chill:3,detail:'A frozen lance slows its target for 3 s.',
-      special:'Winter lock',effect:'Freeze up to 7 foes for 2.4 s.',radius:145,limit:7,mult:2,specialStun:2.4
-    }),
-    spell('firewave','Firewave',7,{
-      range:116,delay:.85,speed:350,power:1.36,cost:14,chain:3,detail:'Flames spread to 3 more foes at half power.',
-      special:'Heat surge',effect:'Flood the battlefield with flame.',radius:160,limit:12,mult:2.4
-    }),
-    spell('death','Death toll',8,{
-      range:122,delay:.74,speed:410,power:1.31,cost:12,heal:3,detail:'Drain 3 HP on a hit.',
-      special:'Last rites',effect:'Drain one foe and recover 18 HP.',radius:139,limit:1,mult:3.8,specialHeal:18
-    }),
-    spell('hell','Hellfire',9,{
-      range:109,delay:.94,speed:450,power:2.12,cost:17,detail:'A slow, devastating blast of infernal fire.',
-      special:'Rift furnace',effect:'Engulf up to 4 foes in molten rock.',radius:127,limit:4,mult:2.8
-    }),
-    spell('heaven','Heaven’s light',10,{
-      range:149,delay:.82,speed:790,power:1.53,cost:15,heal:4,detail:'A ray of light restores 4 HP on a hit.',
-      special:'Dawn chorus',effect:'Strike up to 8 foes and recover 24 HP.',radius:159,limit:8,mult:2.2,specialHeal:24
-    })
-  ],
+  staff:spellbook,
   bow:[
     art('bow','Comet bow',1,{
       range:122,delay:.55,speed:640,power:1,cost:4,detail:'A steady draw with endless star arrows.',
@@ -100,25 +192,67 @@ const skills={sword:'swordsmanship',staff:'magic',bow:'archery',gun:'archery'}
 export function artLevel(s,tool){
   return Object.hasOwn(skills,tool)?rank(s,skills[tool]):0
 }
+export const hasRangedWeapon=s=>!!s.gear?.bow||s.armory?.equipped?.crossbow!=null
 export function activeTool(s){
-  if(s.slot===6&&s.gear?.bow)return 'bow'
+  if(s.slot===6&&hasRangedWeapon(s))return 'bow'
   if(s.slot===0&&(s.style==='staff'||s.style==='gun'))return s.style
   return 'sword'
 }
+// A forged crossbow comes with its own crank. Archery 6 lets any bow
+// use the same technique, even after the physical crossbow is put away.
+export function learned(s,tool,entry){
+  if(tool==='bow'){
+    if(entry.id==='crossbow'&&s.armory?.equipped?.crossbow!=null)return true
+    if(!s.gear?.bow)return false
+  }
+  return artLevel(s,tool)>=entry.level
+}
 function unlocked(s,tool,id){
-  if(typeof tool!=='string'||!Object.hasOwn(disciplines,tool)||tool==='bow'&&!s.gear?.bow)return
-  const entry=disciplines[tool].find(a=>a.id===id)
-  if(entry&&artLevel(s,tool)>=entry.level)return entry
+  if(typeof tool!=='string'||!Object.hasOwn(disciplines,tool))return
+  const entry=byTool[tool].get(id)
+  if(entry&&learned(s,tool,entry))return entry
 }
 export function selected(s,tool=activeTool(s)){
   if(!Object.hasOwn(disciplines,tool))return disciplines.sword[0]
+  if(tool==='bow'&&!s.gear?.bow&&s.armory?.equipped?.crossbow!=null)return byTool.bow.get('crossbow')
   return unlocked(s,tool,s.arts?.[tool])||disciplines[tool][0]
 }
 export function initDisciplines(s){
   // Persist only known, unlocked IDs. Older saves inherit the original kit.
   s.arts=Object.fromEntries(Object.keys(disciplines).map(tool=>[tool,selected(s,tool).id]))
-  if(s.slot===6&&!s.gear?.bow)s.slot=0
+  if(s.slot===6&&!hasRangedWeapon(s))s.slot=0
+  const saved=s.fighting
+  s.fighting={spell:'',special:'',skill:'teleport'}
+  for(const slot of Object.keys(s.fighting))bindMove(s,slot,saved?.[slot])
 }
+
+export const movementSkills={
+  teleport:{name:'Teleport',icon:'portal',detail:'Blink to clear ground ahead. Engine upgrades extend your reach.'},
+  roll:{name:'Roll',icon:'boots',detail:'Spend 20 stamina on a long roll. Evade hits for 0.55 seconds.'},
+  jump:{name:'Jump',icon:'air',detail:'Spend 24 stamina to leap forward. Low gravity extends airtime. Land with a stunning shockwave.'}
+}
+const byTool=Object.fromEntries(Object.entries(disciplines).map(([tool,entries])=>[tool,new Map(entries.map(e=>[e.id,e]))]))
+const origins=new Map(Object.entries(disciplines).flatMap(([tool,entries])=>entries.map(e=>[e.id,tool])))
+export function bindMove(s,slot,id){
+  if(typeof id!=='string')return false
+  if(slot==='skill'){
+    if(!Object.hasOwn(movementSkills,id))return false
+  }else if(slot==='spell'||slot==='special'){
+    if(id&&!unlocked(s,slot==='spell'?'staff':origins.get(id),id))return false
+  }else return false
+  s.fighting[slot]=id
+  return true
+}
+export function specialMove(s){
+  const id=s.fighting?.special, tool=origins.get(id)
+  const art=unlocked(s,tool,id)
+  if(art)return {tool,art}
+  const active=s.slot===6&&hasRangedWeapon(s)?'bow':s.style
+  return {tool:active,art:selected(s,active)}
+}
+export const preparedSpell=s=>unlocked(s,'staff',s.fighting?.spell)
+// The staff’s normal attack and the prepared spell are independent choices.
+// Only explicitly binding the spell slot changes what the quick cast fires.
 export function equipArt(s,tool,id){
   if(!unlocked(s,tool,id))return false
   if(!s.arts)initDisciplines(s)
@@ -128,7 +262,9 @@ export function equipArt(s,tool,id){
   if(tool!=='bow')s.style=tool
   return true
 }
+export const wandPower=.85
 export function tempo(s,entry){
   const gravity=gravityAt(s)??1
-  return {delay:Math.round(1000*entry.delay/gravity**.08)/1000,speed:Math.round(entry.speed*gravity**.2)}
+  const windup=entry.school && s.armory?.equipped?.wand!=null ? .8 : 1
+  return {delay:Math.round(1000*entry.delay*windup/gravity**.08)/1000,speed:Math.round(entry.speed*gravity**.2)}
 }

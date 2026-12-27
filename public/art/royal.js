@@ -78,96 +78,184 @@ export function royal(kind,realm=0,variant=0,frame=0){
   function arch(x,y,a,h,c){
     o(x,y+h-a,a,a,c);b(x-a,y,a*2+1,h-a,c)
   }
-  function lancet(x,y,h){
-    arch(x,y,4,h,stone[1]);arch(x,y+1,3,h-2,ink)
-    arch(x,y+2,2,h-4,gold[3]);b(x-2,y+2,5,h-7,gold[5])
-    b(x,y+1,1,h-3,stone[1]);b(x-3,y+h-6,7,1,stone[1]);b(x-4,y,9,1,stone[5])
-  }
-  function dome(x,y,a,h){
-    for(let j=0;j<=h;j++){
-      const t=j/h,k=round(a*(1-t*t)*(.95+.45*t))
-      for(let i=-k;i<=k;i++){
-        const d=i/(k||1),s=d<-.79?3:d<-.36?4:d<.22?3:d<.72?2:1
-        const grout=(j%6===0||(i+100+floor(j/6)*3)%9===0)?1:0
-        p(x+i,y+j,blue[s-grout])
-      }
-      for(const d of [-1,-.61,0,.61,1]){
-        const u=x+round(d*k)
-        p(u,y+j,gold[d<.5?4:2]);p(u-1,y+j,d<.5?gold[5]:gold[3])
-      }
-    }
-    band(x,y-2,a+3)
-    b(x,y+h,1,8,gold[3]);o(x,y+h+3,2,2,gold[3]);p(x-1,y+h+4,white)
-  }
-  function standard(x,y,height){
-    for(let i=0;i<height;i++){
-      const u=x+round(sin(f*1.57+i*.2)*i/height)
-      const a=i<height-5?5:height-i
-      b(u-a,y-i,2*a+1,1,gold[3])
-      b(u-a+1,y-i,2*a-1,1,wine[2]);b(u-a+1,y-i,a,1,wine[3])
-      p(u-a+1,y-i,wine[4])
-    }
-    star(x,y-8,3,gold[4]);band(x,y,7)
-  }
   function palace(){
-    // The amber eclipse floats behind the central cupola.
+    const r=realm&3
+    const tile=[
+      [0x181930,0x19274a,0x22446c,0x206984,0x1b9e9f,0x59d4be,0xb4fff1],
+      [0x251327,0x4a193b,0x7a213e,0xab293c,0xe44a38,0xff8651,0xffcf81],
+      [0x182340,0x21315d,0x405694,0x537fc1,0x78b7dc,0xb1e5ee,0xf6fff2],
+      [0x1a1532,0x351e52,0x533378,0x754898,0xa362bb,0xdc93da,0xffdfef]
+    ][r]
+    const wall=[stone,[0x251629,0x472039,0x69334b,0x965257,0xc97d62,0xf5b775,0xffe5a5],
+      [0x282146,0x403860,0x655a83,0x9686ad,0xccbfcd,0xf5e5d6,0xffffee],
+      [0x201530,0x342341,0x523662,0x795383,0xb17e9f,0xe5aead,0xffeabc]][r]
+    const silk=[wine,blue,wine,blue][r]
+    const sides=[-1,1]
+
+    function masonry(x,y,a,h){
+      b(x-a,y,2*a+1,h,ink)
+      for(let j=1;j<h;j++){
+        const row=floor(j/4),w=j%4
+        for(let i=1-a;i<a;i++){
+          const k=i+101+row%2*4, joint=k%9
+          const n=(floor(k/9)*17+row*31+abs(x))%13
+          let shade=i>0.68*a?2:i>0.36*a?3:4
+          if(n<2)shade--
+          if(w===0||joint===0)shade--
+          if((w===3&&joint<5)||i===1-a)shade++
+          if(j>h-5||j<4)shade--
+          p(x+i,y+j,wall[Math.max(0,shade)])
+        }
+      }
+    }
+    function trim(x,y,a){
+      band(x,y,a)
+      b(x-a+1,y-1,2*a-1,1,wall[1])
+      for(let i=-a+3;i<a-1;i+=5){
+        b(x+i,y-2,3,2,wall[1]);b(x+i,y-1,2,1,wall[4])
+      }
+    }
+    function glass(x,y,h){
+      arch(x,y,5,h,wall[5]);arch(x,y,4,h-1,wall[1]);arch(x,y+1,3,h-3,ink)
+      arch(x,y+2,2,h-5,gold[2]);b(x-2,y+2,5,h-8,gold[4])
+      b(x-2,y+3,1,h-10,gold[6]);b(x+1,y+2,1,h-9,gold[5])
+      b(x,y+1,1,h-5,wall[1]);b(x-3,y+h-7,7,1,wall[1])
+      p(x,y+h-5,gold[6]);b(x-5,y,11,1,ink);b(x-5,y+1,11,1,wall[5])
+    }
+    // Overlapping rows of glazed scales. A curved or pointed profile
+    // changes the roofline without changing the direction of sunlight.
+    function roof(x,y,a,h,roundTop){
+      const ribs=roundTop?[-1,-.68,-.18,.38,.78,1]:[-1,-.44,.37,1]
+      for(let j=0;j<=h;j++){
+        const t=j/h,k=round(a*(roundTop?sqrt(1-t*t):1-t)*(1-.23*t))
+        for(let i=-k;i<=k;i++){
+          const u=i/(k||1),v=(i+100+floor(j/4)%2*3)%6
+          let shade=u<-.8?3:u<-.3?5:u<.15?4:u<.68?3:2
+          if(j%4===0||v===0)shade--
+          if(j%4===1&&(v===1||v===5))shade--
+          if(j%4===3&&v===2&&j<h-3)shade++
+          p(x+i,y+j,tile[shade])
+        }
+        for(const d of ribs){
+          const u=x+round(d*k)
+          p(u,y+j,ink);p(u+1,y+j,gold[d<0?4:2])
+          if(roundTop)p(u+2,y+j,gold[d<0?5:3])
+        }
+      }
+      trim(x,y-3,a+1)
+      for(let i=5-a;i<a;i+=7){p(x+i,y+1,gold[5]);p(x+i,y,gold[3])}
+      b(x-1,y+h-1,3,5,gold[2]);o(x,y+h+2,2,2,gold[4]);p(x-1,y+h+3,white)
+    }
+    function pennant(x,y){
+      b(x-1,y,3,17,ink);b(x,y,1,17,gold[4])
+      for(let k=0;k<16;k++){
+        const a=round(1.5*sin(k*.4-f*1.57)*k/15)
+        const cut=k<10?0:floor((k-9)/2)
+        const h=y+15+a
+        b(x+k+1,h-8+cut,1,9-2*cut,silk[1])
+        b(x+k+1,h-7+cut,1,7-2*cut,silk[k<4?3:k<9?4:2])
+        p(x+k+1,h-cut,gold[4]);p(x+k+1,h-8+cut,gold[3])
+      }
+      star(x+5,y+11,1,gold[5]);o(x,y+17,1,1,gold[5])
+    }
+    function banner(x){
+      for(let j=0;j<28;j++){
+        const u=x+round(j/24*sin(f*1.57+j*.28)),a=Math.min(5,28-j)
+        b(u-a,46-j,a*2+1,1,gold[3]);b(u-a+1,46-j,a*2-1,1,silk[2])
+        b(u-a+1,46-j,a,1,silk[3]);p(u-a+1,46-j,silk[4])
+      }
+      star(x,36,3,gold[5]);p(x,30,gold[5]);band(x,46,7)
+    }
+    function brazier(x){
+      column(x,4,3,12,wall);band(x,13,5)
+      for(let k=0;k<7;k++){
+        const u=x+round(k*.24*sin(f*1.57+k*.4+x))
+        o(u,18+k,k>3?1:3,k>3?1:2,wine[3])
+        if(k<5)o(u,18+k,1,1,gold[4])
+      }
+      b(x-1,18,3,3,gold[6]);p(x+wave,27+pulse,gold[5])
+    }
+    // A broken eclipse behind the lantern crowns the royal observatory.
     for(let i=0;i<240;i++){
       const a=i*Math.PI/120
-      if(i%30>25)continue
-      const x=round(cos(a)*33),y=90+round(sin(a)*30)
+      if(i%30>26)continue
+      const x=round(cos(a)*35),y=91+round(sin(a)*31)
       o(x,y,1,1,gold[2]);p(x,y,gold[5])
+      if(i%30===15)star(x,y,2,gold[5])
     }
-    for(const d of [-1,1]){
-      const x=d*28
-      column(x,26,10,57,stone);dome(x,82,12,17);lancet(x,60,15)
-      star(x,106,2+(f===(d>0?1:3)?1:0),gold[4])
+    for(const d of sides){
+      const x=d*31
+      masonry(x,38,9,42);glass(x,61,15);roof(x,80,11,17,false)
+      star(x,102,2+(f===(d>0?1:3)?1:0),gold[4])
     }
-    column(0,8,59,45,stone)
-    band(0,49,61);band(0,8,61)
-    for(const d of [-1,1]){
-      const x=d*55
-      column(x,9,12,50,stone)
-      band(x,9,14);band(x,18,14);band(x,51,14)
-      for(const i of [-5,5])lancet(x+i,28,21)
-      dome(x,58,13,20)
-      for(const i of [-8,8])column(x+i,14,2,12,stone)
-      gem(x,20,3,wine[4])
-      standard(d*35,48,29)
+    masonry(0,11,61,43)
+    trim(0,11,63);trim(0,51,62)
+    for(let x=-58;x<=58;x+=8){
+      b(x-3,55,7,5,wall[2]);b(x-3,57,6,3,wall[4]);b(x-3,60,7,1,wall[5])
     }
-    column(0,40,25,36,stone)
-    for(const x of [-18,-6,6,18])lancet(x,55,17)
-    dome(0,75,27,34)
-    for(const x of [-18,-10,10,18])gem(x,74,1,wine[3])
-    star(0,117,4+pulse,gold[4])
-    column(0,8,28,46,stone)
-    tri(0,50,32,16,ink);tri(0,50,29,14,gold[3]);tri(0,50,25,12,wine[2])
-    band(0,48,31)
-    for(const d of [-1,1]){
-      const x=d*23
-      column(x,10,4,38,stone);band(x,10,6);band(x,42,6)
-      b(x-1,16,1,24,stone[3]);b(x+1,16,1,24,stone[5])
-      l(d*30,51,0,66,gold[5]);gem(x,45,2,blue[5])
+    for(const d of sides){
+      const x=d*53
+      masonry(x,7,15,50)
+      for(const u of [-5,5])glass(x+u,28,20)
+      for(const u of [-12,12])column(x+u,10,2,41,wall)
+      trim(x,6,16);trim(x,21,16);trim(x,49,16)
+      roof(x,57,16,23,false);pennant(x,82)
+      // Box hedges grow in raised stone beds below the windows.
+      for(let i=-11;i<=11;i+=4){
+        const h=11+(i*i%5)
+        o(x+i,h,4,4,0x162739);o(x+i,h+1,3,3,0x1a5951)
+        o(x+i-1,h+2,2,1,0x419969);p(x+i,h+3,0xa7d678)
+        if(i%3){o(x+i,h,1,1,silk[4]);p(x+i,h+1,gold[5])}
+      }
+      b(x-14,6,29,4,wall[1]);b(x-14,9,29,1,wall[5])
+      for(let i=-13;i<=12;i+=5)b(x+i,7,4,2,wall[3])
+      banner(d*33)
     }
-    arch(0,9,17,36,stone[1]);arch(0,9,15,34,gold[4]);arch(0,9,13,32,ink)
-    arch(0,9,11,30,wine[1]);b(-11,9,23,17,wine[2])
-    for(let x=-10;x<=10;x+=4)b(x,10,2,18,wine[1])
-    b(0,10,1,27,ink)
-    for(const d of [-1,1]){
-      l(0,24,11*d,31,gold[3]);l(0,34,11*d,27,gold[4])
-      for(const i of [13,20])b(d*8-4,i,8,1,gold[2])
-      gem(3*d,17,1,gold[4])
+    masonry(0,40,25,36)
+    for(const x of [-18,-6,6,18])glass(x,54,18)
+    roof(0,78,27,30,true)
+    b(-1,110,3,7,gold[3]);star(0,117,4+pulse,gold[4])
+    // The gatehouse projects in front of the gallery and its windows.
+    masonry(0,8,26,42)
+    tri(0,48,30,17,ink);tri(0,49,28,14,gold[3]);tri(0,49,24,12,tile[1])
+    for(const d of sides){
+      const x=d*21
+      l(d*29,49,0,65,gold[5]);l(d*26,49,0,63,gold[3])
+      column(x,10,4,36,wall);trim(x,10,5);trim(x,41,5)
+      b(x-1,15,1,25,wall[3]);b(x+1,15,1,25,wall[5])
     }
+    trim(0,45,28)
+    arch(0,9,17,34,wall[5]);arch(0,9,16,33,wall[2])
+    arch(0,9,14,31,ink);arch(0,9,12,29,gold[4]);arch(0,9,11,28,wine[1])
+    for(let j=0;j<27;j++){
+      const a=j<17?10:round(sqrt(100-(j-17)**2))
+      for(let i=-a;i<=a;i++){
+        const n=(i+12)%4
+        p(i,10+j,i===0?ink:n===0?wine[1]:n===1?wine[3]:wine[2])
+      }
+    }
+    for(const d of sides){
+      for(const h of [14,24]){
+        b(d*7-4,h,9,2,ink);b(d*7-4,h+1,9,1,gold[2]);p(d*6,h+1,gold[4])
+      }
+      l(0,26,d*6,30,gold[3]);l(d*6,30,0,34,gold[4])
+      gem(3*d,19,1,gold[4])
+      brazier(d*26)
+    }
+    star(0,30,1,gold[6])
     for(let k=0;k<4;k++){
-      const a=26-2*k
-      b(-a,1+k*2,2*a+1,2,stone[2]);b(-a,2+k*2,2*a+1,1,stone[5])
-      b(-11,1+k*2,23,2,gold[4]);b(-10,1+k*2,21,2,wine[2+k%2])
+      const a=23-2*k
+      b(-a,1+k*2,2*a+1,2,wall[2]);b(-a,2+k*2,2*a+1,1,wall[5])
+      b(-11,1+k*2,23,2,gold[4]);b(-10,1+k*2,21,2,silk[2+k%2])
     }
-    o(0,53,10,10,ink);o(0,53,9,9,gold[4]);o(0,53,8,8,blue[1])
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4
-      o(round(cos(a)*6),53+round(sin(a)*6),1,1,i%4===f?white:blue[4])
+    // A three-point gold crown set in a midnight-blue enamel roundel.
+    o(0,53,11,11,ink);o(0,53,10,10,gold[3]);o(0,54,10,9,gold[5]);o(0,53,9,9,blue[1])
+    for(let i=-6;i<=6;i++){
+      const h=abs(i)>3?abs(i)-2:5-abs(i)
+      b(i,50,1,h+4,gold[i<1?4:3]);p(i,54+h,gold[6])
     }
-    star(0,53,4,gold[4]);gem(0,53,1,wine[4])
+    for(const d of [-1,0,1])o(d*6,d?58:60,1,1,gold[5])
+    b(-6,49,13,1,ink);b(-5,48,11,1,gold[4]);gem(0,53,1,wine[4])
   }
   function king(){
     for(let y=1;y<23;y++){
@@ -238,38 +326,158 @@ export function royal(kind,realm=0,variant=0,frame=0){
     }
   }
   function spire(){
-    const floors=9+(variant%3)
-    function stack(x,y,a,n){
-      column(x,y,a,n*7+4,metal)
-      for(let k=0;k<n;k++){
-        const t=y+3+7*k
-        b(x-a+3,t,2*a-5,5,blue[1]);b(x-a+4,t+3,2*a-7,1,blue[3])
-        for(let i=4;i<2*a-4;i+=5){
-          const q=(i*17+k*13+x+variant+64)%11
-          b(x-a+i,t+1,3,3,q===2?neon:q<6?blue[4]:metal[2])
-          if(q===3||q===7)b(x-a+i,t+2,3,2,gold[5])
+    const v=variant&3
+    const glass=[
+      [0x111c3e,0x17325a,0x1c5277,0x147d9b,0x31c3c5,0xbefff9],
+      [0x24193f,0x382255,0x5a2a68,0x99418e,0xe465a5,0xffdeef],
+      [0x291d40,0x47294f,0x77395a,0xb45c48,0xf2904a,0xfff0be],
+      [0x1e1839,0x302356,0x483385,0x704bb1,0x9977ef,0xefe4ff]
+    ][(variant+realm)&3]
+    function mast(x,y,n){
+      b(x-1,y,3,n,ink);b(x,y,1,n,metal[4])
+      b(x-1,y+3,3,3,metal[3]);p(x-1,y+5,metal[5])
+      star(x,y+n,1+(f===2?1:0),neon)
+    }
+    // Curtain walls taper around a dark spine between the ceramic ribs.
+    // The glazing reflects a diagonal skyline across successive floors.
+    function blade(x,y,a,h,lean,tip){
+      for(let j=0;j<=h;j++){
+        const t=j/h,u=x+round(lean*t*t),k=round(a+(tip-a)*t*t)
+        const row=floor(j/5)
+        b(u-k,y+j,2*k+1,1,ink)
+        for(let i=2-k;i<=k-2;i++){
+          const d=i/k,split=(i+a+20)%4
+          const reflection=d>-1+t*1.4&&d<-.58+t*1.4
+          const lamp=(row*41+floor((i+21)/4)*13+v*7+abs(x))%23
+          let c=d>.26?glass[0]:d<-.55?glass[2]:glass[1]
+          if(j%5===0)c=ink
+          else if(split===0)c=metal[1]
+          else if(j%5<=2&&lamp<5)c=lamp<2?glass[4]:glass[3]
+          else if(reflection)c=d>.26?glass[2]:glass[3]
+          p(u+i,y+j,c)
+        }
+        p(u-k+1,y+j,metal[5]);p(u-k+2,y+j,metal[3]);p(u+k-1,y+j,metal[2])
+        if(k>6){
+          p(u-k+3,y+j,j%16<2?metal[2]:neon)
+          p(u+k-2,y+j,j%16<2?metal[2]:glass[3])
+          p(u+round(k*.34),y+j,metal[2])
+        }
+        if(j>h-4){
+          b(u-k+1,y+j,2*k-1,1,j===h?metal[5]:j===h-2?glass[3]:metal[2])
         }
       }
-      band(x,y+n*7+2,a+2,metal)
-      b(x-a+1,y+3,1,n*7,neon)
-      for(let i=0;i<3;i++)p(x-a+1,y+n*7-((f+i)%4)*5,white)
+    }
+    function deck(x,y,a){
+      o(x,y,a,5,ink);o(x,y+1,a-1,4,metal[2]);o(x,y+2,a-2,3,metal[4])
+      b(x-a+3,y,2*a-5,2,ink);b(x-a+4,y+1,2*a-7,1,neon)
+      b(x-a+5,y+4,a-4,1,metal[5])
+      for(let i=3-a;i<a-1;i+=6)p(x+i,y-2,metal[4])
+      b(x-6+4*f,y+1,3,1,white)
+    }
+    function orbit(x,y,a,front){
+      for(let i=0;i<2*a+1;i++){
+        const u=i-a,k=sqrt(1-(u/a)**2)
+        const t=y+round(u*.17+(front?-1:1)*8*k)
+        b(x+u,t-2,1,5,ink);b(x+u,t-1,1,3,metal[front?3:2])
+        p(x+u,t+1,metal[5]);p(x+u,t,front?neon:glass[3])
+        if(front&&(i+3*f)%16<2)p(x+u,t,white)
+      }
+    }
+    function fin(x,y,h,d){
+      // Curved white armour flares over a recessed light channel.
+      for(let j=0;j<h;j++){
+        const t=j/h,u=x+d*round(9*t*t),w=round(6*(1-t*t))
+        b(u-w,y+j,w*2+1,1,ink)
+        if(w<1)continue
+        b(u-w+1,y+j,w*2-1,1,metal[2])
+        b(u-w+1,y+j,w,1,metal[d<0?4:3])
+        p(u-w+1,y+j,metal[5])
+        if(w>2)p(u+(w-2)*d,y+j,j%12?neon:ink)
+      }
+    }
+    if(v===0){
+      // A transit loop winds around the customs needle.
+      orbit(0,63,34,false)
+      blade(-24,14,9,34,-3,5);blade(24,14,9,29,3,5)
+      mast(-27,48,9);mast(27,43,8)
+      blade(0,12,19,82,0,7);mast(0,94,16)
+      deck(0,86,14);deck(0,92,10)
+      fin(-11,14,40,1);fin(11,14,40,-1)
+      orbit(0,63,34,true)
+    }else if(v===1){
+      // Two outward-curving towers frame a suspended energy crystal.
+      blade(0,14,15,42,0,11)
+      for(const d of [-1,1]){
+        blade(21*d,14,12,73,3*d,5)
+        mast(24*d,87,11)
+        fin(12*d,24,71,d)
+        deck(24*d,77,10)
+      }
+      deck(0,50,26)
+      for(let i=-17;i<=17;i++){
+        const k=round((17-abs(i))*.52)
+        const y=81+wave+i
+        b(-k,y,2*k+1,1,ink)
+        if(k<1)continue
+        b(1-k,y,2*k-1,1,glass[3])
+        b(1-k,y,k,1,neon)
+        p(1-k,y,glass[5]);p(k-1,y,glass[4])
+      }
+      star(0,81+wave,3,white)
+      for(let i=0;i<4;i++)b(-3+i,55+i*2,7-2*i,1,i===f?white:neon)
+      star(0,106,1+pulse,neon)
+    }else if(v===2){
+      // The planetarium rests above three stacked observation decks.
+      for(const d of [-1,1]){
+        blade(24*d,12,10,40,3*d,5)
+        mast(27*d,52,21)
+      }
+      blade(0,13,18,68,0,8)
+      for(let i=0;i<3;i++)deck(0,35+i*17,30-i*4)
+      o(0,87,16,17,ink);o(0,88,15,16,metal[4]);o(0,88,14,15,glass[1])
+      o(-2,90,12,12,glass[2]);o(-4,92,9,9,glass[3])
+      for(let i=-1;i<=1;i++){
+        for(let j=-8;j<=14;j++)p(i*round(8*sqrt(1-(j/15)**2)),88+j,metal[2])
+      }
+      for(let j=0;j<4;j++)b(-9+j,94+j,3,1,glass[5])
+      b(-14,87,29,1,neon);star(-5,93,2,white)
+      deck(0,77,20);mast(0,103,7)
+    }else{
+      // Staggered blades step up to the eastern communications mast.
+      for(let i=0;i<3;i++){
+        const x=-24+22*i,h=42+i*21
+        blade(x,14,12,h,5,7)
+        deck(x+4,7+h,11)
+        for(let j=0;j<20;j++)b(x-8+j,14+h,1,round(j*.55),j%4?glass[1]:metal[3])
+        l(x-8,14+h,x+12,14+h+11,metal[5])
+        l(x-8,13+h,x+12,13+h+11,neon)
+        b(x+11,13+h,2,11,metal[4])
+        mast(x+5,21+h,5)
+      }
+      fin(-9,16,42,1);fin(10,15,64,1)
+      orbit(-1,42,37,true)
+    }
+    // Recessed airlock on a common pressure plinth. A lit threshold keeps
+    // the base legible against the moon's silver pavement.
+    for(let j=0;j<20;j++){
+      const a=36-Math.max(0,5-j,j-13)
+      b(-a,3+j,2*a+1,1,ink)
+      if(j===0||j===19)continue
+      b(1-a,3+j,2*a-1,1,metal[j<4?2:j===18?5:j>15?3:1])
+      if(j===15)b(2-a,3+j,2*a-3,1,neon)
     }
     for(const d of [-1,1]){
-      stack(d*25,8,11,d<0?6:8)
-      b(d*25,38,1,37,metal[4]);gem(d*25,75,1,neon)
+      const x=23*d
+      b(x-7,9,15,7,ink);b(x-6,10,13,5,glass[2]);b(x-6,13,13,2,glass[4])
+      for(let k=-4;k<=4;k+=4)b(x+k,9,1,7,metal[1])
+      for(let j=0;j<4;j++)l(x-5+j*3,6,x-4+j*3,7,j===f?white:neon)
+      for(let j=0;j<4;j++)l(d*(12+j),4,d*(8+j),21,metal[5-j])
+      l(d*31,9,d*30,15,metal[4])
     }
-    column(0,66,8,33,metal);b(0,90,2,22,metal[4]);star(0,111,1+(f===2?1:0),neon)
-    stack(0,11,19,floors)
-    const cap=7*floors+18
-    for(let i=0;i<4;i++)band(0,cap+3*i,18-3*i,metal)
-    b(-16,cap+1,31,1,neon)
-    column(0,1,33,17,metal);band(0,17,36,metal)
-    for(const d of [-1,1]){
-      b(d*20-7,6,15,8,blue[1]);b(d*20-6,10,13,2,neon)
-      for(let i=-5;i<8;i+=4)b(d*20+i,6,1,8,metal[3])
-    }
-    b(-10,2,21,15,ink);b(-8,2,17,13,blue[2]);b(-1,2,2,13,metal[1]);b(-8,13,17,1,neon)
-    b(-10,1,21,1,metal[5]);gem(0,20,4,blue[3]);star(0,20,2,neon)
+    b(-9,1,19,16,ink);b(-7,2,15,13,glass[2]);b(-7,13,15,2,glass[4])
+    b(-1,2,3,13,ink);b(0,3,1,10,neon)
+    for(let i=0;i<3;i++)b(i-12,1+i,25-2*i,1,metal[i%2?2:5])
+    o(0,21,7,7,ink);o(0,21,6,6,metal[4]);o(0,21,5,5,glass[0]);star(0,21,3,neon)
   }
   function relay(){
     o(0,8,27,7,ink);o(0,10,26,6,metal[3]);o(0,11,23,5,metal[5]);o(0,11,20,4,metal[1])

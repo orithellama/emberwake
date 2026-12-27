@@ -4,6 +4,21 @@ import { Game, newGame } from '../public/game.js'
 import { W, H, generate, layout, areaAt } from '../public/world.js'
 import { walkable } from '../public/art/terrain.js'
 import { worlds, relics, ending } from '../public/lore.js'
+import {shipNames} from '../public/flight.js'
+
+test('owned spacecraft and active hull survive reload, unknown hulls never become flyable',()=>{
+  const ids=shipNames.map((_,i)=>i)
+  for(const shipIndex of ids){
+    const save=Object.assign(newGame(21),{fleet:[...ids,shipIndex,1.5,-1,'2',ids.length],shipIndex})
+    const game=new Game(JSON.parse(JSON.stringify(save)))
+    assert.deepEqual(game.s.fleet,ids)
+    assert.equal(game.s.shipIndex,shipIndex)
+  }
+  for(const shipIndex of [2,'1',-1,ids.length]){
+    const save=Object.assign(newGame(21),{fleet:[1],shipIndex})
+    assert.equal(new Game(save).s.shipIndex,0)
+  }
+})
 
 // Capture the same save notifications and choice callbacks as the UI. Reload
 // from JSON so a surviving in-memory zone cannot hide a persistence bug.
@@ -169,6 +184,7 @@ test('four-world campaign can be completed through interactions and restored aft
     use(g, 'shrine')
     assert.ok(!g.p.dungeon)
     const guardian = find(g, 'guardian')
+    assert.equal(guardian.max,[205,217,300,383][r])
     g.move(guardian.x, guardian.y + 12)
     g.attack()
     assert.equal(guardian.hp, guardian.max)
@@ -203,11 +219,16 @@ test('four-world campaign can be completed through interactions and restored aft
     if (r === 0) g.craft('warp')
     assert.ok(g.s.gear.warp)
     use(g, 'ship')
+    assert.equal(session.panel,'departure')
+    g.board()
     assert.ok(g.zone.cabin)
     use(g, 'console', o=>o.station==='helm')
     assert.equal(session.panel, 'ship')
     if (r < worlds.length - 1) {
+      g.leaveRoom()
+      g.s.inOrbit=true
       g.warp(r + 1)
+      delete g.s.inOrbit
       assert.equal(g.zone.type, 'harbor')
       assert.equal(g.s.hp, g.max)
     }
@@ -219,6 +240,8 @@ test('four-world campaign can be completed through interactions and restored aft
   assert.equal(g.s.relics.length, 12)
   assert.ok(g.s.level > 1)
   assert.equal(g.target(), null)
+  g.leaveRoom()
+  g.s.inOrbit=true
   g.warp(0)
   assert.equal(g.s.r, 0)
   assert.ok(g.p.boss)

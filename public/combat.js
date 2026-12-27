@@ -1,6 +1,7 @@
-import {activeTool,selected,tempo,disciplines} from './disciplines.js'
+import {activeTool,selected,tempo,disciplines,specialMove,preparedSpell} from './disciplines.js'
 import {distance,monsters} from './world.js'
 import {target,spend,colors} from './adventure.js'
+import {ignites} from './gear.js'
 
 const byDistance=origin=>(a,b)=>distance(a,origin)-distance(b,origin)
 const hostile=e=>!e.gone&&monsters.includes(e.kind)
@@ -8,12 +9,14 @@ export function attackRange(s){
   return s.slot===1||s.slot===2?39:selected(s).range
 }
 
-export function attack(game,preferred,special=false){
+export function attack(game,preferred,special=false,quickCast=false){
   if(game.fallen||game.victory||(special?game.specialCD:game.cd)>0)return
   const {s}=game
-  if(special&&s.slot!==6)s.slot=0
-  const gathering=s.slot===1||s.slot===2
-  const tool=activeTool(s),art=gathering?disciplines.sword[0]:selected(s,tool)
+  const gathering=!special&&!quickCast&&(s.slot===1||s.slot===2)
+  const move=special?specialMove(s):null
+  const tool=quickCast?'staff':move?.tool||activeTool(s)
+  const art=quickCast?preparedSpell(s):move?.art||(gathering?disciplines.sword[0]:selected(s,tool))
+  if(!art)return game.emit('toast','Prepare a spell in the fighting book')
   const range=special?art.radius:art.range
   const near=game.zone.objects.filter(o=>!o.gone&&distance(o,s)<range+(!special&&o.boss?10:0)).sort(byDistance(s))
   if(gathering&&!preferred){
@@ -22,7 +25,7 @@ export function attack(game,preferred,special=false){
   }
   const foes=near.filter(hostile)
   const enemy=special?foes[0]:foes.includes(preferred)?preferred:target(game,foes)
-  if(special&&!enemy)return game.emit('toast','No foes in range')
+  if((special||quickCast)&&!enemy)return game.emit('toast','No foes in range')
   const {delay,speed}=tempo(s,art)
   if(enemy&&!spend(game,tool,special,art))return
   game.cd=special?Math.max(game.cd,.4):delay
@@ -30,8 +33,10 @@ export function attack(game,preferred,special=false){
   game.gesture(grip,enemy,special?.4:delay*.92,special)
   game.swing.weapon=gathering?grip:art.id
   const element=tool==='staff'?(art.element==='cycle'?game.castElement:art.element):''
+  game.swing.element=element
   const color=colors[element]||({bow:'#90f8ff',sword:'#ffe078',gun:'#ffb34e',staff:'#83f8ff'})[tool]
-  const cast={tool,art,element,color,speed,special,heal:special?art.specialHeal:art.heal}
+  const burn=!gathering&&(art.burn||ignites(s,tool))
+  const cast={tool,art,element,color:burn?'#ff773d':color,speed,special,burn,heal:special?art.specialHeal:art.heal}
   const damage=game.damageFor(tool,art,gathering)
   game.sound(tool==='sword'?special?'mine':'swipe':tool)
   if(special){
@@ -41,7 +46,7 @@ export function attack(game,preferred,special=false){
   }else if(enemy){
     launch(game,cast,s,enemy,damage)
     if(art.chain){
-      const extra=foes.filter(e=>e!==enemy&&distance(e,enemy)<55).sort(byDistance(enemy)).slice(0,art.chain)
+      const extra=foes.filter(e=>e!==enemy&&distance(e,enemy)<(art.chainRadius??55)).sort(byDistance(enemy)).slice(0,art.chain)
       if(tool==='gun')for(const e of extra)launch(game,cast,s,e,Math.ceil(damage/2))
       else cast.chain=extra
     }
@@ -78,15 +83,35 @@ function impact(game,cast,e,damage){
   }
   if(cast.speed){
     const ttl=special?.31:.18
-    game.fx.push({x:e.x,y:e.y-9,color,nova:special?22:tool==='staff'?14:7,life:ttl,ttl})
+    game.fx.push({x:e.x,y:e.y-9,color,element,weapon:art.id,special,nova:special?22:tool==='staff'?14:7,life:ttl,ttl})
   }
-  game.hit(e,damage,tool,element)
+  game.hit(e,damage,tool,element,cast.burn)
   if(cast.chain){
     const chain=cast.chain
     cast.chain=null
-    for(const next of chain)if(!next.gone&&game.zone.objects.includes(next)&&distance(e,next)<65){
+    // Allow ten pixels of drift while the initial shot is in flight.
+    for(const next of chain)if(!next.gone&&game.zone.objects.includes(next)&&distance(e,next)<(art.chainRadius??55)+10){
       launch(game,cast,e,next,Math.ceil(damage/2))
     }
+  }
+}
+
+// Repeated hits refresh a single burn without delaying its next tick.
+// Periodic damage never spends ammo, trains mastery or triggers a new burn.
+export function advanceBurns(game,dt){
+  for(const e of game.zone.objects){
+    if(!e.burn||e.gone)continue
+    const burn=e.burn
+    burn.next-=Math.min(dt,burn.remaining)
+    burn.remaining-=dt
+    while(burn.next<=1e-8&&!e.gone){
+      burn.next++
+      e.hp-=5
+      game.pop(e,'−5','#ff9252')
+      if(e.hp<=0)game.defeat(e)
+    }
+    if(e.gone||burn.remaining<=1e-8)delete e.burn
+    if(game.victory)break
   }
 }
 

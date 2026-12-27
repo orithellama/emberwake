@@ -5,7 +5,7 @@ import {layout,region,zoneKey,generate,monsters} from '../public/world.js'
 import {landscape} from '../public/art/continents.js'
 import {windUp,impact} from '../public/bosses.js'
 
-test('continental landmarks are spread out, all eight biomes and eight discoveries are present',()=>{
+test('continental landmarks are spread out, all twelve biomes and eight discoveries are present',()=>{
   const biomes=new Set(),places=new Set()
   for(let r=0;r<4;r++){
     const goals=layout(381,r,true)
@@ -19,7 +19,8 @@ test('continental landmarks are spread out, all eight biomes and eight discoveri
       biomes.add(z.biome);places.add(z.type)
     }
   }
-  assert.equal(biomes.size,8)
+  assert.equal(biomes.size,12)
+  for(const id of ['rainforest','tundra','elfwood','desert','obsidian','sulfur'])assert.ok(biomes.has(id))
   for(const name of ['caravan','observatory','shipwreck','sanctuary','graveyard','oasis','watchpost','fair'])assert.ok(places.has(name))
 })
 test('continuous surfaces and movement agree off the old bridge axes in both directions',()=>{

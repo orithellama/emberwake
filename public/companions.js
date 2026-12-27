@@ -1,5 +1,5 @@
 import {hash,distance,monsters,solid} from './world.js'
-import {afford,transfer,describe} from './professions.js'
+import {afford,transfer,describe,rank} from './professions.js'
 import {surfaceAt,walkable} from './art/terrain.js'
 import {actor} from './art/actors.js'
 import {icon} from './art/icons.js'
@@ -7,17 +7,19 @@ import {wards} from './districts.js'
 import {weather} from './climate.js'
 import {bridgeHeight} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
+import {harvestId} from './botany.js'
+import {fitsPack} from './pack.js'
 
 // Only the stable, travel orders, care and egg timers are saved. The sprite
 // follows in local space and can safely respawn next to a pilot on arrival.
 const kinds={
-  fox:{title:'Orchard fox',name:'Pip',cost:{bait:1},skill:'hunting',
-    trait:'Curious',work:'Fetches nearby sunleaf, caps and fallen logs when the path is safe.',
-    source:'Find Pip at the landing site or search wetland and woodland clearings.'},
-  elk:{title:'Crown elk',name:'Juniper',cost:{bait:2},skill:'hunting',speed:1.55,
+  fox:{title:'Orchard fox',name:'Pip',cost:{bait:2},skill:'hunting',level:2,
+    trait:'Curious',work:'Fetches nearby sunleaf, berries, caps and fallen logs when the path is safe.',
+    source:'Search the wild forests, wetlands and coasts outside Cinderdeep.'},
+  elk:{title:'Crown elk',name:'Juniper',cost:{bait:4},skill:'hunting',level:3,speed:1.55,
     trait:'Steady',work:'Ride on open land for 55% more speed. Recovers your stamina on long journeys.',
-    source:'Look in meadows, highlands and tundra.'},
-  lynx:{title:'Coal lynx',name:'Soot',cost:{bait:2},skill:'hunting',
+    source:'Search the wild meadows, highlands and tundra outside Cinderdeep.'},
+  lynx:{title:'Coal lynx',name:'Soot',cost:{bait:5},skill:'hunting',level:4,
     trait:'Fierce',work:'Pounces on nearby attackers. Leaves the final blow for you.',
     source:'Search desert, badlands and the wilderness of Cinderdeep.'},
   wisp:{title:'Bell spirit',name:'Ting',cost:{essence:1,flower:2},skill:'summoning',
@@ -75,21 +77,28 @@ export function initCompanions(s){
 }
 
 const sightings=new WeakMap()
+// Each region competes with its eight neighbors. A low score alone is
+// insufficient, so adjacent areas can never both have a wild companion.
+function habitat(z){
+  if(z.inside||z.estateName||z.type==='harbor'||wards.includes(z.type)||z.biome&&z.type!==z.biome)return false
+  const score=(i,j)=>hash(z.worldSeed,z.r,i,j,586)
+  const here=score(z.i,z.j)
+  if(here/2**32>=.15)return false
+  for(let i=z.i-1;i<=z.i+1;i++)for(let j=z.j-1;j<=z.j+1;j++){
+    if((i!==z.i||j!==z.j)&&score(i,j)<=here)return false
+  }
+  return true
+}
 function sighting(z){
   if(sightings.has(z))return sightings.get(z)
-  const home=z.type==='harbor'
-  if(z.inside||z.estateName||wards.includes(z.type)||(!home&&hash(z.seed,586)%3===0)){sightings.set(z,null);return null}
+  if(!habitat(z)){sightings.set(z,null);return null}
   let kind='fox'
-  if(!home){
-    if(z.r===1||['badlands','desert'].includes(z.biome))kind='lynx'
-    else if(['tundra','meadow','highlands'].includes(z.biome))kind='elk'
-  }
+  if(z.r===1||['badlands','desert'].includes(z.biome))kind='lynx'
+  else if(['tundra','meadow','highlands'].includes(z.biome))kind='elk'
   for(let n=0;n<90;n++){
-    const x=home&&n===0?-10:hash(z.seed,n,1)%383-191
-    const y=home&&n===0?17:hash(z.seed,n,2)%291-145
-    if(!home&&(Math.abs(x)<34||Math.abs(y)<26))continue
-    if(home&&Math.hypot(x-63,y-58)<62)continue
-    if(!walkable(x,y,z.seed,'',z)||surfaceAt(x,y,z.seed,z.r,'',home,z)==='water')continue
+    const x=hash(z.seed,n,1)%383-191,y=hash(z.seed,n,2)%291-145
+    if(Math.abs(x)<34||Math.abs(y)<26)continue
+    if(!walkable(x,y,z.seed,'',z)||['water','wood','dirt'].includes(surfaceAt(x,y,z.seed,z.r,'',false,z)))continue
     if(z.objects.some(o=>!o.gone&&Math.hypot(x-o.x,y-o.y)<38+(solid[o.kind]||0)))continue
     const found={kind,x,y}
     sightings.set(z,found)
@@ -112,13 +121,15 @@ export function companionPrompt(g){
   const w=approaching(g)
   return w?'Befriend '+kinds[w.kind].title.toLowerCase():''
 }
+const tameCost=spec=>'Hunting Lv. '+spec.level+' · '+describe(spec.cost)
+const readyToTame=(s,spec)=>rank(s,'hunting')>=spec.level&&afford(s,spec.cost)
 export function meetCompanion(g){
   const w=approaching(g)
   if(!w)return false
   const spec=kinds[w.kind],options=[]
-  if(afford(g.s,spec.cost))options.push(['Offer bait',()=>tame(g,w.kind)])
+  if(readyToTame(g.s,spec))options.push(['Offer bait',()=>tame(g,w.kind)])
   options.push(['Companions',()=>g.emit('panel','companions')],['Leave',()=>{}])
-  g.dialog(spec.title,spec.name+' · '+spec.trait+'\n'+spec.work+'\n\nOffer '+describe(spec.cost)+'. Mix bait in Companions or scout tracks with Stealth.',options,
+  g.dialog(spec.title,spec.name+' · '+spec.trait+'\n'+spec.work+'\n\n'+tameCost(spec)+'. Defeat foes to train Hunting. Mix bait in Companions or scout tracks with Stealth.',options,
     {speaker:{name:spec.name,role:'pet',variant:w.kind}})
   return true
 }
@@ -143,6 +154,7 @@ export function hire(g,npc){
 export function tame(g,kind){
   const spec=kinds[kind]
   if(!wild.includes(kind)||approaching(g)?.kind!==kind)return fail(g,'Move closer to the animal')
+  if(rank(g.s,'hunting')<spec.level)return fail(g,'Requires Hunting Lv. '+spec.level)
   if(!transfer(g.s,spec.cost))return fail(g,'Need '+describe(spec.cost))
   return recruit(g,kind)
 }
@@ -214,10 +226,12 @@ export function selectCompanion(g,id){
 function help(g,o){
   const s=g.s
   if(o.kind==='fox'){
-    const item=g.zone.objects.find(obj=>['log','flower','shroom','bush'].includes(obj.kind)&&!obj.gone&&!obj.story&&distance(obj,s)<38)
+    const item=g.zone.objects.find(obj=>['log','flower','shroom','bush'].includes(obj.kind)&&!obj.gone&&!obj.story&&
+      distance(obj,s)<38&&fitsPack(s,{[harvestId(obj.kind,s.r)]:1}))
     if(!item||!g.canRest())return false
     o.cooldown=10
     g.gather(item)
+    if(!item.gone)return false
   }else if(o.kind==='wisp'){
     if(s.hp>=g.max)return false
     g.heal(Math.min(g.max-s.hp,4+Math.floor(o.bond/25)))
@@ -339,9 +353,9 @@ function sprite(kind,frame=0,left=false,variant=0,pose=''){
     sprites.set(key,c)
     return c
   }
-  const mount=kind==='elk'||kind==='drake'
+  const mount=kind==='elk'||kind==='drake',saddled=pose==='saddle'
   const c=document.createElement('canvas')
-  c.width=mount?48:32;c.height=mount?36:24
+  c.width=saddled?54:mount?48:32;c.height=saddled?38:mount?36:24
   const g=c.getContext('2d')
   const [A,B,C,D,E]=tones[kind],N='#24172f',gold='#ffbb53'
   const {floor,round,sqrt}=Math
@@ -392,7 +406,7 @@ function sprite(kind,frame=0,left=false,variant=0,pose=''){
   }else{
     const dragon=kind==='drake',cat=kind==='lynx'
     const x=mount?22:14,y=asleep?(mount?6:4):(mount?10:6)+Math.abs(up)
-    const head=(mount?36:23)+(shake?up*2:itch?-2:0)
+    const head=(saddled?42:mount?36:23)+(shake?up*2:itch?-2:0)
     const cy=asleep?y+1:y+(mount?5:3)+(itch?up-1:0)
     const wing=dragon?(asleep?-6:up*4):0
     // A curled tail, two sets of legs and a layered flank.
@@ -434,11 +448,15 @@ function sprite(kind,frame=0,left=false,variant=0,pose=''){
       line(12,y+11+wing,19,y+6,C)
     }
     if(mount){
+      if(saddled){
+        oval(x+13,y+3,6,6,N);oval(x+13,y+3,5,5,B)
+        oval(x+13,y+4,4,4,C)
+      }
       oval(x+8,y+3,5,6,N);oval(x+8,y+3,4,5,B);oval(x+9,y+4,3,4,C)
       dot(x-5,y+4,11,3,'#7c3c4d');dot(x-5,y+4,11,1,gold)
       dot(x-3,y+1,7,3,'#a24d50');dot(x,y,1,2,E)
       if(!dragon)for(const d of [0,5]){
-        const ax=head-7+d
+        const ax=head-(saddled?4:7)+d
         line(ax,cy+4,ax-3,cy+10,N);line(ax-3,cy+10,ax-1,cy+15,N)
         line(ax-3,cy+10,ax-8,cy+13,N);line(ax-8,cy+13,ax-8,cy+17,N)
         line(ax+1,cy+4,ax-2,cy+10,gold);line(ax-2,cy+10,ax,cy+15,E)
@@ -459,6 +477,12 @@ function sprite(kind,frame=0,left=false,variant=0,pose=''){
     if(asleep||itch)dot(head+1,cy,3,1,N)
     else{dot(head+1,cy+1,3,3,N);dot(head+2,cy+1,1,1,E)}
     dot(head-3,cy-3,4,2,A);dot(head-4,cy-3,4,1,gold);dot(head-2,cy-4,1,1,E)
+    if(saddled){
+      line(head-3,cy+1,head-2,cy-4,N)
+      line(head-2,cy-4,x+12,cy-3,N);line(x+12,cy-3,x+7,cy+5,N)
+      line(head-2,cy-3,x+12,cy-2,gold);line(x+12,cy-2,x+7,cy+6,gold)
+      dot(head-3,cy-2,2,2,E)
+    }
     if(itch){
       const paw=head-5,high=cy+up*2
       for(let i=-2;i<=2;i++)line(x+i,y-2,paw+i,high,Math.abs(i)===2?N:B)
@@ -497,13 +521,38 @@ export function companionArt(kind,frame=0,left=false,variant=0){
   copy.getContext('2d').drawImage(pic,0,0)
   return copy
 }
+const seats=new WeakMap()
+// Seat the rider and mount in one depth-sorted sprite. Reusing both frames
+// keeps equipment changes, bridge height, occlusion and shadows in sync.
+export function ridingSprite(game,item,f,dir,pose,art){
+  const {s}=game,o=active(s),left=dir===3,fly=o.kind==='drake'
+  const t=noMotion?.matches?0:game.time
+  const stride=fly||game.walking?Math.floor(t*(game.running?11:8))%4:0
+  const mount=sprite(o.kind,stride,left,o.variant,'saddle')
+  const [action,...parts]=pose.split('|')
+  const attack=/^(strike|return|special|thrust|brace|parry|hurt|cast|reel|teleport):/.test(action)
+  const key=[attack?action+':ride':'ride:hands:ride',...parts].join('|')
+  const rider=art('hero',s.gear.blade,attack?f:Math.floor(t*4)%12,left?3:1,s.r,key)
+  const lift=(stride&1)+(fly?4:0)
+  item.riderLift=12+lift
+  let poses=seats.get(rider)
+  if(!poses){poses=new Map();seats.set(rider,poses)}
+  if(poses.has(mount))return poses.get(mount)
+  const image=document.createElement('canvas')
+  image.width=65;image.height=64
+  const brush=image.getContext('2d')
+  brush.drawImage(mount,left?1:10,64-mount.height-(fly?4:0))
+  brush.drawImage(rider,32-Math.floor(rider.width/2),64-rider.height-item.riderLift)
+  poses.set(mount,image)
+  return image
+}
 export function paintCompanions(g,game,ox,oy){
   const {s,time}=game,c=s.companions,o=active(s)
   const t=noMotion?.matches?0:time,frame=Math.floor(t*4)%4
   const dot=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),w,h)}
   function show(kind,x,y,left,f,variant=0,pose=''){
     const pic=sprite(kind,f,left,variant,pose)
-    y-=bridgeHeight(game.zone,x-ox,y-oy-(c.riding?6:0))
+    y-=bridgeHeight(game.zone,x-ox,y-oy)
     const float=pose!=='sleep'&&(kind==='wisp'||kind==='drake')
     dot(x-8,y-1,17,2,'#24173060')
     if(pose==='play')y-=[0,4,6,4][f]
@@ -521,11 +570,9 @@ export function paintCompanions(g,game,ox,oy){
       dot(x-1,h+4,3,1,'#e56078');dot(x-2,h,2,1,'#fff6ce')
     }
   }
-  if(o&&!game.fallen){
+  if(o&&!game.fallen&&!c.riding){
     const p=game.trailPet
-    if(c.riding&&!s.inside){
-      show(o.kind,s.x+ox,s.y+oy+6,s.dir===3,Math.floor(t*7)%4,o.variant)
-    }else if(p&&p.id===o.id&&p.key===game.zone.key){
+    if(p&&p.id===o.id&&p.key===game.zone.key){
       const leap=p.leap?.until>time?Math.sin((p.leap.until-time)/.45*Math.PI):0
       const x=leap?p.x+(p.leap.x-p.x)*leap:p.x
       const y=leap?p.y+(p.leap.y-p.y-9)*leap:p.y
@@ -602,18 +649,18 @@ export function companionPanel(g,body,show,close){
       if(!c.roster.length)body.append(btn('Find an animal',()=>draw('Tame'),false,true))
     }else if(tab==='Tame'){
       const animal=wildlifeNear(g)
-      head('Trail bait · '+s.workshop.bait)
+      head('Hunting Lv. '+rank(s,'hunting')+' · Trail bait · '+s.workshop.bait)
       card(icon('shroom'),'Mix bait','One glowshroom and one sunleaf. You can also scout tracks in Stealth training.',[
         btn('Mix one',update(()=>mixBait(g)),!s.bag.shroom||!s.bag.flower)])
       if(animal){
         const d=Math.round(distance(animal,s))
         note(kinds[animal.kind].title+' nearby · '+d+' px · '+(animal.y<s.y?'north':'south')+(animal.x<s.x?'west':'east'))
-      }else note('No untamed animals nearby. Try another stretch of open country.')
+      }else note('No wild companions nearby. Search open country away from towns and landing sites. Defeat foes to train Hunting.')
       for(const kind of wild){
         const spec=kinds[kind],found=animal?.kind===kind
         const state=owns(s,kind)?'In party':found?'Offer bait':'Search'
-        card(companionArt(kind),spec.title,spec.source+' '+spec.work+' '+describe(spec.cost),[
-          btn(state,()=>{if(tame(g,kind))draw('Party')},!found||!approaching(g)||!afford(s,spec.cost),found)])
+        card(companionArt(kind),spec.title,spec.source+' '+spec.work+' '+tameCost(spec),[
+          btn(state,()=>{if(tame(g,kind))draw('Party')},!found||!approaching(g)||!readyToTame(s,spec),found)])
       }
     }else{
       head('Workshop')
@@ -635,6 +682,10 @@ export function companionPages(){
   return species.map(kind=>{
     const spec=kinds[kind]
     const stats={Personality:spec.trait,Cost:describe(spec.cost),Care:kind==='beetle'?'1 part':'1 workshop ration'}
+    if(wild.includes(kind)){
+      stats.Hunting='Level '+spec.level+' · Defeat enemies or mix bait to train'
+      stats.Sightings='Rare · Search separate wilderness regions for a rose heart'
+    }
     if(spec.speed)stats.Speed=Math.round((spec.speed-1)*100)+'% faster, plus 4% per 25 bond'
     return {id:'companion-'+kind,name:spec.title,category:kind==='recruit'?'People':'Creatures',
       art:['entity','companion-'+kind,0,0],description:traits[spec.trait]+' '+spec.work+' Energy falls while exploring. Feed or service your companion to restore it.',

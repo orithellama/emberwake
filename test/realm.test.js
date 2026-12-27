@@ -14,24 +14,28 @@ function setup(seed=413){
 }
 const load=g=>new Game(JSON.parse(JSON.stringify(g.s)))
 
-test('24 workshops train from the original skill records and only spend affordable supplies',()=>{
+test('24 workshop recipes unlock through field XP and never award character or skill XP',()=>{
   const g=setup()
-  g.s.skill.ore=96
+  g.s.skill.ore=192
   assert.equal(g.rank('mining'),3)
   assert.equal(trades.length,24)
   for(const key in g.s.workshop)g.s.workshop[key]=1
   for(const {id,cost,gain} of trades){
     const trained=g.rank(id)>1
     if(!trained)assert.match(practice(g,id,true),/level 2/)
-    assert.equal(practice(g,id,false),'')
+    assert.match(practice(g,id,false),/field/)
+    if(!trained)g.train(id,48)
+    const xp=points(g.s,id),levelXP=g.s.xp
     for(const k of Object.keys(cost))if(k in g.s.workshop)g.s.workshop[k]+=cost[k]
     const before={...g.s.bag,...g.s.workshop}
     assert.equal(practice(g,id,true),'',id)
+    assert.equal(points(g.s,id),xp)
+    assert.equal(g.s.xp,levelXP)
     const after={...g.s.bag,...g.s.workshop}
     for(const [k,n] of Object.entries(gain))assert.equal(after[k]-before[k],n,id)
     g.train(id,1e6)
     assert.equal(g.rank(id),99)
-    assert.equal(points(g.s,id),24*98*98)
+    assert.equal(points(g.s,id),48*98*98)
   }
   g.s.bag.ore=0
   const snapshot=structuredClone(g.s)

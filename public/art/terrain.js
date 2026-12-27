@@ -654,7 +654,7 @@ function ground(seed,realm,interior,pixels) {
 export function surfaceAt(x,y,seed,realm=0,interior='',harbor=false,z) {
   if(z?.moon)return 'moonstone'
   if(z?.cabin)return 'stone'
-  if(z?.shop)return ['forge','tower','chapel'].includes(z.shop)?'stone':'wood'
+  if(z?.shop)return ['forge','tower','chapel','bank'].includes(z.shop)?'stone':'wood'
   if(z?.streets&&paved(z,x,y)){
     if(z.continent&&!interior){
       const material=landscape(z,x,y)

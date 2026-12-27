@@ -1,0 +1,184 @@
+import {distance,hash,monsters,region,W,H} from './world.js'
+import {moves} from './enemies.js'
+import {wards} from './districts.js'
+import {localPack} from './wildlife.js'
+import {lairAt,strengthen,ranks} from './lairs.js'
+export {lairs,lairAt} from './lairs.js'
+
+// Each species uses an existing combat skeleton so that parries, spells,
+// warning footprints, auto-targeting and loot all work as they do at home.
+function species(name,shape,kind,color,shade,hp,damage,attack,stats){
+  return {...moves[kind],name,shape,kind,color,shade,hp,damage,attack,...stats}
+}
+const soldier=(name,shape,color,shade,hp,damage,attack,faction,stats)=>
+  species(name,shape,'thornling',color,shade,hp,damage,attack,{
+    faction,range:148,sight:110,reach:191,pace:43,bolt:185,wideFan:false,spread:0,...stats
+  })
+
+// Survey order is permanent. The two regiments on each contested world
+// fight one another and can also catch a passing pilot in the crossfire.
+export const frontierPacks=[
+  [
+    species('Sailfin','ray','duskwing','#61f8ed','#2461ad',78,13,'Double wake',{crest:'sail',element:'frost',followSpread:.29,bolt:125}),
+    species('Reefclaw','crab','mossguard','#ff9469','#913457',137,18,'Pincer break',{range:75,pace:40,radius:24,delay:.76,flanks:{offset:36,radius:15}})
+  ],[
+    species('Rime fox','fox','reedstalker','#c2fcff','#5377d3',112,18,'Ice leap',{crest:'shards',range:123,radius:24,speed:260}),
+    species('Aurora moth','moth','thornling','#a6ffdd','#218da2',80,15,'Frost fan',{flies:true,element:'frost',spread:.43,bolt:120})
+  ],[
+    soldier('Dune lancer','lancer','#ffe280','#c3752e',125,16,'Sunstroke',1,{delay:.58,bolt:208,element:'fire'}),
+    soldier('Cobalt guard','guard','#8ddfff','#4554ac',148,17,'Split salvo',2,{spread:.2,delay:.91,element:'frost'})
+  ],[
+    species('Furnace mite','crab','sporecap','#ffaf4b','#9d353b',126,21,'Boiling rock',{crest:'embers',element:'fire',radius:48,rest:1.25}),
+    species('Bellows ram','ram','tuskboar','#ff805a','#733255',162,24,'Foundry charge',{crest:'smoke',element:'fire',speed:284,delay:.81})
+  ],[
+    species('Opal golem','golem','mossguard','#bac8ff','#6353b9',204,25,'Splinter field',{element:'frost',flanks:{offset:49,radius:23}}),
+    species('Needlewing','moth','duskwing','#87f8ff','#285994',95,16,'Brittle volley',{crest:'spikes',element:'frost',followSpread:.24,bolt:173})
+  ],[
+    species('Fern stag','ram','tuskboar','#afe95f','#238777',157,20,'Antler rush',{speed:240,overshoot:53}),
+    species('Chimecap','fungus','sporecap','#ffde80','#998139',116,19,'Bell spores',{flanks:{offset:40,radius:22},delay:.77})
+  ],[
+    species('Budtail','fox','reedstalker','#f9bce3','#ca4376',124,18,'Petal strike',{crest:'bloom',speed:224,radius:31,delay:.57}),
+    species('Orchard asp','eel','thornling','#caff84','#32835d',105,16,'Seed scatter',{crest:'leaves',bolt:160,spread:.22})
+  ],[
+    species('Bog lantern','jelly','wraith','#9aff90','#288c65',128,19,'Vapor fan',{element:'spark',spread:.47,bolt:107}),
+    species('Mire blister','fungus','sporecap','#e2fa4f','#73962b',140,23,'Acid bloom',{crest:'vapour',radius:54,pace:44,delay:.96})
+  ],[
+    species('Ivory drill','ram','tuskboar','#fff9c4','#8581ae',182,26,'Drill charge',{crest:'drill',speed:326,overshoot:48,delay:.9}),
+    species('Shard keeper','golem','mossguard','#86edff','#424b85',226,27,'Fault line',{crest:'shards',element:'frost',flanks:{offset:46,radius:25},radius:38})
+  ],[
+    species('Hushwing','moth','duskwing','#e8a2ff','#83438f',112,18,'Silent fork',{crest:'streamers',element:'spark',bolt:146,followUp:.46}),
+    species('Hollow hound','fox','reedstalker','#ff8276','#8e2a5e',144,22,'Night pounce',{crest:'flame',element:'fire',pace:58,range:117,radius:28})
+  ],[
+    species('Solar bladder','jelly','wraith','#ffdd7a','#dc603d',120,19,'Salt needles',{crest:'corona',element:'fire',spread:.25,bolt:165}),
+    species('Brine drake','eel','demon','#eaf581','#708761',154,23,'Scalding dash',{crest:'spines',element:'fire',aftershock:42,followUp:.81})
+  ],[
+    soldier('Red flotilla','guard','#ff805f','#aa3353',165,21,'Gunpowder burst',1,{crest:'visor',spread:.28,bolt:195,element:'fire'}),
+    soldier('Tide marshal','drone','#71faff','#3268bd',147,17,'Twin currents',2,{flies:true,followUp:.64,followSpread:.28,element:'frost'})
+  ],[
+    species('Lantern thief','jelly','wraith','#ffb644','#c14646',145,20,'Ghostfire',{crest:'candle',element:'fire',bolt:108,spread:.32,wideFan:true}),
+    species('Grave tender','golem','mossguard','#c0a2ff','#65499a',238,28,'Burial stones',{crest:'crypt',element:'spark',pace:36,delay:1.02})
+  ],[
+    soldier('Sun banner','lancer','#ffd95a','#b55327',190,25,'Ray lance',1,{crest:'flag',bolt:260,delay:.61,element:'fire'}),
+    soldier('Violet fleet','drone','#fa9aff','#843ba8',174,19,'Arc storm',2,{crest:'wings',flies:true,spread:.36,wideFan:true,delay:.94})
+  ],[
+    species('Abyssal ray','ray','duskwing','#95b1ff','#473284',142,21,'Black tide',{crest:'angler',element:'frost',followUp:.56,followSpread:.26}),
+    species('Beacon eel','eel','demon','#78ffee','#258686',198,27,'Current surge',{element:'spark',speed:271,aftershock:40})
+  ]
+]
+
+for(const [i,pack] of frontierPacks.entries())for(const [j,species] of pack.entries())species.id='survey-'+i+'-'+j
+
+export const seams={
+  3:{name:'Brass vein',color:'#ffbb58',shade:'#bc492c',yield:4},
+  4:{name:'Opal vein',color:'#ecb2ff',shade:'#9347ba',yield:5},
+  8:{name:'Ivory vein',color:'#bafdff',shade:'#2e88d1',yield:6}
+}
+
+function richVein(game,z,o,seam){
+  // Rock and ore have the same collision base. These compact deposits
+  // fit even the shorter rock art, preserving the road and shore margins.
+  if(o.kind==='rock'&&hash(z.seed,o.x,o.y,90)%3===0)return
+  o.kind='ore'
+  o.native=seam
+  o.hardness=4
+  o.cuts=Math.min(3,Math.max(0,Number(game.s.chops[o.id])||0))
+}
+
+export function habitat(z){
+  if(!Number.isInteger(z.frontier)&&z.inside==='dungeon')return []
+  if(z.cabin||z.moon||z.shop||!z.inside&&(z.type==='harbor'||wards.includes(z.type)||z.estateName||
+    ['fair','caravan','sanctuary','waystone','oasis'].includes(z.type)))return []
+  return lairAt(z)?.pack??strengthen(Number.isInteger(z.frontier)?frontierPacks[z.frontier]||[]:localPack(z),z)
+}
+
+export function speciesHP(z,native){
+  if(native.lair)return native.hp
+  const danger=Math.floor(Math.hypot(z.i,z.j)/4)
+  const bonus=Number.isInteger(z.frontier)?Math.min(28,danger*4)+(z.depth||0)*6:
+    Math.min(72,danger*9)+(z.depth||0)*45+z.r*100
+  return native.hp+bonus
+}
+
+// Find ordinary packs without generating objects, waking distant fights
+// or revealing unexplored regions. Favour the near side of each belt.
+export function trainingGrounds(s){
+  const angle=Math.atan2(s.j,s.i),radiusHere=Math.hypot(s.i,s.j)
+  return ranks.map(({name,distance:start},tier)=>{
+    const radius=Math.max(start+1,Math.min(radiusHere,(ranks[tier+1]?.distance??Infinity)-1))
+    let best
+    for(let k=0;k<48;k++){
+      const a=angle+Math.ceil(k/2)*(k%2?1:-1)*Math.PI/24
+      const i=Math.round(radius*Math.cos(a)),j=Math.round(radius*Math.sin(a))
+      if(i===s.i&&j===s.j)continue
+      const d=Math.hypot((s.i-i)*W,(s.j-j)*H)
+      if(best&&d>=best.d)continue
+      const z=region(s.seed,s.r,i,j,s.frontier)
+      if(z.biome!==z.type)continue
+      const pack=habitat(z)
+      if(pack[0]?.veteran!==tier+1)continue
+      const hp=pack.map(e=>speciesHP(z,e))
+      best={name,z,d,pack,low:Math.min(...hp),high:Math.max(...hp)}
+    }
+    return best
+  }).filter(Boolean)
+}
+
+export function populateEcology(game,z){
+  const f=game.s.frontier,survey=Number.isInteger(f)
+  if(z.cabin||z.moon||z.shop)return
+  const residents=habitat(z)
+  const lair=residents[0]?.lair&&lairAt(z)
+  const pack=lair?residents.slice(1):residents
+  if(!lair&&pack[0]?.veteran)z.veteran=ranks[pack[0].veteran-1].name
+  if(!pack.length&&!survey)return
+  let chief
+  if(lair){
+    z.placeName=lair.name
+    for(const o of z.objects){
+      if(!monsters.includes(o.kind)||o.incident||o.boss||o.champion||o.story||o.nightborn)continue
+      if(!chief||Math.hypot(o.x,o.y)<Math.hypot(chief.x,chief.y))chief=o
+    }
+  }
+  let member=hash(z.seed,319)
+  let index=0
+  for(const o of z.objects){
+    if(o.incident||o.boss||o.champion||o.story||o.nightborn)continue
+    if(seams[f]&&(o.kind==='rock'||o.kind==='ore'))richVein(game,z,o,seams[f])
+    if(!monsters.includes(o.kind))continue
+    if(!pack.length){o.gone=true;continue}
+    if(o===chief){
+      const native=lair.boss
+      Object.assign(o,{id:lair.id,kind:native.kind,native,element:native.element,hp:native.hp,max:native.hp,gone:!!game.s.changes[lair.id]})
+      continue
+    }
+    // Keep some familiar early encounters in inner Bloomreach. Later
+    // worlds, deep floors and veteran belts use the full native pack.
+    index++
+    if(!survey&&z.r===0&&!z.depth&&!pack[0].veteran&&index>pack.length&&index%3!==1)continue
+    // Count dead enemies too. Killing the first member must never change
+    // the species, faction or maximum health of later spawns after reload.
+    const native=pack[member++%pack.length]
+    const hp=speciesHP(z,native)
+    Object.assign(o,{kind:native.kind,native,element:native.element,hp,max:hp})
+  }
+}
+
+export function tickEcology(game){
+  if(!frontierPacks[game.s.frontier]?.[0].faction)return
+  const {s,zone,time}=game
+  for(const e of zone.objects){
+    const faction=e.native?.faction
+    if(!faction||e.gone)continue
+    // Shooting a soldier draws their attention. A sneaking player can
+    // slip through a firefight without both sides abandoning their lines.
+    e.rival=null
+    if(e.alert>time||distance(e,s)<(s.adventure?.stealth?24:94))continue
+    let best=Infinity,target
+    for(const other of zone.objects){
+      if(other.gone||!other.native?.faction||other.native.faction===faction)continue
+      const d=distance(e,other)
+      if(d<best){best=d;target=other}
+    }
+    if(target)e.rival={x:target.x,y:target.y}
+  }
+}

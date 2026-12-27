@@ -6,8 +6,10 @@ import { currencyNames, rates, traders } from '../public/currency.js'
 import { dishes, fishGuide, fishValue } from '../public/fishing.js'
 import { worlds, relics } from '../public/lore.js'
 import { materials } from '../public/gear.js'
+import { mints, planetRecipes } from '../public/regions.js'
 import { trophies } from '../public/bosses.js'
 
+const currencies={...currencyNames,...Object.fromEntries(mints.map((name,i)=>['mint'+i,name]))}
 test('wiki returns fresh, serializable pages with stable unique IDs and complete art metadata in Node', () => {
   const pages = itemPages()
   assert.equal(new Set(pages.map(p=>p.id)).size,pages.length)
@@ -33,7 +35,10 @@ test('inventory, recipes, named weapons, unique sigils and quest rewards are dis
   for (const name of [...Object.values(items), ...weapons, ...recipes.map(r=>r.title),
       ...worlds.map(w=>w.sigil),'Axe','Pickaxe','Pulse pistol','Arc staff','Handline','Spring rod',
       'The Captain’s Spur','The Black Purse','The Vesper Press']) assert.ok(names.has(name),name)
-  assert.equal(pages.filter(p=>p.category==='Currency').length,6)
+  assert.equal(pages.filter(p=>p.category==='Currency').length,Object.keys(currencies).length)
+  for(const {mint,title} of planetRecipes.slice(4)){
+    assert.equal(pages.find(p=>p.id==='currency-'+mint)?.stats.Relic,title)
+  }
   for (const [id,mint] of Object.entries(traders)) {
     const p = pages.find(p=>p.name===currencyNames[id])
     assert.equal(p.stats.Buy,mint.ask+' crowns')
@@ -46,7 +51,7 @@ test('specimen IDs match every collectible, forge material, fish, meal, trophy a
   const expected = {
     fish:fishGuide.map(([name])=>name), meal:dishes.map(([name])=>name),
     material:materials.map(m=>m.name), relic:relics.map(m=>m.name), trophy:trophies.map(m=>m.name),
-    currency:currencyNames,
+    currency:currencies,
   }
   for (const [type,list] of Object.entries(expected)) {
     const group = specs.filter(p=>p.art[1]===type)

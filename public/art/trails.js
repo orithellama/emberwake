@@ -26,11 +26,25 @@ export function trails(world,z,seed,site,node,course,noise,hash){
     // Stay on the dry saddle above headwater lakes and outside the last
     // garden walk. In open country the road can take much wider turns.
     const town=wards.includes(a)||wards.includes(b)||a==='harbor'
-    const lake=hash(seed+931,i,band*2)%10<3||hash(seed+931,i,band*2+1)%10<3
-    const width=town?5:lake?13:camps.has(a)||camps.has(b)?32:65
-    const edge=smooth(max(0,(abs(x-i*W)-201)/79))
+    const north=hash(seed+931,i,band*2)%10,south=hash(seed+931,i,band*2+1)%10
+    const width=town?5:north<3||south<3?13:camps.has(a)||camps.has(b)?32:65
+    const distance=abs(x-i*W)
+    const edge=smooth(max(0,(distance-201)/79))
     const offset=noise(seed+300,x,y,205,474)+.21*noise(seed+301,x,y,91,251)
-    const h=y+offset*(width+(58-width)*edge)
+    // Keep the harbour approaches in place. Other routes can shift
+    // independently to either side of the divide where the land is dry.
+    const blend=smooth(min(1,max(0,(Math.hypot(x/W,y/H)-2.85)/2)))
+    let h=y+offset*(width+(58-width)*edge)
+    if(blend){
+      const turn=Math.tanh(offset*1.04+1.85*noise(seed+307,x,y,640,448))
+      const side=turn>0?south:north,place=turn>0?b:a
+      const reach=town?5:camps.has(place)?54:entrances.has(place)?71:side<3?16:side<6?66:185
+      const free=smooth(max(0,(distance-149)/131))
+      const target=y+turn*(reach+(124-reach)*free)
+      const top=course(x,band),bottom=course(x,band+1)
+      const dry=max(top.middle+top.radius+33,min(bottom.middle-bottom.radius-33,target))
+      h+=blend*(dry-h)
+    }
     heights.set(id,h)
     return h
   }
@@ -54,7 +68,8 @@ export function trails(world,z,seed,site,node,course,noise,hash){
     const i=round(s.x/W),place=site(i,j)
     if(wards.includes(place)||place==='harbor')return []
     const x0=s.x,y0=s.y+side*span
-    const bend=noise(seed+302,x0,y0,133,317)*146
+    const turn=noise(seed+302,x0,s.y,133,317)
+    const bend=s.dry?side*Math.sign(turn)*(125+abs(turn)*80):noise(seed+302,x0,y0,133,317)*146
     const start={x:x0,y:y0,d:0,cost:0,rank:0}
     const open=[start],seen=new Map()
     const margin=(x,y)=>node(x,y).shore
@@ -109,6 +124,9 @@ export function trails(world,z,seed,site,node,course,noise,hash){
         }
       }
       for(const s of plan.between(left-248,right+248,band)){
+        // A pass across a dry valley is part of the same network as a
+        // bridge, but its surface is ordinary trail all the way across.
+        if(s.dry)segment(s.x,s.y-span,s.x,s.y+span)
         for(const points of s.arms){
           // Round off lattice corners, preserving the actual abutments.
           if(!points.length)continue
@@ -157,7 +175,16 @@ export function trails(world,z,seed,site,node,course,noise,hash){
   }
   function path(x,y){
     const band=floor((y+H/2)/period)
-    let dist=abs(y-ridge(x,band))
+    const h=ridge(x,band)
+    let dist=abs(y-h)
+    // A vertical cut through a steep bend understates the road width
+    // between lattice nodes. Measure against the sloping segment too.
+    if(dist>6&&dist<48)for(const dx of [-8,8]){
+      const dy=ridge(x+dx,band)-h
+      if(abs(dy)<=10)continue
+      const t=min(1,max(0,dy*(y-h)/(64+dy*dy)))
+      dist=min(dist,Math.hypot(t*8,y-h-t*dy))
+    }
     const i=floor(x/128),row=floor(y/64)
     for(let b=band;b<=band+1;b++){
       if(abs(y-(b*period-H/2))>728)continue
@@ -173,5 +200,5 @@ export function trails(world,z,seed,site,node,course,noise,hash){
     // Clamp the far field before bilinear sampling along sharp bends.
     return min(21,dist)-radius
   }
-  return {path,plan}
+  return {path,plan,ridge}
 }

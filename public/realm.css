@@ -36,11 +36,6 @@
 }
 @media (prefers-reduced-motion:reduce){.dispatchArt canvas{animation:none}}
 
-.realms>.tabs:first-child{gap:4px;display:grid;grid-template-columns:repeat(6,auto)}
-.realms>.tabs:first-child button{padding-inline:5px;font-size:19px}
-@container(max-width:670px){
-  .realms>.tabs:first-child{grid-template-columns:repeat(3,1fr)}
-}
 @container(max-height:500px){
   #toast{bottom:auto;top:24%;font-size:18px;padding:4px 9px}
 }

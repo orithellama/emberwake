@@ -1,15 +1,23 @@
 import {rares} from './scarcity.js'
-import {disciplines,tempo} from './disciplines.js'
+import {disciplines,tempo,wandPower} from './disciplines.js'
+import {nextXP,skillThreshold} from './progression.js'
 import { worlds } from './lore.js'
 import { trophies } from './bosses.js'
-import { areaName } from './world.js'
+import { areaName, monsterHP } from './world.js'
 import { titles } from './districts.js'
-import { shipNames } from './flight.js'
+import { shipNames, shipModels, hullBonusText } from './flight.js'
 import { currencyNames } from './currency.js'
 import { stations } from './orbit.js'
 import { upgradePaths } from './upgrades.js'
 import { items, skills } from './game.js'
-import { nightRules } from './night.js'
+import { nightRules, crawlerHP } from './night.js'
+import { crawlerAttack, moves } from './enemies.js'
+import { bloomEnemies } from './bloomreach-enemies.js'
+import { frontierPacks, seams } from './frontier-ecology.js'
+import {wildlife,ranges} from './wildlife.js'
+import {champions,ranks} from './lairs.js'
+import {huntDelay} from './respawn.js'
+import { surveys } from './starfields.js'
 
 const sprite=(kind,v=0,r=0)=>['entity',kind,v,r]
 const icon=name=>['icon',name]
@@ -18,33 +26,116 @@ const regions=worlds.map(w=>w.name).join(' / ')
 const clock=minutes=>String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
 const huntingHours=clock(nightRules.hunt)+'–'+clock(nightRules.dawn)
 
+function surveyWildlife(add){
+  const tactics={
+    tuskboar:'Let it line up the horns. Step sideways near a rock or tree. If the charge hits cover, you have a moment to strike.',
+    reedstalker:'Wait for the ring to settle and leave the landing zone. The leap only hurts when it touches down.',
+    sporecap:'Back away from the cap before it opens. Every other burst also blooms to the left and right.',
+    mossguard:'Leave the marked ground before the slam. On alternate attacks, a smaller circle on either side punishes a short sidestep.',
+    demon:'Sidestep the rush and keep moving. After a clean charge it sends out a second shock from its new position.',
+    duskwing:'Dodge the first ray, then change direction. The second volley splits into three rays aimed at your new position.',
+    thornling:'Watch for the dotted firing lanes. Stand between the outer darts and close in while it reloads.',
+    wraith:'This floating creature slips past cover. Keep your distance so you have room to weave between its bolts.'
+  }
+  for(const [i,pack] of frontierPacks.entries()){
+    const spec=surveys[i],seam=seams[i]
+    if(seam)add('node-seam-'+i,seam.name,'Gathering',sprite('seam',i),spec.type+' · Look for bright seams among the rocks.',
+      'Strike four times with your pick. You can return to finish an exposed seam later. These deposits have a higher chance to yield the local trading material.',
+      {'Base yield':seam.yield+' star ore','Pick strikes':4,'Local material':'66% chance'})
+    for(const [j,e] of pack.entries()){
+      const stats={'Base HP':e.hp,Hit:e.damage,Attack:e.attack,Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s'}
+      if(e.radius)stats.Radius=e.radius+' px'
+      if(e.aftershock)stats.Aftershock=e.aftershock+' px'
+      if(e.bolt){
+        stats.Volley=e.wideFan?'3 or 5 bolts':e.followSpread?'1 then 3 bolts':e.spread?'3 bolts':'1 bolt'
+        stats.Speed=Math.round(e.bolt*spec.gravity**.2)+' px/s'
+      }
+      if(e.followUp)stats['Second warning']=e.followUp+' s'
+      if(e.element)stats.Element=e.element
+      const hint=e.faction?'Trades fire with the '+pack[1-j].name+'. Sneak around the firing lines. A stray shot can hit you, and a kill by the other side earns you no loot.':tactics[e.kind]
+      add('creature-survey-'+i+'-'+j,e.name,'Creatures',sprite('native',i,j),spec.type+' · Wilderness and caves',hint,stats)
+    }
+  }
+}
+
 function creatures(add){
+  for(const [r,entries] of champions.entries())for(const [i,e] of entries.entries()){
+    add('creature-'+e.id,e.name,'Creatures',sprite('lair',i,r),worlds[r].name+' · '+e.home,e.hint,
+      {Difficulty:'Lair guardian',HP:e.hp,Hit:e.damage+2*r,Attack:e.attack,Range:e.range+' px',
+        Warning:e.delay+' s','Second warning':e.followUp+' s',Recovery:e.rest+' s',Respawn:'None'})
+  }
+  for(const [r,pack] of wildlife.entries())for(const [i,e] of pack.entries()){
+    const stats={Difficulty:e.hp>=250?'Elite':'High','Base HP':e.hp,Hit:e.damage,Attack:e.attack,
+      Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s',Scaling:'+'+(r*100)+' HP for this world, +9 every four regions (max +72), +45 per expedition floor'}
+    if(e.radius)stats.Radius=e.radius+' px'
+    if(e.aftershock)stats.Aftershock=e.aftershock+' px'
+    if(e.followUp)stats['Second warning']=e.followUp+' s'
+    if(e.flanks)stats['Side bursts']=e.cross?'4 per cast':'2 on even attacks'
+    if(e.bolt){
+      stats.Projectiles=e.radial?e.radial+' in a ring':e.wideFan?'3 or 5 darts':e.spread?'3 darts':'1 dart'
+      if(e.followUp)stats.Projectiles+=' then '+(e.followSpread?3:1)
+      stats['Base speed']=e.bolt+' px/s'
+    }
+    if(e.element)stats.Weakness={frost:'Spark',fire:'Frost',spark:'Fire'}[e.element]
+    add('creature-'+e.id,e.name,'Creatures',sprite('wild',i,r),worlds[r].name+' · '+ranges(r,e),e.hint,stats)
+  }
   // Base values are before equipment, realm and depth adjustments.
   const species=[
-    ['slime','Slime',24,'Low','Harbor and open country',40,0.29,0.68,
+    ['slime','Slime','Low','Harbor and open country',
       'Slimes compress before leaping. Back away during the crouch and hit them where they land. Harbor slimes only notice you within 56 pixels.'],
-    ['bat','Bat',22,'Moderate','Wilds, caves and underground expeditions',94,0.42,1.04,
-      'A bat can swoop over a tree and will sail past your old position. Step sideways and turn toward its new orbit before firing.'],
-    ['demon','Demon',46,'High','Caves and expeditions in every realm. Outdoors from Cinderdeep onward.',114,0.69,1.13,
-      'The longest warning precedes the fastest rush. Put a solid obstacle between you and the demon, or cross its path after it takes aim. Ordinary demons can charge straight through firelight.'],
-    ['wraith','Wraith',38,'High','Caves, expeditions and wilds outside Cinderdeep',120,0.66,1.48,
-      'A wraith circles between shots. Its bolt flies straight for 1.65 seconds at 105 pixels per second. Keep moving across the line of fire.'],
+    ['bat','Bat','Moderate','Wilds, caves and underground expeditions',
+      'A bat can swoop over a tree. Sidestep the dive, then turn around. A second pink line warns you when it banks for another pass.'],
+    ['demon','Demon','High','Caves and expeditions in every realm. Outdoors from Cinderdeep onward.',
+      'Sidestep the charge, then leave the circle around the demon before the ground ruptures. A tree or wall stops the charge and cancels the blast. Ordinary demons can charge straight through firelight.'],
+    ['wraith','Wraith','High','Caves, expeditions and wilds outside Cinderdeep',
+      'A wraith circles between volleys. Stay back so you can slip between its three purple rays, or roll across them as they pass.'],
   ]
-  for(const [kind,name,base,difficulty,source,range,delay,rest,text] of species){
-    const stats={Difficulty:difficulty,HP:worlds.map((_,r)=>base+11*r).join(' / '),Realms:regions,
-      Attack:kind==='wraith'?'Bolt':'Rush',Range:range+' px',Warning:delay+' s',Recovery:rest+' s',
-      Contact:kind==='demon'?8:5,Hit:kind==='demon'?11:8,Reward:'18 Combat XP and 2 crowns'}
+  const health=kind=>worlds.map((_,r)=>monsterHP(kind,r)).join(' / ')
+  for(const [kind,name,difficulty,source,text] of species){
+    const e=moves[kind]
+    const stats={Difficulty:difficulty,HP:health(kind),Realms:regions,
+      Attack:e.attack,Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s',
+      Contact:e.contact||0,Hit:e.damage,Reward:'18 Combat XP and 2 crowns'}
+    if(e.bolt)stats.Projectiles='3 bolts · '+e.bolt+' px/s · '+e.reach+' px'
+    if(e.followUp)stats['Second warning']=e.followUp+' s'
+    if(e.aftershock)stats['Blast radius']=e.aftershock+' px'
     add('creature-'+kind,name,'Creatures',sprite(kind),source,text,stats)
   }
+  for(const [kind,e] of Object.entries(bloomEnemies)){
+    const extra={}
+    if(e.radius)extra.Radius=e.radius+' px'
+    if(e.flanks)extra['Side bursts']='2 × '+e.flanks.radius+' px radius on even attacks'
+    if(e.bolt)extra.Projectiles=(e.wideFan?'3 or 5':e.followSpread?'1 then 3':'1')+' darts · '+e.bolt+' px/s · '+e.reach+' px'
+    if(e.followUp)extra['Second warning']=e.followUp+' s'
+    if(e.element)extra.Weakness={frost:'Spark',fire:'Frost',spark:'Fire'}[e.element]
+    add('creature-'+kind,e.name,'Creatures',sprite(kind),'Bloomreach · '+e.habitat,e.hint,{
+      Difficulty:kind==='mossguard'?'Elite':e.damage>=15?'High':'Moderate',
+      HP:String(e.hp),Realms:worlds[0].name,Attack:e.attack,Range:e.range+' px',
+      Warning:e.delay+' s',Recovery:e.rest+' s',Contact:0,Hit:e.damage,...extra,Reward:'18 Combat XP and 2 crowns'})
+  }
   add('creature-night-demon','Night demon','Creatures',sprite('demon',3,3),'Exposed wilderness in every realm · '+huntingHours,
-    'A violet flash marks a hunter rising in the dark. Dodge its rush or step within '+nightRules.shelter+' pixels of a campfire to dispel the pack. Towns, landing sites, homesteads and interiors also end the hunt. A deployed generator also provides shelter. Every fourth night the blood moon calls up to five faster hunters with 16 extra HP.',
-    {Difficulty:'High',HP:worlds.map((_,r)=>46+11*r).join(' / '),Realms:regions,
+    'A violet flash marks a hunter rising in the dark. Dodge its rush and the blast that follows, or step within '+nightRules.shelter+' pixels of a campfire to dispel the pack. Towns, landing sites, homesteads and interiors also end the hunt. A deployed generator also provides shelter. Every fourth night the blood moon calls up to five faster hunters with 16 extra HP.',
+    {Difficulty:'High',HP:health('demon'),Realms:regions,
       Dusk:clock(nightRules.dusk),Hunt:huntingHours,Sunrise:clock(nightRules.sunrise),
       'First hunter':nightRules.grace+' seconds of exposure',Interval:nightRules.interval+' seconds',Limit:nightRules.limit,
-      Attack:'114 px rush after a 0.69 s warning',Contact:8,Hit:11})
+      Attack:moves.demon.attack,Range:moves.demon.range+' px',Warning:moves.demon.delay+' s',
+      'Second warning':moves.demon.followUp+' s','Blast radius':moves.demon.aftershock+' px',Contact:0,Hit:moves.demon.damage})
+  const slam=crawlerAttack
+  add('creature-night-crawler','Night crawler','Creatures',sprite('crawler'),'Exposed wilderness in every realm · '+huntingHours,
+    'The third hunter is a crawler, or the second during a blood moon. Only one hunts at a time. Its slam marks your position and strikes once. Step outside the circle or face the crawler and parry just before impact. Watch for the next warning because the pause changes after each strike. Campfire shelter and dawn dispel it.',
+    {Difficulty:'Elite',HP:worlds.map((_,r)=>crawlerHP(r)).join(' / '),Realms:regions,
+      Scaling:'+12 HP per courier level above 1, +16 HP on a blood moon',
+      Attack:'Ground slam',Range:slam.range+' px',Radius:slam.radius+' px',Warning:slam.windup+' s',
+      Recovery:slam.minRest+'–'+slam.maxRest+' s, random',Contact:0,Hit:slam.damage,
+      Reward:'65 Combat XP, 25 Hunting XP and 2 crowns',
+      Legendary:'1 in 1,000 per kill · Fire of the Night Sword, Staff, Gun or Bow'})
   add('creature-danger','Wilderness difficulty','Creatures',icon('skull'),'Open country and the buried roads',
-    'A startled monster alerts others within 68 pixels. Pursuers can cross into the next wilderness region. Lose them by reaching a settled district. An attack targets the position you occupied when its warning began.',
-    {'Wild HP':'+3 per four zones from landing, up to +15','Depth HP':'+5 per floor for regular monsters','Damage':'+2 per realm after Bloomreach, plus 1 per two floors','Hit protection':'1.05 s','Starplate':'30% less incoming damage'})
+    'Use M → Train to compare the four veteran ranks and pin a hunting ground. A startled monster alerts others within 68 pixels. Pursuers can cross into the next wilderness region. Lose them by reaching a settled district. An attack targets the position you occupied when its warning began.',
+    {'Wild HP':'+3 per four zones from landing, up to +15','Depth HP':'+5 per floor for regular monsters','Damage':'+2 per realm after Bloomreach, plus 1 per two floors',
+      'Veteran ranks':ranks.map(rank=>rank.distance).join(', ')+' regions from landing',
+      'Veteran HP':ranks.map(rank=>'+'+rank.hp).join(', '),'Veteran hit':ranks.map(rank=>'+'+rank.damage).join(', '),
+      Respawn:huntDelay/60+' active minutes for ordinary hunting packs. Step away from their spawn.',
+      'Hit protection':'1.05 s','Starplate':'30% less incoming damage'})
   const attacks=[
     'A circle of roots bursts outward to 57 pixels from the marked center.',
     'Two intersecting bands of fire cut the floor into four safe corners.',
@@ -58,7 +149,7 @@ function creatures(add){
       const name=sentinel?mine(r)+' Sentinel':world.boss
       const strategy=sentinel?'Clear the final expedition floor to claim its cache.':'Find the letter in '+world.village+' and solve both seals to wake this guardian.'
       const bonus=r*2+(sentinel?2:0)
-      const stats={Difficulty:sentinel?'Elite sentinel':'Realm guardian',HP:116+72*r+(sentinel?90:0),
+      const stats={Difficulty:sentinel?'Elite sentinel':'Realm guardian',HP:monsterHP('guardian',r)+(sentinel?90:0),
         Attack:t.attack,Contact:10+bonus,Blast:18+bonus,Warning:'1.15 s, then 0.92 s in phase III',
         Interval:'3.75 s, then 2.9 s below 68% HP and 2.25 s below 33% HP',
         Reward:sentinel?'2 crowns and 18 Combat XP. The vault cache pays separately.':world.sigil+' and '+t.name}
@@ -72,7 +163,7 @@ function creatures(add){
 function people(add){
   const resident=(id,name,art,location,detail,stats)=>add('person-'+id,name,'People',art,location,detail,stats)
   const workers=[
-    ['Glassblower','Elm or Wren','Campfires and markets','Watch for sparks at the furnace. Ask about salvaging spare gear or turning a fresh catch into a meal.'],
+    ['Glassblower','Elm or Wren','Campfires and markets','Watch for sparks at the furnace. Ask about storing spare gear or turning a fresh catch into a meal.'],
     ['Ferryman','Luma or Reed','Ships and markets','The last load of the day is usually fruit. Ask which rod makes a lost catch easier to recover.'],
     ['Gardener','Jun or Sorrel','Flowers, bushes and trees','Follow the gardener to a patch of sunleaf. Ask about herbs and tools that increase your harvest.'],
     ['Trail guard','Hedda or Finch','Shrines, towers and signs','The patrol remembers the road even in fog. Ask how to read a guardian’s warnings or open the next stair.'],
@@ -109,9 +200,10 @@ const buildings=[
   ['chapel','Bell keeper','Ask for a protective ward or hand over fresh leaves for healing. A ward replaces any current blessing.','1 aether for 10% defense, 1 sunleaf for full HP'],
   ['library','Librarian','Read Nell’s letters and your fieldbook. A correct answer to the daily riddle earns a reading prize.','1 aether and 10 Crafting XP per realm each day'],
   ['bakery','Baker','Moon buns boost speed by 15% for two hours. You can also pack glow stew or fill a kitchen order.','7 crowns for a bun, 12 for stew'],
-  ['guild','Guild captain','Sign a patrol before hunting, or choose one weapon style for a daily sparring lesson.','18 crowns for 24 mastery XP'],
+  ['guild','Guild captain','Sign a patrol before hunting. Return after the required kills to claim the daily bounty.','30–54 crowns and 24 Combat XP'],
   ['house','Householder','Knock at each door to hear a different request. The address identifies the family you helped.','20 crowns, a tonic and 12 Herbalism XP per address'],
   ['tower','Lookout scout','Ask the scout to mark a village, capital, cave or vault on the map. Follow the pointer when you step outside.','Free chart pin'],
+  ['bank','Bank teller','Look for a gold coin on the local map and the BANK sign along the southern street. Enter Crown Bank and talk to the teller or tap either wall vault. You can deposit and withdraw items only inside a branch.','One shared vault across all realms'],
   ['well','','Match the tapping sound from the bucket. A miner below pays you for the lift.','1 star ore per realm each day'],
   ['statue','','Read the inscription before the guardian fight, then bring the sigil back to honor the courier.','12 mastery XP in every style once per realm'],
   ['fountain','','Drink to restore all health or throw in a crown for a wish. The cup and the wish renew separately.','Free healing and a 1-crown wish each day'],
@@ -127,13 +219,13 @@ function buildingsAndFacilities(add){
     ['market','Market','market','Town stalls, fairs and caravans','Buy supplies or sell surplus before heading back into open country.','Crowns'],
     ['palace','Royal palace','palace','North side of the capital','The king holds court at the end of the north road. Look left for the archive and right for Captain Ives.','The Black Post'],
     ['archive','Royal archive','relay','Left of the palace','Bring the captain’s key. Mix a solvent over the ledger to reveal the accounts hidden under its ink.','2 glowshrooms and 1 sunleaf'],
-    ['shuttle','Lunar shuttle','shuttle','East of the capital square','Take the public shuttle to Vesper. A return flight leaves from the southern platform.','No sigil required'],
+    ['shuttle','Lunar shuttle','shuttle','East of the capital square','Take the public shuttle to Vesper after repairing your ship. A return flight leaves from the southern platform.','Warp drive repaired'],
     ['relay','Signal relay','relay','Vesper · Northeast of the plaza','After speaking to Oona, inspect the brass plate and play its three porcelain keys in order. Lit keys stay lit between visits.','3 signals'],
     ['still','Vacuum still','relay','Vesper · Northwest of the plaza','Draw a vial of Dark Matter from the still. Each realm has its own collection day.','1 Dark Matter per day'],
     ['spire','Vesper skyline','spire','Edges of the lunar plaza','Read the transmission reflected in the windows. The towers surround the still, relay and dock.','6 viewing points'],
     ['exchange','Lunar exchange','shrine','Vesper · Southeast plaza','Compare exchange rates, order forge stock or sign up for better prices. Your ship also has an exchange.','Regional currencies and Dark Matter'],
-    ['fire','Campfire','fire','Settlements, landing sites and expedition floors 2 and 4','Stand within '+nightRules.shelter+' pixels to dispel night demons. Ordinary monsters still attack. Rest for two hours to restore health, stamina and mana and set your checkpoint. Bring a fresh fish to cook.','2 heartwood · Firelight reaches '+nightRules.reach+' pixels'],
-    ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to register it on the map. Travel between discovered locations in the same realm from a safe spot outdoors.','28 XP on discovery'],
+    ['fire','Campfire','fire','Settlements, landing sites and expedition floors 2 and 4','Stand within '+nightRules.shelter+' pixels to dispel night demons and crawlers. Ordinary monsters still attack. Rest for two hours to restore health, stamina and mana and set your checkpoint. Bring a fresh fish to cook.','2 heartwood · Firelight reaches up to '+nightRules.campGlow+' pixels'],
+    ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to set the landing point for its region. From a safe place outdoors, open the map to teleport to a visited area. Waystones and Recall share the 24 real minute recharge.','28 XP on discovery'],
     ['seal','Shrine seal','shrine','Echo Cavern and the Sealed Vault','Read the village letter before trying the first lock. Each wrong answer reveals a hint.','25 XP per seal'],
     ['chest','Treasure chest','chest','Wilderness, dungeons and landing sites','Inspect a chest to collect supplies and gear. A ship scanner improves each future haul. The three story chests in each realm also hold keepsakes.','7 crowns, 1 tonic, 1 aether and 12 XP before bonuses'],
     ['homestead','Homestead','house','Open, dry wilderness','Start with a house to set a return point and a waystone. Add shops and facilities until your settlement reaches ten plots.','6 heartwood, 2 star ore and 10 crowns'],
@@ -156,7 +248,7 @@ const discoveries=[
 function geography(add){
   const place=(id,name,kind,where,text,stats,r=0)=>add('place-'+id,name,'Places',sprite(kind,r,r),where,text,stats)
   place('harbor','Landing site','ship','Center of each chart',
-    'Moth sits northwest of the crossing. Look northeast for the keepsake chest and south for the inn and bakery. The road north reaches the nearest town.',{Coordinates:'0, 0',Waystone:'Already lit'})
+    'Moth starts northwest of the crossing. Look northeast for the keepsake chest and south for the inn and bakery. After landing elsewhere, use the Ship marker on your map to find your berth.',{Coordinates:'0, 0',Waystone:'Already lit'})
   worlds.forEach((world,r)=>{
     const gate=areaName({type:'haven',r})
     place('haven-'+r,gate,'gate',world.name+' · One zone north of landing',
@@ -204,7 +296,7 @@ function geography(add){
     ['wetlands','Wetlands','shroom','Glowshrooms, bushes and logs','Gather glowing caps between pools, then step into the water to fish.'],
     ['coast','Coast','log','Logs, ore, flowers and bushes','Pick up driftwood for a fire before cooking your catch.'],
     ['tundra','Tundra','tree','Trees, mushrooms, ore and sunleaf','Snow covers the ground, but there is still a full range of gathering work.'],
-    ['desert','Desert','cactus','Cacti, ore and bushes','Gather sunleaf from cacti and bushes. Bring timber and mushrooms. Desert wrecks are the only local source of loose logs.'],
+    ['desert','Desert','cactus','Cacti, ore and bushes','Pick dewpears in Bloomreach and frostaloe in Cinderdeep to ease thirst. Bring timber and mushrooms. Desert wrecks are the only local source of loose logs.'],
     ['badlands','Badlands','rock','Ore, cacti and glowshrooms','Ore is plentiful among the peaks. Stock up on heartwood before leaving town.'],
   ])place(kind,name,art,'Wilderness biome',hint,{Gathering:goods,Building:'Homestead on a dry, clear plot'})
 }
@@ -215,55 +307,62 @@ function gathering(add){
     ['log','Fallen log','wood','1 heartwood','Forest, coasts and wrecks','Pick up loose timber in one action. Two logs are enough for a campfire.'],
     ['ore','Star ore deposit','ore','2 star ore and a 25% chance of aether','Quarries, caves, Vesper and highlands','Use the pickaxe on a bright vein. Three strikes break the vein.'],
     ['shroom','Glowshroom patch','gather','1 glowshroom','Forest, wetlands and caves','Collect a luminous cap. Eat one to recover 14 HP or brew a tonic with sunleaf.'],
-    ['bush','Sunleaf bush','gather','1 sunleaf','Forest, coast and wetlands','Gather the low brush when the nearby flowers have already been picked.'],
-    ['cactus','Cactus','gather','1 sunleaf','Desert and badlands','Break off a fleshy leaf for the chapel or a tonic. One plant supplies the base of either remedy.'],
+    ['bush','Berry bush','gather','1 local fruit','Forest, coast and wetlands','Pick roseberries in Bloomreach, emberplums in Cinderdeep, cloudberries in Highmere and nightcurrants in the Hush. Eat them from your backpack or brew tonics.'],
+    ['cactus','Cactus','gather','1 local harvest','Desert and badlands','Look for dewpears in Bloomreach, frostaloe in Cinderdeep and dusknectar in the Hush. Use each directly or steep with local berries and a glowshroom for a tonic.'],
     ['flower','Sunleaf flower','gather','1 sunleaf','Meadow, forest and landing sites','The bright petals mark a useful herb. Keep one for the bakery’s kitchen order or the royal archive.'],
   ]
   for(const [key,name,skill,yieldText,source,detail] of nodes){
     add('node-'+key,name,'Gathering',sprite(key),source,detail,{Harvest:yieldText,Skill:skills[skill],Experience:'8 XP',Bonus:'Bonus yield starts at level 6'})
   }
   add('node-water','Fishing water','Gathering',icon('fish'),'Shallow pools and shorelines',
-    'Cast up to three lines from shore or in water. Track them in Backpack → Fish → Lines while you explore. Press E or tap the action prompt near a ready rod or float to collect.',
+    'Press E in quick succession by the shore or tap open water to cast up to three lines. Tap the rod nearby to reel it in early. Ditch rod in Backpack → Fish → Lines sacrifices the rod and catch. A replacement costs 2 heartwood and 1 star ore. After a bite, tap the rod or float or press E nearby to collect.',
     {Species:'4 per realm',Catch:'1 fish per successful cast',Movement:'72% walking speed'})
 }
 
 function skillsAndMoves(add){
+  const thresholds=[2,3,4,5].map(skillThreshold).join(', ')+' for levels 2–5'
   const methods={
-    combat:['sword','Defeat monsters and finish guild patrols. Combat skill and individual weapon mastery increase separately.','18 per regular foe, 100 per guardian','Signal the patrol at a watchpost'],
+    combat:['sword','Defeat monsters and finish guild patrols. Combat skill and individual weapon mastery increase separately.','18 per regular foe, 65 per night crawler, 100 per guardian','Signal the patrol at a watchpost'],
     wood:['axe','Chop trees or collect fallen logs. Higher levels yield more timber.','8 per harvest','Replace the broken axle at a caravan'],
     ore:['pick','Break a star ore vein to collect metal and aether. Additional ore starts at level six.','8 per deposit','Open the shipwreck hatch'],
     fire:['fire','Craft a campfire from two heartwood before the nightly hunt begins at '+clock(nightRules.hunt)+'. Stay within '+nightRules.shelter+' pixels of the fire to keep night demons away.','15 per new fire','Light the sanctuary hearth'],
-    craft:['hammer','Brew tonics, repair Moth and build a settlement. The library’s daily reading prize also grants experience.','15 per kit recipe, 20 per building','Repair observatory gears or inspect the fair cups'],
+    craft:['hammer','Brew tonics, repair the warp drive and build a settlement. The library’s daily reading prize also grants experience.','15 per kit recipe, 20 per building','Repair observatory gears or inspect the fair cups'],
     gather:['shroom','Pick flowers and glowshrooms or gather from bushes and cacti. Level six adds one extra resource each time.','8 per harvest','Read the flowers at a graveyard'],
     fish:['fish','Tap water or use E by the shore. Set up to three lines and return after a bite. Experience, bait and a spring rod attract rarer fish.','8 to 20 per fish','Follow the shoal at an oasis'],
     cooking:['fire','Prepare a fresh catch at a campfire. Rare fish make more filling meals. Practice with the bakery’s daily kitchen order.','12 to 24 per meal','Add one glowshroom and one sunleaf for glow stew'],
   }
   for(const [id,[image,detail,xp,perk]] of Object.entries(methods)){
     const name=skills[id]||{fish:'Fishing',cooking:'Cooking'}[id]
-    add('skill-'+id,name,'Skills',icon(image),'Backpack · Skills',detail,{Training:xp,'Level 2':perk,'XP thresholds':'24, 96, 216, 384 for levels 2–5'})
+    add('skill-'+id,name,'Skills',icon(image),'Menus → Skills · K',detail,{Training:xp,'Level 2':perk,'XP thresholds':thresholds})
   }
   const styles=[
     ['sword','Swordsmanship','Whirlwind',39,0.31,69,12,'Face the target before you swing. Sneak up behind an unaware foe for a backstab, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
-    ['gun','Archery','Barrage',139,0.24,158,4,'Bow and pistol hits train Archery. Both gain one damage per mastery level above first. The pistol fires quickly. Barrage prioritizes the nearest four targets.'],
-    ['staff','Magic','Starfall',109,0.63,125,12,'Arc staff hits can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
+    ['gun','Archery','Barrage',139,0.24,158,4,'Bows, crossbows and guns train Archery. They gain one damage per mastery level after the first. The pistol fires quickly. Barrage prioritizes the nearest four targets.'],
+    ['staff','Magic','Starfall',109,0.63,125,12,'Cast with a staff or wand to train Magic. An arc can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
   ]
   for(const [id,name,special,range,cd,radius,n,detail] of styles){
-    add('skill-'+id,name,'Skills',icon(id),'Starting weapon at 1 g · Book of Magic',detail,{
-      Mastery:'3 XP per damaging hit',Cost:id==='staff'?'7 mana':id==='gun'?'2 stamina':'4 stamina',Reach:range+' px',Interval:cd+' s',Special:special,
+    add('skill-'+id,name,'Skills',icon(id),'Starting weapon at 1 g · Fighting book',detail,{
+      Mastery:'3 XP per damaging hit','XP thresholds':thresholds,Cost:id==='staff'?'7 mana':id==='gun'?'2 stamina':'4 stamina',Reach:range+' px',Interval:cd+' s',Special:special,
       Radius:radius+' px',Targets:n,Damage:id==='gun'?'5× on special':'2.5× on special',Cooldown:'5 seconds, 2.5 with a tier 3 warp core'})
   }
   for(const [tool,arts] of Object.entries(disciplines)){
     const skill={sword:'Swordsmanship',staff:'Magic',gun:'Archery',bow:'Archery'}[tool]
     const resource=tool==='staff'?' mana':' stamina'
     for(const entry of arts){
-      const source='Book of Magic · '+skill+' Lv. '+entry.level+(tool==='bow'?' · Craft a Comet bow first':'')
+      const crossbow=entry.id==='crossbow'
+      const source='Fighting book · '+(crossbow?'Equip a crossbow or reach ':'')+skill+' Lv. '+entry.level+
+        (entry.school?' · '+entry.school[0].toUpperCase()+entry.school.slice(1)+' rank '+entry.rank+'/6':'')+
+        (tool==='bow'?' with a bow':'')
+      const power=entry.school?{'Staff power':entry.power+'× base','Wand power':Math.round(entry.power*wandPower*10000)/10000+'× base'}:{Power:entry.power+'× base'}
       const travel={}
       for(const [r,w] of [...worlds,{name:'Vesper'}].entries()){
-        const {speed,delay}=tempo(r===worlds.length?{r:0,inside:'moon'}:{r},entry)
-        travel[w.name]=delay+' s per attack'+(speed?' · '+speed+' px/s':'')
+        const location=r===worlds.length?{r:0,inside:'moon'}:{r}
+        const {speed,delay}=tempo(location,entry)
+        const timing=entry.school?delay+' s staff · '+tempo({...location,armory:{equipped:{wand:6244}}},entry).delay+' s wand':delay+' s per attack'
+        travel[w.name]=timing+(speed?' · '+speed+' px/s':'')
       }
       add('art-'+entry.id,entry.name,'Skills',icon(entry.icon),source,entry.detail+' '+entry.special+' · '+entry.effect,{
-        Unlock:24*(entry.level-1)**2+' '+skill+' XP',Cost:entry.cost+resource,Reach:entry.range+' px',Power:entry.power+'× base',
+        Unlock:(crossbow?'Crossbow equipped or ':'')+skillThreshold(entry.level)+' '+skill+' XP',Cost:entry.cost+resource,Reach:entry.range+' px',...power,
         Special:entry.special+' · '+(tool==='staff'?24:20)+resource,'Special damage':entry.mult+'× normal per target',
         'Special reach':entry.radius+' px · '+entry.limit+' targets',...travel})
     }
@@ -277,27 +376,30 @@ function skillsAndMoves(add){
   add('skill-heal','Healing pulse','Skills',icon('heart'),'Friends · Heal pair',
     'Send a healing pulse to a nearby online friend. Both pilots recover missing health if still standing.',
     {Healing:'Up to 12 HP each',Mode:'Cooperative play',Range:'90 steps in the same area',Cooldown:'30 s'})
+  const first=nextXP({level:1}),step=nextXP({level:2})-first
   add('skill-level','Courier level','Skills',sprite('hero'),'Character progression',
     'Explore new areas, gather supplies and solve puzzles to gain XP. Each level restores health and raises the damage of your attacks.',
-    {'First level':'50 HP','HP growth':'+5 each level','Next level':'55 + 25 × current level XP',Medbay:'Up to +45 HP'})
+    {'First level':'50 HP','HP growth':'+5 each level','Next level':first+' XP for level 2, then '+step+' more per level',Medbay:'Up to +45 HP'})
 }
 
 function ships(add){
-  const hulls=[
-    ['Postal shuttle','Your starting ship','Nell’s red mailship came home carrying a cracked bell. Repair the drive after earning the Seed Sigil to fly between worlds.'],
-    ['Sky racer','155 crowns and 4 aether','Long teal vanes sweep above a compact cockpit. The racer retains your cabin, cargo and engineering upgrades.'],
-    ['Solar clipper','365 crowns and 9 aether','A brass collector curls around the violet hull. Switching to this ship changes your silhouette on the ground and in flight.'],
-  ]
-  shipNames.forEach((name,i)=>{
-    const [type,price,description]=hulls[i]
-    add('ship-'+name.toLowerCase(),name,'Ships',sprite('ship',i),'Ship hangar',description,{Class:type,Cost:price,Upgrades:'Shared across the fleet'})
+  add('ship-launch','Take off and land','Ships',sprite('ship',0),'Repaired ship · E → Take off or Menus → Take off',
+    'Recover the Seed Sigil and craft the warp drive. Choose Board to explore the cabin or Take off to fly over the terrain. Find open, dry ground away from enemies to land. The map marks where you parked.',
+    {Steer:'WASD, arrows or stick',Land:'E or Land',Ascend:'Space or Ascend','Remote launch':'Requires a warp core and safe ground'})
+  add('ship-orbits','Campaign orbits','Ships',icon('warp'),'Take off → Ascend → Chart',
+    'Fly to any campaign orbit or select Warp to travel to an unlocked story world. Each guardian’s sigil opens the next route. To return to the ground, fly Home, descend to a hover and choose Land.',
+    {Worlds:worlds.map(o=>o.name).join(', '),'First route':'Bloomreach to Cinderdeep',Chart:'M in orbit',Home:'Autopilot to your current world'})
+  shipModels.forEach(({name,role,coin,crystal,description},i)=>{
+    const price=i?coin.toLocaleString('en-US')+' crowns and '+crystal+' aether':'Your starting ship'
+    add('ship-'+name.toLowerCase(),name,'Ships',sprite('ship',i),'Menus → Ships · Select a hull, then View cabin to look inside. You can switch between owned ships for free.',description,
+      {Class:role,Cost:price,'Hull bonus':hullBonusText(shipModels[i]),Upgrades:'Shared across the fleet. Hull and module percentages add together.'})
   })
   const stationGuides={
-    helm:['compass','Chart a course through the Galaxy. Unlock routes with the repaired drive and the previous realm’s sigil.'],
-    upgrades:['hammer','Fit modules for blink range, maximum health, chest rewards or field travel. Every module has three tiers.'],
+    helm:['compass','Choose a destination on the Galaxy chart or take off and ascend to orbit. A repaired drive and the previous guardian’s sigil unlock each story route.'],
+    upgrades:['hammer','Fit eight shared modules, each with three tiers. Improve blink range, health, chest loot and field travel, or tune hull plating, pulse cannons, ion thrusters and the mining laser.'],
     money:['coin','Exchange crowns for regional money and Dark Matter. Compare buying and selling rates before placing an order.'],
     bunk:['heart','Sleep for four hours to recover all HP and make the cabin your return point on this planet.'],
-    inventory:['bag','Open your backpack to manage gear, supplies and the fleet without leaving the ship.'],
+    inventory:['bag','Open your backpack to manage gear and supplies. Choose Menus → Ships to change hulls.'],
     exit:['boots','Leave through the southern hatch. When boarding remotely, the hatch returns you to the spot you left.'],
   }
   for(const [id,name,x,y] of stations){
@@ -310,8 +412,8 @@ function ships(add){
       const price=Object.entries({...money,...parts,...rare}).map(([id,n])=>n+' '+(currencyNames[id]||items[id]||rares[id].name)).join(' · ')
       stats['Tier '+(index+1)]=path.effect(index+1)+' '+price
     })
-    add('upgrade-'+key,path.name,'Ships',icon(path.icon),'Cabin · Engineering',
-      'Install tiers in order. '+path.effect(1)+' The listed costs apply to each step and the final tier requires Dark Matter.',stats)
+    add('upgrade-'+key,path.name,'Ships',icon(path.icon),'Menus → Ship upgrades or Engineering in the cabin',
+      'Install tiers in order. Each listed effect replaces the previous tier across your whole fleet. The final tier requires Dark Matter.',stats)
   }
 }
 
@@ -321,7 +423,7 @@ function quests(add){
     'Trace Nell’s route through each realm. Start at the village, read her letter and follow the two seals to a guardian. Bring each sigil back to the ship.',
     {Letters:worlds.length,Seals:2*worlds.length,Guardians:worlds.length,Journal:'Postbag'})
   quest('drive','Repair the warp drive',icon('warp'),'Bloomreach · Crafting kit',
-    'Earn the first sigil in the Sealed Vault. Bring wood and ore to the crafting kit, then use the helm to open the next route.',
+    'Defeat the Briar Stag for the Seed Sigil, then craft Moth’s warp drive. Choose Take off beside the ship, ascend to orbit and select Warp to Cinderdeep on the chart.',
     {Requires:worlds[0].sigil,Materials:'3 heartwood, 2 star ore and 1 aether',Destination:worlds[1].name})
   const jobs=[
     ['Pip','The fading address','Gather four glowshrooms and two sunleaf so Pip can read a waterlogged mailbag.','18 crowns and 2 star ore','Herbalism'],
@@ -368,6 +470,6 @@ export function worldPages(){
     if(spoiler)page.spoiler=spoiler
     pages.push(page)
   }
-  for(const populate of [creatures,people,buildingsAndFacilities,geography,gathering,skillsAndMoves,ships,quests])populate(add)
+  for(const populate of [creatures,surveyWildlife,people,buildingsAndFacilities,geography,gathering,skillsAndMoves,ships,quests])populate(add)
   return pages
 }

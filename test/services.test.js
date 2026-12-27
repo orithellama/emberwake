@@ -110,7 +110,7 @@ test('bakery buys one daily order and stows purchased food in the meal pack', ()
   assert.equal(reloaded.s.fishing.cooking,24)
 })
 
-test('guild tracks kills after signup across saves, pays once and teaches a chosen weapon', () => {
+test('guild tracks kills after signup across saves, pays once without selling mastery', () => {
   const first = visit()
   first.s.kills = 18
   first.visit('guild','Sign patrol')
@@ -123,10 +123,7 @@ test('guild tracks kills after signup across saves, pays once and teaches a chos
   g.visit('guild','Patrol complete')
   assert.equal(s.bag.coin,54)
   assert.equal(s.skill.combat,24)
-  g.visit('guild','Train','Arc staff')
-  g.visit('guild','Train')
-  assert.deepEqual(s.mastery,{sword:0,gun:0,staff:24})
-  assert.equal(s.bag.coin,36)
+  assert.deepEqual(s.mastery,{sword:0,gun:0,staff:0})
 })
 
 test('library hints allow retries, daily rewards persist and tower directions set a chart pin', () => {

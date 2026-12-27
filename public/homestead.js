@@ -23,7 +23,7 @@ const names = ['Willow Post','Goldfinch','Bellflower','Lark Vale','Hearthpine','
 const units = {wood:'heartwood',ore:'star ore',coin:'crowns',flower:'sunleaf',shroom:'glowshrooms',potion:'tonics',crystal:'aether'}
 const costs = ['wood','ore','coin']
 const cycle = 360
-const terrain = new Set(['forest','meadow','wetlands','coast','highlands','desert','badlands','tundra'])
+const terrain = new Set(['forest','meadow','wetlands','coast','highlands','desert','badlands','tundra','rainforest','elfwood','obsidian','sulfur'])
 const wilderness = z => z.continent && !z.inside && terrain.has(z.type)
 const integer = (n,bound) => Number.isInteger(n) && Math.abs(n) <= bound
 const siteKey = (s,t) => zoneKey(s.r,t.i,t.j)

@@ -1,20 +1,31 @@
 // Districts share the same world coordinates as the wilderness. Roads are built
 // together with the lots so entrances and the footstep surface stay aligned.
-export const shops=['inn','forge','chapel','library','bakery','guild','house','tower']
+export const shops=['inn','forge','chapel','library','bakery','guild','house','tower','bank']
 export const landmarks=['fountain','well','statue']
 export const props=['lantern','wagon','garden','bench','awning','banner','fence','hay','crates','flowers','gate']
-export const facades=[...shops.slice(0,6),...landmarks,...props]
+export const facades=[...shops.slice(0,6),'bank',...landmarks,...props]
 export const wards=['city','village','outpost','quays','arts','fort','ward','orchards','fields','haven','borough','hamlet']
-export const titles={inn:'The Drowsy Fox',forge:'Anvil & Ember',chapel:'Chapel of Bells',library:'The Reading Room',bakery:'Honeyloaf',guild:'Couriers’ Guild',tower:'The Lookout',house:'Hearthside',well:'Wishing well',statue:'Founders’ memorial',fountain:'Moonwell'}
+export const titles={inn:'The Drowsy Fox',forge:'Anvil & Ember',chapel:'Chapel of Bells',library:'The Reading Room',bakery:'Honeyloaf',guild:'Couriers’ Guild',tower:'The Lookout',house:'Hearthside',well:'Wishing well',statue:'Founders’ memorial',fountain:'Moonwell',bank:'Crown Bank'}
 export const roomKind=s=>s?.startsWith('room-')&&shops.includes(s.slice(5))?s.slice(5):''
 export function makeRoom(kind,add,r){
   add('door',0,97,r,{exit:true})
-  add('villager',0,-43,shops.indexOf(kind)%4,{service:kind})
+  add('villager',0,-43,shops.indexOf(kind)%4,kind==='bank'?{service:kind,prompt:'Open bank'}:{service:kind})
   add('villager',-90,8,(r+1)%4,{resident:1+(r+shops.indexOf(kind))%7,homeX:-90,homeY:8,guest:true})
   if(!['house','tower'].includes(kind))add('villager',87,17,(r+2)%4,{guest:true,resident:1+(r+shops.indexOf(kind)+2)%7,homeX:87,homeY:17})
-  add('display',-99,-36,0,{exhibit:kind})
-  add('display',98,-36,1,{exhibit:kind})
+  if(kind==='bank'){
+    add('display',-96,-36,0,{service:kind,prompt:'Open deposit boxes'})
+    add('display',96,-36,1,{service:kind,prompt:'Open vault'})
+  }else{
+    add('display',-99,-36,0,{exhibit:kind})
+    add('display',98,-36,1,{exhibit:kind})
+  }
 }
+// Two lots per survey port, indexed in the same order as the survey map.
+const portLots=[
+  ['guild','inn'],['inn','chapel'],['forge','guild'],['forge','bank'],['bank','forge'],
+  ['library','bakery'],['bakery','inn'],['guild','library'],['forge','tower'],['chapel','inn'],
+  ['tower','guild'],['guild','forge'],['inn','chapel'],['forge','inn'],['tower','bank']
+]
 export function landing(z,objects,add){
   // Follow the west bank of the fishing pond, then turn below it to
   // meet both front doors. Include the stone stoops in the same footprint
@@ -40,8 +51,19 @@ export function landing(z,objects,add){
     add('lantern',x<0?-31:28,-82,z.r)
   }
   add('gate',0,-165,z.r)
-  add('inn',-136,96,z.r,{doorway:true})
-  add('bakery',166,109,z.r,{doorway:true})
+  const lots=portLots[z.frontier]??(z.r===1?['forge','guild']:null)
+  if(lots){
+    // The stall gets its own approach above the pond. Preserve the
+    // original chest ID so a return visit cannot refill it.
+    const x=79+((z.frontier??z.r)%3)*18
+    z.roads.push([0,-19,x,-19,18],[x-15,-19,x+15,-19,21])
+    Object.assign(objects.find(o=>o.kind==='sign'),{x:34,y:-59})
+    Object.assign(objects.find(o=>o.kind==='chest'),{x:-195,y:-40})
+    add('market',x,-33,(z.frontier??z.r)%3)
+    add('villager',x+30,-18,(z.frontier??z.r)%4,{merchant:true})
+  }
+  add(lots?.[0]||'inn',-136,96,z.r,{doorway:true})
+  add(lots?.[1]||'bakery',166,109,z.r,{doorway:true})
   add('lantern',-98,105,z.r);add('lantern',123,111,z.r)
   add('crates',-152,-44);add('crates',-159,-56)
   add('flowers',-183,108);add('flowers',213,114)
@@ -122,7 +144,10 @@ export function settle(z,objects,rng,add,adjoins){
     }else if(kind==='inn'||kind==='bakery'||kind==='house'){
       place('flowers',x+sign*34,y+10,1)
     }
-    if(kind==='inn'||kind==='guild')place('lantern',x-sign*49,y>0?Math.min(y+12,gardenWalk-20):y+12)
+    if(kind==='inn'||kind==='guild'){
+      const u=x-sign*49,v=y>0?Math.min(y+12,gardenWalk-20):y+12
+      if(!objects.some(o=>o.kind==='lantern'&&Math.abs(o.x-side*u)<25&&Math.abs(o.y-v)<36))place('lantern',u,v)
+    }
   }
 
   function market(x,y,v){
@@ -182,6 +207,14 @@ export function settle(z,objects,rng,add,adjoins){
     const resident=citizen(x,y,n)
     if(t==='haven'&&n===7)resident.homeY=resident.y=-27
   })
+
+  // Use the inner lot along the south walk. Append the branch without
+  // consuming random draws or changing existing town addresses.
+  if(['city','village','haven','hamlet','borough','outpost'].includes(t)){
+    const x=t==='borough'?-77:urban?78:65,y=136
+    place('bank',x,y,r,{doorway:true})
+    road(x,y+6,x,gardenWalk,20)
+  }
 }
 
 export function paving(z,x,y){

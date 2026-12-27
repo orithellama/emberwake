@@ -17,7 +17,7 @@
   gap:9px
 }
 #modal[data-panel=grimoire] #heading canvas{width:1.1em}
-.heldArt{margin-left:auto;color:var(--mint);font-size:21px;text-shadow:0 2px #190e25}
+.heldArt{margin-left:auto;color:var(--mint);font-size:21px;text-shadow:0 2px #190e25;max-width:55%}
 .heldArt canvas{width:1.4em}
 #modal[data-panel=grimoire] #panel .body{
   display:grid;
@@ -227,7 +227,10 @@
   #modal[data-panel=grimoire] #heading{font-size:0}
   #modal[data-panel=grimoire] #heading canvas{width:31px}
   .heldArt{display:none}
-  .chapters{margin-inline:36px;gap:3px}
+  /* Leave the menu and close buttons their own touch targets beside Shooting. */
+  #modal[data-panel=grimoire] .openMenus{width:30px;padding:2px}
+  #modal[data-panel=grimoire] .openMenus span{display:none}
+  .chapters{margin-inline:36px 81px;gap:3px}
   .artIndex,.artPage{padding-block:8px;gap:4px}
   .spellbook{font-size:17px}
   .artChoice canvas{width:min(70%,9cqh,45px)}
@@ -264,4 +267,77 @@
   .chapter canvas,.heldArt{display:none}
   .artChoice canvas{width:40px}
   .artList,.artGrid{max-height:210px}
+}
+
+.kitOptions,.kitSlots{display:flex;min-height:0;overflow:auto;flex-direction:column;gap:7px;flex:1;padding:3px;scrollbar-width:thin}
+.kitSlot,.kitOption{
+  flex:1 0 auto;display:flex;gap:10px;padding:7px 10px;text-align:left;
+  border-radius:5px;line-height:1;border:2px solid #613342;font-size:24px;
+  color:#ffdaa1;background:linear-gradient(#593652,#34243e);box-shadow:inset 0 0 0 2px #815073,0 2px #c58756
+}
+.kitSlot>span,.kitOption>div{flex:1}
+.kitSlot canvas,.kitOption canvas{width:48px;height:48px;object-fit:contain;flex-shrink:0}
+.kitSlot kbd{font-size:18px}
+.kitSlot strong,.kitOption span{font-weight:normal;color:#ffeedd;font-size:.87em;display:block;margin-top:3px}
+.kitSlot[aria-pressed=true]{box-shadow:inset 0 0 0 3px #ffa94d,0 2px #b46a4c;background:linear-gradient(#983e52,#582241)}
+.kitOption{color:#712738;text-shadow:none;background:#f7da9a;border-color:#a35745;box-shadow:inset 0 0 0 2px #fff3bd,0 2px #c58756}
+.kitOption span{color:#603243}
+.kitOption[aria-pressed=true]{background:#addeb6;border-color:#225e57;box-shadow:inset 0 0 0 2px #dbf8b2}
+.kitOption[aria-pressed=true]::after{content:'✓';color:#1f6b54}
+.kitNote{padding:4px 0;font-size:20px}
+.quickCast{background:#372558;box-shadow:inset 0 0 0 2px #af92fa,0 2px #201731}
+@container (max-height:530px) or (max-width:760px){
+  .kitOptions,.kitSlots{gap:4px;padding:1px}
+  .kitSlot,.kitOption{font-size:20px;padding:4px 6px;gap:7px}
+  .kitSlot strong,.kitOption span{font-size:17px;margin-top:0}
+  .kitSlot canvas,.kitOption canvas{width:35px;height:35px}
+  .kitSlot kbd,.kitNote{font-size:16px}
+  .chapter{font-size:19px}
+}
+@container (max-height:366px){
+  .kitSlot{padding:1px 5px;font-size:18px;min-height:0;flex:1 1 0}
+  .kitSlot span{min-width:0}
+  .kitSlot strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .kitSlot canvas{width:30px;height:30px}
+  .kitSlot strong{font-size:16px}
+}
+@container (max-width:650px){
+  .chapter canvas{display:none}
+}
+
+/* Split magic by school, keeping the six ranks in view alongside their stats. */
+.schools,.artGrid.ranks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.school{
+  display:flex;flex-direction:column;min-width:0;gap:3px;padding:5px 0;
+  background:#e6b977;color:#55233a;border:2px solid #b87b52;border-radius:5px;
+  box-shadow:inset 0 0 0 2px #ffe0a1,0 2px #984e3c;text-shadow:none;font-size:18px;line-height:1
+}
+.school canvas{width:32px;filter:drop-shadow(0 2px #5e363799)}
+.school[aria-pressed=true]{background:#65344a;color:#ffdf79;text-shadow:var(--shadow);border-color:#59203a;box-shadow:inset 0 0 0 2px #ffbf54}
+.artGrid.ranks{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(64px,1fr));gap:6px}
+.ranks .artChoice canvas{width:auto;max-width:77%;height:48%;object-fit:contain}
+.ranks .artChoice{min-height:0;overflow:hidden}
+.ranks .artChoice.held .spellRank{color:#8bffd9}
+.ranks .artChoice.held:before{display:none}
+.spellRank{position:absolute;left:7px;top:4px;color:#ffd79b;font-size:18px}
+.rankLabel{color:#964330;font-size:.86em;margin-bottom:4px}
+.bookActions{display:flex;gap:6px}
+.artPage .bookActions .action{font-size:21px;flex:1;padding:4px;line-height:1}
+.kitSlot strong{overflow-wrap:anywhere}
+@container (max-height:610px) or (max-width:760px){
+  .schools{gap:3px}
+  .school{font-size:16px;gap:1px;padding:1px 0;border:1px solid #ac6b52}
+  .school canvas{width:23px}
+  .artGrid.ranks{gap:4px;grid-template-rows:repeat(2,minmax(45px,1fr))}
+  .ranks .artChoice canvas{height:55%}
+  .rankLabel,.spellRank{font-size:15px}
+  .spellRank{top:2px;left:5px}
+  .artPage .bookActions .action{font-size:17px}
+}
+@container (max-width:650px){
+  .school{font-size:14px}
+  .school canvas{width:21px}
+  .ranks .artChoice.locked:before{top:8px;right:4px}
+  .ranks .artChoice.locked:after{top:4px;right:5px}
+  .artMastery .masteryLabel{font-size:17px}
 }

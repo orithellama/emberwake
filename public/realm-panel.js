@@ -1,19 +1,19 @@
 import {W,H} from './world.js'
 import {vessel} from './flight.js'
-import {realm,incident,price,stages,works,directive,incidents,caravan} from './realms.js'
+import {realm,incident,incidentHP,price,stages,works,directive,incidents,caravan} from './realms.js'
 import {groups,trades,practice,progress,label,describe} from './professions.js'
 import {icon} from './art/icons.js'
 import {scenery} from './art/scenery.js'
 import {actor} from './art/actors.js'
+import {courierPortrait} from './art/courier.js'
 
 const position=p=>p.i+', '+(-p.j)
 const clock=t=>'Day '+(Math.floor(t/1440)+1)+' · '+String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')
-const nav=[['realm','Dispatch'],['council','Council'],['domain','Domain'],['professions','Professions'],['companions','Companions'],['adventure','Survival']]
 const art=['ore','crown','portal','warp','book','moon','sword']
 const requirements=['Found a homestead in open wilderness.','Build 3 plots to found a village.','Build 5 plots for a town.','Build 7 plots and a city wall.','Raise a citadel to found a kingdom.','Build a spaceport and commission a fleet ship.','Send your fleet to trade among the stars.']
 const clockText=t=>Math.floor(t/60)+'h '+Math.floor(t%60)+'m'
 export function realmPanel(id,game,body,ui){
-  const {tabs,el,action,row,show,close,build,launch}=ui
+  const {el,action,row,show,close,build,launch}=ui
   const {s}=game,a=realm(s),d=a.d,t=s.estates[s.r],info=game.domain(),ev=incident(s)
   const buttons=(...list)=>{
     const node=el('div','actions')
@@ -37,7 +37,6 @@ export function realmPanel(id,game,body,ui){
   }
   const doOrder=(text,cmd,index)=>[text,()=>refresh(directive(game,cmd,index))]
   body.classList.add('realms')
-  tabs(body,nav)
   if(id==='realm'){
     const ribbon=el('div','dispatch')
     const mark=el('div','dispatchArt')
@@ -47,7 +46,7 @@ export function realmPanel(id,game,body,ui){
       el('strong','',ev.name),el('div','desc',ev.desc))
     ribbon.append(mark,heading)
     if(!ev.done)ribbon.append(action(...pin(ev)))
-    body.append(ribbon,buttons(['Build mode',build,true],['Free flight',launch,true],['Town plots',go('estate')],['Fishing lines',go('fish')]))
+    body.append(ribbon,buttons(['Build mode',build,true],[s.gear.warp?'Take off':'Repair ship',launch]))
     title(a.name+' · '+(a.war?'At war':'At peace')+' · '+a.rep+' standing')
     const c=caravan(s)
     if(c)body.append(row('bag','Merchant caravan',c.from.name+' → '+c.to.name+' · '+Math.floor(c.progress*100)+'% of route',buttons(pin({i:Math.round(c.x/W),j:Math.round(c.y/H)}))))
@@ -74,7 +73,7 @@ export function realmPanel(id,game,body,ui){
     title(stages[level]+' · '+(t?.plots.length||0)+(t?.plots.length===1?' plot · ':' plots · ')+d.treasury+' crowns')
     body.append(panorama(s,d,level))
     say(requirements[level]+' Morale '+d.morale+'% · Defense '+info.defense+' · Colonies '+info.colonies)
-    body.append(buttons(['Build mode',build,true],['Town plots',go('estate'),true],t&&pin(t),['Professions',go('professions')]))
+    body.append(buttons(['Build mode',build,true],t&&pin(t),['Professions',go('professions')]))
     if(!level)return
     title('Household')
     say('Payroll and deliveries run every 90 seconds of active play. Sleep advances the calendar only.')
@@ -98,13 +97,13 @@ export function realmPanel(id,game,body,ui){
   if(id==='professions'){
     const heading=el('h3','','Workshop · '+s.bag.coin+' crowns')
     body.append(heading)
-    say('Earn XP while exploring or take a lesson for 3 crowns and an hour. Recipes unlock at level 2.')
+    say('Train in the field. Each level 2 recipe makes supplies without awarding XP.')
     const bar=el('div','tabs')
     body.append(bar)
     for(const group of groups)bar.append(action(group,()=>{game.guild=group;show(id)},(game.guild||groups[0])===group))
     for(const t of trades.filter(v=>v.group===(game.guild||groups[0]))){
-      const lesson=action('Lesson',()=>work(false)),make=action(t.action,()=>work(true),true)
-      const n=row(t.art,'','',buttons(lesson,make))
+      const make=action(t.action,work,true)
+      const n=row(t.art,'','',buttons(make))
       const name=el('div'),meter=el('div','meter'),fill=el('i')
       meter.setAttribute('role','progressbar')
       meter.setAttribute('aria-label',t.name)
@@ -119,22 +118,16 @@ export function realmPanel(id,game,body,ui){
         meter.setAttribute('aria-valuenow',pct)
         const goal=p.level===99?'Mastered':p.toNext+' XP to '+(p.level===1?'unlock '+t.action:'Lv. '+(p.level+1))
         meter.setAttribute('aria-valuetext',goal)
-        next.textContent=goal+(p.lesson?' · Lesson +'+p.lesson+' XP':'')
-        lesson.hidden=!p.lesson
+        next.textContent=goal
         make.disabled=p.level<2||p.full
-        recipe.textContent=p.full?'Fully improved':describe(t.cost)+' → '+describe(t.gain)+' · '+p.minutes+'m'+(p.work?' · +'+p.work+' XP':'')
+        recipe.textContent=p.full?'Fully improved':describe(t.cost)+' → '+describe(t.gain)+' · '+p.minutes+'m'
       }
-      function work(produce){
-        const before=progress(s,t.id)
-        const reason=practice(game,t.id,produce)
+      function work(){
+        const reason=practice(game,t.id,true)
         if(reason){result.textContent=reason;return}
-        const after=progress(s,t.id)
         heading.textContent='Workshop · '+s.bag.coin+' crowns'
-        draw(after)
-        const receipt=produce?[describe(t.gain)]:[]
-        if(after.xp>before.xp)receipt.push('+'+(after.xp-before.xp)+' XP')
-        if(after.level>before.level)receipt.push(before.level===1?t.action+' unlocked':'Level '+after.level)
-        result.textContent=receipt.join(' · ')
+        draw(progress(s,t.id))
+        result.textContent=describe(t.gain)
       }
       draw(progress(s,t.id))
       body.append(n)
@@ -166,21 +159,23 @@ function panorama(s,d,level){
     rect('#241f38',x,55,11,6);rect('#ffdb98',x+1,55,8,4);rect('#94505b',x+2,55,3,3);rect('#fffaec',x+8,54,4,4)
   }
   for(let i=0;i<Math.min(d.guard+d.workers,8);i++)stamp(actor('villager',i%4,0,0),228+i*12,60,15)
-  stamp(actor('hero'),187,59,20);stamp(actor('fire',0,0,0),201,59,13)
+  stamp(courierPortrait(s),187,59,20);stamp(actor('fire',0,0,0),201,59,13)
   return c
 }
 
 export function realmPages(){
   return [
     ...incidents.map(([name,,description],i)=>({id:'incident-'+i,name,category:'Quests',art:['icon',art[i]],description,
-      stats:{Interval:'12 game hours',Standing:'+9'},source:'Open Realm → Dispatch. Pin the incident and reach its marker before the deadline.'})),
+      stats:{Interval:'12 game hours',Standing:'+9',...([2,3,6].includes(i)?{'Enemy HP by realm':[0,1,2,3].map(r=>incidentHP(i,r)).join(' / ')}:{})},
+      source:'Open Menus → Dispatch or press L. Pin the incident and reach its marker before the deadline.'})),
     ...works.map(w=>({id:'domain-'+w.id,name:w.name,category:'Places',art:['icon',w.art],description:w.detail,
-      stats:{Stage:stages[w.requires],Cost:describe(w.cost)+(w.id==='port'?' · 1 Starheart':'')},source:'Realm → Domain. Stand outdoors at your homestead to commission civic works.'})),
+      stats:{Stage:stages[w.requires],Cost:describe(w.cost)+(w.id==='port'?' · 1 Starheart':'')},source:'Menus → Domain. Stand outdoors at your homestead to commission civic works.'})),
     ...[
       ['commerce','Local markets','coin','Supply, damaged districts, wars and your reputation set local prices. Buy surplus where the price is low. Sell at a settlement where demand is high. A caravan travels between districts.'],
       ['borders','Diplomacy and war','sword','Support your side with ore or soldiers. A treaty lasts 36 hours. Ruined settlements stop trading until you send relief. News reaches the dispatch board every three game hours.'],
       ['civic','Settlement stages','house',requirements.join(' ')],
       ['trust','Trust and betrayal','mail','Visit residents on separate days. Gifts improve local standing and two favors let you hire a companion. Stealing breaks trust. Repay the victim to make amends.']
-    ].map(([id,name,k,description])=>({id:'civic-'+id,name,category:'Guides',art:['icon',k],description,stats:{Menu:'Realm · L'},source:'Open the Realm menu from the toolbar, or press L while exploring.'}))
+    ].map(([id,name,k,description])=>({id:'civic-'+id,name,category:'Guides',art:['icon',k],description,stats:{Menu:'Menus · N'},
+      source:id==='trust'?'Speak to a resident, then open Menus → Companions to manage your recruits.':id==='civic'?'Choose Menus → Domain to see the next settlement stage.':'Choose Menus → Council for regional prices, relief and diplomacy.'}))
   ]
 }

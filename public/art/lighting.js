@@ -1,5 +1,6 @@
 import {weather} from '../climate.js'
 import {W,H} from '../world.js'
+import {nightRules} from '../night.js'
 
 const {sin,cos,abs,round,max,min,PI}=Math
 const clamp=x=>max(0,min(1,x))
@@ -9,7 +10,7 @@ const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motio
 // The sun crosses the northern sky. Shadows swing across the south-facing
 // ground, where they stay visible below the canopies, even near noon.
 export function daylight(s){
-  const m=s.minutes%1440,sky=weather(s)
+  const m=s.frontier===9||s.frontier===12||s.frontier===14?0:s.minutes%1440,sky=weather(s)
   const p=clamp((m-324)/816),elevation=sin(p*PI)
   const sun=s.inside?0:smooth((m-324)/73)*smooth((1140-m)/72)
   const clear=sky==='clear'||sky==='wind'
@@ -19,6 +20,38 @@ export function daylight(s){
   return {m,sky,sun,golden,dusk,clear,inside:!!s.inside,angle:cos(p*PI),
     strength:sun*(clear?.29:.14),
     dx:cos(p*PI)*(.43+.58*edge),dy:.25+.21*edge}
+}
+
+// Ambient exposure is set by the clock. Shelter affects the hunt, never the
+// whole frame. Even the centre of a camp retains a little cool moonlight.
+export function nightfall(g,game,light,list,w,h,cx,cy,glow){
+  const {s}=game,phase=light.phase
+  if(!phase&&!s.inside)return
+  const carried=s.adventure?.light==='lantern'?1:s.adventure?.torch>0?.55:0
+  const t=reduced?.matches?0:game.time
+  g.save()
+  g.fillStyle='rgba(13,14,49,'+(s.inside?.18:.82*phase)+')'
+  g.fillRect(0,0,w,h)
+  g.globalCompositeOperation='destination-out'
+  glow(cx,cy-10,s.inside?95:56+carried*49,s.inside?'#fff':'#ffffffa3')
+  for(const {x,y,power=1} of light.lights){
+    const radius=nightRules.campGlow*(.28+.72*power)
+    const flicker=1.7*sin(t*7+x*.003)+1.2*cos(t*14)
+    glow(cx+x,cy+y-7,radius-3+flicker,'#ffffffb4')
+  }
+  for(const {o,x,y} of list){
+    // Underground areas have a separate ambient mask and no outdoor lights.
+    if(o.kind==='fire'&&s.inside)glow(x,y-7,58,'#ffffffbf')
+    if(o.nightborn)glow(x,y-12,o.crawler?36:26,'#ffffff6e')
+    if(o.burn?.remaining>0)glow(x,y-10,24,'#ffffff5c')
+  }
+  g.globalCompositeOperation='source-over'
+  g.globalAlpha=phase
+  for(const {x,y,power=1} of light.lights){
+    const radius=(49+2*sin(t*6))*(.28+.72*power)
+    glow(cx+x,cy+y-6,radius,'#ff862d57')
+  }
+  g.restore()
 }
 
 export function lampPower(day,o){
@@ -55,7 +88,7 @@ function contact(g,o,image,x,y){
   const lantern=o.kind==='lantern',tree=o.kind==='tree'
   const width=actor?18:lantern?14:round(image.width*(building?1:tree?.69:.79))
   const height=max(4,min(building?14:10,round(width*(building?.17:.32))))
-  const floating=o.kind==='angel'||o.kind==='letter'||o.kind==='bat'||o.kind==='wraith'
+  const floating=o.kind==='angel'||o.kind==='letter'||o.kind==='bat'||o.kind==='wraith'||o.kind==='duskwing'
   g.globalAlpha=floating?.34:building?.58:.69
   g.drawImage(contactSheet(),0,building?24:0,128,24,round(x-width/2)-(lantern?4:0),round(y-height/2)-1,width,height)
 }
@@ -197,29 +230,71 @@ export function atmosphere(g,game,day,w,h,q){
   g.restore()
 }
 
-const smokeSockets={inn:[[24,78]],forge:[[-12,65],[23,65]],bakery:[[-24,62]]}
-// Light centres in the same local coordinates as the painted lantern,
-// storefront windows, forge mouth and stained glass in townscape.js.
+const smokeSockets={inn:[[24,78]],forge:[[-12,65],[23,70]],bakery:[[-24,71]],house:[[13,68]]}
+// Each fixture is [offset, height above pavement, radius of luminous glass].
+// Keep the pools on the ground separate from the lit windows upstairs.
 const fixtures={
-  lantern:[[4,23]],inn:[[11,18],[-22,16],[22,16]],bakery:[[0,14],[-21,16],[21,16]],
-  forge:[[23,13],[-24,16]],guild:[[0,14],[-27,19],[27,19]],chapel:[[0,39],[-15,16],[15,16]],
-  library:[[0,15],[-14,41],[14,41]]
+  bank:[[0,18],[-18,16],[18,16],[-26,18,4],[26,18,4],[0,33,12,3]],
+  lantern:[[4,23,4]],inn:[[11,18,4],[-22,17,7],[22,17,7],[-10,56],[20,57]],
+  bakery:[[0,17],[-21,17],[21,17],[-31,18,4],[31,18,4]],
+  forge:[[24,14,10],[-3,17],[-5,39],[23,54]],
+  guild:[[0,21],[-13,15,4],[13,15,4],[-27,20],[27,20],[-27,44],[27,44],[0,63,8]],
+  chapel:[[0,39,11],[-15,17],[15,17],[-27,28],[27,28]],
+  library:[[0,17],[-14,42],[14,42],[-30,14],[30,14]],
+  gate:[[-28,14,4],[28,14,4],[-28,30],[28,30]],
+  house:[[0,22,4],[14,20],[-12,41],[13,43]],
+  tower:[[0,19],[-13,24],[13,24],[0,49],[-22,23],[22,23]],
+  market:[[-23,25,4],[22,25,4]],
+  palace:[[-26,20],[26,20],[-48,37],[48,37],[-58,37],[58,37],[-18,61],[18,61],[0,53]]
 }
+const beacons=[[0,61],[0,81],[-5,93],[0,42]].map(point=>[[0,21],point])
 const doorway=[[0,15]]
+const litPanes=new WeakMap()
+// Extract only bright glass around the fixtures, once per cached sprite.
+// The window bars, shaded masonry and see-through roofs must stay dark.
+function windowLight(sprite,sockets){
+  if(litPanes.has(sprite))return litPanes.get(sprite)
+  const {width:w,height:h}=sprite
+  const source=sprite.getContext('2d').getImageData(0,0,w,h).data
+  const mask=document.createElement('canvas')
+  mask.width=w;mask.height=h
+  const ctx=mask.getContext('2d'),image=ctx.createImageData(w,h),out=image.data
+  for(const [dx,dy,r=6,halfHeight=r] of sockets){
+    for(let j=-halfHeight;j<=halfHeight;j++)for(let i=-r;i<=r;i++){
+      const u=(w>>1)+dx+i,v=h-dy+j
+      if(i*i+j*j>r*r||u<0||v<0||u>=w||v>=h)continue
+      const k=(v*w+u)*4
+      if(source[k+3]<230)continue
+      const red=source[k],green=source[k+1],blue=source[k+2]
+      const warm=red>235&&green>111,cool=blue>199&&(green>180||red>186)
+      if(!warm&&!cool)continue
+      out[k]=red+28;out[k+1]=green+25;out[k+2]=blue+6;out[k+3]=218
+    }
+  }
+  ctx.putImageData(image,0,0)
+  litPanes.set(sprite,mask)
+  return mask
+}
 export function streetLight(g,item,day,time,night,glow,q){
-  if(day.inside)return
-  const {o,x,y}=item
-  const lamp=o.kind==='lantern',on=lampPower(day,o)
+  const {o,x,y,image}=item,spire=o.kind==='spire'
+  if(day.inside&&!spire||o.camp)return
+  const lamp=o.kind==='lantern',on=spire?1:lampPower(day,o)
   const t=reduced?.matches?0:time
   g.save()
   if(on){
-    const sockets=fixtures[o.kind]||doorway
+    const sockets=spire?beacons[o.v&3]:fixtures[o.kind]||doorway
     const lx=x+sockets[0][0],ly=y-sockets[0][1]
     const flicker=2*sin(t*4+o.x)+sin(t*7)
+    const cold=spire||o.kind==='chapel'
+    if(image){
+      const panes=windowLight(image,sockets)
+      g.globalAlpha=on*(spire?.7:.46+.54*night)
+      g.drawImage(panes,x-(image.width>>1),y-image.height)
+    }
     g.globalCompositeOperation='lighter'
-    g.globalAlpha=on*(.65+.35*night)
-    glow(lx,ly,(lamp?34:29)+flicker,o.kind==='chapel'?'#86befc6c':'#ff923c67')
-    glow(lx,ly,11+flicker*.45,'#ffbb547c')
+    g.globalAlpha=on*(.65+.35*night)*(lamp?1:.72)
+    glow(lx,ly,(lamp?34:23)+flicker,cold?'#86befc6c':'#ff923c67')
+    glow(lx,ly,11+flicker*.45,cold?'#72e3fd68':'#ffbb547c')
     if(lamp){
       g.fillStyle='#fffcc4'
       g.fillRect(lx-1,ly-1,2,3)
@@ -230,7 +305,7 @@ export function streetLight(g,item,day,time,night,glow,q){
     }else if(q>1){
       for(let i=1;i<sockets.length;i++){
         const [u,v]=sockets[i]
-        glow(x+u,y-v,13+flicker*.33,'#ffb75769')
+        glow(x+u,y-v,15+flicker*.33,spire?'#74efff85':'#ffb75769')
       }
     }
     g.globalCompositeOperation='source-over'

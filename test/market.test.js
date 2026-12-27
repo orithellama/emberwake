@@ -11,7 +11,7 @@ function setup(){
     site.stock[key]=32
     s.bag[key]=40
   }
-  s.professions.diplomacy=22
+  s.professions.diplomacy=46
   const events=[]
   game.emit=(...args)=>events.push(args)
   return {game,s,site,events}
@@ -41,7 +41,7 @@ test('a bulk order matches single trades through price and rank changes, with on
     assert.equal(site.stock[key],32)
   }
   assert.ok(s.bag.coin<5000)
-  assert.equal(s.professions.diplomacy,22+100*Object.keys(goods).length)
+  assert.equal(s.professions.diplomacy,46+100*Object.keys(goods).length)
 })
 
 test('Max respects rising costs, held items, stock and receiving capacity',()=>{

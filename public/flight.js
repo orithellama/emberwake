@@ -1,18 +1,37 @@
+import {dissolve} from './art/transition.js'
 import { actor, ship as hull } from './art/actors.js'
+import { cabin } from './art/cabin.js'
+import { flagship } from './art/ships.js'
+import { heroPose } from './art/motion.js'
 import { icon } from './art/icons.js'
 import { sky } from './art/sky.js'
 import { worlds } from './lore.js'
 import { sortie, advance, proceed, collect, vault, plates, walls, gate } from './dogfight.js'
 
-export const shipNames = ['Moth', 'Kestrel', 'Sunbell']
-const fleet = [
-  { role:'Postal shuttle', coin:0, crystal:0, plume:['#5c5ce3','#57deff','#adfffa'] },
-  { role:'Sky racer', coin:155, crystal:4, plume:['#da3f46','#ff9236','#ffdb63'] },
-  { role:'Solar clipper', coin:365, crystal:9, plume:['#964fd1','#fa6ac0','#ffc1ed'] },
+// The array index is the saved hull ID. Add new designs at the end.
+export const shipModels = [
+  { name:'Moth', role:'Postal shuttle', coin:0, crystal:0, bonus:{}, plume:['#5c5ce3','#57deff','#adfffa'],
+    description:'Nell’s red mailship came home carrying a cracked bell. Repair the drive after earning the Seed Sigil to fly between worlds.' },
+  { name:'Kestrel', role:'Sky racer', coin:780, crystal:14, bonus:{thrust:20}, plume:['#da3f46','#ff9236','#ffdb63'],
+    description:'Kite End pilots painted gold streaks on these long teal vanes so their families could spot them from the stands.' },
+  { name:'Sunbell', role:'Solar clipper', coin:1650, crystal:24, bonus:{fireRate:12}, plume:['#964fd1','#fa6ac0','#ffc1ed'],
+    description:'A brass collector curls around the violet hull. At sunrise, the three glass lenses cast tiny pink stars on the deck.' },
+  { name:'Brindle', role:'Foundry tug', coin:2400, crystal:32, bonus:{drilling:30}, plume:['#d23820','#ff751c','#ffeb92'],
+    description:'The haulers of Furnace Row call her Old Teeth. Look for the black stripes on her heavy orange salvage claws.' },
+  { name:'Tideglass', role:'Deep sky surveyor', coin:3600, crystal:44, bonus:{thrust:12,drilling:20}, plume:['#2766f4','#29dfde','#b7fff9'],
+    description:'The spiral chamber on her flank holds a drop from every sea her crew has crossed. A blue tide chart marks the deck.' },
+  { name:'Nightjar', role:'Eclipse interceptor', coin:5200, crystal:60, bonus:{fireRate:24}, plume:['#871c86','#ff276d','#ffd7ca'],
+    description:'A pair of swept blades cuts a sliver of black from the sky. Only the crimson lights give her away in the Hush.' },
+  { name:'Aurelia', role:'Royal star ark', coin:7500, crystal:80, bonus:{thrust:15,fireRate:15,drilling:15}, plume:['#03896f','#68faba','#fff3a6'],
+    description:'Seven goldsmiths set the crown above her jade sails. A matching crown is inlaid in the floor of the royal cabin.' },
 ]
+export const shipNames = shipModels.map(model=>model.name)
+const bonusNames={thrust:'thrust',fireRate:'fire rate',drilling:'mining speed'}
+export function hullBonusText({bonus}){
+  return Object.entries(bonus).map(([key,n])=>'+'+n+'% '+bonusNames[key]).join(' · ')||'Standard systems'
+}
 
-// Keep the cockpit, engines, landing struts and cargo bay in the same sockets
-// across all three hulls. Each conversion adds its own wings and propulsion.
+// The first three conversions share Moth’s original cockpit and fittings.
 const paint = [
   'fff9df ffe9bb dfaca2 a46b7c f55251 ff9261 a53653 8f4152 275475 259fae 6cf5ed a4f5ff',
   'c1ffed 6be1cd 2f9fa1 226181 363a69 705a9c 25254a 34234b 943e33 f99034 ffd15c fff19a',
@@ -20,6 +39,7 @@ const paint = [
 ].map(list => list.split(' ').map(value=>parseInt(value,16)))
 
 export function vessel(index=0,frame=0,gear=1) {
+  if(Number.isInteger(index)&&index>=3&&index<shipModels.length)return flagship(index,frame&3,gear)
   const ship = hull(frame&3,gear)
   if(index!==1 && index!==2) return ship
   const ctx=ship.getContext('2d')
@@ -161,53 +181,68 @@ function node(tag,className,text=''){
   return el
 }
 
-function cost(coin,crystal){
+function cost(coin,crystal,bag){
   const line=node('div','flight-cost')
   for(const [name,value,label] of [['coin',coin,'crowns'],['crystal',crystal,'aether']]){
     const img=icon(name)
-    img.setAttribute('aria-label',label)
-    line.append(img,document.createTextNode(String(value)))
+    img.setAttribute('aria-hidden','true')
+    const amount=node('span',bag&&(bag[name]??0)<value?'short':'',(value??0).toLocaleString('en-US'))
+    amount.setAttribute('aria-label',amount.textContent+' '+label)
+    line.append(img,amount)
   }
   return line
 }
 
+const affordable=(bag,spec)=>bag.coin>=spec.coin&&bag.crystal>=spec.crystal
+export function selectShip(game,index){
+  const s=game.s
+  if(!Number.isInteger(index)||!shipModels[index]||s.shipIndex===index)return false
+  const spec=shipModels[index],buy=!s.fleet.includes(index)
+  if(buy){
+    if(!affordable(s.bag,spec))return false
+    s.bag.coin-=spec.coin
+    s.bag.crystal-=spec.crystal
+    s.fleet.push(index)
+  }
+  s.shipIndex=index
+  game.sound(buy?'level':'ui')
+  game.emit('save')
+  return true
+}
+
 export function hangar(game,body,show){
   const s=game.s
-  const funds=node('div','flight-funds','Your balance')
+  const funds=node('div','flight-funds','Owned  '+s.fleet.length+' / '+shipModels.length)
   funds.append(cost(s.bag.coin,s.bag.crystal))
-  const cards=node('div','flight-fleet')
-  for(const [i,spec] of fleet.entries()){
-    const flying=s.shipIndex===i
-    const owned=s.fleet.includes(i)
-    const canBuy=()=>s.bag.coin>=spec.coin && s.bag.crystal>=spec.crystal
-    const card=node('article','flight-card'+(flying?' selected':''))
-    const plate=node('div','flight-plate')
-    const thumb=vessel(i)
-    thumb.setAttribute('aria-label',shipNames[i]+' spacecraft')
-    plate.append(thumb)
-    card.append(plate,node('div','flight-name',shipNames[i]),node('small','',spec.role))
-    const button=node('button','action',flying?'Active':owned?'Select':'Buy')
-    button.setAttribute('aria-label',button.textContent+' '+shipNames[i])
-    button.disabled=flying || (!owned&&!canBuy())
-    if(!button.disabled)button.classList.add('primary')
-    button.onclick=()=>{
-      if(s.shipIndex===i)return
-      const buy=!s.fleet.includes(i)
-      if(buy){
-        if(!canBuy())return
-        s.bag.coin-=spec.coin
-        s.bag.crystal-=spec.crystal
-        s.fleet.push(i)
-      }
-      s.shipIndex=i
-      game.sound(buy?'level':'ui')
-      game.emit('save')
-      show()
-    }
-    card.append(owned?node('div','flight-cost','Owned'):cost(spec.coin,spec.crystal),button)
+  const cards=node('div','flight-fleet'),detail=node('article','flight-detail')
+  let interior=false
+  function preview(i){
+    const spec=shipModels[i],owned=s.fleet.includes(i),active=s.shipIndex===i
+    for(const [n,card] of [...cards.children].entries())card.setAttribute('aria-pressed',String(n===i))
+    const image=node('button','flight-plate'+(interior?' interior':''))
+    image.style.setProperty('--plume',spec.plume[0])
+    image.append(interior?cabin(i,1):vessel(i,2),node('span','',interior?'View hull':'View cabin'))
+    image.onclick=()=>{interior=!interior;preview(i);detail.firstChild.focus({preventScroll:true})}
+    const text=node('div','flight-copy')
+    text.append(node('small','',spec.role),node('div','flight-name',spec.name),node('div','flight-bonus',hullBonusText(spec)),node('div','flight-story',spec.description))
+    const controls=node('div','flight-order')
+    const button=node('button','action primary',active?'Active':owned?'Select':'Buy')
+    button.setAttribute('aria-label',button.textContent+' '+spec.name)
+    button.disabled=active||!owned&&!affordable(s.bag,spec)
+    button.onclick=()=>{if(selectShip(game,i))show()}
+    controls.append(owned?node('div','flight-owned','Owned'):cost(spec.coin,spec.crystal,s.bag),button)
+    text.append(controls)
+    detail.replaceChildren(image,text)
+  }
+  for(const [i,spec] of shipModels.entries()){
+    const card=node('button','flight-card'+(s.fleet.includes(i)?' owned':''))
+    card.setAttribute('aria-label','Preview '+spec.name)
+    card.append(vessel(i),node('span','',spec.name))
+    card.onclick=()=>preview(i)
     cards.append(card)
   }
-  body.append(funds,cards)
+  preview(s.shipIndex)
+  body.append(funds,cards,detail)
 }
 
 // Draw thrust in the same native coordinates as the two engine outlets.
@@ -233,7 +268,7 @@ function exhaust(ctx,x,y,length,colors,phase){
 // Both pilots use the same engine sockets and the hull's actual damage.
 // Draw in ship-local space, facing left, with the origin between the engines.
 export function engines(g,index,t,throttle,health,hit=false,reduced=false){
-  const colors=fleet[index]?.plume||fleet[0].plume
+  const colors=shipModels[index]?.plume||shipModels[0].plume
   const phase=reduced?0:Math.floor(t*19)
   const speed=Math.max(0,Math.min(1.7,throttle))
   const burn=health<.45
@@ -465,7 +500,7 @@ function deckArt(){
   })
 }
 
-function renderer(canvas,index,r){
+function renderer(canvas,index,r,state){
   const g=canvas.getContext('2d',{alpha:false})
   const {box:b,line:l,disk:d}=brush(g)
   const ship=[],pirate=[],hero=new Map(),treasure=[actor('chest'),actor('chest',1)]
@@ -522,10 +557,10 @@ function renderer(canvas,index,r){
     if(open)d('#f1c86735',337,109,20+round(sin(t*4)*2))
     g.drawImage(chest,round(vault.x-chest.width/2),round(vault.y-chest.height/2))
     const moving=p.vx||p.vy
-    const pose=p.dash>0?'roll':p.cd>0?'strike:gun':moving?'walk:gun':'idle:gun'
+    const pose=heroPose(state,p.dash>0?'roll':p.cd>0?'strike':moving?'walk':'idle','gun')
     const frame=p.dash>0?Math.floor(12*(1-p.dash/.16)):p.cd>0?Math.floor(12*(1-p.cd/.22)):Math.floor(t*(moving?30:4))%12
     const key=[pose,frame,p.dir].join('/')
-    if(!hero.has(key))hero.set(key,actor('hero',0,frame,p.dir,pose))
+    if(!hero.has(key))hero.set(key,actor('hero',state.gear.blade,frame,p.dir,pose))
     const art=hero.get(key)
     b('#21172c88',p.x-8,p.y+9,16,4)
     if(p.immune>0)g.globalAlpha=.72
@@ -599,9 +634,10 @@ function renderer(canvas,index,r){
 }
 
 export function flight(game,done){
+  if(!game.s.inOrbit||!game.s.gear.warp||!game.s.fleet.includes(game.s.shipIndex))return false
   const world=document.getElementById('world')
   const s=game.s,r=s.r,index=s.shipIndex||0,destination=worlds[r].name
-  const run=sortie(r,s.seed)
+  const run=sortie(r,s.seed,false,s.upgrades,shipModels[index].bonus)
   const overlay=node('section','flight')
   overlay.tabIndex=-1
   overlay.setAttribute('role','dialog')
@@ -631,7 +667,7 @@ export function flight(game,done){
   dimmed.forEach(el=>el.inert=true)
   world.append(overlay)
   overlay.focus({preventScroll:true})
-  const scene=renderer(canvas,index,r)
+  const scene=renderer(canvas,index,r,s)
   const keys=new Set()
   let axis=[0,0],finger=null,firing=false,evade=false,request,finished=false
   let last=performance.now(),clock=0,mode='',health=-1,objective=''
@@ -646,6 +682,7 @@ export function flight(game,done){
     finished=true
     listeners.abort()
     cancelAnimationFrame(request)
+    dissolve(canvas)
     overlay.remove()
     dimmed.forEach(el=>el.inert=false)
     done()

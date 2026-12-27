@@ -1,3 +1,5 @@
+import { flightStats } from './upgrades.js'
+
 // Fixed playfield coordinates keep hazards, movement and hit boxes identical
 // on desktop and rotated phones. The canvas can show extra sky on either side.
 export const vault={x:337,y:109}
@@ -13,7 +15,12 @@ const closed=(x,y,r,w)=>x>w.x-r&&x<w.x+w.w+r&&y>w.y-r&&y<w.y+w.h+r
 const escortHP=7, flagshipHP=20, droneHP=3
 const purse=34
 
-export function sortie(realm,seed=1,deck=false) {
+export function sortie(realm,seed=1,deck=false,upgrades,bonus) {
+  return startRun(realm,seed,deck,flightStats(upgrades,bonus))
+}
+
+function startRun(realm,seed,deck,systems){
+  const hp=deck?5:systems.interceptHull
   const foes=deck ?
     [78,184,275].map((x,i)=>({x,y:100,type:'drone',i,hp:droneHP,max:droneHP,r:9,cd:2+i*.6})):
     [0,1,2].map(i=>{
@@ -21,8 +28,8 @@ export function sortie(realm,seed=1,deck=false) {
       return {type:i===2?'captain':'escort',i,x:[239,270,331][i],y:[60,160,110][i],hp:max,max,r:i===2?22:12,cd:1.75+i*.76}
     })
   return {
-    realm,seed,deck,phase:deck?'deck':'flight',time:0,waiting:true,
-    pilot:{x:deck?42:66,y:110,vx:0,vy:0,dir:1,cd:0,immune:0,dash:0,dashCD:0,hp:deck?5:8,max:deck?5:8},
+    realm,seed,deck,systems,phase:deck?'deck':'flight',time:0,waiting:true,
+    pilot:{x:deck?42:66,y:110,vx:0,vy:0,dir:1,cd:0,immune:0,dash:0,dashCD:0,hp,max:hp},
     foes,bolts:[],bursts:[],sounds:[],cometCount:0,nextRock:.8,lit:[false,false],
     comets:deck?[]:[{x:179,y:56,vx:-90,vy:6,r:8},{x:353,y:168,vx:-120,vy:-9,r:10}],
     prize:{coin:purse+realm*5,darkMatter:1},claimed:false,
@@ -31,7 +38,8 @@ export function sortie(realm,seed=1,deck=false) {
 
 export function proceed(b){
   if(b.phase==='disabled'||b.phase==='defeat'){
-    Object.assign(b,sortie(b.realm,b.seed,b.phase==='disabled'||b.deck))
+    const deck=b.phase==='disabled'||b.deck
+    Object.assign(b,startRun(b.realm,b.seed,deck,b.systems))
     return true
   }
   return false
@@ -83,7 +91,7 @@ function control(b,dt,input){
   const len=Math.max(1,Math.hypot(dx,dy))
   p.cd-=dt;p.immune-=dt;p.dash-=dt;p.dashCD-=dt
   if(input.dash&&p.dashCD<=0){
-    p.dash=.16;p.dashCD=1.45;p.immune=Math.max(.4,p.immune)
+    p.dash=.16;p.dashCD=b.deck?1.45:b.systems.dash;p.immune=Math.max(.4,p.immune)
     p.dx=dx||dy?dx/len:1;p.dy=dy/len
     b.sounds.push('bow')
     burst(b,p,'#80e4ff')
@@ -123,7 +131,7 @@ function control(b,dt,input){
     const target=b.foes.filter(o=>o.hp>0&&o.x>p.x)
       .sort((a,c)=>Math.abs(a.y-p.y)-Math.abs(c.y-p.y))[0]
     if(target)angle=clamp(Math.atan2(target.y-p.y,target.x-p.x),-.095,.095)
-    p.cd=.14
+    p.cd=.14/b.systems.fireRate
   }
   shoot(b,p,angle,312,false)
   b.sounds.push('gun')
@@ -222,16 +230,16 @@ export function flightPages(){
   return [
     page('pirate','Red Pennant pirates','Creatures',['entity','corsair',0,1],
       'Two fighters screen the pirate flagship. Track them vertically while holding fire. The flagship fires a fan of three shots. Disable all three ships for a chance to board.',
-      {'Escort HP':escortHP,'Flagship HP':flagshipHP,'Pilot hull':8,Volley:'3 shots every 1.86 seconds',Threat:'Aimed fire and falling comets'},
-      ['flight-escort','flight-comet','flight-board']),
+      {'Escort HP':escortHP,'Flagship HP':flagshipHP,'Pilot hull':'8 base, 14 with full plating',Cannons:'Up to 45% faster fire',Volley:'3 shots every 1.86 seconds',Threat:'Aimed fire and falling comets'},
+      ['flight-escort','flight-comet','flight-board','upgrade-plating','upgrade-cannons']),
     page('escort','Pirate escort fighter','Ships',['entity','raider',0,1],
       'One fighter sweeps the upper lane while its partner patrols below. Follow their rise and fall. A gold flash at the nose warns of an incoming shot.',
       {Hull:escortHP,Formation:'2 escorts',Interval:'2.1 seconds',Speed:'81–96 px/s per shot'},
       ['flight-pirate','flight-comet']),
     page('comet','Comet stream','Places',['entity','comet',0,1],
       'Hot fragments streak across the warp lanes. Move above or below the trails, or dash through a fragment. Your guns only hit pirate craft.',
-      {Damage:'1 hull',Interval:'1.10–1.34 seconds',Dash:'0.4 seconds of protection',Recovery:'1.45 seconds'},
-      ['flight-pirate','flight-escort']),
+      {Damage:'1 hull',Interval:'1.10–1.34 seconds',Dash:'0.4 seconds of protection',Recovery:'1.45 s base, 1 s with full thrusters'},
+      ['flight-pirate','flight-escort','upgrade-thrusters']),
     page('board','Board the Red Pennant','Quests',['icon','gun'],
       'Board after the intercept. Cross the upper relay, then the lower relay, to unlock the hold. Your sidearm aims at the nearest drone. Reach the gold chest to collect its contents.',
       {Relays:plates.length,Guards:'3 patrol drones','Drone HP':droneHP,Retry:'Resume on the same stage or land without loot'},

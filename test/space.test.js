@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Expedition, outerSystem, cabinStyle, spacePages, spaceColonies } from '../public/space.js'
+import { Expedition, outerSystem, cabinStyle, spacePages, spaceColonies, extent } from '../public/space.js'
 import { Game, newGame } from '../public/game.js'
 
 function voyage(seed=413){
@@ -83,6 +83,58 @@ test('drilling requires sustained fire, a depleted glass seam stays empty throug
   hold(run,2,{fire:true})
   assert.equal(run.p.glass,1)
   assert.equal(run.s.bag.ore,1)
+})
+
+test('plating changes the saved hull ceiling for field repairs, station service and crew repair',()=>{
+  const s=newGame(413)
+  s.upgrades={plating:3}
+  let run=new Expedition(new Game(s))
+  assert.equal(run.p.hull,18)
+  run.p.hull=12
+  run.s.bag.ore=4
+  assert.ok(run.buy('patch','ship'))
+  assert.equal(run.p.hull,16)
+  run=reload(run)
+  assert.equal(run.p.hull,16)
+  assert.ok(run.buy('service'))
+  assert.equal(run.p.hull,18)
+  assert.ok(!run.buy('service'))
+  assert.ok(!run.buy('patch','ship'))
+  run.p.hull=17
+  run.p.crew=1
+  hold(run,41)
+  assert.equal(run.p.hull,18)
+  run.p.hull=999
+  assert.equal(reload(run).p.hull,18)
+})
+
+test('flight systems accelerate travel, drilling and bounty fire without changing yield or reserve speed',()=>{
+  const rig=()=>{
+    const s=newGame(413)
+    s.upgrades={thrusters:3,cannons:3,drill:3}
+    return new Expedition(new Game(s))
+  }
+  const ordinary=voyage(),fitted=rig()
+  for(const run of [ordinary,fitted])hold(run,.3,{x:1})
+  assert.ok(fitted.p.x>ordinary.p.x+8)
+  for(const run of [ordinary,fitted]){
+    run.p.fuel=0
+    hold(run,.9,{x:1,boost:true})
+    assert.ok(Math.abs(run.speed.x-23)<.01)
+  }
+  const miner=rig()
+  hold(miner,.8,{fire:true})
+  assert.equal(miner.p.glass,0)
+  hold(miner,.1,{fire:true})
+  assert.equal(miner.p.glass,1)
+  assert.equal(miner.s.bag.ore,1)
+  assert.equal(miner.p.fuel,99)
+  const hunter=rig()
+  assert.ok(hunter.buy('bounty'))
+  fly(hunter,'pirate')
+  hunter.tick(1/30,{fire:true})
+  assert.equal(hunter.cool,.19/1.45)
+  assert.ok(hunter.bolts.some(b=>b.player))
 })
 
 test('orbital construction, spaceport service, crew payroll and owned furnishings',()=>{
@@ -248,4 +300,140 @@ test('invalid saved locations never issue benefits and the space guide is serial
   const pages=spacePages()
   assert.equal(pages.length,new Set(pages.map(p=>p.id)).size)
   assert.deepEqual(pages,JSON.parse(JSON.stringify(pages)))
+})
+
+test('deep space retains legacy coordinates, surveys, colony and wreck saves while extending the map',()=>{
+  const run=voyage()
+  assert.deepEqual(run.bodies.filter(b=>b.kind==='planet'&&b.sector===0).map(o=>[o.id,o.x,o.y]),[
+    ['planet0',-722,-618],['planet1',857,-641],['planet2',-3,916]
+  ])
+  assert.equal(run.sectors.length,13)
+  assert.equal(run.bodies.filter(o=>o.kind==='realm').length,4)
+  assert.equal(run.bodies.filter(o=>o.kind==='planet').length,15)
+  assert.equal(run.bodies.filter(o=>o.kind==='wreck').length,6)
+  for(const seed of [413,43,77,1,2915]){
+    const all=outerSystem(seed)
+    assert.equal(new Set(all.map(o=>o.id)).size,all.length)
+    assert.ok(all.every(o=>Math.max(Math.abs(o.x),Math.abs(o.y))+o.r<extent))
+    assert.ok(all.some(o=>Math.abs(o.x)>20000)&&all.some(o=>Math.abs(o.y)>20000))
+    for(const p of all.filter(o=>o.kind==='port'&&o.sector)){
+      const sector=all.filter(o=>o.sector===p.sector)
+      assert.equal(sector.filter(o=>o.kind==='planet').length,1)
+      assert.ok(sector.some(o=>o.kind==='rock'))
+      for(const o of sector.filter(o=>o.kind!=='rock')){
+        assert.ok(all.every(z=>z===o||Math.hypot(z.x-o.x,z.y-o.y)>o.r+z.r+72))
+      }
+    }
+  }
+  run.s.space={location:'planet1',x:856,y:-600,u:25,v:51,clock:95,yards:[1,2],hulks:[7,3],
+    planets:[{survey:7,level:3,last:142},{survey:5},{survey:0}],rocks:{rock0:500}}
+  const restored=reload(run)
+  assert.equal(restored.area.id,'planet1')
+  assert.deepEqual(restored.here,{x:25,y:51})
+  assert.equal(restored.survey.survey,5)
+  assert.deepEqual(restored.p.planets[0],{survey:7,level:3,last:142})
+  assert.deepEqual(restored.p.hulks,[7,3,0,0,0,0])
+  assert.deepEqual(restored.p.rocks,{rock0:500})
+  assert.deepEqual(restored.p.yards,[1,2])
+  assert.equal(spaceColonies(restored.s),1)
+  assert.equal(restored.p.visited,1)
+  assert.equal(restored.p.reports,0)
+})
+
+test('fresh ascents orbit the active campaign world, while chart travel cannot land or unlock it',()=>{
+  for(let r=0;r<4;r++){
+    const s={...newGame(413),r,space:{location:'wreck0',fuel:94,hull:9,air:11}}
+    const run=new Expedition(new Game(s),{ascent:true})
+    const start=JSON.stringify([s.r,s.progress,s.gear,s.x,s.y])
+    assert.equal(run.nearby,run.home)
+    assert.equal(run.nearby.id,'realm'+r)
+    assert.equal(run.area,undefined)
+    assert.equal(run.p.fuel,94)
+    assert.equal(run.p.hull,9)
+    fly(run,'realm'+((r+1)%4))
+    assert.equal(run.nearby.kind,'realm')
+    assert.equal(run.embark(run.nearby),false)
+    assert.equal(run.buy('board'),false)
+    assert.equal(JSON.stringify([s.r,s.progress,s.gear,s.x,s.y]),start)
+    assert.equal(reload(run).nearby.id,run.nearby.id)
+    assert.equal(run.orbit(55),false)
+    assert.ok(run.orbit(r))
+    assert.equal(run.nearby,run.home)
+  }
+})
+
+test('cruise travels continuously across the frontier, brakes for stations and supports manual cancellation',()=>{
+  const run=voyage()
+  const target=run.sectors[5],estimate=run.estimate(target)
+  assert.ok(estimate>20&&estimate<55)
+  run.plot(target.id)
+  hold(run,2)
+  assert.ok(run.cruising)
+  assert.ok(Math.hypot(run.p.x,run.p.y)>1300)
+  assert.notEqual(run.nearby,target)
+  const halfway=reload(run)
+  assert.equal(halfway.p.x,run.p.x)
+  assert.equal(halfway.p.y,run.p.y)
+  for(let i=0;i<1500&&run.course;i++)run.tick(1/30)
+  assert.equal(run.nearby,target)
+  assert.equal(run.sector,target)
+  assert.ok(!run.cruising)
+  assert.ok(Math.abs(100-run.p.fuel-estimate)<=1)
+  assert.deepEqual(run.speed,{x:0,y:0})
+  assert.ok(run.plot('port'))
+  hold(run,2)
+  hold(run,.1,{x:1})
+  assert.equal(run.course,null)
+  assert.equal(run.cruising,false)
+  hold(run,2.5,{x:1,boost:true})
+  assert.ok(run.cruising&&run.speed.x>1500)
+  hold(run,.3)
+  assert.ok(!run.cruising&&run.speed.x<20)
+  run.p.fuel=0
+  hold(run,3,{x:1,boost:true})
+  assert.ok(!run.cruising&&run.speed.x<30)
+  assert.ok(run.buy('tow','ship'))
+  assert.equal(run.nearby.id,'port')
+})
+
+test('outpost contracts require a local survey, pay once and keep maintenance free after reloading',()=>{
+  let run=voyage()
+  const world=run.bodies.find(o=>o.kind==='planet'&&o.sector===12)
+  fly(run,'port12')
+  assert.equal(run.sector.tier,2)
+  assert.ok(!run.buy('report'))
+  assert.ok(run.buy('register'))
+  assert.ok(!run.buy('register'))
+  assert.ok(run.buy('expedition'))
+  assert.equal(run.course,world)
+  fly(run,world.id)
+  assert.ok(run.buy('board'))
+  assert.equal(run.planetInfo(world).type,'Night reef')
+  for(const id of ['soil','fossil','sky']){
+    walk(run,id)
+    assert.ok(run.buy('survey'))
+  }
+  run=reload(run)
+  assert.equal(run.area.id,world.id)
+  Object.assign(run.s.bag,{ore:12,crystal:4,coin:100})
+  walk(run,'colony')
+  assert.ok(run.buy('settle0'))
+  assert.equal(spaceColonies(run.s),1)
+  run.leave()
+  fly(run,'port12')
+  const before=run.s.bag.coin
+  assert.ok(run.buy('report'))
+  assert.ok(!run.buy('report'))
+  run=reload(run)
+  assert.ok(!run.buy('report'))
+  assert.ok(run.buy('fuel')&&run.buy('service'))
+  assert.equal(run.s.bag.coin,before+58)
+  assert.equal(run.p.fuel,100)
+  assert.ok(run.buy('bounty'))
+  run=reload(run)
+  assert.equal(run.pirate.sector,12)
+  assert.ok(Math.hypot(run.pirate.x-run.p.x,run.pirate.y-run.p.y)<550)
+  fly(run,'pirate')
+  hold(run,5,{fire:true})
+  assert.equal(run.p.bounties,1)
 })

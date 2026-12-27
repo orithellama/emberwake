@@ -1,14 +1,166 @@
 import {test} from 'node:test'
+import {crc32} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
-import {guard} from '../public/adventure.js'
-import {heroMotion,monsterMotion,paintDefeat} from '../public/art/motion.js'
+import {guard,colors} from '../public/adventure.js'
+import {heroMotion,heroPose,monsterMotion,paintDefeat} from '../public/art/motion.js'
+import {courierFX,enemyFX,impactFX,bladeFX,burnFX} from '../public/art/battle.js'
+import {projectile} from '../public/art/ballistics.js'
+import {disciplines} from '../public/disciplines.js'
+import {gearCount,gearInfo} from '../public/gear.js'
 import {actor} from '../public/art/actors.js'
 import {steer} from '../public/enemies.js'
 import {windUp,impact} from '../public/bosses.js'
 import {monsters} from '../public/world.js'
 
 const courier=g=>heroMotion(g,{x:0,y:0})
+test('the offhand follows equipped shield material, selected bow, wand, staff and guard',()=>{
+  const g=new Game(newGame(111))
+  const {s}=g
+  const items=Array.from({length:gearCount},(_,id)=>gearInfo(id))
+  const shield=items.find(item=>item.slot==='shield')
+  s.armory.equipped.shield=shield.id
+  s.slot=6;s.gear.bow=1;s.mastery.gun=1200;s.arts.bow='crossbow'
+  const suffix='|shield,'+[shield.material,shield.tier,shield.rune].join(',')
+  assert.equal(courier(g).pose,'idle:crossbow'+suffix)
+  s.arts.bow='bow'
+  assert.equal(courier(g).pose,'idle:bow'+suffix)
+  g.swing={tool:'bow',weapon:'crossbow',start:0,ttl:1,dx:1,dy:0,dir:1}
+  assert.equal(courier(g).pose,'strike:crossbow'+suffix)
+  g.time=2;g.guardUntil=2.75
+  assert.equal(courier(g).pose,'brace:shield'+suffix)
+  g.time=3;s.slot=0;s.style='staff'
+  assert.equal(courier(g).pose,'idle:staff'+suffix)
+  delete s.armory.equipped.shield
+  assert.equal(courier(g).pose,'idle:staff')
+  const wand=items.find(item=>item.slot==='wand')
+  s.armory.equipped.wand=wand.id
+  assert.match(courier(g).pose,/^idle:wand\|weapon,/)
+  s.slot=1
+  g.swing={tool:'staff',weapon:'firewave',start:3,ttl:1,dx:1,dy:0,dir:1}
+  assert.equal(courier(g).pose,heroPose(s,'strike','wand'))
+  delete s.armory.equipped.wand
+  assert.equal(courier(g).pose,'strike:staff')
+})
+test('every forge design changes the worn sprite and pack upgrades show from the back',t=>{
+  const previous=globalThis.document
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
+  // Compare the composited colours. A checksum per sprite keeps the
+  // memory cost small when rendering the complete wardrobe.
+  const palette=new Map()
+  class Sprite{
+    getContext(){
+      this.pixels=new Uint16Array(this.width*this.height)
+      return this
+    }
+    fillRect(x,y,w,h){
+      if(!palette.has(this.fillStyle)){
+        assert.match(this.fillStyle,/^#[a-f0-9]{6}$/i)
+        palette.set(this.fillStyle,palette.size+1)
+      }
+      for(let j=0;j<h;j++)this.pixels.fill(palette.get(this.fillStyle),(y+j)*this.width+x,(y+j)*this.width+x+w)
+    }
+    drawImage(image,x,y){
+      const {pixels,width:w}=image
+      for(let i=0;i<pixels.length;i++)if(pixels[i]){
+        this.pixels[(y+Math.floor(i/w))*this.width+x+i%w]=pixels[i]
+      }
+    }
+    key(){return crc32(new Uint8Array(this.pixels.buffer))}
+  }
+  globalThis.document={createElement:()=>new Sprite()}
+  const s={armory:{},style:'sword',pack:{tier:0}}
+  const wielded=new Set(['axe','pick','sword','staff','gun','wand','bow','crossbow'])
+  const images=new Set()
+  for(let id=0;id<gearCount;id++){
+    const item=gearInfo(id),{slot}=item
+    s.armory.equipped={[slot]:id}
+    const pose=heroPose(s,'idle',wielded.has(slot)?slot:'sword')
+    const image=actor('hero',0,0,0,pose)
+    const key=image.key()
+    assert.ok(!images.has(key),item.name+' repeated an earlier design')
+    images.add(key)
+  }
+  const packs=new Set()
+  s.armory.equipped={}
+  for(s.pack.tier=0;s.pack.tier<=6;s.pack.tier++){
+    packs.add(actor('hero',0,0,2,heroPose(s)).key())
+  }
+  assert.equal(packs.size,7)
+})
+test('the three movement actions have independent poses and stop at the simulation deadline',()=>{
+  for(const id of ['jump','roll','teleport']){
+    const game={s:{x:35,y:90,dir:0,style:'sword'},time:2.5,gravity:1,
+      motion:{id,start:2,ttl:1,x:10,y:90,dx:1,dy:0}}
+    const item={x:35,y:90,footX:35,footY:90}
+    const pose=heroMotion(game,item)
+    assert.equal(pose.pose,id==='roll'?id:id+':sword')
+    assert.equal(pose.f,6)
+    assert.equal(pose.dir,1)
+    assert.equal(item.y,90-({jump:18,roll:5,teleport:0})[id])
+    assert.equal(game.s.y,item.footY)
+    const draws=[]
+    courierFX((...args)=>draws.push(args),()=>{},item,game,colors,2)
+    if(id!=='jump')assert.ok(draws.length)
+    for(const draw of draws)assert.ok(draw.slice(0,4).every(Number.isFinite))
+    game.time=3
+    assert.equal(courier(game).pose,'idle:sword')
+  }
+})
+
+test('weapon releases, impacts and windup cues stay finite and distinct at all detail settings',()=>{
+  const item={x:110,y:88,footX:110,footY:88}
+  for(const q of [1,2,3]){
+    const seen=new Set(),draws=[]
+    const pixel=(x,y,w,h,c)=>{
+      assert.ok([x,y,w,h].every(Number.isFinite)&&w>0&&h>0)
+      assert.ok(c)
+      draws.push([x,y,w,h,c])
+    }
+    const glow=(x,y,r,c)=>pixel(x,y,r,r,c)
+    for(const [tool,arts] of Object.entries(disciplines))for(const art of arts){
+      draws.length=0
+      const element=art.element==='cycle'?'frost':art.element
+      const cast={tool,art,weapon:art.id,element,color:colors[element]||'#ffcb60',special:true}
+      const swing={...cast,dx:.6,dy:.8,start:2,ttl:1}
+      for(const p of [0,.25,.5,.94]){
+        courierFX(pixel,glow,item,{time:2+p,swing},colors,q)
+        if(art.speed){
+          projectile(pixel,glow,{dx:.6,dy:.8,shot:cast,ttl:1,life:1-p},110,88,2+p,q)
+          impactFX(pixel,cast,110,88,p,q)
+        }else bladeFX(pixel,{blade:art.id,special:false},112,88,84,85,p,q)
+      }
+      const signature=JSON.stringify(draws)
+      assert.ok(!seen.has(signature),art.name)
+      seen.add(signature)
+    }
+    const o={kind:'slime',state:'windup',aim:{x:1,y:0,length:30},windup:1,until:2}
+    draws.length=0
+    enemyFX(pixel,{...item,o},1.4,q)
+    assert.ok(draws.some(([x])=>x>140))
+  }
+})
+test('the crawler warns at the locked radius and lowers its claws after the slam',()=>{
+  const o={crawler:true,state:'windup',windup:10,until:11.1,aim:{x:1,y:0,length:80,radius:34}}
+  const item={o,x:20,y:50,footX:20,footY:50}
+  for(const time of [10,10.5,11.08]){
+    const pixels=[]
+    enemyFX((...p)=>pixels.push(p),item,time,2)
+    assert.ok(pixels.some(([x,y,w])=>x===66&&y===50&&w===68))
+    assert.equal(monsterMotion({time},item,1).pose,'windup')
+  }
+  Object.assign(o,{state:'wait',recovery:11.1,burn:{remaining:1}})
+  assert.equal(monsterMotion({time:11.2},item,1).pose,'rush')
+  assert.equal(monsterMotion({time:11.5},item,1).pose,'land')
+  const fire=t=>{
+    const pixels=[]
+    burnFX((...p)=>pixels.push(p),()=>{},item,t,2)
+    return pixels
+  }
+  assert.notDeepEqual(fire(11.3),fire(11.5))
+  assert.equal(o.burn.remaining,1)
+})
+
 test('the two-foot cycle follows distance and stays in sync in shallows and at a run',()=>{
   const g=new Game(newGame(420))
   assert.equal(courier(g).pose,'idle:sword')
@@ -118,12 +270,12 @@ test('sprite cels are distinct and all rendered actor coordinates are finite',t=
     }
     return c
   }}
-  for(const pose of ['walk:sword','run:axe','wade:pick','strike:sword','return:sword','thrust:sword','strike:gun','strike:bow','strike:axe','strike:pick','strike:staff','special:staff','roll']){
+  for(const pose of ['jump:sword','teleport:staff','walk:sword','run:axe','wade:pick','strike:sword','return:sword','thrust:sword','strike:gun','strike:bow','strike:axe','strike:pick','strike:staff','special:staff','roll']){
     const hashes=new Set()
     for(let f=0;f<12;f++)hashes.add(actor('hero',1,f,1,pose).hash)
     assert.ok(hashes.size>=6,pose+' had only '+hashes.size+' distinct cels')
   }
-  for(const kind of monsters){
+  for(const kind of [...monsters,'crawler']){
     for(const pose of ['windup','rush','hit','stun','land']){
       const sprites=Array.from({length:12},(_,i)=>actor(kind,1,i,3,pose))
       assert.ok(new Set(sprites.map(s=>s.hash)).size>=3,kind+' '+pose)
@@ -164,8 +316,15 @@ test('boots plant against travel and attack silhouettes retain a full outline',t
     assert.ok(sole('run',start).length)
     assert.equal(sole('run',start+5).length,0)
   }
-  for(const pose of ['strike:sword','return:sword','special:sword','thrust:sword','strike:axe',
-    'strike:pick','strike:bow','strike:staff','strike:gun','special:staff','special:gun']){
+  const outfit='|pack,6|helmet,7,4,1|armor,11,4,3|boots,7,4,4|legs,7,4,2|ring,8,4,1|band,7,4,1|charm,7,4,1|shield,6,4,3|weapon,9,4,5'
+  const geared=['sword','dagger','saber','staff','wand','bow','longbow','crossbow','gun','scattergun','rifle','axe','pick']
+    .map(id=>'strike:'+id+outfit)
+  for(const pose of [...geared,'jump:bow','jump:saber','strike:longbow','special:dagger','strike:rifle',
+    'strike:sword','return:sword','special:sword','thrust:sword','strike:axe',
+    'strike:pick','strike:bow','strike:staff','strike:gun','special:staff','special:gun',
+    'strike:crossbow:shield:1','special:crossbow:shield:2','brace:shield:shield:7','parry:shield:shield:11',
+    'jump:staff:shield:8','strike:staff:shield:10','special:staff:shield:4',
+    'jump:wand:shield:8','strike:wand:shield:10','special:wand:shield:4']){
     for(let dir=0;dir<4;dir++)for(let f=0;f<12;f++){
       const {pixels,width:w,height:h}=actor('hero',1,f,dir,pose)
       for(const [i,tint] of pixels){

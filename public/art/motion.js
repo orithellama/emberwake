@@ -1,32 +1,75 @@
 // The simulation owns positions, timing and damage. Only the render list is
 // offset here. Quantized poses keep the sprite cache independent of play time.
 import {dodgeTime} from '../orbit.js'
+import {selected} from '../disciplines.js'
+import {gearInfo} from '../gear.js'
 
 const frame=p=>Math.min(11,Math.max(0,Math.floor(p*12)))
 const round=Math.round
 
+const bodySlots=['helmet','armor','legs','boots','charm','shield','band','ring']
+const family={saber:'sword',dagger:'sword',rifle:'gun',scattergun:'gun',longbow:'bow'}
+function activeWeapon(s){
+  if(s.slot===1)return 'axe'
+  if(s.slot===2)return 'pick'
+  if(s.slot===6)return selected(s,'bow').id
+  if(s.style==='staff')return s.armory?.equipped?.wand!=null?'wand':'staff'
+  return s.arts?.[s.style]||s.style||'sword'
+}
+
+// The profile, HUD and world share a sprite key. Encode only visible pieces
+// so spare axes, bank changes and unequipped drops never invalidate a pose.
+export function heroPose(s,action='idle',weapon=activeWeapon(s)){
+  const worn=s.armory?.equipped
+  let key=action==='roll'?'roll':action+':'+weapon
+  if(s.pack?.tier)key+='|pack,'+s.pack.tier
+  if(!worn)return key
+  const visible=family[weapon]||weapon
+  for(const slot of bodySlots){
+    const id=worn[slot]
+    if(id==null)continue
+    const g=gearInfo(id)
+    key+='|'+slot+','+g.material+','+g.tier+','+g.rune
+  }
+  if(visible!=='shield'&&worn[visible]!=null){
+    const g=gearInfo(worn[visible])
+    if(g.slot===visible)key+='|weapon,'+(g.nightfire?12:g.material)+','+g.tier+','+g.rune
+  }
+  return key
+}
+
 export function heroMotion(game,item){
-  const {time:t,s,swing,angling}=game
+  const {time:t,s,swing,angling,motion}=game
   let dir=s.dir
-  const tool=s.slot===1?'axe':s.slot===2?'pick':s.slot===6?'bow':s.style
-  const armed=tool==='sword'||tool==='gun'||tool==='bow'
-  const play=(name,f,weapon=armed&&s.arts?.[tool]||tool)=>({dir,f,pose:name+':'+weapon})
+  const play=(name,f,weapon)=>({dir,f,pose:heroPose(s,name,weapon)})
+  const p=motion?(t-motion.start)/motion.ttl:1
+  if(p>=0&&p<1){
+    const {dx,dy,id}=motion
+    if(dx||dy)dir=Math.abs(dy)>Math.abs(dx)?dy>0?0:2:dx>0?1:3
+    item.travel=p
+    if(id==='teleport')return play('teleport',frame(p))
+    // Preserve the contact point used for shadows, water and depth sorting.
+    const height=id==='jump'?18:5
+    item.y-=round(4*p*(1-p)*height/Math.sqrt(game.gravity||1))
+    return play(id==='jump'?'jump':'roll',frame(p))
+  }
   if(game.dash>0){
     const gravity=game.gravity||1,p=1-game.dash/dodgeTime(gravity)
     item.y-=round(Math.sin(p*Math.PI)*6/Math.sqrt(gravity))
-    return {dir,pose:'roll',f:frame(p)}
+    return play('roll',frame(p))
   }
   if(swing&&t-swing.start<swing.ttl){
     const p=(t-swing.start)/swing.ttl,f=frame(p)
     dir=swing.dir
     const {tool,combo,special}=swing
-    const name=special?'special':tool==='sword'?['strike','return','thrust'][combo||0]:'strike'
-    const push=tool==='gun'?-2:tool==='bow'?1:name==='thrust'?6:4
-    const reach=push*[-.15,-.34,-.25,.13,.66,1,1,.75,.58,.31,.14,0][f]
+    const name=special?'special':swing.weapon==='dagger'?'thrust':tool==='sword'?['strike','return','thrust'][combo||0]:'strike'
+    const push=tool==='gun'?(swing.weapon==='gun'?-2:-4):tool==='bow'?1:name==='thrust'?6:4
+    const reach=push*(tool==='gun'?[.4,1,1,.68,.43,.28,.15,.04,0,0,0,0]:[-.15,-.34,-.25,.13,.66,1,1,.75,.58,.31,.14,0])[f]
     item.x+=round(reach*swing.dx);item.y+=round(reach*swing.dy)
-    // Keep the original weapon through the follow-through, even if a slot
-    // changes mid-swing. Spell names always use the staff's casting pose.
-    return play(name,f,tool==='staff'?tool:swing.weapon||tool)
+    // A quick spell can be cast from a tool slot. Use the equipped focus
+    // rather than treating the spell's individual ID as a weapon name.
+    const focus=s.armory?.equipped?.wand!=null?'wand':'staff'
+    return play(name,f,tool==='staff'?focus:swing.art?.id||swing.weapon||tool)
   }
   if(game.riposteUntil>t+1.68)return play('parry',frame(1-(game.riposteUntil-t-1.68)/.32),'shield')
   if(game.guardUntil>t)return play('brace',frame(1-(game.guardUntil-t)/.9),'shield')
@@ -67,22 +110,28 @@ export function monsterMotion(game,item,dir){
     item.x-=sign*round(f/5)
     return show('windup',f)
   }
+  if((o.crawler||o.kind==='sporecap'||o.kind==='mossguard')&&o.state==='wait'){
+    if(t-o.recovery<.24)return show('rush',frame((t-o.recovery)/.24))
+    if(t-o.recovery<.85)return show('land',frame((t-o.recovery-.24)/.61))
+  }
   if(o.state==='rush')return show('rush',frame(1-(o.until-t)/o.duration))
   if(t-o.recovery<.32)return show('land',frame((t-o.recovery)/.32))
   const chase=o.alert>t||o.champion||o.boss&&game.p.dungeon
-  return show(chase?'chase':'patrol',tick(chase?18:10))
+  const rate=o.kind==='mossguard'?9:o.kind==='duskwing'?23:o.crawler?11:chase?18:10
+  return show(chase?'chase':'patrol',tick(rate))
 }
 
 // An impact, a fall and a scattering of pieces. Each piece follows its own
 // arc. The boss sheds heavy armor, while the courier dissolves into sparks.
 export function paintDefeat(g,sprite,o,x,y,p){
   const {width:w,height:h}=sprite
-  const boss=o.defeat==='guardian',hero=o.defeat==='hero',ghost=o.defeat==='wraith'
+  const boss=o.defeat==='guardian',hero=o.defeat==='hero',ghost=o.defeat==='wraith'||o.defeat==='duskwing'
   const side=o.dir===3?-1:1
   const progress=frame(p)/11
   const drop=Math.min(1,progress*(hero?2:2.7))
   const scatter=Math.max(0,(p-(hero?.48:.28))/(hero?.52:.72))
-  const shades=boss?['#ffdf72','#ff8655','#fffdb1','#de9dff']:ghost?['#5dbeff','#95fff8']:['#ffd671','#fffbe2']
+  const shades=boss?['#ffdf72','#ff8655','#fffdb1','#de9dff']:ghost?['#5dbeff','#95fff8']:
+    o.defeat==='crawler'?['#fee5b0','#e399ff','#ff5246']:['#ffd671','#fffbe2']
   g.save()
   g.translate(round(x),round(y))
   g.save()

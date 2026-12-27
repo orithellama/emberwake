@@ -12,7 +12,7 @@ const harvest=z=>active(z).filter(o=>resources.includes(o.kind))
 const count=(z,kind)=>active(z).filter(o=>o.kind===kind).length
 
 test('desert ruins leave open sand, forests favor timber and quarries favor ore',()=>{
-  const ruins=scene(2,0,-1,6)
+  const ruins=scene(6,0,1,11)
   assert.equal(areaName(ruins),'Silver Ruins')
   assert.equal(ruins.biome,'desert')
   assert.ok(harvest(ruins).length<=12)

@@ -1,0 +1,117 @@
+/* The menu index lives next to the active panel so Back can reveal that
+   same equipment selection, recipe or map position without rebuilding it. */
+#modal[data-panel=menus]{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#menuIndex{
+  width:min(925px,95cqw);max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px);
+  max-height:94cqh;padding:19px 23px;display:flex;flex-direction:column;gap:13px;
+  background:linear-gradient(145deg,#51334d,#372541 40%,#2c1e38);
+  box-shadow:inset 0 0 0 2px #c18c92,inset 0 0 0 6px #593455,0 6px #140e26,0 12px 50px #14071f99
+}
+#menuIndex header,#menuIndex h2,.menuLink,.openMenus{display:flex;align-items:center;gap:9px}
+#menuIndex header{justify-content:space-between}
+#menuIndex h2{font:inherit;font-size:36px;margin:0;color:#ffe099;text-shadow:var(--shadow)}
+#menuIndex h2 canvas{width:1.15em}
+.openMenus,.returnMenu,#menuIndex .close{
+  background:#271a32;color:#ffdb91;box-shadow:inset 0 0 0 2px #9f6c79,0 2px #211329;
+  font-size:22px;border-radius:5px;min-height:34px;padding:2px 12px;flex-shrink:0
+}
+#menuIndex .close{font-size:30px}
+.openMenus{gap:4px;margin-left:auto;padding-left:7px}
+.openMenus canvas{width:1.18em}
+#menuIndex footer,.directory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.directory{min-height:0;overflow:auto;padding:3px;scrollbar-width:thin}
+.directory,.directory *{touch-action:pan-y}
+.directory section{
+  min-width:0;padding:9px 12px 8px;border-radius:6px;
+  background:linear-gradient(#302038,#24182f);box-shadow:0 0 0 2px #1d132b,0 3px #764663,inset 0 2px #694461
+}
+.directory h3{display:flex;align-items:center;gap:10px;font-size:24px;color:#ffce82;margin:0 0 5px;text-shadow:var(--shadow)}
+.directory h3:after{content:"";flex:1;height:2px;background:#654159}
+.menuLink{
+  font-size:23px;width:100%;min-height:42px;justify-content:flex-start;
+  padding:1px 6px 1px 3px;color:#ffefdc;border-radius:4px
+}
+.menuLink canvas{width:1.45em;flex-shrink:0}
+.menuLink kbd{margin-left:auto;font:inherit;color:#c7a2c4;font-size:.8em}
+.menuLink:hover,.menuLink:focus-visible,.menuLink[aria-current]{background:#684058;color:#ffe089;outline-offset:-2px}
+.menuLink[aria-current]{box-shadow:inset 0 -2px #ecac6c}
+#menuIndex footer .menuLink{justify-content:center;min-height:36px;color:#eed6e0;background:#22172f}
+#menuIndex footer kbd{margin:0}
+#panel .body>.localTabs:first-child{flex-wrap:nowrap;gap:6px}
+#panel .body>.localTabs:first-child button{flex:1;min-width:0}
+#panel:has(.packStage) .openMenus{margin-left:0}
+@media (pointer:coarse){.menuLink kbd{display:none}}
+@container(max-height:700px) or (max-width:850px){
+  #menuIndex{padding:12px 15px;gap:6px;max-height:97cqh}
+  #menuIndex h2{font-size:26px}
+  .openMenus,.returnMenu,#menuIndex .close{min-height:28px;height:28px;font-size:18px;padding:1px 9px}
+  #menuIndex .close{font-size:24px}
+  .openMenus{padding:1px 5px}
+  #menuIndex footer,.directory{gap:7px}
+  .directory section{padding:3px 7px}
+  .directory h3{margin:0 0 1px;font-size:19px}
+  .menuLink{min-height:clamp(26px,8cqh,38px);font-size:19px;gap:5px}
+  .menuLink canvas{width:1.25em}
+  #menuIndex footer .menuLink{min-height:27px}
+}
+@container(max-height:420px) or (max-width:700px){
+  .openMenus span,.menuLink kbd{display:none}
+  .openMenus{padding:2px;width:30px}
+  .directory section{padding:2px 5px}
+  .directory h3{font-size:18px}
+  .menuLink{padding:0 3px;font-size:18px;min-height:clamp(23px,calc(11.7cqh - 14px),32px)}
+  .menuLink canvas{width:1.2em}
+  #menuIndex{padding:9px 12px;gap:4px}
+}
+@container(max-height:475px) and (min-width:521px){
+  #menuIndex{display:grid;grid-template:min-content minmax(0,1fr)/auto 1fr auto;gap:4px 13px;padding:9px 12px}
+  #menuIndex header{display:contents}
+  #menuIndex header button{grid-column:3;grid-row:1}
+  #menuIndex footer{grid-column:2;grid-row:1}
+  .directory{grid-column:1/-1;grid-row:2}
+  .menuLink{min-height:clamp(23px,calc(11.5cqh - 14px),36px)}
+  .menuLink kbd{display:none}
+}
+@container(max-width:520px){
+  .directory{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .menuLink{min-height:32px}
+}
+
+#modal:is([data-panel=upgrades],[data-panel=settings]) #panel{width:min(1050px,96cqw)}
+.systems,#modal[data-panel=settings] #panel .body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#panel.gamePanel :is(.systemGroup,.settingsGroup)>h3:first-child{margin-top:5px}
+.fleetSummary{
+  display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  padding:6px 10px;margin-bottom:6px;background:#24182f;border-radius:5px;color:var(--mint)
+}
+#modal[data-panel=upgrades] .systemGroup .row{padding:9px;gap:8px}
+.systemGroup .price{margin-top:5px;column-gap:12px;row-gap:0}
+#panel.gamePanel .systemGroup .row>canvas:first-child{width:39px;height:49px}
+.systemGroup .row>b{color:var(--mint);font-weight:400}
+.settingsGroup{
+  background:#291c35;border-radius:6px;border:2px solid #593953;padding:10px 15px;
+  min-width:0;align-self:start
+}
+.settingsGroup .row:last-child{border:0}
+.settingsGroup .actions{flex-wrap:wrap;gap:7px}
+.settingsGroup .actions .action{flex:auto;text-align:center;align-content:center}
+.settingsReturn{align-self:flex-end;min-width:135px;margin-top:6px}
+#modal[data-panel=settings] #qualityRow{flex-wrap:wrap}
+#modal[data-panel=settings] #quality{width:100%;margin:1px 0 3px}
+@container(max-width:880px){
+  .systems{grid-template-columns:minmax(0,1fr);gap:0}
+  #modal[data-panel=upgrades] #panel{width:min(710px,96cqw)}
+  #modal[data-panel=settings] #panel .body{gap:7px}
+  .settingsGroup{padding:7px}
+  .settingsGroup .row{flex-wrap:wrap;padding:7px 0}
+  .settingsGroup .actions{gap:4px}
+  .settingsGroup .action{padding:5px 8px;font-size:18px;min-height:30px}
+}
+@container(max-height:570px){
+  .settingsGroup .desc,.systemGroup .price,.systemGroup .desc,.fleetSummary .desc{font-size:17px}
+  .settingsGroup .row>canvas:first-child{display:none}
+  .settingsReturn{margin-top:3px;min-height:30px;padding:2px 10px}
+}
+@container(max-width:570px){
+  #modal[data-panel=settings] #panel .body{grid-template-columns:minmax(0,1fr)}
+}

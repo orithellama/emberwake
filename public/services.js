@@ -1,5 +1,6 @@
 import { titles, shops } from './districts.js'
 import { fieldbook } from './wilds.js'
+import { fitsPack, packFull } from './pack.js'
 
 // Keep the same shopkeepers and commissions for each realm across visits.
 const keepers = {
@@ -44,13 +45,14 @@ const supplies = {coin:'crowns', wood:'heartwood', ore:'star ore', flower:'sunle
 const price = cost => Object.entries(cost).map(([k,n]) => n+' '+supplies[k]).join(' + ')
 const leave = ['Leave', () => {}]
 // A listing and its transaction share the same cost object. Conversations
-// reached through the listing (orders, lessons, gossip) keep their speaker.
+// reached through the listing (orders, patrols, gossip) keep their speaker.
 function offer(art, label, category, detail, action, fn, cost = {}, locked = '') {
   const suffix = Object.keys(cost).length ? ' · '+price(cost) : ''
   return [label+suffix, () => fn(cost), {art,label,category,detail,action,cost,locked}]
 }
 
 export function service(game, kind) {
+  if (kind === 'bank') return game.emit('panel','bank')
   const {s,w} = game, r = s.r
   if (!s.services || typeof s.services !== 'object' || Array.isArray(s.services)) s.services = {}
   const log = s.services[r] ??= {}
@@ -90,10 +92,14 @@ export function service(game, kind) {
     game.emit('save')
     reply(text)
   }
-  function pay(cost) {
+  function pay(cost, gain) {
     const short = Object.keys(cost).filter(k => s.bag[k] < cost[k])
     if (short.length) {
       reply('Still needed · '+price(Object.fromEntries(short.map(k => [k,cost[k]-s.bag[k]]))))
+      return false
+    }
+    if (gain && !fitsPack(s,gain,cost)) {
+      reply(packFull)
       return false
     }
     for (const [k,n] of Object.entries(cost)) game.gain(k,-n)
@@ -133,7 +139,7 @@ export function service(game, kind) {
     case 'forge':
       menu('A little singing steel gives every hit +3 attack. '+duration+'\n\n'+wallet,
         boon('sword','Keen edge',{ore:1,coin:7},{attack:3},'Add 3 attack to every hit.','The last hammer blow rings clear. +3 attack.'),
-        offer('hammer','Forge gear','Armory','Compare equipment, forge a new piece or salvage old gear.','Open armory',() => game.emit('panel','armory')),
+        offer('hammer','Forge gear','Armory','Compare equipment or forge a new piece.','Open armory',() => game.emit('panel','armory')),
         offer('axe','Craft supplies','Workshop','Browse recipes and craft with your own materials.','Open recipes',() => game.emit('panel','craft')))
       break
     case 'library': {
@@ -149,7 +155,7 @@ export function service(game, kind) {
           finish('A little crystal drops from the spine. +1 aether · +10 Crafting XP.')
         }]),back])
       }
-      menu('Nell used to press flowers in the atlas. I still find petals in the sea lanes.',
+      menu(Number.isInteger(game.s.frontier)?game.w.subtitle:'Nell used to press flowers in the atlas. I still find petals in the sea lanes.',
         [log.quiz === day ? 'Prize claimed' : 'Daily riddle', () => log.quiz === day ? reply('A fresh riddle tomorrow.') : quiz(false)],
         ['Read the fieldbook', () => fieldbook(game)],
         ['Postbag', () => game.emit('panel','letters')])
@@ -165,15 +171,16 @@ export function service(game, kind) {
           finish('Cool leaves on a warm brow. Full health.')
         }, {flower:1},full))
       break
-    case 'bakery':
+    case 'bakery': {
+      const stew = {'meal:4':1}
       menu('Moon buns put a spring in your step. +15% speed. '+duration+'\n\n'+wallet,
         boon('bun','Moon bun',{coin:7},{speed:1.15},'Run 15% faster.','You have to catch the bun first. +15% speed.'),
         offer('stew','Pack glow stew','Takeaway','A sealed pot for the road. Restores 48 HP from your meal pack.','Buy',cost => {
-          if (!pay(cost)) return
+          if (!pay(cost,stew)) return
           s.fishing.meals[4]++
           game.sound('loot')
           finish('One sealed pot for the road. Open Backpack → Fish → Meals to recover 48 HP.')
-        }, {coin:12}),
+        }, {coin:12},fitsPack(s,stew) ? '' : packFull),
         offer('book','Kitchen order','Daily order','Deliver 2 glowshrooms and 1 sunleaf for 14 crowns and 12 Cooking XP.','Review order', () => {
           if (log.order === day) return reply('We have enough for today. Try again tomorrow.')
           const cost = {shroom:2,flower:1}
@@ -188,6 +195,7 @@ export function service(game, kind) {
             }],back])
         },{},log.order === day ? 'Delivered today.' : ''))
       break
+    }
     case 'guild': {
       const quota = 4+r, reward = 30+8*r
       const progress = log.start == null ? 0 : Math.min(quota,s.kills-log.start)
@@ -207,18 +215,7 @@ export function service(game, kind) {
       }
       menu('Defeat '+quota+' monsters after signing on for '+reward+' crowns and 24 Combat XP.\n\n'+wallet,
         offer('shield',log.paid === day ? 'Patrol complete' : log.start == null ? 'Sign patrol' : 'Report · '+progress+'/'+quota,
-          'Daily bounty','Defeat '+quota+' monsters after signing on for '+reward+' crowns and 24 Combat XP.',log.start == null ? 'Sign on' : 'Report',bounty,{},log.paid === day ? 'Patrol complete.' : ''),
-        offer('sword','Train','Combat lesson','Choose one weapon to gain 24 mastery XP. One lesson a day.','Choose weapon',cost => {
-          if (log.training === day) return reply('Rest your wrists. We can spar again tomorrow.')
-          ask('Morning drills','Choose a weapon for +24 mastery XP. One lesson a day.',[
-            ...Object.entries({sword:'Blade',gun:'Pulse pistol',staff:'Arc staff'}).map(([id,label]) => [label,() => {
-              if (log.training === day || !pay(cost)) return
-              log.training = day
-              s.mastery[id] += 24
-              game.sound('level')
-              finish('You finally catch the captain off guard. '+label+' · +24 mastery XP.')
-            }]),back])
-        },{coin:18},log.training === day ? 'Trained today.' : ''))
+          'Daily bounty','Defeat '+quota+' monsters after signing on for '+reward+' crowns and 24 Combat XP.',log.start == null ? 'Sign on' : 'Report',bounty,{},log.paid === day ? 'Patrol complete.' : ''))
       break
     }
     case 'house': {
@@ -228,7 +225,7 @@ export function service(game, kind) {
       if (helped[address]) return menu(story+'\n\nYou’re always welcome here.')
       menu(request+'\n\nReward · 20 crowns and a tonic.',
         ['Give '+price(cost), () => {
-          if (helped[address] || !pay(cost)) return
+          if (helped[address] || !pay(cost,{potion:1})) return
           helped[address] = true
           game.gain('coin',20)
           game.gain('potion',1)
@@ -262,7 +259,7 @@ export function service(game, kind) {
         }],
         ['Wish · 1 crown',() => {
           if (log.wish === day) return reply('One wish a day, says the tiny sign.')
-          if (!pay({coin:1})) return
+          if (!pay({coin:1},{flower:1})) return
           log.wish = day
           game.gain('flower',1)
           finish('A leaf floats up from between the stones. +1 sunleaf.')

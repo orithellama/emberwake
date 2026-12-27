@@ -1,39 +1,29 @@
+import {fishGuide as guide,shoals,fishingGround} from './fish-species.js'
+import {fishSprite} from './art/fish.js'
 import { icon } from './art/icons.js'
 import { worlds } from './lore.js'
 import { distance, hash, random, W, H } from './world.js'
 import { surfaceAt, walkable } from './art/terrain.js'
 import { waterKind } from './art/continents.js'
+import { afloat } from './ocean.js'
 import { nourish } from './adventure.js'
+import { fitsPack, packFull } from './pack.js'
+import { skillLevel, skillProgress } from './progression.js'
 
-// Each page of the field guide belongs to one realm. Position on a page
-// determines rarity. Keep those positions stable across exported saves.
-const guide = [
-  ['Pollen minnow', 8, 'A shoal can turn a pond the color of honey.'],
-  ['Orchard perch', 19, 'It waits under low branches for fallen fruit.'],
-  ['Ribbon koi', 34, 'Two golden fins trail behind it like a very long scarf.'],
-  ['Postmaster pike', 67, 'Carried a letter all the way upstream in its teeth.'],
-  ['Kiln goby', 11, 'It sleeps on a pillow of warm stone.'],
-  ['Pepper bream', 23, 'Sparks fly from its gills when it sneezes.'],
-  ['Scoria eel', 53, 'Smiths used to mistake its eggs for hot coals.'],
-  ['Ironjaw gar', 87, 'One bite left a permanent dent in the town bell.'],
-  ['Cloud dace', 13, 'Its scales hold a drop of the morning sky.'],
-  ['Halo trout', 29, 'A ring of light hangs above its dorsal fin.'],
-  ['Kite ray', 52, 'Angels taught it to glide between pools.'],
-  ['Cathedral sturgeon', 95, 'It keeps time with the bells of Aureole.'],
-  ['Wick smelt', 9, 'It glows just long enough to light a match.'],
-  ['Hollow bass', 32, 'An echo bubbles up behind every fin stroke.'],
-  ['Velvet angler', 44, 'Its lure looks exactly like a yellow kitchen window.'],
-  ['Lowbell oarfish', 134, 'Thirty-one points of light run down its back.'],
-]
 const rarity = ['Common', 'Uncommon', 'Rare', 'Legendary']
 const value = [1, 2, 4, 9]
 const dishes = [
   ['Grilled fillet', 18], ['Crisp skewers', 24], ['Salt roast', 30], ['Feast platter', 40], ['Glow stew', 48],
 ]
-const level = xp => 1 + Math.floor(Math.sqrt(xp / 24))
+// Surplus catches can supply longer journeys or lure the next shoal.
+export const fishByproduct=id=>[(id+Math.floor(id/4))%2?'rations':'bait',1+Math.floor(id%4/2)]
 const hasFire = game => game.zone.objects.some(o => o.kind === 'fire' && !o.gone && distance(o, game.s) < 35)
 const total = list => list.reduce((sum, n) => sum + n, 0)
 const tabs = new WeakMap()
+const journalPages=new WeakMap()
+const capacity=f=>3-f.lost
+const available=f=>f.lines.length<capacity(f)
+const replacementCost='2 heartwood and 1 star ore'
 
 export function initFishing(s) {
   const saved = s.fishing || {}
@@ -47,24 +37,47 @@ export function initFishing(s) {
     best: counts(saved.best, guide), meals: counts(saved.meals, dishes),
   }
   const f=s.fishing
+  f.lost=Math.min(3,count(saved.lost))
   f.bait=typeof saved.bait==='string'&&Object.hasOwn(baits,saved.bait)?saved.bait:'bare'
   f.lines=[]
-  if(Array.isArray(saved.lines))for(const l of saved.lines.slice(0,3)){
-    if(!l||![1,2,3].includes(l.n)||f.lines.some(o=>o.n===l.n||o.cast===l.cast)||
-      !Number.isInteger(l.r)||l.r<0||l.r>3||![l.i,l.j].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e7)||
-      !Number.isSafeInteger(l.cast)||l.cast<1||l.cast>f.casts||typeof l.bait!=='string'||!Object.hasOwn(baits,l.bait)||
-      typeof l.inside!=='string'||!/^(|cave|dungeon|deep[1-5])$/.test(l.inside)||
-      ![l.x,l.y,l.tx,l.ty,l.remaining,l.duration,l.rank].every(Number.isFinite)||
-      Math.max(Math.abs(l.x),Math.abs(l.tx))>W/2||Math.max(Math.abs(l.y),Math.abs(l.ty))>H/2||
-      Math.hypot(l.x-l.tx,l.y-l.ty)>68||l.duration<10||l.duration>120||l.remaining<0||l.remaining>l.duration)continue
-    const {n,r,i,j,x,y,tx,ty,inside,cast,bait,duration,remaining}=l
-    f.lines.push({n,r,i,j,x,y,tx,ty,inside,cast,bait,duration,remaining,rank:Math.min(99,Math.max(1,Math.floor(l.rank))),rod:l.rod===true})
+  // Old profiles stored up to three rods per planet. Keep each genuine
+  // deployment until retrieved. Only three rods can be recast from now on.
+  const stores=[[saved,s.frontier],[s.campaign,null]]
+  for(const [i,data] of Object.entries(s.surfaces||{}))stores.push([data,Number(i)])
+  for(const [data,planet] of stores){
+    if(!Array.isArray(data?.lines))continue
+    const lines=data.lines
+    if(data!==saved){delete data.lines;delete data.track}
+    const max=data===saved&&saved.globalRods===true?48:3
+    for(const l of lines.slice(0,max)){
+      if(!l||!Number.isInteger(l.n)||l.n<1||l.n>max||f.lines.some(o=>o.cast===l.cast)||
+        !Number.isInteger(l.r)||l.r<0||l.r>3||![l.i,l.j].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e7)||
+        !Number.isSafeInteger(l.cast)||l.cast<1||l.cast>f.casts||typeof l.bait!=='string'||!Object.hasOwn(baits,l.bait)||
+        typeof l.inside!=='string'||!/^(|cave|dungeon|deep[1-5])$/.test(l.inside)||
+        ![l.x,l.y,l.tx,l.ty,l.remaining,l.duration,l.rank].every(Number.isFinite)||
+        Math.max(Math.abs(l.x),Math.abs(l.tx))>W/2||Math.max(Math.abs(l.y),Math.abs(l.ty))>H/2||
+        Math.hypot(l.x-l.tx,l.y-l.ty)>68||l.duration<10||l.duration>120||l.remaining<0||l.remaining>l.duration)continue
+      const {r,i,j,x,y,tx,ty,inside,cast,bait,duration,remaining}=l
+      let n=l.n
+      if(f.lines.some(o=>o.n===n)){
+        if(data===saved)continue
+        n=1
+        while(f.lines.some(o=>o.n===n))n++
+      }
+      if(n>48)continue
+      const world=Number.isInteger(planet)?shoals.findIndex(o=>o.key==='planet'+planet):-1
+      const ground=Number.isInteger(l.ground)&&shoals[l.ground]?l.ground:world>=0?world:r
+      const name=l.planet??data.planetName??(data===saved?s.planetName:'')
+      const origin=typeof name==='string'&&name?{planet:name.slice(0,60)}:{}
+      f.lines.push({n,r,i,j,x,y,tx,ty,inside,cast,bait,duration,remaining,ground,...origin,rank:Math.min(99,Math.max(1,Math.floor(l.rank))),rod:l.rod===true})
+    }
   }
+  f.globalRods=true
   f.track=f.lines.some(l=>l.n===saved.track)?saved.track:null
   return f
 }
 
-function open(game, tab) {
+export function openFishing(game, tab) {
   tabs.set(game, tab)
   game.emit('panel', 'fish')
 }
@@ -87,16 +100,16 @@ const baits={
   bait:{name:'Trail bait',boost:.07,pace:.8}
 }
 const stock=(s,key)=>key==='bare'?Infinity:key==='shroom'?s.bag.shroom:s.workshop.bait
-const local=(s,l)=>s.r===l.r&&s.inside===l.inside&&(!s.inside||s.i===l.i&&s.j===l.j)
+const worldKey=l=>shoals[l.ground]?.key?.startsWith('planet')?shoals[l.ground].key:'campaign'
+export const rodWorld=l=>worldKey(l)==='campaign'?'realm'+l.r:worldKey(l)
+const worldName=l=>worldKey(l)==='campaign'?worlds[l.r].name:l.planet||shoals[l.ground].label
+const sameWorld=(s,l)=>worldKey(l)===(Number.isInteger(s.frontier)?'planet'+s.frontier:'campaign')
+export const localLine=(s,l)=>sameWorld(s,l)&&s.r===l.r&&s.inside===l.inside&&(!s.inside||s.i===l.i&&s.j===l.j)
 function location(s,l){
   return {x:l.x+(l.i-s.i)*W,y:l.y+(l.j-s.j)*H,tx:l.tx+(l.i-s.i)*W,ty:l.ty+(l.j-s.j)*H}
 }
-function withinReach(s,l,point){
-  if(!local(s,l))return false
-  const p=location(s,l)
-  if(Math.min(distance(p,s),Math.hypot(p.tx-s.x,p.ty-s.y))>24)return false
-  return !point||distance(point,p)<=10||Math.hypot(point.x-p.tx,point.y-p.ty)<=10
-}
+const lineDistance=(p,point)=>Math.min(distance(p,point),Math.hypot(p.tx-point.x,p.ty-point.y))
+const withinReach=(s,l)=>localLine(s,l)&&lineDistance(location(s,l),s)<=24
 const atWater=(z,x,y)=>x>=-W/2&&x<W/2&&y>=-H/2&&y<H/2&&surfaceAt(x,y,z.seed,z.r,z.inside,z.type==='harbor',z)==='water'
 const shoreCache=new WeakMap()
 function shoreline(game){
@@ -110,17 +123,35 @@ function shoreline(game){
   shoreCache.set(game,{x,y,z,near})
   return near
 }
-function nearestLine(game,point){
+export function nearestLine(game,point){
   const s=game.s
-  return s.fishing.lines.filter(l=>withinReach(s,l,point)).sort((a,b)=>a.remaining-b.remaining)[0]
+  let best,score=Infinity
+  for(const l of s.fishing.lines){
+    if(!withinReach(s,l))continue
+    const d=lineDistance(location(s,l),point||s)
+    // E collects a bite first. Explicit taps always choose the pointed line.
+    if(point&&d>7)continue
+    const rank=d+(!point&&l.remaining?25:0)
+    if(rank<score){best=l;score=rank}
+  }
+  return best
 }
 const wait=l=>Math.ceil(l.remaining)+'s'
+// Quick repeated presses cast up to three lines. Moving or returning to a
+// saved rod always switches back to retrieval, even on the same shoreline.
+function quickCast(game){
+  const {s,angling:a}=game
+  return available(s.fishing)&&a&&!a.reel&&a.key===game.zone.key&&
+    game.time-a.start<1.4&&distance(s,a)<3&&
+    s.fishing.lines.some(l=>l.cast===a.cast&&l.duration-l.remaining<1.4)
+}
+const castLabel=f=>f.lines.length?'Cast another · '+f.lines.length+'/'+capacity(f)+' out':'Cast a line'
 export function fishPrompt(game){
   const nearest=nearestLine(game),f=game.s.fishing
   if(nearest&&!nearest.remaining)return 'Collect catch · '+nearest.n
-  if(f.lines.length<3&&shoreline(game))return 'Cast a line · '+(f.lines.length+1)+'/3'
-  if(nearest)return 'Line '+nearest.n+' · '+wait(nearest)
-  return f.lines.length===3&&shoreline(game)?'3 lines out · Fish tab':''
+  if(nearest&&(!quickCast(game)||!shoreline(game)))return 'Reel in · Line '+nearest.n+' · '+wait(nearest)
+  if(!shoreline(game))return ''
+  return available(f)?castLabel(f):!capacity(f)?'Craft a replacement rod':'Manage lines · '+f.lines.length+'/'+capacity(f)+' out'
 }
 
 function castPoint(game,point){
@@ -131,7 +162,7 @@ function castPoint(game,point){
   }
   const bank=shoreline(game)
   if(!bank)return null
-  const lines=s.fishing.lines.filter(l=>local(s,l)).map(l=>location(s,l))
+  const lines=s.fishing.lines.filter(l=>localLine(s,l)).map(l=>location(s,l))
   let best=-Infinity,spot=bank
   const dir=Math.atan2(game.face[1],game.face[0])
   for(const r of [32,24,16,10])for(let n=0;n<16;n++){
@@ -145,19 +176,24 @@ function castPoint(game,point){
 }
 
 export function fish(game,point){
-  const s=game.s,f=s.fishing,near=nearestLine(game,point)
-  if(near&&!near.remaining)return collectLine(game,near)
-  if(!walkable(s.x,s.y,game.zone.seed,s.inside,game.zone)){
-    game.emit('toast','Find a bank or bridge to set your pole.')
+  const near=nearestLine(game,point)
+  if(near&&(point||!near.remaining||!quickCast(game)||!shoreline(game)))return useLine(game,near)
+  return castLine(game,point)
+}
+
+function castLine(game,point){
+  const s=game.s,f=s.fishing
+  if(!available(f)){
+    openFishing(game,'Lines')
     return false
   }
-  if(f.lines.length>=3){
-    game.emit('toast',near?'Line '+near.n+' · '+wait(near)+' until a bite':'Three lines out · Track them in Backpack → Fish')
+  if(!afloat(game)&&!walkable(s.x,s.y,game.zone.seed,s.inside,game.zone)){
+    game.emit('toast','Find a bank or bridge to set your pole.')
     return false
   }
   const spot=castPoint(game,point)
   if(!spot){
-    game.emit('toast',near?'Line '+near.n+' · '+wait(near):'Stand on the shore or tap nearby water.')
+    game.emit('toast','Stand on the shore or tap nearby water.')
     return false
   }
   const bait=stock(s,f.bait)>0?f.bait:'bare'
@@ -176,10 +212,11 @@ export function fish(game,point){
     y=Math.floor(s.y)
   }
   const duration=Math.round((34+hash(s.seed,r,i,j,cast,183)%44)*baits[bait].pace*(f.rod?.8:1))
-  const rank=Math.min(99,level(f.xp))
-  const l={n,r,i,j,x,y,tx:spot.x,ty:spot.y,inside,cast,bait,duration,remaining:duration,rank,rod:f.rod}
+  const rank=skillLevel(f.xp)
+  const l={n,r,i,j,x,y,tx:spot.x,ty:spot.y,inside,cast,bait,duration,remaining:duration,ground:fishingGround(s,game.zone),rank,rod:f.rod}
+  if(Number.isInteger(s.frontier)&&s.planetName)l.planet=s.planetName
   f.lines.push(l)
-  game.angling={start:game.time,key:game.zone.key,ttl:.55,reel:false,cast}
+  game.angling={start:game.time,key:game.zone.key,ttl:.55,reel:false,cast,x:s.x,y:s.y}
   if(dx||dy){
     const d=Math.hypot(dx,dy)
     game.face=[dx/d,dy/d];s.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?0:2)
@@ -192,34 +229,105 @@ export function fish(game,point){
   return true
 }
 
+function clearRodPins(s,cast){
+  for(const store of [s,s.campaign,...Object.values(s.surfaces||{})]){
+    if(store?.pin?.fish&&(cast==null||store.pin.fish===cast))store.pin=null
+  }
+}
+
+export function pinRod(game,l){
+  const {s}=game,f=s.fishing
+  if(!f.lines.includes(l)||!sameWorld(s,l))return false
+  const pin=f.track!==l.n
+  clearRodPins(s)
+  f.track=pin?l.n:null
+  if(pin)s.pin={r:l.r,i:l.i,j:l.j,fish:l.cast}
+  game.emit('save')
+  return pin
+}
+
 function clearLine(s,l){
   const f=s.fishing,index=f.lines.indexOf(l)
   if(index<0)return false
   f.lines.splice(index,1)
-  if(f.track===l.n){
-    f.track=null
-    if(s.pin?.fish===l.cast)s.pin=null
-  }
+  if(f.track===l.n)f.track=null
+  clearRodPins(s,l.cast)
   return true
+}
+function reelIn(game,l){
+  const {s}=game
+  // A stale button must never discard a fish that has since bitten.
+  if(!l.remaining||!withinReach(s,l)||!clearLine(s,l))return false
+  game.angling={start:game.time,key:game.zone.key,ttl:.64,reel:true,cast:l.cast}
+  game.sound('swipe')
+  game.emit('save')
+  game.emit('toast','Line '+l.n+' retrieved · '+s.fishing.lines.length+'/'+capacity(s.fishing)+' out')
+  return true
+}
+
+export function ditchRod(game,l){
+  const f=game.s.fishing
+  if(!f.lines.includes(l))return false
+  game.dialog('Ditch rod '+l.n+'?',worldName(l)+' · '+(l.remaining?'Line still fishing':'Fish on the hook')+
+    '\n\nLose this rod, its bait and any catch permanently. Craft a replacement in Lines with '+replacementCost+'.',
+    choices([['Keep rod',()=>openFishing(game,'Lines')],['Ditch rod',()=>{
+      if(game.s.fishing!==f||!clearLine(game.s,l))return
+      f.lost=Math.min(3,f.lost+1)
+      game.emit('save')
+      openFishing(game,'Lines')
+      game.emit('toast','Rod lost · '+capacity(f)+'/3 rods left')
+    }]]),{scene:{kind:'fishing',label:'Fishing',phase:'Line '+l.n}})
+  return true
+}
+
+export function craftRod(game){
+  const {s}=game,f=s.fishing
+  if(!f.lost||s.bag.wood<2||s.bag.ore<1)return false
+  game.gain('wood',-2)
+  game.gain('ore',-1)
+  f.lost--
+  game.sound('mine')
+  game.emit('save')
+  return true
+}
+
+export function useLine(game,l){
+  const {s}=game
+  if(!s.fishing.lines.includes(l)||!withinReach(s,l))return false
+  if(!l.remaining)return collectLine(game,l)
+  const options=[['Reel in',()=>reelIn(game,l)]]
+  if(available(s.fishing)&&shoreline(game))options.push(['Cast another',()=>castLine(game)])
+  options.push(['All lines',()=>openFishing(game,'Lines')],['Keep fishing',()=>{}])
+  game.dialog('Line '+l.n+' · '+wait(l)+' until a bite',
+    'Reel in now to free the line, or leave it fishing while you explore.'+
+    (l.bait==='bare'?'':' The bait is already spent.'),choices(options),{scene:{kind:'fishing',label:'Fishing',phase:'Line set'}})
+  return false
 }
 function collectLine(game,l){
   const s=game.s,f=s.fishing
-  if(l.remaining||!withinReach(s,l)||!clearLine(s,l))return false
+  if(l.remaining||!withinReach(s,l))return false
   const rng=random(hash(s.seed,l.r,l.i,l.j,l.cast,184))
   const boost=(l.rod?.025:0)+baits[l.bait].boost+Math.min(.055,(l.rank-1)*.006)
   const roll=rng()
   const rank=roll<.018+boost*.5?3:roll<.115+1.25*boost?2:roll<.43+boost?1:0
-  const id=l.r*4+rank
+  const id=l.ground*4+rank
+  // The same cast always yields the same fish. Leave it hooked until it fits.
+  if(!fitsPack(s,{['fish:'+id]:1})){
+    game.emit('toast',packFull+'. Catch held on line '+l.n+'.')
+    return false
+  }
+  if(!clearLine(s,l))return false
   const [name,length]=guide[id]
   const size=Math.round(length*(.75+rng()*.65))
   const record=!f.caught[id]?'New species':size>f.best[id]?'New record':rarity[rank]
   f.held[id]++;f.caught[id]++
   f.best[id]=Math.max(size,f.best[id])
+  game.recordCatch?.(id,size)
   game.train('fishing',8+rank*4)
   game.xp(3+rank)
   game.sound(rank===3?'level':'loot')
   const p=location(s,l)
-  game.landed={x:p.tx,y:p.ty,key:game.zone.key,color:lineColors[l.n],start:game.time}
+  game.landed={x:p.tx,y:p.ty,key:game.zone.key,color:lineColors[1+(l.n-1)%3],start:game.time}
   game.angling={start:game.time,key:game.zone.key,ttl:.64,reel:true,cast:l.cast}
   if(p.tx!==s.x)s.dir=p.tx>s.x?1:3
   game.emit('toast',record+' · '+name+' · '+size+' cm')
@@ -234,12 +342,12 @@ export function fishingTick(game,dt){
     if(!l.remaining)continue
     const before=l.remaining
     l.remaining=Math.max(0,before-dt)
-    if(before>l.duration-.5&&l.remaining<=l.duration-.5&&local(s,l)&&distance(s,location(s,l))<115){
+    if(before>l.duration-.5&&l.remaining<=l.duration-.5&&localLine(s,l)&&distance(s,location(s,l))<115){
       game.emit('step',{surface:'water',foot:1,speed:.9})
     }
     if(!l.remaining){
       game.sound('ui')
-      game.emit('toast','Bite on line '+l.n+' · '+worlds[l.r].name+' · Backpack → Fish')
+      game.emit('toast','Bite on line '+l.n+' · '+worldName(l)+' · Backpack → Fish')
       game.emit('save')
     }
   }
@@ -253,14 +361,17 @@ export function cook(game) {
   f.held.forEach((n, id) => {
     if (n) options.push([`${guide[id][0]} × ${n}`, () => recipe(game, id)])
   })
-  game.dialog('Camp kitchen', 'Choose one fish to cook. Rare catches make heartier meals.', choices(options))
+  game.dialog('Camp kitchen', 'Choose one fish to cook. Rare catches make heartier meals.', choices(options),{scene:{kind:'camp',label:'Campfire',phase:'Cooking'}})
 }
 
 function recipe(game, id) {
   const s = game.s, f = s.fishing, rank = id % 4
-  const stew = () => level(f.cooking) >= 2 && s.bag.shroom && s.bag.flower
+  const stew = () => skillLevel(f.cooking) >= 2 && s.bag.shroom && s.bag.flower
   function prepare(dish) {
     if (!hasFire(game) || !f.held[id] || (dish === 4 && !stew())) return
+    const cost = {['fish:'+id]:1}
+    if (dish === 4) Object.assign(cost, {shroom:1,flower:1})
+    if (!fitsPack(s, {['meal:'+dish]:1}, cost)) return game.emit('toast', packFull)
     if (dish === 4) {
       game.gain('shroom', -1)
       game.gain('flower', -1)
@@ -272,7 +383,7 @@ function recipe(game, id) {
     game.sound('loot')
     game.emit('save')
     game.dialog('Packed for the road', `${dishes[dish][0]} · +${dishes[dish][1]} HP\n+${12 + dish * 3} cooking XP`, choices([
-      ['View meals', () => open(game, 'Meals')],
+      ['View meals', () => openFishing(game, 'Meals')],
       ...(total(f.held) ? [['Cook another', () => cook(game)]] : []),
       ['Done', () => {}],
     ]))
@@ -280,7 +391,7 @@ function recipe(game, id) {
   const options = [[`${dishes[rank][0]} · +${dishes[rank][1]} HP`, () => prepare(rank)]]
   if (stew()) options.push(['Glow stew · +48 HP', () => prepare(4)])
   options.push(['Back', () => cook(game)])
-  game.dialog(guide[id][0], 'Roast one fish over the coals. At cooking level 2, add one glowshroom and one sunleaf for glow stew.', choices(options))
+  game.dialog(guide[id][0], 'Roast one fish over the coals. At cooking level 2, add one glowshroom and one sunleaf for glow stew.', choices(options),{scene:{kind:'camp',label:'Campfire',phase:'Recipe'}})
 }
 
 function makeRod(game) {
@@ -308,7 +419,7 @@ function button(text, fn, disabled = false, cls = 'action') {
   return b
 }
 function row(img, label, detail, action, id = 0) {
-  const n = node('div', 'row'), info = node('div', 'info', label), pic = icon(img)
+  const n = node('div', 'row'), info = node('div', 'info', label), pic = img==='specimen'?fishSprite(id):icon(img)
   if (img === 'fish') pic.style.filter = `hue-rotate(${(id % 4) * 21 - Math.floor(id / 4) * 93}deg)`
   info.append(node('div', 'desc', detail))
   if (action?.className === 'actions')info.append(action)
@@ -318,57 +429,56 @@ function row(img, label, detail, action, id = 0) {
 }
 
 export function fishPanel(game, body, show, close=show) {
-  const s = game.s, f = s.fishing, tab = tabs.get(game) || (f.lines.length?'Lines':'Catch')
+  const s = game.s, f = s.fishing, tab = tabs.get(game) || (f.lines.length||f.lost?'Lines':'Catch')
   const nav = node('div', 'tabs')
   for (const name of ['Lines', 'Catch', 'Meals', 'Journal']) {
     nav.append(button(name, () => { tabs.set(game, name); show() }, false, name === tab ? 'current' : ''))
   }
-  const progress = (name, xp) => `${name} Lv. ${level(xp)} · ${xp}/${24 * level(xp) ** 2} XP`
+  const progress = (name, total) => {
+    const { level, xp, toNext } = skillProgress(total)
+    return `${name} Lv. ${level} · ` + (toNext ? `${xp}/${xp + toNext} XP` : 'Mastered')
+  }
   body.append(nav, node('div', 'price', progress('Fishing', f.xp) + '   ·   ' + progress('Cooking', f.cooking)))
   if(tab==='Lines'||tab==='Catch'){
-    const prompt=fishPrompt(game),l=nearestLine(game)
-    const ready=l&&!l.remaining
-    const canCast=f.lines.length<3&&shoreline(game)
-    if(ready||canCast)body.append(button(prompt,()=>{
-      if(fish(game)){tabs.set(game,'Lines');close()}
+    const canCast=available(f)&&shoreline(game)
+    if(canCast)body.append(button(castLabel(f),()=>{
+      if(castLine(game)){tabs.set(game,'Lines');close()}
     },false,'action primary'))
-    else if(!f.lines.length)body.append(node('p','','Stand by the pond southeast of Moth. Tap water or press E to set up to three lines, then leave while they fish.'))
+    else if(!f.lines.length&&!f.lost)body.append(node('p','','Stand near water and tap the surface or press E. Leave up to three lines fishing while you explore.'))
     if(tab==='Catch'&&f.lines.length){
       const readyCount=f.lines.filter(l=>!l.remaining).length
       body.append(button(f.lines.length+' lines · '+readyCount+' ready',()=>{tabs.set(game,'Lines');show()}))
     }
   }
   if(tab==='Lines'){
-    body.append(node('h3','','Lines out · '+f.lines.length+'/3'))
+    body.append(node('h3','','Rods · '+capacity(f)+'/3 owned · '+f.lines.length+' out'))
+    if(f.lost)body.append(row('hammer','Replacement rod','Heartwood '+s.bag.wood+'/2 · Star ore '+s.bag.ore+'/1',
+      button('Craft replacement',()=>{
+        if(craftRod(game))show()
+      },s.bag.wood<2||s.bag.ore<1,'action primary')))
+    if(f.lines.length>capacity(f))body.append(node('p','desc','Older lines are still fishing. Retrieve them to free space for new casts.'))
     for(const l of [...f.lines].sort((a,b)=>a.n-b.n)){
       const here=withinReach(s,l),tracking=f.track===l.n
-      const status=!l.remaining?'Bite!':wait(l)+' left'
-      const place=worlds[l.r].name+' ('+l.i+', '+(-l.j)+')'+(l.inside?' · '+l.inside:'')
+      const status=!l.remaining?(here?'Bite!':'Bite! Return to rod'):wait(l)+' left'
+      const place=worldName(l)+' ('+l.i+', '+(-l.j)+')'+(l.inside?' · '+l.inside:'')
       const detail=place+' · Rod '+l.x+', '+(-l.y)+' · '+baits[l.bait].name
       const label='Line '+l.n+' · '+status
       const acts=node('div','actions')
       if(!l.remaining)acts.append(button('Collect',()=>{
         if(collectLine(game,l))close()
       },!here,'action primary'))
-      acts.append(button(tracking?'Unpin':'Pin rod',()=>{
-        if(!f.lines.includes(l))return
-        f.track=tracking?null:l.n
-        if(tracking&&s.pin?.fish===l.cast)s.pin=null
-        if(!tracking)s.pin={r:l.r,i:l.i,j:l.j,fish:l.cast}
-        game.emit('save')
-        if(!tracking)game.emit('toast',l.r!==s.r?'Travel to '+worlds[l.r].name:'Follow the mint pin to line '+l.n)
-        if(tracking)show()
-        else close()
+      else if(here)acts.append(button('Reel in',()=>{
+        if(reelIn(game,l))show()
       }))
-      let armed=false
-      const cut=button('Cut',()=>{
-        if(!armed){armed=true;cut.textContent='Discard line?';return}
-        if(clearLine(s,l)){game.emit('save');show()}
-      })
-      acts.append(cut)
+      if(sameWorld(s,l))acts.append(button(tracking?'Unpin':'Pin rod',()=>{
+        if(!pinRod(game,l))return show()
+        game.emit('toast',l.r!==s.r?'Travel to '+worldName(l):'Follow the mint pin to line '+l.n)
+        close()
+      }))
+      acts.append(button('Ditch rod',()=>ditchRod(game,l),false,'action ditchRod'))
       body.append(row('fish',label,detail,acts,l.n-1))
     }
-    body.append(node('p','desc','Each line holds one fish. Wait while you explore. Return to the rod or float and use E or the action prompt. Cutting discards the catch.'))
+    body.append(node('p','desc','Return to a rod to collect a bite or reel in a waiting line for free. Ditching a rod from anywhere loses it and the catch. Craft a replacement here.'))
     body.append(node('h3','','Bait for new casts'))
     const bar=node('div','actions')
     for(const [key,b] of Object.entries(baits)){
@@ -378,8 +488,15 @@ export function fishPanel(game, body, show, close=show) {
         f.bait=key;game.emit('save');show()
       },!qty,f.bait===key?'action primary':'action'))
     }
-    body.append(bar,node('p','desc','Each cast uses one chosen bait. A glowshroom attracts rarer fish. Trail bait from Stealth training is faster and more enticing.'))
+    body.append(bar,node('p','desc','Each cast uses one chosen bait. A glowshroom attracts rarer fish. Mix trail bait in Companions for faster bites and better odds.'))
   }else if(tab==='Catch'){
+    const ground=fishingGround(s,game.zone)
+    const here=node('div','fishingLocal')
+    here.append(node('div','',shoals[ground].label),button('Local fish',()=>{
+      journalPages.set(game,ground)
+      tabs.set(game,'Journal');show()
+    }))
+    body.append(here)
     const rod = f.rod ? null : button('Craft', () => { makeRod(game); show() }, s.bag.wood < 3 || s.bag.ore < 1)
     body.append(row(f.rod ? 'star' : 'hammer', f.rod ? 'Spring rod equipped' : 'Spring rod',
       '20% faster bites and better odds of rare fish.' + (f.rod ? '' : ` Wood ${s.bag.wood}/3 · Ore ${s.bag.ore}/1`), rod))
@@ -395,7 +512,18 @@ export function fishPanel(game, body, show, close=show) {
         game.emit('save')
         show()
       })
-      body.append(row('fish', `${guide[id][0]} × ${n}`, rarity[id % 4], sell, id))
+      const actions=node('div','actions')
+      actions.append(sell,button('Cook',()=>recipe(game,id),!hasFire(game)))
+      const [item,qty]=fishByproduct(id)
+      actions.append(button('Make '+qty+' '+item,()=>{
+        if(!f.held[id]||!hasFire(game))return
+        if(!fitsPack(s,{[item]:qty},{['fish:'+id]:1}))return game.emit('toast',packFull)
+        f.held[id]--;s.workshop[item]+=qty
+        game.sound('loot');game.emit('save')
+        game.emit('toast','Packed '+qty+' '+item)
+        show()
+      },!hasFire(game)))
+      body.append(row('specimen',guide[id][0]+' × '+n,rarity[id%4]+' · '+dishes[id%4][0]+(hasFire(game)?'':' · Prepare at a fire'),actions,id))
     })
   } else if (tab === 'Meals') {
     body.append(row('fire', 'Camp kitchen', 'Stand by a fire with a fresh catch to cook a meal.',
@@ -415,13 +543,26 @@ export function fishPanel(game, body, show, close=show) {
       body.append(row('heart', `${name} × ${n}`, `Restores ${hp} HP · −${35+id*10} hunger`, eat))
     })
   } else {
-    body.append(node('h3', '', `${f.caught.filter(Boolean).length}/${guide.length} species · ${total(f.caught)} caught`))
-    guide.forEach(([name, , lore], id) => {
-      if (id % 4 === 0) body.append(node('h3', '', worlds[id / 4].name))
-      const caught = f.caught[id]
-      body.append(row(caught ? 'fish' : 'moon', caught ? name : 'Undiscovered',
-        caught ? `${rarity[id % 4]} · Best ${f.best[id]} cm · ${caught} caught. ${lore}` : rarity[id % 4], null, id))
+    const current=fishingGround(s,game.zone),page=journalPages.get(game)??current
+    const choose=index=>{journalPages.set(game,index);show()}
+    const count=i=>f.caught.slice(i*4,i*4+4).filter(Boolean).length
+    const picker=node('div','fishingLocal'),select=node('select','fishHabitat')
+    select.setAttribute('aria-label','Fishing grounds')
+    shoals.forEach(({label},i)=>{
+      const opt=node('option','',label+' · '+count(i)+'/4')
+      opt.value=i
+      select.append(opt)
     })
+    select.value=page
+    select.onchange=()=>choose(Number(select.value))
+    picker.append(select,button('Here',()=>choose(current),page===current))
+    body.append(picker,node('div','price',f.caught.filter(Boolean).length+'/'+guide.length+' species · '+total(f.caught)+' catches'))
+    for(let rank=0;rank<4;rank++){
+      const id=page*4+rank,[name,,lore]=guide[id],caught=f.caught[id]
+      const entry=row('specimen',name,(caught?'Best '+f.best[id]+' cm · '+caught+' caught. '+lore:'Uncaught · '+dishes[rank][0]),null,id)
+      entry.append(node('span','fishGrade grade'+rank,rarity[rank]))
+      body.append(entry)
+    }
   }
 }
 
@@ -470,10 +611,10 @@ export function paintFishing(g,game,ox,oy){
   g.save()
   g.lineWidth=1
   for(const l of f.lines){
-    if(!local(s,l))continue
+    if(!localLine(s,l))continue
     const p=location(s,l),x=round(p.x+ox),y=round(p.y+oy),dx=p.tx+ox,dy=p.ty+oy
     const tracked=f.track===l.n,ready=!l.remaining
-    const tint=lineColors[l.n],phase=t*2.7+l.n
+    const tint=lineColors[1+(l.n-1)%3],phase=t*2.7+l.n
     const px=round(s.x+ox),py=round(s.y+oy)
     if(tracked&&Math.hypot(x-px,y-py)>50&&l.i===s.i&&l.j===s.j){
       const a=Math.atan2(y-py,x-px)

@@ -1,17 +1,25 @@
+import {fieldMaterials} from './regions.js'
+import {ventArt,veil} from './high-country.js'
+import {afloat,skiffSprite} from './ocean.js'
+import {frontierSprite} from './art/frontier-fauna.js'
+import {biomeSprite} from './art/biome-sprites.js'
 import {GraphicsBudget} from './art/budget.js'
 import {projectile} from './art/ballistics.js'
+import {courierFX,enemyFX,impactFX,bladeFX,burnFX} from './art/battle.js'
 import {paintEnvironment} from './art/environment.js'
-import {fireSprite,hearth,daylight,castShadows,atmosphere,streetLight,movingTree,shakingLeaves} from './art/lighting.js'
-import {paintCompanions} from './companions.js'
-import {paintAdventure} from './adventure.js'
+import {fireSprite,hearth,daylight,nightfall,castShadows,atmosphere,streetLight,movingTree,shakingLeaves} from './art/lighting.js'
+import {paintCompanions,ridingSprite} from './companions.js'
+import {paintAdventure,colors} from './adventure.js'
 import {paintFishing} from './fishing.js'
 import {pathFX,overlayTarget} from './path.js'
 import {campArt} from './build.js'
+import {itemArt} from './pack-art.js'
 import {cabinStyle,decorateCabin} from './space.js'
-import {nightState,nightRules} from './night.js'
-import {facades,titles} from './districts.js'
+import {nightState} from './night.js'
+import {facades,shops,titles} from './districts.js'
 import {townSprite} from './art/town-life.js'
 import {townscape} from './art/townscape.js'
+import {coachSprite} from './art/coach.js'
 import {room} from './art/rooms.js'
 import * as THREE from './three.module.js'
 import {sky} from './art/sky.js'
@@ -30,7 +38,7 @@ import {cabin} from './art/cabin.js'
 import {heroMotion,monsterMotion,paintDefeat} from './art/motion.js'
 
 const round=Math.round
-const tileKey=z=>[z.key,z.seed,z.continent,z.estateSize||0].join('/')
+const tileKey=z=>[z.key,z.seed,z.frontier,z.continent,z.estateSize||0].join('/')
 const plants='tree bush rock ore shroom flower log stump cactus house market tower cave dungeon'.split(' ')
 const court=['palace','king','guard','lunar','relay','spire','shuttle']
 const overhead=['tree','peak','tower','ship','palace','relay','spire','shuttle']
@@ -49,6 +57,34 @@ class SpriteCache extends Map{
   }
 }
 const cache=new SpriteCache()
+// One tiny nearest-neighbor texture per stack type. Reuse it for every
+// copy, including the alpha test performed when clicking a painted pixel.
+function floorIcon(id){
+  const key='pickup/'+id
+  if(!cache.has(key)){
+    const art=itemArt(id),size=16,scale=size/Math.max(art.width,art.height)
+    const w=round(art.width*scale),h=round(art.height*scale)
+    const image=makeCanvas(w,h),g=image.getContext('2d')
+    g.imageSmoothingEnabled=false
+    g.drawImage(art,0,0,w,h)
+    cache.set(key,image)
+  }
+  return cache.get(key)
+}
+function lootPool(g,item){
+  const key='pickupHalo'
+  if(!cache.has(key)){
+    const image=makeCanvas(30,30),brush=image.getContext('2d')
+    const light=brush.createRadialGradient(15,15,0,15,15,15)
+    light.addColorStop(0,'#fff493e0');light.addColorStop(.56,'#ffbb527d');light.addColorStop(1,'#ffad4700')
+    brush.fillStyle=light;brush.fillRect(0,0,30,30)
+    cache.set(key,image)
+  }
+  g.save()
+  g.globalAlpha=.82+.18*item.pulse
+  g.drawImage(cache.get(key),item.x-15,item.y-8,30,13)
+  g.restore()
+}
 function art(kind,v,frame,dir,r,pose=''){
   if(court.includes(kind)){
     const key=[kind,r,v,frame].join('/')
@@ -69,7 +105,7 @@ function art(kind,v,frame,dir,r,pose=''){
     return cache.get(key)
   }
   if(facades.includes(kind)){
-    const animated=['forge','inn','fountain','lantern','banner','gate','chapel'].includes(kind)
+    const animated=shops.includes(kind)||['fountain','lantern','banner','gate'].includes(kind)
     const key=[kind,r,v,animated?frame:0].join('/')
     if(!cache.has(key))cache.set(key,townscape(kind,r,v,frame))
     return cache.get(key)
@@ -330,7 +366,7 @@ export class View{
       const u=Math.floor(px-item.x+Math.floor(image.width/2)),v=Math.floor(py-item.y+image.height-(item.bob||0))
       if(u>=0&&v>=0&&u<image.width&&v<image.height&&image.getContext('2d').getImageData(u,v,1,1).data[3]>15)
         return [{x:o.x,y:o.y},o,item.cell]
-      const d=Math.hypot(px-item.x,py-item.y+5)
+      const d=o.kind==='pickup'?Math.hypot(px-item.x,py-item.y+image.height*.5-item.bob)-4:Math.hypot(px-item.x,py-item.y+5)
       if(d<dist){near=[{x:o.x,y:o.y},o,item.cell];dist=d}
     }
     // The deck is drawn above the water under it. Match the uppermost
@@ -341,10 +377,15 @@ export class View{
       const v=point.y+rise-(next?H:0)
       if(bridgeHeight(target,point.x,v)===rise)return [{x:point.x,y:v},null,target]
     }
+    // The bank's wall vaults sit above their walkable interaction points.
+    if(cell.shop==='bank'){
+      const vault=cell.objects.find(o=>o.kind==='display'&&Math.abs(point.x-o.x)<=26&&Math.abs(point.y+65)<=32)
+      if(vault)return [point,vault,cell]
+    }
     const station=cell.objects.find(o=>!o.gone&&['console','door','display'].includes(o.kind)&&Math.hypot(point.x-o.x,point.y-o.y+7)<20)
     return station?[point,station,cell]:near||[point,null,cell]
   }
-  render(game,conversing=false){
+  render(game,conversing=false,aerial=false){
     const {w,h,stage,g}=this, s=game.s,t=game.time,z=game.zone
     const roomView=z.shop||z.cabin
     const day=daylight(s),q=this.budget.detail
@@ -414,13 +455,14 @@ export class View{
       const cell=(i||j)?game.at(s.i+i,s.j+j):z
       if(!roomView&&onscreen)stage.draw(this.tile(cell),a-W/2,b-H/2)
       for(const o of cell.objects){
+        if(aerial&&o.kind==='ship'&&!o.encounter)continue
         if(!o.gone&&o.kind!=='console'&&o.kind!=='door'&&o.kind!=='display'&&a+o.x>=-73&&a+o.x<w+73&&b+o.y>=-5&&b+o.y<h+128)
           list.push({o,x:round(a+o.x),y:round(b+o.y),cell})
       }
     }
     this.list=list
     nearbyPilots(game,list,ox,oy,w,h)
-    if(!game.fallen)list.push({o:{kind:'hero',v:s.gear.blade},x:round(ox+s.x),y:round(oy+s.y)})
+    if(!game.fallen&&!aerial)list.push({o:{kind:'hero',v:s.gear.blade},x:round(ox+s.x),y:round(oy+s.y)})
     list.sort((a,b)=>a.y-b.y)
     const frame=Math.floor(t*5)%4
     let courier
@@ -435,20 +477,33 @@ export class View{
       }else if(enemy){
         ;({f,dir,pose}=monsterMotion(game,item,dir))
       }
-      const lift=hero||enemy||o.kind==='villager'||o.kind==='peer'?
+      const lift=hero||enemy||o.caravan||o.kind==='villager'||o.kind==='peer'||o.kind==='pickup'?
         bridgeHeight(item.cell||z,hero?s.x:o.x??(x-ox),hero?s.y:o.y??(y-oy)):0
       item.y-=lift
       if(o.lift)item.y-=round(o.lift)
       if(o.shake>t)item.x+=round(Math.sin((o.shake-t)*52)*2)
       if(o.walking&&!enemy){f=Math.floor(t*9)%4;item.y-=f%2}
-      item.image=o.camp?campArt(o,f,t):art(o.kind,o.kind==='ship'&&!o.encounter?s.shipIndex:o.v||0,f,dir,s.inside?4:s.r,pose)
+      if(hero&&afloat(game))item.image=skiffSprite(game)
+      else if(hero&&s.companions.riding&&!s.inside)item.image=ridingSprite(game,item,f,dir,pose,art)
+      else if(o.caravan)item.image=coachSprite(o.facing,o.wheel,s.r)
+      else if(o.kind==='peak'&&(o.habitat==='tundra'||o.habitat==='highlands'&&!s.r)){
+        const key='glacier/'+o.v
+        if(!cache.has(key))cache.set(key,peak(0,o.v,true))
+        item.image=cache.get(key)
+      }
+      else if(o.native)item.image=frontierSprite(o.native,f,dir,pose)
+      else if(o.kind==='pickup'){
+        item.image=floorIcon(o.item)
+        item.pulse=Math.sin(t*3+o.x*.11+o.y*.17)
+      }else item.image=o.camp?campArt(o,f,t):art(o.crawler?'crawler':o.kind,o.kind==='ship'&&!o.encounter?s.shipIndex:o.v||0,f,dir,s.inside?4:s.r,pose)
       if(o.kind==='fire'){
         item.heat=firePower(s,o,item.cell)
         item.image=fireSprite(item.image,item.heat)
       }
       if(o.kind==='villager'||o.kind==='market')item.image=townSprite(item.image,o,game,f)
+      if(o.kind==='tree'||o.kind==='rock'||o.kind==='peak'||o.doorway)item.image=biomeSprite(item.image,o,item.cell)
       if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q)
-      if((o.doorway||overhead.includes(o.kind))&&Math.abs(x-ox-s.x)<item.image.width*.46&&y>=oy+s.y&&y<oy+s.y+item.image.height-10){
+      if(!aerial&&(o.doorway||overhead.includes(o.kind))&&Math.abs(x-ox-s.x)<item.image.width*.46&&y>=oy+s.y&&y<oy+s.y+item.image.height-10){
         const original=item.image
         if(!cache.has(original)){
           const c=makeCanvas(original.width,original.height),ctx=c.getContext('2d')
@@ -463,13 +518,14 @@ export class View{
     ground.clearRect(0,0,w,h)
     if(!s.inside)paintEnvironment(ground,game,w,h,ox,oy,list,q)
     castShadows(ground,this.shadowMask,list,day,w,h,t,q)
+    for(const item of list)if(item.o.kind==='pickup')lootPool(ground,item)
     stage.ground(ground.canvas,day.golden)
     for(const item of list){
       const {x,y,image}=item
       item.offscreen=y<0||y-image.height>h||x+image.width/2<0||x-image.width/2>w
       if(item.offscreen)continue
       const {o}=item
-      const bob=item.bob=['angel','bat','wraith','letter'].includes(o.kind)?Math.round(2*Math.sin(t*3)):0
+      const bob=item.bob=o.kind==='pickup'?round(item.pulse)-1:['angel','bat','wraith','duskwing','letter'].includes(o.kind)?Math.round(2*Math.sin(t*3)):0
       stage.draw(image,x-Math.floor(image.width/2),y-image.height+bob)
     }
     stage.finish()
@@ -483,25 +539,10 @@ export class View{
       g.fillStyle=grad;g.fillRect(x-size,y-size,size*2,size*2)
     }
     const cx=ox+s.x,cy=oy+s.y
-    const light=nightState(game),night=light.darkness
-    if(!roomView&&!z.moon&&(night||s.inside)){
-      rect(0,0,w,h,'rgba(12,10,42,'+(s.inside?.18:night*.88)+')')
-      g.globalCompositeOperation='destination-out'
-      // The courier carries just enough light to spot the next few steps.
-      glow(cx,cy-8,s.inside?95:118-46*night,'#fff')
-      for(const {x,y,power=1} of light.lights){
-        const flicker=3*Math.sin(t*7+x*.003)+2*Math.cos(t*14)
-        glow(cx+x,cy+y-6,(nightRules.reach+flicker)*(.26+.74*power),'#fff')
-      }
-      for(const {o,x,y,heat} of list){
-        if(o.kind==='fire')glow(x,y-7,69*heat,'#fff')
-        if(o.nightborn)glow(x,y-12,31,'#ffffff8c')
-      }
-      g.globalCompositeOperation='source-over'
-      // A warm pool near the flame, then a short gradient to the cold sky.
-      for(const {x,y,power=1} of light.lights)glow(cx+x,cy+y-6,(106+4*Math.sin(t*6))*power,'#ff83283d')
-    }
+    const light=nightState(game),night=light.phase
+    if(!roomView&&!z.moon)nightfall(g,game,light,list,w,h,cx,cy,glow)
     atmosphere(g,game,day,w,h,q)
+    if(aerial)return
     paintAdventure(g,game,w,h,ox,oy,courier)
     const nearest=game.nearby
     if(z.shop){
@@ -520,9 +561,22 @@ export class View{
     paintCompanions(g,game,ox,oy)
     paintFishing(g,game,ox,oy)
     pathFX(g,game,ox,oy)
+    if(!afloat(game))courierFX(rect,glow,courier?.riderLift?{...courier,y:courier.y-courier.riderLift}:courier,game,colors,q)
     const inquiry=['king','guard','archive','archive','lunar','relay','lunar','king'][s.crown?.stage??0]
     for(const item of list){
       const {o,x,y,image,cell}=item
+      if(o.kind==='pickup'){
+        if(item.offscreen)continue
+        const top=y-image.height+item.bob
+        if(q>1)glow(x,top+6,13+item.pulse*2,'#ffe57c47')
+        const ray=round(1+item.pulse)
+        if(ray){
+          rect(x+5-ray,top,ray*2+1,1,'#ffda69')
+          rect(x+5,top-ray,1,ray*2+1,'#fffbd2')
+        }
+        if(o.count>1&&Math.hypot(x-cx,y-cy)<84)this.text(String(o.count),x+8,y-3,'#fff7bd',11)
+        continue
+      }
       if(o.story||o.relief){
         const top=y-image.height-7+Math.sin(t*3)*2
         glow(x,top,15,'#96fcdf60')
@@ -548,7 +602,7 @@ export class View{
       if((o.role&&o.role===inquiry&&o.kind!=='palace')||o.station==='moon'&&s.crown?.stage===4){
         this.text('!',x,y-image.height-7+Math.sin(t*3)*2,'#ffde81',16)
       }
-      if(o.kind==='lantern'||o.doorway){
+      if(o.kind==='lantern'||o.doorway||o.kind==='gate'||o.kind==='market'||o.kind==='palace'||o.kind==='spire'){
         streetLight(g,item,day,t,night,glow,q)
         if(o.doorway&&o===nearest)this.text(titles[o.kind],x,y-image.height-5,'#ffebbb',13)
       }
@@ -561,15 +615,21 @@ export class View{
       if(!conversing&&o.resident&&o.activity&&o===nearest&&Math.hypot(x-w/2,y-h*.53)<40){
         this.text(o.activity,x,y-image.height-5,'#fff6d5',12)
       }
+      if(o.burn?.remaining>0)burnFX(rect,glow,item,t,q)
+      if(o.aim||o.chilledUntil>t)enemyFX(rect,item,t,q)
       if(o.stunned>0){
         for(let k=0;k<3;k++)rect(x+Math.cos(k*2+t*7)*9,y-image.height+Math.sin(k*2+t*7)*3,2,2,'#a4fcff')
       }else if(o.state==='windup'&&o.aim){
-        const a=o.aim,range=o.kind==='wraith'?125:a.length
-        for(let j=7;j<range;j+=5){
-          rect(x+a.x*j,y+a.y*j,3,2,o.kind==='wraith'?'#d590f4':'#ff845f')
-          rect(x+a.x*j,y+a.y*j,2,1,'#ffee9d')
-        }
-        this.text('!',x,y-image.height-3,'#ff836f',17)
+        const danger=o.native?.veteran||o.native?.lair||o.guardPost
+        if(danger){
+          // Follow the actual wind-up, including quick second strikes.
+          const left=Math.max(0,Math.min(1,(o.until-t)/Math.max(.01,o.until-o.windup)))
+          const top=y-image.height-12
+          rect(x-14,top-1,28,5,'#241328')
+          rect(x-13,top,26,3,'#7a3141')
+          rect(x-13,top,Math.ceil(26*(1-left)),3,left<.27?'#fff4c1':'#ff9444')
+          this.text(o.native.attack,x,top-6,'#ffdeb0',11)
+        }else this.text('!',x,y-image.height-(o.hp<o.max?13:3),'#ff836f',17)
       }
       if(o.waystone){
         const active=!!s.waystones[cell.key],col=active?'#a0ffeb':'#ecacff'
@@ -583,6 +643,14 @@ export class View{
       }else if(o.encounter&&!o.memorial&&!s.discoveries?.[o.id]){
         this.text('?',x,y-image.height-4+Math.sin(t*3)*2,'#9bffe9',19)
       }
+      if(o.specialty&&o.kind!=='stump'&&q>1&&Math.hypot(x-cx,y-cy)<107){
+        const tint=fieldMaterials[o.specialty].color
+        const h=y-Math.min(image.height-4,16)-Math.round(2*Math.sin(t*3+o.x))
+        const px=x+6
+        glow(px,h,10,tint+'86')
+        rect(px-2,h,5,1,tint);rect(px,h-2,1,5,tint);rect(px,h,1,1,'#fffeed')
+      }
+      if(o.vent)ventArt(rect,glow,x,y,o,game.time)
       if(o.kind==='fire')hearth(g,item,t,q,glow,rect)
       if(o.kind==='chest'&&!o.v||o.kind==='ore'||o.kind==='letter'){
         const v=Math.floor(t*3+x)%5
@@ -591,8 +659,9 @@ export class View{
           rect(xx-v,yy,v*2+1,1,'#fffaaf');rect(xx,yy-v,1,v*2+1,'#fffce8')
         }
       }
+      if(o.native&&!o.cuts&&!o.stunned&&o.state!=='windup'&&Math.hypot(x-cx,y-cy)<74)this.text(o.native.name+(o.native.veteran?' '+['','I','II','III','IV'][o.native.veteran]:''),x,y-image.height-(o.hp<o.max?12:6),o.native.color,11)
       if(o.hp&&o.hp<o.max){
-        const width=o.boss?42:19,xx=x-Math.floor(width/2),yy=y-image.height-5
+        const width=o.native?.lair||o.boss?42:o.native?.veteran?28:19,xx=x-Math.floor(width/2),yy=y-image.height-5
         rect(xx-1,yy-1,width+2,4,'#29132d');rect(xx,yy,round(width*o.hp/o.max),2,'#ff465b')
       }
       if(o.service||o.merchant||o.kind==='letter'||(o.kind==='angel'&&!game.p.letter)||(o.kind==='villager'&&z.type==='village'&&!o.resident&&!game.p.job?.done)){
@@ -609,10 +678,11 @@ export class View{
       }else rect(x,y,c>.4?2:1,1,['#ffa2aabb','#ff8534','#fff4d8','#e567f4','#58d1f6'][skyR])
     }
     if(!roomView&&!z.moon)weatherFX(g,game,w,h,q)
+    if(!roomView&&!z.moon)veil(g,game,w,h,cx,cy)
     for(const o of game.fx){
       const x=o.x+ox,y=o.y+oy,f=1-o.life/o.ttl
       if(o.defeat){
-        const sprite=art(o.defeat,o.v,1,o.dir,s.r)
+        const sprite=o.native?frontierSprite(o.native,1,o.dir):art(o.defeat,o.v,1,o.dir,s.r)
         paintDefeat(g,sprite,o,x,y,f)
       }else if(o.fall){
         const sprite=art('tree',o.v,0,0,s.r)
@@ -626,10 +696,10 @@ export class View{
           rect(x+dx,y+dy,3,2,k%2?'#88efd8':'#ffe387')
         }
       }else if(o.shot){
-        projectile(rect,glow,o,x,y-10,t)
+        projectile(rect,glow,o,x,y-10,t,q)
       }else if(o.bolt){
-        for(let k=5;k>=0;k--)rect(x-k*o.dx*2,y-k*o.dy*2,k<2?4:2,k<2?4:2,k===0?'#fff5ff':'#b77cff')
-        glow(x,y,13,'#c246ffb0')
+        for(let k=5;k>=0;k--)rect(x-k*o.dx*2,y-k*o.dy*2,k<2?4:2,k<2?4:2,k===0?'#fff5ff':o.color||'#b77cff')
+        glow(x,y,13,o.color?o.color+'b0':'#c246ffb0')
       }else if(o.dust||o.chips){
         g.globalAlpha=1-f*f
         for(let i=0;i<8;i++){
@@ -637,10 +707,15 @@ export class View{
           rect(x+dx,y+dy,i%3+1,2,i%2?'#f8bc73':'#ffedb9')
         }
         g.globalAlpha=1
+      }else if(o.nova&&o.weapon){
+        g.globalAlpha=1-f*f
+        impactFX(rect,o,x,y,f,q)
+        g.globalAlpha=1
       }else if(o.nova){
         g.globalAlpha=1-f
-        for(let i=0;i<60;i++){
-          const a=i/60*Math.PI*2+f*.23,r=o.nova*Math.sqrt(f)
+        const n=24+q*12
+        for(let i=0;i<n;i++){
+          const a=i/n*Math.PI*2+f*.23,r=o.nova*Math.sqrt(f)
           rect(x+r*Math.cos(a),y+r*Math.sin(a),3,2,i%3?o.color:'#fff7ed')
         }
         g.globalAlpha=1
@@ -669,21 +744,10 @@ export class View{
         if(!conversing)this.text(o.text,x,y-f*19,o.color,12)
       }
       else if(o.zones)paintWarning(g,o.zones,ox,oy,f)
-      else{
-        const sx=ox+o.fromX,sy=oy+o.fromY-12
-        g.lineWidth=o.special?3:2
-        g.strokeStyle=o.blade==='saber'?'#86ffff':o.blade==='dagger'?'#ff99b8':'#fff2b0'
-        g.beginPath()
-        if(o.blade==='dagger'){
-          const offset=o.special?7:4
-          g.moveTo(sx,sy+offset);g.lineTo(x,y-8-offset)
-          if(o.special){g.moveTo(sx,sy-offset);g.lineTo(x,y-8+offset)}
-        }else{
-          const a=Math.atan2(y-8-sy,x-sx)
-          g.arc(sx,sy,(o.blade==='saber'?28:19)+f*10,a-1.6+f,a+.3+f)
-        }
-        g.stroke()
-        for(let i=0;i<6;i++)rect(x+Math.cos(i*1.04)*f*17,y-8+Math.sin(i*1.04)*f*17,2,2,i%2?'#fffbd8':'#ffba40')
+      else if(o.fromX!==undefined){
+        g.globalAlpha=1-f*f
+        bladeFX(rect,o,x,y-8,ox+o.fromX,oy+o.fromY-12,f,q)
+        g.globalAlpha=1
       }
     }
     const target=game.target()

@@ -1,0 +1,157 @@
+#modal[data-panel=skills]{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#modal[data-panel=skills] #panel{
+  width:min(986px,96cqw);height:min(692px,94cqh);max-height:94cqh;
+  max-width:calc(100% - max(9px,env(safe-area-inset-left)) - max(9px,env(safe-area-inset-right)));
+  padding:16px 21px;background:linear-gradient(150deg,#55354f,#392641 43%,#2e213e);
+  box-shadow:inset 0 0 0 2px #c18c92,inset 0 0 0 6px #593455,0 5px #140e26,0 12px 50px #14071f99
+}
+#modal[data-panel=skills] #panel .body{
+  display:grid;flex:1;min-height:0;grid-template-rows:minmax(0,1fr) auto;gap:10px;
+  overflow:visible;padding:0;margin:0;font-size:22px;line-height:1.03
+}
+#modal[data-panel=skills] #panel header{gap:16px;margin:0 0 9px}
+#modal[data-panel=skills] #heading,.skillVitals,.skillValues,.skillTop,.skillActions,.skillFooter,.skillTotals,.skillFilters,.skillRank{
+  display:flex;align-items:center;gap:8px
+}
+#modal[data-panel=skills] #heading{white-space:nowrap}
+#modal[data-panel=skills] #heading canvas{height:46px}
+#modal[data-panel=skills] #heading span{font-size:.72em;color:var(--mint);margin-left:4px}
+.skillCourier{min-width:0;flex:1;max-width:275px;text-align:center;font-size:21px;color:var(--mint);text-shadow:var(--shadow)}
+.skillCourier .meter{margin-top:2px}
+.skillVitals{font-size:23px;white-space:nowrap;text-shadow:var(--shadow)}
+.skillVitals canvas{width:28px}
+.skillVitals span:first-of-type{margin-right:8px}
+.skillStage{display:grid;grid-template-columns:minmax(0,59fr) minmax(0,41fr);gap:14px;min-height:0}
+.skillLeft,.skillDetail{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;min-height:0;min-width:0}
+.skillFilters{gap:5px}
+.skillFilters button{
+  flex:1;font-size:.94em;min-height:33px;padding:2px 5px;border-radius:4px;background:#241830;color:#debcd4
+}
+.skillFilters button:first-child{flex:.55}
+.skillFilters button[aria-pressed=true]{background:#704459;box-shadow:inset 0 -3px #e9a766;color:var(--gold)}
+.skillGrid,.skillDetail{
+  border:2px solid #180e24;border-radius:7px;background:#251a33;
+  box-shadow:inset 0 0 0 2px #5a3b56,0 2px #755070
+}
+.skillGrid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;grid-auto-rows:minmax(44px,auto);
+  min-height:0;overflow:auto;padding:8px;gap:5px;scrollbar-width:thin;scroll-padding:8px
+}
+.skillTile{
+  display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr 1fr;gap:0 6px;
+  padding:4px 8px;min-width:0;border:1px solid #1d142a;border-radius:5px;text-align:left;
+  color:#ffe8cf;background:linear-gradient(#503550,#382840);
+  box-shadow:inset 0 0 0 2px #775571,inset 0 -5px #291b31,0 2px #130c20
+}
+.skillTile[aria-pressed=true]{
+  background:linear-gradient(#94513f,#703745);color:#fff4b1;
+  box-shadow:inset 0 0 0 2px #ffd670,inset 0 -5px #582737,0 0 0 1px #cf7a50
+}
+.skillTile canvas{width:34px;grid-row:1/3;filter:drop-shadow(0 2px #1d1229)}
+.skillName{font-size:.89em;white-space:nowrap;line-height:.94}
+.skillRank{color:var(--gold);font-size:.83em;white-space:nowrap;line-height:.95}
+.skillRank .meter{flex:1;height:8px;border-width:2px;border-radius:2px}
+.skillStage button:focus-visible{outline-offset:-2px}
+.skillDetail{
+  grid-template-rows:auto minmax(0,1fr) auto;
+  padding:17px;gap:12px;background:linear-gradient(135deg,#462d4b,#2b203b 72%);
+  box-shadow:inset 0 0 0 2px #a36c7a,inset 0 0 0 5px #51344f,0 3px #181024
+}
+.skillTop{gap:14px}
+.skillBadge{
+  display:grid;place-items:center;aspect-ratio:1;flex:0 0 min(24%,78px);
+  background:radial-gradient(circle,#704961,#291937 74%);border-radius:6px;
+  border:2px solid #1f132a;box-shadow:inset 0 0 0 2px #99717e,0 2px #6a455c
+}
+.skillBadge canvas{width:82%;filter:drop-shadow(0 3px #120b2288)}
+.skillSummary{line-height:1;color:var(--mint);font-size:.95em}
+.skillDetail .skillSummary h3{color:var(--gold);margin:3px 0;font-size:1.45em;line-height:1;text-shadow:var(--shadow)}
+.skillLifetime,.skillThisLevel,.skillRecipe{font-size:.94em;color:#dfbdd2}
+.skillXP{display:grid;gap:5px;padding-bottom:10px;border-bottom:2px solid #70475e}
+.skillValues{justify-content:space-between;color:var(--mint);font-size:1em}
+.skillThisLevel{font-size:.87em}
+.skillNotes{
+  display:grid;gap:7px;align-content:start;overflow:auto;scrollbar-width:thin;padding-right:4px;min-height:0
+}
+.skillLabel{color:var(--gold);font-size:1.06em;margin-top:5px;text-shadow:var(--shadow)}
+.skillMilestone{display:grid;grid-template-columns:1.25em auto 1fr;gap:7px;align-items:center}
+.skillMilestone canvas{width:100%}
+.skillMilestone span:first-of-type{font-size:.94em;color:var(--mint);white-space:nowrap}
+.skillMilestone span:last-child{font-size:.94em}
+.skillActions button{flex:1}
+.skillFooter{border-top:2px solid #70475e;padding-top:7px;gap:16px}
+.skillTotals{margin-right:auto;color:var(--gold)}
+.skillTotals span:last-child{color:var(--mint);padding-left:4px}
+.skillFooter canvas{width:1.3em}
+.skillLink{font-size:.97em;gap:5px;min-height:32px;color:#edd4d6}
+@container(min-width:961px) and (min-height:735px){
+  .skillGrid:has(:nth-child(27)){grid-auto-rows:minmax(44px,1fr)}
+}
+@container(max-width:982px){
+  .skillGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(max-height:570px) or (max-width:840px){
+  #modal[data-panel=skills] #panel{height:97cqh;max-height:97cqh;padding:10px 14px}
+  #modal[data-panel=skills] #panel .body{font-size:19px;gap:6px}
+  #modal[data-panel=skills] #panel header{gap:8px;margin:0 0 4px}
+  #modal[data-panel=skills] #heading{font-size:27px}
+  #modal[data-panel=skills] #heading canvas{height:32px}
+  .skillCourier,.skillVitals{font-size:19px}
+  .skillVitals canvas{width:23px}
+  .skillCourier .meter{height:8px;border-width:2px}
+  .skillStage{grid-template-columns:minmax(0,54fr) minmax(0,46fr);gap:7px}
+  .skillLeft,.skillFilters,.skillActions{gap:4px}
+  .skillFilters button{font-size:1em;min-height:28px;padding:2px 4px}
+  .skillGrid{grid-auto-rows:minmax(41px,auto);gap:4px;padding:5px}
+  .skillTile{gap:0 5px;padding:4px 7px}
+  .skillTile canvas{width:29px}
+  .skillDetail{padding:10px 12px;gap:6px}
+  .skillTop{gap:9px}
+  .skillBadge{flex-basis:min(22%,14cqh)}
+  .skillDetail .skillSummary h3{font-size:1.23em;margin:0}
+  .skillSummary{font-size:.94em}
+  .skillXP{gap:2px;padding-bottom:4px}
+  .skillXP .meter{height:9px;border-width:2px}
+  .skillNotes{gap:4px}
+  .skillLabel{margin-top:2px}
+  .skillActions button.action{min-height:33px;font-size:1em;padding:3px}
+  .skillFooter{gap:9px;padding-top:3px}
+  .skillLink{min-height:26px}
+}
+@container(max-height:360px) or (max-width:720px){
+  #modal[data-panel=skills] #panel .body{font-size:17px;gap:4px}
+  #modal[data-panel=skills] #panel header .close{height:28px}
+  .skillFooter canvas,.skillVitals canvas:last-of-type,.skillVitals span:last-child{display:none}
+  .skillStage{grid-template-columns:minmax(0,56fr) minmax(0,44fr)}
+  .skillFilters button{font-size:16px;padding-inline:1px}
+  .skillTile{gap:0 4px;padding:4px 5px}
+  .skillTile canvas{width:24px}
+  .skillName{font-size:16px}
+  .skillBadge{flex-basis:42px}
+  .skillDetail{gap:4px}
+  .skillSummary{font-size:15px}
+  .skillFooter{gap:7px}
+}
+
+/* Fishing journal and camp kitchen */
+#modal[data-panel="fish"] #panel{width:min(680px,95vw)}
+#modal[data-panel="fish"] .row canvas{width:52px;height:52px;flex:none;image-rendering:pixelated}
+#modal[data-panel="fish"] .price{font-size:19px;flex-wrap:wrap;margin:9px 0}
+#modal[data-panel="fish"] .row{gap:14px;padding:10px 0}
+.fishingLocal{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0;padding:9px 12px;color:#82f3d9;background:#21192f;border:2px solid #72506e;border-radius:6px}
+.fishHabitat{min-width:0;flex:1;appearance:auto;background:#2c1e39;color:#ffe899;font:inherit;padding:5px;border:2px solid #906688;border-radius:4px}
+.fishGrade{font-size:18px;color:#c9b7d1}
+.fishGrade.grade1{color:#92edb0}
+.fishGrade.grade2{color:#7ad7ff}
+.fishGrade.grade3{color:#ffd26c}
+#panel .action.ditchRod{color:#ffb398;box-shadow:inset 0 0 0 2px #96535d,0 2px #160e1f}
+@media(max-height:500px){
+  #modal[data-panel="fish"] .row canvas{width:40px;height:40px}
+  #modal[data-panel="fish"] .row{gap:8px;padding:5px 0}
+  #modal[data-panel="fish"] .price,.fishGrade{font-size:16px}
+  #modal[data-panel="fish"] .price{margin:3px 0}
+  #modal[data-panel="fish"] .tabs{gap:4px}
+  #modal[data-panel="fish"] .tabs button{font-size:18px;padding:4px;min-height:29px}
+  .fishingLocal{padding:3px 6px;margin:4px 0}
+  .fishHabitat{padding:3px}
+}

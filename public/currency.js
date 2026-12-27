@@ -1,10 +1,14 @@
+import {localMint,mints} from './regions.js'
 import { icon } from './art/icons.js'
 import { materials } from './gear.js'
 import { worlds } from './lore.js'
+import { fitsPack, packFull } from './pack.js'
 
 export const currencyNames = Object.freeze({
   coin:'Crowns', bloom:'Dewmarks', hellfire:'Hellfire', halo:'Skychimes', darkGold:'Dark Gold', darkMatter:'Dark Matter',
 })
+const surveyIds=mints.map((_,i)=>'mint'+i)
+export const currencyLabel=id=>surveyIds.includes(id)?mints[surveyIds.indexOf(id)]:currencyNames[id]
 const regional = ['bloom','hellfire','halo','darkGold']
 const tender = [...regional,'darkMatter']
 const registers = {
@@ -16,7 +20,7 @@ const registers = {
 }
 const cap = 1e9
 const valid = n => Number.isSafeInteger(n) && n >= 0 && n <= cap
-const known = id => typeof id === 'string' && Object.hasOwn(currencyNames,id)
+const known = id => typeof id === 'string' && (Object.hasOwn(currencyNames,id)||surveyIds.includes(id))
 const data = o => !!o && typeof o === 'object' && !Array.isArray(o)
 
 export function initMoney(s) {
@@ -24,6 +28,7 @@ export function initMoney(s) {
   const seals = Array.isArray(s.tradeSeals) ? s.tradeSeals.slice(0,tender.length) : []
   s.tradeSeals = tender.filter(id => seals.includes(id))
   s.money = Object.fromEntries(tender.map(id => [id, Object.hasOwn(saved,id) && valid(saved[id]) ? saved[id] : 0]))
+  for(const id of surveyIds)if(valid(saved[id])&&saved[id])s.money[id]=saved[id]
   return s.money
 }
 
@@ -55,14 +60,14 @@ export function earnMoney(game,source) {
   const {s} = game
   if (typeof source !== 'string' || !Object.hasOwn(yields,source)) return ''
   if (!s.money) initMoney(s)
-  const local = regional[s.r], gained = []
+  const local = localMint(s), gained = []
   function credit(id,n) {
     if (!n || !known(id)) return
     const balance = funds(s,id)
     const amount = Math.min(n,cap-balance)
     if (!amount) return
     s.money[id] = balance + amount
-    gained.push('+'+amount+' '+currencyNames[id])
+    gained.push('+'+amount+' '+currencyLabel(id))
   }
   credit(local,yields[source])
   if (source === 'moon' || source === 'guardian') credit('darkMatter',1)
@@ -105,14 +110,15 @@ function crate(s,id) {
   const lunar = id === 'darkMatter'
   const ids = lunar ? [2,5,8,11] : [realm*3,realm*3+1,realm*3+2]
   const qty = signed(s,id) ? 3 : 2
-  return {ids,qty,price:lunar ? 1 : 4}
+  const contents = Object.fromEntries(ids.map(i => ['metal:'+i,qty]))
+  return {ids,qty,price:lunar ? 1 : 4,fits:fitsPack(s,contents)}
 }
 
 export function orderCrate(s,id) {
   const stock = s.armory?.stock
   if (!tender.includes(id) || !Array.isArray(stock)) return false
-  const {ids,qty,price} = crate(s,id)
-  if (!ids.every(i => valid(stock[i]) && valid(stock[i]+qty)) || !spend(s,{[id]:price})) return false
+  const {ids,qty,price,fits} = crate(s,id)
+  if (!fits || !ids.every(i => valid(stock[i]) && valid(stock[i]+qty)) || !spend(s,{[id]:price})) return false
   for (const i of ids) stock[i] += qty
   return true
 }
@@ -191,8 +197,8 @@ export function moneyPanel(game,body,show) {
     show()
   }
   const wallet = el('div','goods')
-  for (const id of ['coin',...tender]) {
-    const n = el('span','',funds(s,id)+' '+currencyNames[id])
+  for (const id of ['coin',...tender,...surveyIds.filter(id=>funds(s,id)||id===localMint(s))]) {
+    const n = el('span','',funds(s,id)+' '+currencyLabel(id))
     n.prepend(moneyIcon(id))
     wallet.append(n)
   }
@@ -200,7 +206,9 @@ export function moneyPanel(game,body,show) {
   for (const label of ['Exchange','Traders','Forge crates']) {
     tabs.append(button(label,()=>{view.tab=label;redraw()},true,view.tab===label?'current':''))
   }
-  body.append(wallet,tabs)
+  body.append(wallet)
+  if(Number.isInteger(s.frontier))body.append(el('small','',currencyLabel(localMint(s))+' circulate here. Earn them by hunting, mining and opening treasure. Spend them in Craft → Planet relics.'))
+  body.append(tabs)
   const trade = view.tab === 'Exchange', traders = view.tab === 'Traders'
   if (trade) {
     const controls = el('div','tabs')
@@ -229,9 +237,10 @@ export function moneyPanel(game,body,show) {
       actions.append(button(owned?'Sealed':'Sign',()=>purchase(()=>signTrader(s,id),info.trader+' · Seal earned'),
         !owned && funds(s,id)>=info.seal,'action primary'))
     } else {
-      const {qty,price,ids} = crate(s,id)
+      const {qty,price,ids,fits} = crate(s,id)
       left.append(el('div','desc',qty+' each · '+ids.map(i=>materials[i].name).join(', ')),el('div','price',price+' '+name))
-      actions.append(button('Order',()=>purchase(()=>orderCrate(s,id),'Delivered to the Armory'),funds(s,id)>=price,'action primary'))
+      if (!fits) left.append(el('div','desc',packFull))
+      actions.append(button('Order',()=>purchase(()=>orderCrate(s,id),'Delivered to the Armory'),fits && funds(s,id)>=price,'action primary'))
     }
     row.append(moneyIcon(id),left,actions)
     body.append(row)

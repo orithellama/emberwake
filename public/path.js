@@ -3,9 +3,10 @@ import {attackRange} from './combat.js'
 import { W, H, solid, monsters, zoneKey } from './world.js'
 import { props } from './districts.js'
 import { walkable, surfaceAt } from './art/terrain.js'
-import { fish } from './fishing.js'
+import { fish, useLine, localLine } from './fishing.js'
 import { wildlifeNear, meetCompanion, flying } from './companions.js'
 import { riverDepth, bridgeHeight, terrainBlock } from './art/continents.js'
+import { canSail } from './ocean.js'
 
 // World coordinates survive a streamed zone change. Keep live object
 // references and steering progress out of the player's saved state.
@@ -29,7 +30,7 @@ export function overlayTarget(game,point,cell=game.zone){
   if(!cell||cell.r!==s.r||cell.inside!==s.inside)return null
   let match=null,best=Infinity
   for(const l of s.fishing.lines){
-    if(l.r!==s.r||l.inside!==s.inside||s.inside&&(l.i!==s.i||l.j!==s.j))continue
+    if(!localLine(s,l))continue
     const dx=cell.i-l.i,dy=cell.j-l.j
     if(abs(dx)>1||abs(dy)>1)continue
     const x=point.x+W*dx,y=point.y+H*dy
@@ -59,6 +60,9 @@ export function overlayTarget(game,point,cell=game.zone){
 
 function range(game,path) {
   const o=path.o,s=game.s
+  // A loose stack has no collision footprint. Approach close enough to
+  // reach down without covering it up before the pickup is attempted.
+  if(o?.kind==='pickup')return 18
   if(o?.[overlay])return 23
   if(path.mode==='cast')return path.deep?49:14
   if(path.mode==='walk')return 4
@@ -86,6 +90,7 @@ function geometry(game,path){
   const maps=new Map(),s=game.s
   const start=pos(s,s)
   const airborne=flying(game)&&s.continent&&path.mode!=='cast'
+  const skiff=canSail(game,'water')
   let barrier=false,cliff=false
   function local(i,j){
     const key=(i-s.i)+9*(j-s.j)
@@ -120,7 +125,7 @@ function geometry(game,path){
     const u=x-W*i,v=y-H*j
     if(cell.continent&&!cell.inside){
       const block=terrainBlock(cell,u,v)
-      if(block){
+      if(block&&!(skiff&&block==='water')){
         barrier=true
         if(block==='cliff')cliff=true
         return false
@@ -128,7 +133,7 @@ function geometry(game,path){
     }else if(!walkable(floor(u),floor(v),cell.seed,cell.inside,cell))return false
     // When retries land on the same jagged bank, leave enough room to
     // take a diagonal stride. Still let a stranded foot move away from it.
-    if(path.retry>=2&&cell.continent&&!cell.inside&&hypot(start.x-x,start.y-y)>4&&
+    if(!skiff&&path.retry>=2&&cell.continent&&!cell.inside&&hypot(start.x-x,start.y-y)>4&&
       (riverDepth(cell,u-2,v)===2||riverDepth(cell,u+2,v)===2||
        riverDepth(cell,u,v-2)===2||riverDepth(cell,u,v+2)===2))return false
     const near=grid.get(floor(u/40)+50*floor(v/40))
@@ -144,18 +149,24 @@ function geometry(game,path){
     }
     return true
   }
+  // Movement sweeps X before Y. Check a whole walking stride near ledges
+  // and allow for longer strides after a blocked move. Never extend the
+  // check behind the start of an edge, so there is still room to back out.
+  function clearCorner(x,y,dy,i){
+    const limit=min(i,path.retry?5:cliff?3:1)
+    for(let k=1;k<=limit;k++)if(!free(x,y-dy*k))return false
+    return true
+  }
   function trace(a,b,arrival=0){
     const dx=b.x-a.x,dy=b.y-a.y,n=max(1,Math.ceil(hypot(dx,dy)))
     for(let i=1;i<=n;i++){
       const x=a.x+dx*i/n,y=a.y+dy*i/n
-      // Game.tick moves horizontally before moving vertically. A thin
-      // diagonal ledge can lie between two otherwise clear samples.
-      if(!free(x,y)||dx&&dy&&!free(x,y-dy/n))return null
+      if(!free(x,y)||dx&&dy&&!clearCorner(x,y,dy/n,i))return null
       if(arrival&&reached(path,x,y,arrival))return {x,y}
     }
     return arrival?null:b
   }
-  return {free,trace,get barrier(){return barrier},get cliff(){return cliff}}
+  return {free,trace,clearCorner,get barrier(){return barrier},get cliff(){return cliff}}
 }
 
 function enqueue(heap,node){
@@ -192,9 +203,9 @@ function plan(game,path){
   if(direct)return [direct]
   function clearStep(x,y,a,b,step){
     const stride=terrain.cliff||path.retry?1:2
-    for(let n=stride;n<step;n+=stride){
-      if(!free(x+a*n,y+b*n))return false
-      if(terrain.cliff&&a&&b&&!free(x+a*n,y+b*(n-1)))return false
+    for(let n=stride;n<=step;n+=stride){
+      if(n<step&&!free(x+a*n,y+b*n))return false
+      if((terrain.cliff||path.retry)&&a&&b&&!terrain.clearCorner(x+a*n,y+b*n,b,n))return false
     }
     return true
   }
@@ -275,7 +286,7 @@ export function pointTo(game,point,object,cell=game.zone){
     if(monsters.includes(o.kind))mode='fight'
     else if(['rock','stump','peak'].includes(o.kind)||props.includes(o.kind)&&!o.caravan&&!o.story&&!o.relief)mode='approach'
     else mode='use'
-  }else if(surfaceAt(point.x,point.y,cell.seed,cell.r,cell.inside,cell.type==='harbor',cell)==='water')mode='cast'
+  }else if(!canSail(game,'water')&&surfaceAt(point.x,point.y,cell.seed,cell.r,cell.inside,cell.type==='harbor',cell)==='water')mode='cast'
   // A tap on the vertical face has no standing position. Avoid searching
   // thousands of nodes for it, while still routing taps above or below it.
   else if(!flying(game)&&terrainBlock(cell,point.x,point.y)==='cliff'){
@@ -286,6 +297,7 @@ export function pointTo(game,point,object,cell=game.zone){
     deep:mode==='cast'&&riverDepth(cell,point.x,point.y)===2,
     nodes:[],retry:0,stuck:0,repath:0,failures:0}
   paths.set(game,path)
+  if(o?.caravan)o.hailed=game.time+.5
   return true
 }
 
@@ -309,13 +321,8 @@ function arrive(game,path,goal,origin){
     if(o.gone||!isTree(o)||cuts===o.cuts)cancelPath(game)
   }else{
     cancelPath(game)
-    if(path.mode==='line'){
-      const l=o.line
-      // Tapping a waiting float checks that line. Casting here would
-      // otherwise consume another bait and drop a second rod.
-      if(l.remaining)game.emit('toast','Line '+l.n+' · '+Math.ceil(l.remaining)+'s until a bite')
-      else fish(game,path.point)
-    }else if(path.mode==='befriend')meetCompanion(game)
+    if(path.mode==='line')useLine(game,o.line)
+    else if(path.mode==='befriend')meetCompanion(game)
     else if(path.mode==='cast')fish(game,path.point)
     else if(path.mode==='use')game.use(o)
   }
@@ -336,6 +343,7 @@ export function follow(game,dt){
     if(!w||w.kind!==o.kind){cancelPath(game);return stop}
     o.x=w.x;o.y=w.y
   }else if(o){
+    if(o.caravan)o.hailed=game.time+.5
     if(path.cell!==game.zone&&game.zone.objects.includes(o))path.cell=game.zone
     if(!path.cell.objects.includes(o)){cancelPath(game);return stop}
   }

@@ -1,7 +1,8 @@
 import {intrigue} from './crown.js'
+import {surveys} from './starfields.js'
 import {earnMoney} from './currency.js'
 export const gravity=[1,1.45,.62,.82]
-export const gravityAt=s=>s.inside==='moon'?.22:s.inside==='cabin'||s.inside?.startsWith('room-')?1:gravity[s.r]
+export const gravityAt=s=>s.inside==='moon'?.22:s.inside==='cabin'||s.inside?.startsWith('room-')?1:surveys[s.frontier]?.gravity??gravity[s.r]
 export const dodgeTime=g=>.16/Math.sqrt(g)
 export const walkingSpeed=g=>77*(1/g)**.125
 export const stations=[
@@ -40,7 +41,11 @@ export function palace(z,add){
   add('palace',0,-149,z.r,{role:'king',prompt:'Audience with the king'})
   add('king',0,-113,z.r,{role:'king',prompt:'Speak to King Orren'})
   add('guard',59,-104,z.r,{role:'guard',prompt:'Speak to Captain Ives'})
-  add('relay',-75,-131,z.r,{role:'archive',prompt:'Royal archive'})
+  // The western archive clears both palace turrets and the inn roof.
+  // Extend the paved terrace to its front door without moving the flags.
+  const archive=add('relay',-106,-146,z.r,{role:'archive',prompt:'Royal archive'})
+  const landing=archive.y+21
+  z.roads.push([archive.x,landing,-22,landing,24],[archive.x,landing,archive.x,archive.y,24])
   add('shuttle',189,39,z.r,{station:'moon',prompt:'Shuttle to Vesper'})
 }
 
@@ -53,6 +58,8 @@ export function operate(game,o){
     case 'broker':return game.emit('panel','trade')
     case 'exit':case 'return':return game.leaveRoom()
     case 'moon':
+      if(Number.isInteger(s.frontier))return game.emit('panel','survey')
+      if(!s.gear.warp)return game.emit('panel','departure')
       game.sound('warp')
       game.jump(s.i,s.j,0,85,'moon')
       return

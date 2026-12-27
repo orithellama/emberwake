@@ -6,6 +6,12 @@
 
 A local-first adventure built with Three.js, native-resolution pixel art and Web Audio. You play a courier following the trail of your missing sister Nell. The old mailship has returned without her. Somewhere inside its broken bell, you hear two knocks.
 
+## The Broken Throne
+
+New solo games start in Story mode. On an existing save, open **J → Story → Start story mode** on a campaign world. Follow Nell’s letters through a struggle for the throne, from the forests of Bloomreach to a besieged foundry and the vaults beneath the mountains. You can pause the story and resume it later.
+
+Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. Read the [exploration and training guide](PLAY.md#explore-bloomreach).
+
 ## Play
 
 Use Node.js 22 or newer and npm. From a source checkout run
@@ -31,9 +37,25 @@ npm start -- --lan
 
 Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
 
-## New in [v2.2.2 · The Book of Magic](docs/releases/v2.2.2.md)
+## In the current source checkout
 
-Press **Y** or tap the jeweled book to preview and equip 11 spells and nine weapons. Compare damage, speed, reach and specials at your current gravity. A shot takes longer to land on Vesper than in the capital.
+The download above is the published v2.2.2 release. Run the source checkout to try the updates below.
+
+- **Find a screen.** Press **N** or tap the **Menus** grid, including from an open panel. Pick a destination such as **Ships**, **Professions** or **Companions**. The backpack keeps five tabs across the top for Items, Gear, Craft, Fish and Wallet.
+- **Follow a quest.** Press **J** to see the next objective, direction, rewards and story chapters. Track a quest or use the Fieldbook to find eight missing letter fragments. Press **H** for the illustrated Field guide and **K** to check XP and unlocks.
+- **Pack for the trip.** Press **B** to inspect items beside a 28-slot grid. Identical items stack. Worn gear takes no backpack space. Six upgrades add seven slots each, up to 70. Preview what you’ll recover before salvaging a spare. You can also drop one item or a stack, then tap the loot or press **E** to recover it. Excess rewards land at your feet.
+- **Use Crown Bank.** Look for a gold coin on the map. Enter the branch and speak to the teller or open a wall vault to deposit and withdraw items. Branches across all realms share one vault.
+- **Dress your courier.** Choose **G → Equipped** or **Y → Setup → Equipment**. Tap your courier to rotate the preview. Put a weapon in your right hand and a shield in your left. A shield adds defense and cuts the cost of guarding from 14 stamina to 10. You can still wear Starplate.
+- **Choose a staff or wand.** At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. Swapping between the two keeps your normal spell and your quick spell. Choose **Y → Magic** to set them separately.
+- **Try a crossbow.** Forge one in **G → Forge** or find one as loot. Equip it to fire heavy bolts and pin a target for two seconds with Pinning shot. At Archery 6 you can also use the Iron crossbow technique with your Comet bow.
+- **Choose your fighting style.** Press **Y** to compare nine weapon techniques and 60 spells across ten schools. Each school has six Magic ranks. Prepare a spell for **8** and a special for **F** independently of your weapon. Lightning branches between enemies, Thunder also stuns, and higher Hell spells set foes alight.
+- **Hunt the night crawler.** Dodge its marked slam or parry just before impact. Each kill has a 1 in 1,000 chance to drop one of four legendary Fire of the Night weapons. These require courier level 8 and burn targets for four seconds.
+
+Levels take more XP, enemies have more health and tameable wildlife is rarer. Regional fruits and herbs have distinct uses. In **Survival → Needs**, drink water or mix a flask drink with one aether for Ion fizz to restore mana and hydration.
+
+## [v2.2.2 · The Book of Magic](docs/releases/v2.2.2.md)
+
+Compare damage, speed, reach and specials at your current gravity. A shot takes longer to land on Vesper than in the capital.
 
 | Book of Magic | Town market |
 | --- | --- |
@@ -71,25 +93,31 @@ Open the map and start moving it while the land fills in around your position. T
 | --- | --- |
 | ![Positioning a trail tent on clear ground](docs/images/building.png) | ![Moth at Copper Ring](docs/images/orbit.png) |
 
-Open **Realm** with the crown button or **L**.
+Open **Menus** with **N** or tap the grid. Press **L** for the Realm tabs covering Dispatch, Town, Domain and Council.
 
 - **Dispatch** marks a timed encounter on your map. Follow the mint diamond to the marker. An unresolved breach can disrupt markets, and the Orchard Reaver can destroy a settlement.
 - **Council** tracks trade, wars and truces. Watch prices change as local stocks run down. Merchants transport cargo between settlements. Send relief or dispatch your own army.
 - **Domain** takes a house through village, town, city, kingdom and civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the domain skyline and ledger.
-- **Professions** tracks 24 skills up to level 99. Field work and paid lessons earn XP. Level 2 opens a workshop recipe for each skill.
+- **Professions** tracks 24 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
+- **Fish → Journal** lists 116 species across 29 fishing grounds. At a fire, cook a meal, prepare rations or cut bait from the catch.
+- **Fish → Lines** manages three rods across all planets. Ditching a rod loses its catch. Craft a replacement in the same panel for 2 heartwood and 1 star ore.
+- **Journal → Field jobs** tracks a fish delivery and a local hunt on each of 19 worlds. Return to the village with your catch or report the hunt in the capital to collect crowns and XP.
 - **Companions** lets you train a fox, ride a crown elk, hunt with a lynx, call a spirit, hatch a sky drake or assemble a mechanical beetle. Ask residents about their families. They remember favors and theft. Earn their trust to recruit them.
 - **Survival** shows your needs, protection, weapons and spells. Bring light into the depths and watch for blood moons. Time a parry to weaken a guardian. Chain fire and frost to break armor.
 
 Nearby residents follow daily routines. Distant populations, industry, supplies and conflicts update in batches every three game hours across four realms. Rest moves the calendar forward. Business deliveries, payroll and fishing require active play. Time stops when you quit.
 
-**Free flight** opens a separate outer system from Realm, the hangar or the helm. Mine seams, refuel, hire crew, furnish your cabin, hunt bounties, run contraband and search derelicts. Survey three smaller planets and build colonies, a station and an escort fleet. The original Galaxy chart still carries you between the four campaign worlds.
+Once you repair Moth, fly over the terrain and land in a clearing, or ascend to a continuous 48,000 × 48,000 pixel star chart. Four campaign worlds share the sky with 15 survey planets, six derelicts and 13 ports. Mine asteroids, build colonies, hire crew, hunt pirates or run contraband.
+
+All 19 planets stream terrain as you explore. Survey worlds have their own settlements, wildlife, climate, gravity and trade goods. Camps, checkpoints, fishing lines, dropped items and saved places belong to the planet where you left them. Your backpack, skills and bank travel with you.
 
 ## First trip
 
 1. Walk north from the ship to visit the nearest town. Talk to the person behind the inn counter, check the guild board and light the waystone. Look for a mug over the inn door.
 2. Follow the gold arrow to the village. Take Nell's letter, solve the two seals in order and fight the guardian. The journal tracks the next step.
-3. Tap a tree and let the courier finish four or five chops. Mine an ore vein in three strikes and craft your warp drive after recovering the first sigil. Board with **E**, walk north to the helm and choose a destination on the Galaxy chart.
-4. Venture off the main route to find the eight fieldbook encounters and optional five-floor expeditions in quarries and ruins.
+3. Tap a tree to finish four or five chops and mine ore in three strikes. With the Seed Sigil, open **Craft** and repair Moth’s warp drive using 3 heartwood, 2 star ore and 1 aether.
+4. Press **E** beside Moth. Choose **Board** to explore the cabin or **Take off** to fly above Bloomreach. Press **Space** to ascend, then open **Chart** and choose **Warp** for Cinderdeep.
+5. Venture off the main route to find the eight fieldbook encounters and optional five-floor expeditions in quarries and ruins.
 
 Each world seed places the four story landmarks at different bearings and distances. Crossing a region streams more terrain. Towns, their roads, encounters, interiors and the story are assembled from designed layouts and scripts. Each planet has continuous land, with space travel between planets. The terrain is traversable, including shallow rivers. Watch for a bite in **Backpack → Fish → Lines**. Cook at a campfire and rest to set your checkpoint.
 
@@ -105,10 +133,10 @@ Each world seed places the four story landmarks at different bearings and distan
 
 Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Find regional money in chests, from every fourth timber or ore harvest, and from kills. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
 
-- **Make a home.** Head into open country with 6 heartwood, 2 star ore and 10 crowns. Use **Backpack → Town** to place a house, set a return point and expand up to ten buildings on each planet. Collect production from the ledger.
+- **Make a home.** Head into open country with 6 heartwood, 2 star ore and 10 crowns. Use **Menus → Town** to place a house, set a return point and expand up to ten buildings on each planet. Collect production from the ledger.
 - **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. Slot 6 makes a campfire for 2 heartwood. Ordinary enemies remain dangerous.
-- **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Your decisions determine the ending and its daily reward.
-- **Explore the ship.** Visit the hold, sleep in your bunk to set a checkpoint, or install three tiers of blink engine, medbay, salvage scanner and warp core improvements. Installed modules carry across hulls.
+- **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Repair Moth before taking the shuttle to Vesper. Your decisions determine the ending and its daily reward.
+- **Explore the ship.** Press **E** near your repaired ship and choose **Board**. Visit the hold, exchange currency or sleep in your bunk to set a checkpoint.
 - **Intercept pirates.** Between planets, steer around comets and shoot the pirate escorts and flagship. Board the disabled ship, find both deck relays and reach the treasury. You can skip the encounter and land without the bounty.
 
 | The capital | Inside the mailship |
@@ -121,32 +149,71 @@ Lower gravity lengthens dodges and increases walking speed. Crowns work across w
 | --- | --- |
 | ![Dogfight above Cinderdeep](docs/images/dogfight.png) | ![Boarding the flagship](docs/images/raid.png) |
 
+## Ships and upgrades
+
+**Take off** near your ship from the interaction prompt or **Menus → Take off**. A warp core also lets you launch remotely from safe ground. Steer over the same terrain you explore on foot. Press **E** to land on clear, dry ground away from enemies. The Ship marker on the map follows your parking spot.
+
+Press **Space** or tap **Ascend** to enter orbit. Open **Chart** for routes and fuel estimates. **Fly to orbit** approaches a campaign planet. **Warp** takes you to an unlocked world. To land back on your current world, use **Home** for autopilot, then **Descend** and **Land**.
+
+Long plotted flights accelerate automatically. For manual cruise, steer and hold **Shift** or **Boost** for 1.25 seconds. Register at a remote outpost and survey its neighboring planet. File all three readings back at that station to earn crowns and unlock free repairs and fuel there.
+
+Select **Locked** or **Unlocked** on the chart to filter by landing access. You can approach a locked planet in orbit. Select it to see which sigil or equipment you need. Fit a mask in **Ship → Kit** for the gas worlds. The same menu sells diving suits and submarines. On a survey world, press **J** or tap the quest tracker to mark and scan the landing pad, cave entrance and capital.
+
+To try a trade run, buy Orchard amber for 4 crowns at a Bloomreach market under **Planet cargo**. Open **Chart → Trade routes**. Cinderdeep pays 8 crowns per unit while its order is open. The chart ranks buyers by the value of the requested cargo in your backpack before travel costs. Every planet has one local export and one high-demand import. See [the pilot guide](PLAY.md#planetary-trade) for trading limits and a second route.
+
+Open **Menus → Ships** to compare seven hulls. Choose a thumbnail, then **View cabin** to look inside before buying. A purchase activates the ship. Use **Select** to switch between owned ships for free. Earlier saves keep the ships you already bought.
+
+| Ship | Class | Crowns | Aether | Hull bonus |
+| --- | --- | ---: | ---: | --- |
+| Moth | Postal shuttle | Free | 0 | Standard systems |
+| Kestrel | Sky racer | 780 | 14 | +20% thrust |
+| Sunbell | Solar clipper | 1,650 | 24 | +12% fire rate |
+| Brindle | Foundry tug | 2,400 | 32 | +30% mining speed |
+| Tideglass | Deep sky surveyor | 3,600 | 44 | +12% thrust and +20% mining speed |
+| Nightjar | Eclipse interceptor | 5,200 | 60 | +24% fire rate |
+| Aurelia | Royal star ark | 7,500 | 80 | +15% each to thrust, fire rate and mining speed |
+
+The active hull’s bonuses add to the modules installed in **Menus → Ship upgrades**. The fleet shares all eight modules. Each has three tiers. The first tier costs crowns and supplies, the second also needs regional currency, and the third needs Dark Matter. Check the wiki for materials and exact prices.
+
+- **On foot** the blink engine extends your reach, the medbay adds up to 45 HP, and the salvage scanner improves chest loot. The warp core unlocks remote boarding, then field warps, then a shorter cooldown for special attacks.
+- **In flight** hull plating adds up to six hull points, pulse cannons fire up to 45% faster, and ion thrusters raise cruising speed and shorten the pirate encounter dash cooldown. The mining laser speeds up asteroid drilling by up to 75%.
+
 ## Controls
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
+| All menus | N | Menus grid |
 | Walk | Click ground, WASD or arrows | Tap ground or left thumbstick |
 | Interact, fish or gather | Click a target or E | Tap a target or context prompt |
 | Attack | Click an enemy or hold Space | Tap an enemy or hold attack |
-| Book of Magic and weapons | Y | Jeweled book |
+| Fighting book | Y | Fighting book |
 | Guard and parry | R | Shield |
-| Survival and stealth | X and V | Realm → Survival |
-| Events and professions | L | Crown |
-| Build a camp | Z | Realm → Build mode |
+| Survival and stealth | X and V | Menus → Survival |
+| Events and settlements | L | Menus → Dispatch, Town, Domain or Council |
+| Professions and companions | N | Menus → Professions or Companions |
+| Build a camp | Z | Menus → Build mode |
 | Change fighting style | Q | Weapon icon |
-| Special attack | F | Star |
-| Dodge or blink | Shift or T | Boots or portal |
+| Cast prepared spell | 8 | Spell on the quick bar |
+| Special attack | F | Special icon |
+| Dodge | Shift | Boots |
+| Teleport forward, roll or jump | T | Selected movement skill |
 | Select tools and use supplies | 1–7 | Quick slots |
 | Inventory, gear and crafting | B, G, C | Backpack tabs |
-| Skills, quest and fieldbook | K, J | Portrait or journal |
-| World map and galaxy | M | Minimap |
-| Town and return points | U | Backpack → Town |
-| Friends and chat | P | Friends icon |
+| Skills | K | Menus → Skills |
+| Quest log, story, letters and Fieldbook | J | Journal |
+| Field guide | H | Journal → Guide |
+| World map and galaxy | M | World map |
+| Hover over the terrain | E near your repaired ship, then Take off | Take off |
+| Land or ascend while hovering | E or Space | Land or Ascend |
+| Orbit chart, ship systems and docking | M, B and E | Chart, Ship and context prompt |
+| Cruise in space | Hold Shift while steering | Hold Boost while steering |
+| Town and return points | U | Menus → Town |
+| Friends and chat | P | Menus → Friends |
 | Settings and pause | Esc | Cog |
 
-A mint pin takes priority over the story arrow and clears when you arrive. Light waystones in person to unlock fast travel from the map. Recall returns you to the ship. Leave combat before travelling.
+A mint pin takes priority over the story arrow and clears when you arrive. Use **M → Places → Save here** to name a favorite spot. From safe ground outdoors, teleport to an explored area, visited town or saved spot on an unlocked planet. Lit waystones set a landing point. Recall returns you to the ship. Map travel and Recall share a **24-minute cooldown** that runs even while the game is closed. The short-range movement skill on **T** recharges separately.
 
-The [wiki](http://127.0.0.1:4281/wiki.html) has 3,787 illustrated entries. The game generates 3,360 named equipment designs from 12 local materials, seven equipment types, eight engravings and five rarities. Gear bonuses affect combat and harvesting. Look up a spell or weapon to compare its attack timing across all four realms and Vesper. Ship designs share your fleet upgrades.
+The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,204 equipment designs, including 480 wands, 480 crossbows and the four crawler drops. Compare gear bonuses, spell costs and attack timings across all four realms and Vesper. Ship designs share your fleet upgrades.
 
 | Guardian | Permanent trophy |
 | --- | --- |
@@ -157,7 +224,7 @@ The [wiki](http://127.0.0.1:4281/wiki.html) has 3,787 illustrated entries. The g
 
 ## Play with friends
 
-Start `npm run friends` and open [the private server](http://127.0.0.1:4283/). Select **Friends**, choose a pilot name and use the invitation from the host terminal. Try two browser profiles for a local test. For friends on other devices follow the [HTTPS setup](DEPLOYMENT.md). No public servers are bundled.
+Start `npm run friends` and open [the private server](http://127.0.0.1:4283/). Select **Menus → Friends** or press **P**, choose a pilot name and use the invitation from the host terminal. Try two browser profiles for a local test. For friends on other devices follow the [HTTPS setup](DEPLOYMENT.md). No public servers are bundled.
 
 Up to 16 connected pilots can explore the same seed, see one another, add or block friends, send online messages and heal nearby friends. On the campaign map each pilot keeps separate combat, quests, loot, construction and saves.
 
@@ -176,6 +243,8 @@ Select **Friends → Enter frontier** to play together in a host-managed world. 
 
 The solo slot is `emberwake:slot:1` in browser local storage. Autosave runs on important actions and every four seconds during play. Different browsers, devices, hosts and ports use separate storage. Use **Settings → Export** and **Import** to copy or back up a voyage. Clearing browser data removes local progress.
 
+Upgrading an older save preserves levels and progress toward the next level. Stacks that exceed the new backpack capacity move to Crown Bank on import.
+
 The first island-format save encountered is backed up as `emberwake:backup:islands` before conversion. Its pilot, inventory, levels, story, ship and matching major-site progress carry forward. Old wilderness camps and positions stay in the backup. The converted player returns to port. Use **Export backup** to retrieve the original JSON.
 
 There is no active cloud sync. An optional, unapplied Supabase schema lives in `supabase/migrations/001_emberwake_saves.sql`. It defines one JSON save per authenticated user and slot, with row-level policies. A later cloud client will need authentication, sync and conflict handling.
@@ -186,7 +255,8 @@ Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter.
 
 - `public/path.js`, `public/build.js` and `public/fishing.js` handle click routes, camps and lines.
 - `public/realms.js`, `public/professions.js`, `public/companions.js` and `public/adventure.js` manage towns, training, followers and survival.
-- `public/space.js` runs the outer system. `frontier.js` is the shared simulation served by `party.js`.
+- `public/space.js` runs the outer system. `public/frontier.js` handles survey access and local saves. The root `frontier.js` is the shared simulation served by `party.js`.
+- `public/cargo.js` defines regional materials, `public/imports.js` handles market orders and `public/ocean.js` runs underwater exploration.
 - `public/world.js`, `public/districts.js` and `public/art/continents.js` generate and populate the world.
 - `public/game.js`, `public/enemies.js` and `public/bosses.js` run simulation, combat and progression.
 - `public/town.js`, `public/services.js`, `public/wilds.js`, `public/contracts.js` and `public/lore.js` hold dialogue, quests and town services.
@@ -194,9 +264,13 @@ Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter.
 
 Run `npm test` for the Node tests. For browser tests, install dev dependencies with `npm ci`, run `npx playwright install chromium`, start the local server and run `npm run test:browser` in a second terminal. The runner accepts a `CHROMIUM` executable path and a `GAME_URL` override. It uses isolated test profiles and writes screenshots under `test-results/`.
 
+Install both engines with `npx playwright install chromium webkit` for the desktop and phone layout checks. Run `npm run test:pack` for inventory, banking and loadouts, `npm run test:panels` for the journal, guide and character menus, and `npm run test:places` for saved destinations and teleportation.
+
 Run `npm run test:graphics` for fixed river crossings, lighting, weather, animation, touch layouts and the Canvas fallback. Set `WEBKIT` to a Playwright WebKit executable to repeat in that engine.
 
 Run `npm run test:app` for the Home Screen interface and offline launch. Run `npm run test:atlas` for map timing, gestures, pinning and the fallback for browsers without workers. Set `BASELINE_URL` to a second running build to compare opening times.
+
+Run `npm run test:planets` for surface surveys and reloading, `npm run test:ocean` for underwater exploration and `npm run test:shops` for trade orders on desktop and mobile.
 
 Run `npm run test:expansion` for click and touch actions, `npm run test:space` for free flight and `npm run test:frontier` for shared raids and trade. Run `npm run test:wiki` for the illustrated guide, `npm run test:flight` for pirate boarding, `npm run test:mobile` for same-network save transfer over a loopback fixture and `npm run test:friends` for an isolated two-player server. Run `npm run build` for static files or `npm run package` for the portable ZIP and checksum. See [deployment and release instructions](DEPLOYMENT.md).
 

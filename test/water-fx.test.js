@@ -83,7 +83,7 @@ const waters=[
   ['sea',3,3,92,145,'#174872'],
   ['lake',4,-2,67,65,'#aeedff'],
   ['river',1,2,0,-120,'#c2fff1'],
-  ['stream',-4,-3,0,45,'#edfff9'],
+  ['stream',-3,0,-84,12,'#edfff9'],
 ]
 for(const [kind,i,j,localX,localY,tint] of waters){
   test(kind+' motion is clipped to wet pixels on each graphics setting',t=>{

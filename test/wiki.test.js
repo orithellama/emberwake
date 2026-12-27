@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalogue, categories, byId, pageSize, planetPages, searchCatalogue, slots } from '../public/catalogue.js'
-import { gearCount, gearInfo, materials } from '../public/gear.js'
+import { gearCount, gearInfo, materials, wearable } from '../public/gear.js'
+import { disciplines, tempo } from '../public/disciplines.js'
 import { worlds } from '../public/lore.js'
 import { gravityAt, walkingSpeed, dodgeTime } from '../public/orbit.js'
 import { flightPages } from '../public/dogfight.js'
 import { nightRules } from '../public/night.js'
+import { surveys as worldSurveys } from '../public/starfields.js'
 
 test('the offline index has distinct links, supported art and no missing cross-references', () => {
   assert.equal(byId.size,catalogue.length)
@@ -32,12 +34,17 @@ test('all planets and the moon report the same movement values as the game', () 
   assert.equal(pages.at(-1).name,'Vesper')
 })
 
-test('the three survey worlds have distinct gravity, speed and colony exports',()=>{
+test('all 15 survey worlds match their gravity, speed and colony exports',()=>{
   const surveys=catalogue.filter(v=>v.category==='Planets'&&v.id.startsWith('space-survey-'))
-  assert.equal(surveys.length,3)
-  assert.equal(new Set(surveys.map(p=>p.stats.Export)).size,3)
+  assert.equal(surveys.length,15)
+  assert.equal(new Set(surveys.map(p=>p.stats.Export)).size,4)
+  assert.equal(new Set(surveys.map(p=>p.stats.Gravity)).size,15)
   for(const p of surveys){
-    assert.equal(p.stats['Walking speed'],Math.round(82/Math.sqrt(parseFloat(p.stats.Gravity)))+' px/s')
+    const spec=worldSurveys[p.art[1]-5]
+    assert.equal(p.name,spec.type)
+    assert.equal(p.stats.Gravity,spec.gravity+' g')
+    assert.equal(p.stats.Export,({ore:'star ore',flower:'sunleaf',wood:'heartwood',crystal:'aether'})[spec.resource])
+    assert.equal(p.stats['Walking speed'],Math.round(walkingSpeed(parseFloat(p.stats.Gravity)))+' px/s')
   }
 })
 
@@ -61,13 +68,15 @@ test('pagination spans every gear record exactly once and clamps invalid pages',
   assert.equal(searchCatalogue({q:'nothing matches this entire phrase'}).count,0)
 })
 
-test('gear facets intersect for all seven slots, including Pickaxe', () => {
+test('gear facets include every wearable slot and the four drop-only weapons', () => {
+  assert.deepEqual(new Set(slots.map(name=>name==='Pickaxe'?'Pick':name)),new Set(wearable.map(entry=>entry.label)))
   for (const slot of slots) {
     const category='Gear'
-    assert.equal(searchCatalogue({category,slot}).count,480)
+    const forgeable=slot!=='Bow', crawler=['Sword','Gun','Staff','Bow'].includes(slot)
+    assert.equal(searchCatalogue({category,slot}).count,(forgeable?480:0)+(crawler?1:0))
     for (const {name:material} of materials) {
       const match = searchCatalogue({category,slot,rarity:'Legendary',material})
-      assert.equal(match.count,8)
+      assert.equal(match.count,(forgeable?8:0)+(crawler&&material==='Nightglass'?1:0))
       for (const p of match.entries) {
         assert.equal(p.stats.Slot,slot)
         assert.equal(p.stats.Material,material)
@@ -75,6 +84,40 @@ test('gear facets intersect for all seven slots, including Pickaxe', () => {
       }
     }
   }
+})
+
+test('staffs and wands have separate listings, shields explain guarding and crossbows show both unlock routes',()=>{
+  assert.equal(gearCount,7204)
+  assert.equal(byId.get('gear-3360').name,'Fire of the Night Staff')
+  assert.equal(byId.get('gear-6244').stats.Slot,'Wand')
+  assert.equal(byId.get('gear-6284').stats.Slot,'Crossbow')
+  assert.equal(searchCatalogue({q:'Arc staff',category:'Supplies'}).entries[0].id,'item-staff')
+  for(const [slot,hand,related] of [['Staff','Right','guide-casting'],['Wand','Right','guide-casting'],['Shield','Left','recipe-shield'],['Crossbow','Right','art-crossbow']]){
+    const page=searchCatalogue({category:'Gear',slot,rarity:'Common'}).entries[0]
+    assert.equal(page.stats.Hand,hand)
+    assert.ok(page.related.includes(related))
+    if(slot==='Shield')assert.match(page.description,/14 to 10 stamina/)
+  }
+  assert.match(byId.get('art-crossbow').source,/Equip a crossbow or reach Archery Lv. 6 with a bow/)
+  const arc=byId.get('art-staff').stats
+  assert.equal(arc['Staff power'],'1× base')
+  assert.equal(arc['Wand power'],'0.85× base')
+  assert.match(arc[worlds[0].name],/0.63 s staff · 0.504 s wand/)
+  for(const spell of disciplines.staff){
+    const moon={r:0,inside:'moon'}
+    const staff=tempo(moon,spell),wand=tempo({...moon,armory:{equipped:{wand:6244}}},spell)
+    assert.equal(byId.get('art-'+spell.id).stats.Vesper,staff.delay+' s staff · '+wand.delay+' s wand · '+staff.speed+' px/s')
+  }
+})
+
+test('all six ranks of each school have dedicated spell artwork in the wiki',()=>{
+  const keys=new Set()
+  for(const {id,school,rank} of disciplines.staff){
+    const key='spell-'+school+'-'+rank
+    assert.deepEqual(byId.get('art-'+id).art,['icon',key])
+    keys.add(key)
+  }
+  assert.equal(keys.size,60)
 })
 
 test('name matches lead, other words match stats and sources, and saved results stay scoped', () => {

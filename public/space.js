@@ -1,13 +1,26 @@
+import {cargo} from './cargo.js'
+import {bestBuyer} from './imports.js'
+import {walkingSpeed} from './orbit.js'
+import {access,kit,equipment,scanSites,onFrontier,biomes} from './frontier.js'
 import {workTick} from './realms.js'
+import {spaceChart} from './space-chart.js'
+import {drawPlanet,surveyColors} from './art/planet.js'
+import {ready,reachable} from './airfield.js'
+import {worlds} from './lore.js'
+import {dissolve} from './art/transition.js'
+import {extent,expandSystem,hubs,surveys,derelicts} from './starfields.js'
+export {extent}
 // The outer system has its own persistent position. Returning to the main
 // game never changes a story route, a checkpoint or a locked warp destination.
 import { actor } from './art/actors.js'
+import { heroPose } from './art/motion.js'
+import { flightStats } from './upgrades.js'
 import { scenery } from './art/scenery.js'
 import {mountains} from './art/mountains.js'
 import { sky } from './art/sky.js'
 import { cabin } from './art/cabin.js'
 import { icon } from './art/icons.js'
-import { vessel, engines, shipNames, corsair, raider, meteor, sentry } from './flight.js'
+import { vessel, engines, shipNames, shipModels, corsair, raider, meteor, sentry } from './flight.js'
 
 const {round,floor,abs,hypot,sin,cos,min,max,PI}=Math
 const tau=PI*2
@@ -17,7 +30,14 @@ const int=(n,lo,hi,d)=>floor(number(n,lo,hi,d))
 const dist=(a,b)=>hypot(a.x-b.x,a.y-b.y)
 const line=(x,y)=>({x,y})
 const hours=360
-const extent=1220
+const cruiseRange=1300,cruisePower=16,rampDistance=540
+const approach=o=>o.kind==='pirate'?116:o.r+14
+// Launch and approach use normal propellant. Only distance beyond the
+// local radius is discounted, so a farther dock can never cost less.
+function cruiseCost(o,d){
+  const local=min(d,cruiseRange-approach(o))
+  return local+(d-local)/cruisePower
+}
 const nice=t=>Math.ceil(max(t,0)/2)+'s'
 const names={coin:'crowns',ore:'star ore',crystal:'aether',wood:'heartwood',darkMatter:'Dark Matter',flower:'sunleaf',glass:'star glass',starheart:'Starheart'}
 const crew=[
@@ -37,14 +57,14 @@ const routes=[
 ]
 const jobs=['Io Flint','The Ragged Star','Comet Jack','Captain Veil']
 const codewords=['Bell','Wing','Eye']
-const worldTypes=['Coral sea','Frost plain','Amber waste']
-const gravities=[.85,.56,1.42]
+const worldTypes=surveys.map(o=>o.type)
+const gravities=surveys.map(o=>o.gravity)
 const stride=i=>1/Math.sqrt(gravities[i])
-const resources=['ore','flower','wood']
+const resources=surveys.map(o=>o.resource)
 const strips=[{x:-65,y:30,w:14,h:138},{x:65,y:-30,w:14,h:138}]
 const slot=(s,id)=>id==='glass'?s.space:id==='darkMatter'?s.money:id==='starheart'?s.drops:s.bag
 const amount=(s,id)=>slot(s,id)?.[id]||0
-const price=bill=>Object.entries(bill).map(([k,n])=>n+' '+names[k]).join(' · ')
+export const price=bill=>Object.entries(bill).map(([k,n])=>n+' '+names[k]).join(' · ')
 const affords=(s,cost)=>Object.entries(cost).every(([k,n])=>amount(s,k)>=n)
 function change(s,goods,sign=1){
   for(const [id,n] of Object.entries(goods))slot(s,id)[id]=clamp(amount(s,id)+n*sign,0,1e9)
@@ -80,11 +100,11 @@ export function outerSystem(seed){
     if(bodies.some(o=>hypot(x-o.x,y-o.y)<o.r+64))continue
     add('rock'+i,'rock',i%9===0?'Glass seam':i%5===0?'Aether seam':'Iron drift',x,y,11+floor(rng()*7),i)
   }
-  return bodies
+  return expandSystem(bodies,seed,random)
 }
 
 export function spaceColonies(s){
-  return [0,1,2].filter(i=>{
+  return surveys.filter((_,i)=>{
     const c=s.space?.planets?.[i]
     return c?.survey===7&&[1,2,3].includes(c.level)
   }).length
@@ -137,7 +157,7 @@ export function decorateCabin(ctx,s,x,y,frame=0){
 
 // Only compact progress is stored. Terrain, scenery and orbital bodies are
 // regenerated from the world seed. Validate imported progress before use.
-function progress(s,bodies){
+function progress(s,bodies,maxHull){
   const a=s.space||{},now=number(a.clock,0,1e8)*2
   const loc=bodies.find(o=>o.id===a.location&&['planet','wreck'].includes(o.kind))
   const owned=int(a.owned,0,7)
@@ -156,11 +176,15 @@ function progress(s,bodies){
   })
   const state={
     x:number(a.x,-extent,extent,57),y:number(a.y,-extent,extent,0),
-    fuel:number(a.fuel,0,100,100),engine:number(a.engine,0,100,100),hull:int(a.hull,1,12,12),
+    fuel:number(a.fuel,0,100,100),engine:number(a.engine,0,100,100),hull:int(a.hull,1,maxHull,maxHull),
     crew:int(a.crew,0,7),pay:number(a.pay,0,now+hours,now+hours),
+    kit:equipment(a.kit),
     decor:int(a.decor,0,7)&owned,owned,planets,rocks,fleet,
     yards:[0,1].map(i=>int(a.yards?.[i],0,2)),
-    hulks:[0,1].map(i=>int(a.hulks?.[i],0,7)),
+    hulks:derelicts.map((_,i)=>int(a.hulks?.[i],0,7)),
+    bountySector:int(a.bountySector,0,hubs.length-1),
+    visited:int(a.visited,0,(1<<hubs.length)-1)|1,
+    reports:int(a.reports,0,(1<<hubs.length)-1)&~1,
     location:loc?.id||'',u:number(a.u,-202,202,-167),v:number(a.v,-109,109,0),
     air:number(a.air,0,100,100),clock:number(a.clock,0,1e8,0),
     cargo:a.cargo===true,heat:number(a.heat,0,100),runs:int(a.runs,0,1e6),
@@ -171,15 +195,20 @@ function progress(s,bodies){
     state.u=-167;state.v=0
   }
   if(!state.cargo)state.heat=0
+  for(let i=1;i<hubs.length;i++){
+    if(!(state.visited&1<<i)||state.planets[i+2].survey!==7)state.reports&=~(1<<i)
+  }
   return s.space=state
 }
 
 export class Expedition{
-  constructor(game){
+  constructor(game,{ascent=false}={}){
     this.game=game
     this.s=game.s
-    this.bodies=outerSystem(this.s.seed)
-    this.p=progress(this.s,this.bodies)
+    this.bodies=outerSystem(this.s.campaign?.seed??this.s.seed)
+    this.sectors=this.bodies.filter(o=>o.kind==='port')
+    this.systems=flightStats(this.s.upgrades,shipModels[this.s.shipIndex]?.bonus)
+    this.p=progress(this.s,this.bodies,this.systems.hull)
     this.realm=game.domain?.()||{}
     this.course=null
     this.speed=line(0,0)
@@ -189,7 +218,29 @@ export class Expedition{
     this.cool=0;this.immune=0;this.mining=0;this.shoot=0;this.recharge=0
     this.notice='';this.until=0
     this.spawnTarget()
+    // Loading during an interception resumes in the destination orbit.
+    if(onFrontier(this.s)){
+      this.area=this.bodies.find(o=>o.kind==='planet'&&o.index===this.s.frontier)
+      this.spots=scanSites(game)
+    }else if(ascent||this.s.enteringOrbit){
+      this.orbit(this.s.r)
+      delete this.s.enteringOrbit
+    }else this.loadLocation()
+  }
+  get home(){return this.bodies.find(o=>o.kind==='realm'&&o.index===this.s.r)}
+  get sector(){return this.sectors.reduce((best,o)=>dist(o,this.p)<dist(best,this.p)?o:best)}
+  orbit(index){
+    const planet=this.bodies.find(o=>o.kind==='realm'&&o.index===index)
+    if(!planet)return false
+    Object.assign(this.p,{location:'',x:planet.x+planet.r+14,y:planet.y})
     this.loadLocation()
+    return true
+  }
+  access(o){return access(this.s,o)}
+  planetInfo(o){
+    if(o?.kind!=='planet')return null
+    const spec=surveys[o.index]
+    return {...spec,resource:names[spec.resource]}
   }
   get here(){return this.area?line(this.p.u,this.p.v):this.p}
   get activeCrew(){return crew.filter((_,i)=>this.p.crew&1<<i)}
@@ -220,10 +271,12 @@ export class Expedition{
   }
   spawnTarget(){
     const a=1.1*(this.p.bounties%6)-.48
-    this.enemy={...line(466*cos(a),466*sin(a)),id:'pirate',kind:'pirate',r:15,name:jobs[this.p.bounties%4]}
+    const port=this.sectors[this.p.bountySector]
+    this.enemy={...line(port.x+466*cos(a),port.y+466*sin(a)),id:'pirate',kind:'pirate',r:15,sector:port.index,name:jobs[this.p.bounties%4]}
   }
   loadLocation(){
     this.area=this.location
+    this.cruising=false;this.spool=0;this.leg=0;this.longRoute=false
     this.speed=line(0,0);this.course=null;this.bolts=[];this.immune=1
     this.dig=null;this.mining=0;this.tones=0
     const site=this.area
@@ -233,9 +286,11 @@ export class Expedition{
     if(site.kind==='wreck'){
       this.spots.push(point('power','Backup generator',-118,-67),point('log','Captain’s tape',0,0),point('hold','Sealed hold',160,-16))
     }else{
-      const dy=site.index===1?-1:1
-      this.spots.push(point('soil','Sample the soil',-74,-73*dy),point('fossil','Read fossil',35,75*dy,1),
-        point('sky','Align telescope',158,-62*dy,2),point('colony','Colony site',106,17))
+      const dy=site.index%3===1?-1:1
+      const rng=random(this.s.seed+site.index*7151)
+      const offset=()=>site.index<3?0:round((rng()-.5)*34)
+      this.spots.push(point('soil','Sample the soil',-74+offset(),-73*dy+offset()),point('fossil','Read fossil',35+offset(),75*dy+offset(),1),
+        point('sky','Align telescope',158+offset(),-62*dy+offset(),2),point('colony','Colony site',106+offset(),17+offset()))
     }
   }
   get surface(){return this.area?.kind==='planet'}
@@ -254,6 +309,11 @@ export class Expedition{
     return this.area?this.spots:this.bodies.filter(o=>o.kind!=='rock'||!(this.p.rocks[o.id]>this.p.clock*2))
   }
   get nearby(){
+    if(onFrontier(this.s)){
+      const site=scanSites(this.game).find(o=>o.here)
+      if(!site||!this.game.canRest())return null
+      return site.id==='soil'&&site.done?{id:'colony'}:site
+    }
     let best=null,low=Infinity
     for(const o of this.targets){
       const d=dist(this.here,o)-o.r
@@ -270,18 +330,21 @@ export class Expedition{
   get label(){
     const o=this.nearby
     if(!o)return ''
-    return this.area?o.name:({rock:'Mine',wreck:'Board',planet:'Land',yard:this.p.yards[o.index]?'Dock':'Build'})[o.kind]||'Dock'
+    return this.area?o.name:({rock:'Mine',wreck:'Board',planet:'Land',realm:'Orbit',yard:this.p.yards[o.index]?'Dock':'Build'})[o.kind]||'Dock'
   }
   plot(id){
     if(this.area)return false
     const site=(id==='pirate'?this.pirate:this.targets.find(o=>o.id===id))
     if(!site)return false
     this.course=site
+    this.leg=0;this.spool=0
+    this.longRoute=dist(this.p,site)>cruiseRange
     this.note('Course set  ·  '+site.name)
     return true
   }
   embark(o){
     if(this.area||this.nearby!==o||!['wreck','planet'].includes(o.kind))return false
+    if(o.kind==='planet'&&this.access(o).gear)return false
     Object.assign(this.p,{location:o.id,u:-168,v:0,air:100})
     this.loadLocation()
     this.grant(o.kind==='planet'?'Survey three gold markers':'Airlock open  ·  Find backup power')
@@ -316,6 +379,13 @@ export class Expedition{
     const offer=(id,label,hint,cost,fn,lock='')=>{
       list.push({id,label,hint,cost,fn,lock:lock||(!affords(s,cost)?'Need '+price(cost):'')})
     }
+    if(section==='kit'){
+      for(const item of kit)offer('fit-'+item.id,item.name,item.desc,item.cost,()=>{
+        p.kit[item.id]=true
+        this.grant(item.name+' fitted',{},'engineering',12)
+      },p.kit[item.id]?'Fitted':item.id==='sub'&&!p.kit.dive?'Fit a diving suit first':'')
+      return list
+    }
     if(section==='crew'){
       crew.forEach(([name,job,n,text],i)=>{
         const bit=1<<i
@@ -346,9 +416,9 @@ export class Expedition{
         p.fuel=min(100,p.fuel+35);this.grant('Fuel synthesized',{},'engineering',6)
       },p.fuel>=100?'Tank full':'')
       offer('patch','Field repair','Restore 30% engine condition and 4 hull.',{ore:2},()=>{
-        p.engine=min(100,p.engine+30);p.hull=min(12,p.hull+4)
+        p.engine=min(100,p.engine+30);p.hull=min(this.systems.hull,p.hull+4)
         this.grant('Hull patched',{},'engineering',8)
-      },p.hull===12&&p.engine>=100?'Full condition':'')
+      },p.hull===this.systems.hull&&p.engine>=100?'Full condition':'')
       const fee=this.distress?min(s.bag.coin,12):12
       offer('tow','Call a rescue tug','Return to Copper Ring for '+fee+' crowns. Contraband is surrendered. Repairs and fuel are separate.',{},()=>this.tow(),
         !this.area&&this.nearby?.id==='port'?'Already at Copper Ring':s.bag.coin<fee?'Need '+fee+' crowns':'')
@@ -384,11 +454,16 @@ export class Expedition{
       const c=this.survey
       if(['soil','fossil','sky'].includes(o.id)){
         const reward=[{ore:2},{coin:8},{glass:1}][o.index]
-        const lore=['Silver veins branch beneath the roots.','The fossils bear the imprint of a tiny bell.','Three suns form the outline of a bird.']
+        const site=this.area,spec=surveys[site.index],port=this.sectors[site.sector]
+        const lore=site.index<3?
+          ['Silver veins branch beneath the roots.','The fossils bear the imprint of a tiny bell.','Three suns form the outline of a bird.']:
+          [spec.description,'Fossil records show how life adapted to '+spec.gravity+' g. The colony can export '+names[spec.resource]+'.',
+            'Line up the signal from '+port.name+'. Register there and file all three readings for a permanent service contract.']
         const bit=1<<o.index
         offer('survey',o.name,lore[o.index],{},()=>{
           c.survey|=bit
           this.grant('Survey recorded',reward,['mining','archaeology','astronomy'][o.index],20)
+          if(site.sector&&c.survey===7)this.note('Survey complete  ·  File at '+port.name,'level')
         },c.survey&bit?'Recorded':'')
       }
       if(o.id==='colony'){
@@ -418,7 +493,7 @@ export class Expedition{
         p.hulks[i]|=1;this.grant('Air scrubbers running',{},'engineering',12)
       },this.hulk&1?'Online':'')
       if(o.id==='log')offer('tape','Play the last message',
-        i?'“All hands came home. Something else came with them.”':'“Nobody answer the knock. We counted twelve bunks and thirteen voices.”',{},()=>{
+        '“'+derelicts[i][2]+'”',{},()=>{
           p.hulks[i]|=2
           this.grant('Tape saved  ·  '+this.combination.map(k=>codewords[k]).join(' › '),{},'archaeology',18)
         },!(this.hulk&1)?'Restore power first':this.hulk&2?'Recorded':'')
@@ -454,7 +529,25 @@ export class Expedition{
     }
     if(!['port','beacon','market','yard'].includes(o.kind))return list
     const illegal=o.kind==='market'
-    this.serviceOffers(offer,(o.kind==='port'&&this.realm.spaceport)||(o.kind==='yard'&&p.yards[o.index]===2))
+    const remote=o.kind==='port'&&o.sector>0
+    const logged=!!(p.visited&1<<o.sector),filed=!!(p.reports&1<<o.sector)
+    if(remote){
+      const world=this.bodies.find(b=>b.kind==='planet'&&b.sector===o.sector)
+      const surveyed=p.planets[world.index].survey===7
+      if(!logged)offer('register','Register at '+o.name,'Log this outpost and unlock its survey contract for '+world.name+'.',{},()=>{
+        p.visited|=1<<o.sector
+        this.grant('Outpost registered  ·  '+world.name,{},'astronomy',12)
+      })
+      else if(!filed){
+        if(!surveyed)offer('expedition','Survey '+world.name,surveys[world.index].description+' Record three readings and return here.',{},()=>this.plot(world.id))
+        const reward=o.tier===1?{coin:32}:{coin:58,glass:1}
+        offer('report','File survey · '+world.name,'Earn '+price(reward)+' and free fuel and repairs at '+o.name+'.',{},()=>{
+          p.reports|=1<<o.sector
+          this.grant('Service contract signed',reward,'astronomy',36)
+        },surveyed?'':'Record all three readings first')
+      }
+    }
+    this.serviceOffers(offer,(o.kind==='port'&&(remote?filed:this.realm.spaceport))||(o.kind==='yard'&&p.yards[o.index]===2))
     if(illegal){
       offer('load','Smuggle ghost silk','Deliver to Beacon Nine for 32 crowns. Evade the customs circle.',{coin:14},()=>{
         p.cargo=true;p.heat=0;this.plot('beacon')
@@ -469,6 +562,7 @@ export class Expedition{
       })
       offer('bounty','Hunt '+this.enemy.name,'A wanted pirate. Track the red marker and hold Fire within 198 px. The bounty pays on defeat.',{},()=>{
         p.wanted=true;p.foeHP=14+min(10,p.bounties*2)
+        p.bountySector=o.sector
         this.spawnTarget();this.plot('pirate')
         this.grant('Bounty accepted')
       },p.wanted?'Already tracking':now<p.nextJob?'Due in '+nice(p.nextJob-now):'')
@@ -482,8 +576,8 @@ export class Expedition{
       p.fuel=100;this.grant('Tank full')
     },p.fuel>=100?'Tank full':'')
     offer('service','Service engines','Repair the hull and restore full thrust.',free?{}:{coin:14},()=>{
-      p.engine=100;p.hull=12;this.grant('Ship restored')
-    },p.engine>=100&&p.hull===12?'Full condition':'')
+      p.engine=100;p.hull=this.systems.hull;this.grant('Ship restored')
+    },p.engine>=100&&p.hull===this.systems.hull?'Full condition':'')
   }
   buy(id,section='near'){
     const action=this.offers(section).find(a=>a.id===id)
@@ -508,7 +602,7 @@ export class Expedition{
       }
       this.save()
     }
-    if(p.crew&1&&floor(p.clock/20)>floor((p.clock-dt)/20))p.hull=min(12,p.hull+1)
+    if(p.crew&1&&floor(p.clock/20)>floor((p.clock-dt)/20))p.hull=min(this.systems.hull,p.hull+1)
     if(this.area)this.walk(dt,input)
     else this.fly(dt,input)
     if(floor(p.clock/4)>floor((p.clock-dt)/4))this.save()
@@ -552,15 +646,23 @@ export class Expedition{
       }
     }
   }
+  get fuelRate(){
+    return (this.p.crew&4?.7:1)*(this.realm.blockade?1.2:1)/(66+(this.realm.tier||0)*2)
+  }
+  estimate(o){
+    if(!o)return 0
+    const range=max(0,dist(this.p,o)-approach(o))
+    return Math.ceil((this.p.engine>0?cruiseCost(o,range):range)*this.fuelRate)
+  }
   fly(dt,input){
-    const p=this.p,stats=this.realm
+    const p=this.p
     let dx=input.x||0,dy=input.y||0
     if(dx||dy)this.course=null
     let limit=Infinity
     if(this.course){
       const o=this.course
       dx=o.x-p.x;dy=o.y-p.y
-      limit=dist(o,p)-(o.kind==='pirate'?116:o.r+14)
+      limit=dist(o,p)-approach(o)
       if(limit<1){
         this.note('Arrived  ·  '+o.name)
         this.course=null;this.speed=line(0,0)
@@ -568,22 +670,35 @@ export class Expedition{
       }
     }
     if(dx||dy)this.aim=Math.atan2(dy,dx)
-    const boost=!!input.boost&&p.fuel>0&&p.engine>0
+    const powered=p.fuel>0&&p.engine>0
+    const auto=this.course&&this.longRoute&&powered
+    const boost=!!input.boost&&powered&&!auto
+    // Holding Boost in open space spools the same drive as a plotted trip.
+    // Cruise multiplies distance, not fuel burn or piloting XP. Ease back
+    // down to approach speed before reaching a dock or engaging a pirate.
+    this.spool=boost&&!this.course&&(dx||dy)?this.spool+dt:0
+    const spool=auto?min(this.leg,limit)/rampDistance:(this.spool-1.25)/1.25
+    const cruise=1+(cruisePower-1)*clamp(spool,0,1)
+    this.cruising=cruise>1.01
     const engine=.32+.68*(p.engine/100)
-    const power=(p.fuel>0?146*engine*(boost?1.65:1):23)*(1+min(.3,this.rank('piloting')*.025))
+    const power=(p.fuel>0?146*engine*this.systems.thrust*(boost?1.65:1)*cruise:23)*(1+min(.3,this.rank('piloting')*.025))
     const blend=this.course?1:1-Math.exp(-dt*13)
     const v=this.speed,len=max(1,hypot(dx,dy))
     v.x+=(dx/len*power-v.x)*blend;v.y+=(dy/len*power-v.y)*blend
+    const excess=hypot(v.x,v.y)/power
+    if(excess>1){v.x/=excess;v.y/=excess}
     const scale=min(dt,max(0,limit)/(hypot(v.x,v.y)||1))
     const x=clamp(p.x+v.x*scale,-extent,extent),y=clamp(p.y+v.y*scale,-extent,extent)
     const travel=hypot(x-p.x,y-p.y),fuel=p.fuel
     p.x=x;p.y=y
-    const wear=travel*(boost?1.45:1)
-    p.fuel=max(0,p.fuel-wear*(p.crew&4?.7:1)*(stats.blockade?1.2:1)/(66+(stats.tier||0)*2))
+    const poweredDistance=travel/cruise
+    const wear=auto?cruiseCost(this.course,this.leg+travel)-cruiseCost(this.course,this.leg):poweredDistance*(boost?1.45:1)
+    if(this.course)this.leg+=travel
+    p.fuel=max(0,p.fuel-wear*this.fuelRate)
     p.engine=max(0,p.engine-wear*(p.crew&1?.5:1)/(155+min(60,this.rank('engineering')*5)))
     if(fuel&&p.fuel<=0)this.note('Reserve power  ·  Ship → Refine or tow','hurt')
     if(travel>.01&&fuel>0&&p.engine>0){
-      this.mileage=(this.mileage||0)+travel
+      this.mileage=(this.mileage||0)+poweredDistance
       if(this.mileage>=250){this.mileage-=250;this.game.train?.('piloting',5)}
     }
     if(p.cargo){
@@ -605,7 +720,7 @@ export class Expedition{
     }
     if(!rock||rock!==this.dig){this.dig=rock;this.mining=0}
     if(rock){
-      this.mining+=dt*(p.crew&2?1.8:1)*(1+min(.5,this.rank('mining')*.04))
+      this.mining+=dt*this.systems.drilling*(p.crew&2?1.8:1)*(1+min(.5,this.rank('mining')*.04))
       if(this.cool<=0){this.game.sound('mine');this.cool=.4}
       if(this.mining>=1.55){
         this.dig=null;this.mining=0
@@ -639,7 +754,7 @@ export class Expedition{
     }
     if(d<=198&&this.cool<=0&&(fire||this.escort)){
       const aim=a+PI
-      this.cool=fire?.19:.68
+      this.cool=fire?.19/this.systems.fireRate:.68
       if(fire)bolt(p.x,p.y,aim,true)
       if(this.escort){
         const u=p.x-26,v=p.y+13*(this.escort-1)
@@ -653,7 +768,7 @@ export class Expedition{
         if(b.player)p.foeHP--
         else if(this.immune<=0){
           p.hull--;this.immune=.72
-          this.note('Hull hit  ·  '+p.hull+'/12','hurt')
+          this.note('Hull hit  ·  '+p.hull+'/'+this.systems.hull,'hurt')
         }
         return false
       }
@@ -701,12 +816,9 @@ function art(w,h,draw){
 
 export function globe(i,seed){
   return art(158,120,(_, {box:b,oval:o})=>{
-    const ramp=[
-      ['#352454','#533271','#654876','#31809c','#50bdac','#70d9bf','#baf8da','#ffecad'],
-      ['#241f51','#323d79','#515fab','#7188df','#92c4ea','#b8e4ef','#beeefe','#fffaec'],
-      ['#462043','#65294e','#983a49','#bc5550','#dd6a4d','#f69f57','#ffcd88','#ffeec8'],
-    ][i]
-    const radius=41+5*i
+    const {family}=surveys[i]
+    const ramp=surveyColors[i]
+    const radius=41+5*(i%3)
     function ring(front){
       for(let j=0;j<=378;j++){
         const a=j/378*PI+(front?0:PI),x=79+74*cos(a),y=60+14*sin(a)-22*cos(a)
@@ -715,7 +827,8 @@ export function globe(i,seed){
         if(j%6)b(amber,x,y+2)
       }
     }
-    if(i===1)ring(false)
+    const ringed=family===1||i===9||i===14
+    if(ringed)ring(false)
     o(ink,79,60,radius+2,radius+2)
     o(ramp[5],79,60,radius+1,radius+1)
     const rng=random(seed+i*8743)
@@ -725,11 +838,14 @@ export function globe(i,seed){
         const z=Math.sqrt(radius*radius-y*y-x*x)/radius
         const shade=z*.36-(x+y*.6)/radius*.63
         const band=y-3*sin(x*.11)+2*sin(z*9)
-        const texture=.5*sin(band*.28)+.36*cos(x*.23+y*.155)+.5*sin(y*.35+z*13)
+        const texture=.5*sin(band*.28)+.36*cos(x*.23+y*.155+(i<3?0:i*.07))+.5*sin(y*.35+z*13)
         let tone=2.3+shade*3.1+texture*.8+(rng()-.5)*.8
-        if(i===0&&texture>.66)tone+=1.2
-        if(i===1&&(abs(band)>34||texture>.89))tone+=1.7
-        if(i===2&&sin(band*.39)>.6)tone-=1
+        if(family===0&&texture>.66)tone+=1.2
+        if(family===1&&(abs(band)>34||texture>.89))tone+=1.7
+        if(family===2&&sin(band*.39)>.6)tone-=1
+        if(family===3)tone+=texture>.2?1.1:-.65
+        if(family===4&&sin(x*.14+z*6+i)*cos(y*.21+z*7)>.59)tone+=2.4
+        if(family===5)tone+=sin((band+z*5)*.32)*1.35
         b(ramp[clamp(round(tone),0,7)],79+x,60+y)
       }
     }
@@ -737,7 +853,7 @@ export function globe(i,seed){
       const x=rng()*radius-radius*.6,y=rng()*radius-radius*.6
       b('#fff5d476',79+x,60+y,3+rng()*12,1)
     }
-    if(i===1)ring(true)
+    if(ringed)ring(true)
   })
 }
 
@@ -792,13 +908,17 @@ function dockArt(id,f){
 
 function worldArt(run){
   const i=run.area.index
+  const {family,palette}=surveys[i]
   const rng=random(run.s.seed+782+i*313)
   return art(442,250,(g,{box:b,oval:o,wire:l})=>{
     const base=[
       ['#086170','#1e7984','#348988','#64b695','#87c790','#c4d997'],
       ['#294969','#346095','#6080b5','#7ea9cf','#9fc6d7','#cfe6e2'],
       ['#743340','#a64a42','#ba5540','#cb7651','#de9561','#ecb468'],
-    ][i]
+      ['#24414d','#2a5456','#3c7162','#568865','#74a46c','#a9be70'],
+      ['#2e224a','#3a2c60','#563e78','#6a539a','#896cb2','#9b8adb'],
+      ['#8a4a45','#ae6343','#c47b46','#de9755','#e9b868','#f7d991'],
+    ][family]
     o(ink,221,125,221,125)
     for(let y=1;y<249;y++){
       const d=max(0,23-min(y,249-y))
@@ -815,8 +935,9 @@ function worldArt(run){
     for(let j=0;j<66;j++){
       const x=round(rng()*412+15),y=round(rng()*213+18)
       if(run.spots.some(a=>hypot(a.x+221-x,a.y+125-y)<35))continue
-      const kind=[['shroom','tree','flower'],['tree','ore','rock'],['cactus','rock','log']][i][j%3]
-      const image=scenery(kind,j%4,[0,2,1][i])
+      const kind=[['shroom','tree','flower'],['tree','ore','rock'],['cactus','rock','log'],
+        ['tree','log','bush'],['ore','shroom','flower'],['rock','cactus','ore']][family][j%3]
+      const image=scenery(kind,j%4,palette)
       const w=round(image.width*.57),h=round(image.height*.57)
       o('#1c143344',x,y,round(w*.31),3)
       g.drawImage(image,x-floor(w/2),y-h,w,h)
@@ -861,21 +982,27 @@ function wreckArt(){
 
 export function spacePages(){
   const pages=[]
-  const add=(id,name,category,art,description,stats,source='Ships or cabin helm · Free flight')=>{
+  const add=(id,name,category,art,description,stats,source='Menus → Take off → Ascend')=>{
     pages.push({id:'space-'+id,name,category,art,description,stats,source})
   }
   add('flight','Free flight','Guides',['entity','ship',0,0],
-    'Explore the outer system from your ship. Use WASD, arrows or the stick to steer. Plot a route on the chart and move manually to cancel autopilot. The expedition remembers where you stopped.',
-    {Chart:'M',Ship:'B',Interact:'E',Laser:'Space',Boost:'Shift',Return:'Escape'})
+    'Repair Moth with the Seed Sigil and a crafted warp drive. Take off and ascend to orbit. Use WASD, arrows or the stick to steer. Plot a route on the chart and steer manually to cancel autopilot.',
+    {Chart:'M',Ship:'B',Interact:'E',Laser:'Space',Boost:'Shift',Return:'Home → Descend → Land'})
   add('port','Copper Ring','Places',['entity','shuttle',0,0],
     'The central dock sells fuel, repairs engines and posts bounties. A home spaceport covers service here. A blockade increases fuel burn and customs range.',
     {Coordinates:'0, 0',Rescue:'Ship → Call a rescue tug',Hull:12})
+  add('cruise','Deep space cruise','Guides',['icon','pilot'],
+    'Plot a long course for automatic acceleration and braking. For manual cruise, steer and hold Boost for 1.25 seconds. Release to slow down. Cruise stretches the distance flown per unit of fuel. Empty tanks and broken engines disable it.',
+    {'Auto cruise':'Routes over 1,300 px','Top multiplier':'16×','Map span':'48,000 × 48,000 px','Campaign worlds':'Approach their orbits freely. Story requirements still apply to landing.'})
+  add('outposts','Deep space outposts','Places',['entity','shuttle',0,1],
+    'Register at an outpost, survey its neighboring planet and file the three readings back at the same desk. Your report unlocks free repairs and fuel there. Each outpost pays once and also posts local pirate bounties.',
+    {Outposts:hubs.length-1,'Inner contract':'32 crowns','Outer contract':'58 crowns and 1 star glass','Tracking':'Open Chart to find the matching planet.'})
   add('engine','Ship maintenance','Ships',['icon','hammer'],
     'Boost consumes extra fuel and wears down your engine. Reserve power lets you limp home with an empty tank. A tug returns you to Copper Ring and surrenders contraband. Pilots in distress can pay what they have.',
-    {'Field repair':'2 ore for 30% condition and 4 hull',Refining:'1 aether for 35 fuel',Service:'14 crowns',Tug:'12 crowns'})
+    {Hull:'12 base, 18 with full plating','Field repair':'2 ore for 30% condition and 4 hull',Refining:'1 aether for 35 fuel',Service:'14 crowns',Tug:'12 crowns'})
   add('rock','Asteroid mining','Gathering',['entity','comet',0,1],
     'Approach an asteroid and hold the beam until the rock bursts. Aether seams and glass seams yield a second, rarer material. Each depleted rock takes twelve active minutes to reform.',
-    {Yield:'1 star ore',Prospector:'+1 ore',Tool:'Mine or hold Fire',Cost:'1 fuel and 0.6% engine wear'})
+    {Yield:'1 star ore',Prospector:'+1 ore',Tool:'Mine or hold Fire','Mining laser':'Up to 75% faster drilling',Cost:'1 fuel and 0.6% engine wear'})
   add('glass','Star glass','Materials',['icon','gem'],
     'Pressure inside a dark asteroid turns its veins to violet glass. Collect it for orbital construction, shipbuilding and colony upgrades. Stores appear in the ship ledger.',
     {Asteroids:'Glass seams',Surface:'Telescope survey',Salvage:'Wreck hold'})
@@ -885,9 +1012,9 @@ export function spacePages(){
   add('bounty','Outer system bounties','Quests',['entity','raider',0,0],
     'Sign a warrant at a public station. Follow the moving target, dodge its shots and hold Fire. Escorts contribute covering fire. A wrecked ship is towed home.',
     {Payout:'18–24 crowns',Recharge:'12 minutes in flight',Range:'198 px'})
-  add('wreck','The Lark and Silver Widow','Places',['entity','wraith',0,3],
-    'Board either drifting wreck. Start the generator, recover the captain’s tape and repeat the three marks at the hold. Avoid the apparition. Air loss recalls your suit without erasing solved stages.',
-    {Cache:'14 crowns, 1 star glass and 1 Dark Matter',Limit:'One cache per wreck'})
+  add('wreck','Derelict ships','Places',['entity','wraith',0,3],
+    'Start the generator, recover the captain’s tape and repeat the three marks at the hold. Avoid the apparition. Air loss recalls your suit without erasing solved stages.',
+    {Wrecks:derelicts.map(([name])=>name).join(', '),Cache:'14 crowns, 1 star glass and 1 Dark Matter',Limit:'One cache per wreck'})
   add('crew','Paid crew','People',['entity','villager',1,0],
     'Hire specialists in the ship menu. All crew share a payroll. Keep crowns in reserve or your crew will disembark when wages come due.',
     {Engineer:'Half engine wear and hull regeneration',Prospector:'Faster drilling and extra ore',Navigator:'Reduced fuel use and slower scans',Payroll:'180 seconds in flight'})
@@ -897,23 +1024,37 @@ export function spacePages(){
   add('yards','Orbital stations','Places',['entity','spire',0,1],
     'Build at the north or east anchorage. The new station offers maintenance, ore sales and bounties. Upgrade its drones for free refueling and repairs.',
     {Construction:'52 crowns, 9 ore and 1 star glass',Sites:2})
+  for(const item of Object.values(cargo)){
+    const {buyer,peak}=bestBuyer(item.id)
+    add('cargo-'+item.id,item.name,'Materials',['entity','cargo',item.id,0],
+      item.source+' Open Chart → Trade routes to find buyers. Merchants replenish their orders at midnight.',
+      {Origin:item.origin,Value:item.base+' crowns base','Best buyer':buyer+' · '+peak+' crowns',Storage:'Backpack or bank'},'Market → Planet cargo → Sell')
+  }
+  add('kit','Surface equipment','Guides',['icon','warp'],
+    'Buy a gas mask to land on Mirror fen or Solar salt. On the ocean planets sail south from the landing pad. Use the skiff in deep water to dive into a sunken city. Use a diving suit to search archives or a submarine to reach the mining trench.',
+    {Skiff:'Standard',Mask:'32 crowns and 3 ore',Suit:'45 crowns, 4 ore, 1 aether',Submarine:'Suit, 160 crowns, 12 ore, 4 aether, 1 star glass'},'In orbit → Ship → Kit')
   worldTypes.forEach((type,i)=>add('survey-'+i,type,'Planets',['planet',i+5],
-    ['Turquoise shallows cover the western survey world. Its heavier reefs supply star ore.',
-      'An icy ring circles the eastern planet. Low gravity makes this the fastest survey on foot. Greenhouses grow sunleaf.',
-      'The southern desert is the heaviest of the survey worlds. Its sheltered groves provide heartwood.'][i]+' The star chart gives this planet a new name for each world seed.',
-    {Gravity:gravities[i]+' g','Walking speed':round(82*stride(i))+' px/s',Export:names[resources[i]],Tasks:'Sample soil, read the fossil and align the telescope'},
-    'Free flight → Chart · Select the '+type.toLowerCase()+' survey and land at the marked site.'))
+    surveys[i].description+' '+biomes[i].tip+' Open the journal to scan the harbor, cave entrance and capital. Each seed gives the planet its own name.',
+    {Gravity:gravities[i]+' g','Walking speed':round(walkingSpeed(gravities[i]))+' px/s',Capital:biomes[i].town,Hazard:biomes[i].hazard,Trade:Object.values(cargo)[i+4].name,Export:names[resources[i]],Tasks:'Sample soil, read the fossil and align the telescope'},
+    'Ascend → Chart → '+hubs[max(0,i-2)][0]+' · Select the '+type.toLowerCase()+' survey and land at the marked site.'))
   add('settle','Uncharted colonies','Places',['entity','house',0,2],
     'Land on an uncharted world. Sample soil, examine fossils and align the telescope. Build at the marked colony site. Collect exports in person and upgrade to a spaceport.',
-    {Worlds:3,Tiers:3,Production:'180 seconds in flight',Storage:'Two deliveries',Spaceport:'Requires a Starheart from a vein or vault'})
+    {Worlds:surveys.length,Tiers:3,Production:'180 seconds in flight',Storage:'Two deliveries',Spaceport:'Requires a Starheart from a vein or vault'})
   add('fleet','Expedition fleet','Ships',['entity','ship',2,2],
     'A colony, spaceport or orbital station unlocks commissioning. Retain idle escorts as wingmen or dispatch them on paid expeditions. Collect completed routes from the fleet tab.',
     {Ships:4,EscortLimit:3,Dispatch:'6 crowns',Routes:'Mail, ore and star glass'})
   return pages
 }
 
-export function exploreSpace(game,done){
-  return mountSpace(new Expedition(game),done)
+export function exploreSpace(game,done,{ascent=false,warpTo}={}){
+  if(!ready(game.s)||!game.s.inOrbit)return false
+  const expedition=new Expedition(game,{ascent})
+  // Old saves could be on a compact survey platform. Resume just above
+  // that planet, preserving readings and colonies for the new surface.
+  if(expedition.surface)expedition.leave()
+  expedition.save()
+  mountSpace(expedition,done,warpTo)
+  return true
 }
 
 function viewport(run,canvas){
@@ -951,10 +1092,10 @@ function viewport(run,canvas){
     g.fillStyle=color;g.fillText(text,x,y+1)
   }
   function wing(p,x,y,f){
-    const power=hypot(run.speed.x,run.speed.y)/146
+    const power=min(2,hypot(run.speed.x,run.speed.y)/146)
     const right=cos(run.aim)>=0
     for(let i=0;i<run.escort;i++){
-      paint(ship((run.s.shipIndex+i+1)%3,f),x-30+i*12,y+15*(i%2===0?1:-1)+sin(p.clock*5+i)*2,18,right)
+      paint(ship((run.s.shipIndex+i+1)%shipNames.length,f),x-30+i*12,y+15*(i%2===0?1:-1)+sin(p.clock*5+i)*2,18,right)
     }
     if(location){location='';ignition=p.clock}
     const launch=calm.matches?0:clamp(1-(p.clock-ignition)/.9,0,1)
@@ -964,7 +1105,7 @@ function viewport(run,canvas){
     g.translate(round(x),round(y+(calm.matches?0:sin(p.clock*4))))
     if(right)g.scale(-1,1)
     if(!calm.matches)g.rotate(-clamp(run.speed.y*.0015,-.24,.24))
-    engines(g,index,p.clock,power+launch*.9,min(p.hull/12,.32+p.engine*.0068),run.immune>.35,calm.matches)
+    engines(g,index,p.clock,power+launch*.9,min(p.hull/run.systems.hull,.32+p.engine*.0068),run.immune>.35,calm.matches)
     paint(ship(index,f,round(launch*4)),0,0,41)
     g.restore()
   }
@@ -988,7 +1129,9 @@ function viewport(run,canvas){
         }
         continue
       }
-      if(z.kind==='planet'){
+      if(z.kind==='realm'){
+        drawPlanet(g,x,y,z.r,z.index,p.clock,run.s.seed)
+      }else if(z.kind==='planet'){
         paint(remember('globe'+z.index,()=>globe(z.index,run.s.seed)),x,y)
         const angle=p.clock*.55+z.index
         o(pearl,x+cos(angle)*72,y+sin(angle)*34,4,4)
@@ -1003,7 +1146,11 @@ function viewport(run,canvas){
         for(const d of [-1,1])paint(remember('drone'+f,()=>sentry(f)),x+26*d,y+sin(p.clock*2)*4*d,14)
       }else paint(remember('dock'+z.kind+f,()=>dockArt(z.kind,f)),x,y)
       if(near||mark)circle(mark?amber:cyan,x,y,z.r+13,43)
-      label(z.name,x,y-z.r-12,near?cyan:pearl)
+      if(z.kind==='realm'||z.kind==='planet'){
+        const info=run.access(z)
+        label(z.name,x,y-z.r-14,pearl)
+        label(info.open?info.current?'HOME':'OPEN':'LOCKED',x,y+z.r+13,info.open?cyan:red)
+      }else label(z.name,x,y-z.r-12,near?cyan:pearl)
     }
     if(p.cargo){
       const z=run.patrol,x=ox+z.x,y=oy+z.y
@@ -1036,7 +1183,7 @@ function viewport(run,canvas){
     for(const z of [...run.targets,run.pirate,p.cargo?run.patrol:null]){
       if(!z)continue
       const dx=z.x-p.x,dy=z.y-p.y,n=max(11,dist(p,z)/26)
-      if(z.kind==='rock'&&n>11)continue
+      if((z.kind==='rock'&&n>11||n>45)&&z!==run.course)continue
       const color=z===run.course?amber:!z.kind||z.kind==='pirate'?red:z.kind==='planet'?'#cd9dff':z.kind==='rock'?lip:cyan
       const size=z.kind==='rock'?1:3
       b(color,ax+dx/n-1,ay+dy/n-1,size,size)
@@ -1051,7 +1198,7 @@ function viewport(run,canvas){
       range=null
     }
     if(!run.wreck){
-      const realm=[0,2,1][run.area.index]
+      const realm=run.area.palette
       range??=mountains(w+56,h+28,realm)
       const shift=calm.matches?0:round(p.u*.09)
       g.drawImage(range,-28-shift,-14-(calm.matches?0:round(p.v*.1)))
@@ -1096,7 +1243,7 @@ function viewport(run,canvas){
       if(near!==z&&x>0&&x<w)label(done?'Complete':z.name,x,y-(name==='launch'?42:29),hue)
     }
     const step=floor(p.clock*(run.walking?28:4))%12
-    const pose=run.walking?'walk:sword':'idle:sword'
+    const pose=heroPose(run.s,run.walking?'walk':'idle','sword')
     const hero=remember([pose,step,run.dir].join('/'),()=>actor('hero',0,step,run.dir,pose))
     const x=p.u+ox,y=p.v+oy
     o('#28163499',x,y+7,9,3)
@@ -1122,14 +1269,42 @@ function viewport(run,canvas){
     g.drawImage(back,0,0)
     for(const [a,d,v] of stars){
       const x=((a*w-v*p.x+t*v*4)%w+w)%w,y=((d*h-v*p.y)%h+h)%h
-      b(v>.22?'#efcfeb':'#9d82b4',x,y,v>.22?2:1,1)
+      if(run.cruising&&!calm.matches&&!run.area){
+        const size=min(30,hypot(run.speed.x,run.speed.y)*v*.03)
+        l(v>.22?'#99f7fb':'#655881',x,y,x-size*cos(run.aim),y-size*sin(run.aim))
+      }else b(v>.22?'#efcfeb':'#9d82b4',x,y,v>.22?2:1,1)
     }
     const focus=camera(),x=round(w/2-focus.x),y=round(h/2-focus.y)
     if(run.area)landing(p,x,y,f)
     else orbit(p,x,y,f)
   }
+  function tunnel(t,index){
+    const fade=min(1,t*3),x=w/2,y=h/2,depth=t*t
+    if(fade<1)draw()
+    g.save()
+    g.globalAlpha=fade
+    const glow=g.createRadialGradient(x,y,2,x,y,h*.67)
+    glow.addColorStop(0,'#b5fffa')
+    glow.addColorStop(.09+depth*.17,'#3069a0')
+    glow.addColorStop(.44+depth*.25,'#3a235d')
+    glow.addColorStop(1,'#100f25')
+    g.fillStyle=glow;g.fillRect(0,0,w,h)
+    for(const [a,d,v] of stars){
+      const r=(d+depth*(.66+v))%1
+      const dx=cos(a*tau)*w*.66,dy=sin(a*tau)*h*.66
+      const head=r*r,tail=head*(1-.85*t*v)
+      l(v>.23?'#e5fcff':v>.14?'#70cef9':'#a082ee',x+dx*tail,y+dy*tail,x+dx*head,y+dy*head)
+    }
+    for(let i=0;i<4;i++){
+      const r=(i/4+depth)%1
+      circle('#82f3ff88',x,y,9+r*r*h*.65,160)
+    }
+    paint(ship(run.s.shipIndex,floor(t*24)%4),x,y,round(41+12*sin(t*Math.PI)-depth*34),cos(run.aim)>=0)
+    label('Warp · '+worlds[index].name,x,y+h*.32)
+    g.restore()
+  }
   resize()
-  return {resize,draw,camera}
+  return {resize,draw,camera,tunnel}
 }
 
 function el(tag,cls='',text=''){
@@ -1143,7 +1318,7 @@ function button(name,act,cls='action'){
   return b
 }
 
-function mountSpace(run,done){
+function mountSpace(run,done,warpTo){
   const world=document.getElementById('world')
   const root=el('section','voyage')
   root.tabIndex=-1
@@ -1156,7 +1331,7 @@ function mountSpace(run,done){
   const controls=el('div','voyageCommands')
   const chart=button('Chart',()=>menu('chart'))
   const bridge=button('Ship',()=>menu('ship'))
-  const exit=button('Return',back)
+  const exit=button('Home',back)
   controls.append(chart,bridge,exit)
   bar.append(gauges,tags,controls)
   const hints=el('div','voyageHelp')
@@ -1196,68 +1371,66 @@ function mountSpace(run,done){
   function back(){
     if(current){close();return}
     if(run.area){clear();run.leave();return}
+    const planet=run.nearby
+    if(planet?.kind==='realm'&&planet.index===run.s.r)return descend(planet)
+    clear();run.plot(run.home.id)
+    run.note('Returning to '+run.home.name+' · Steer to cancel')
+  }
+  function descend(planet){
+    if(!reachable(run.s,planet.index)){
+      run.note('Requires the '+worlds[planet.index-1].sigil)
+      return
+    }
+    finish({land:planet.index})
+  }
+  let jump=null
+  function warp(index){
+    if(jump||index===run.s.r||!reachable(run.s,index))return
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches)return finish({warp:index})
+    close()
+    root.inert=true
+    bar.hidden=dock.hidden=pad.hidden=hints.hidden=message.hidden=true
+    jump={index,t:0}
+  }
+  function finish(result){
     if(finished)return
     finished=true
     run.save()
+    dissolve(canvas)
     events.abort()
     cancelAnimationFrame(request)
     root.remove()
     dimmed.forEach(e=>e.inert=false)
-    done()
+    done(result)
   }
   function interact(){
     const o=run.nearby
     if(!o)return
+    if(o.kind==='realm'||o.kind==='planet'){
+      const info=run.access(o)
+      if(!info.open){
+        if(info.gear)return menu('kit',info.reason)
+        return run.note(info.reason)
+      }
+      if(o.kind==='planet')return finish({survey:o.index})
+      return descend(o)
+    }
     if(o.kind==='rock'){laserLock=!laserLock;return}
     if(o.kind==='launch'){clear();run.leave();return}
-    if(['wreck','planet'].includes(o.kind)){clear();run.embark(o);return}
+    if(o.kind==='wreck'){clear();run.embark(o);return}
     menu('near')
   }
   function subtitle(section){
     const a=run.area
     if(section==='chart')return 'Select a destination to fly there. Steer to cancel.'
     if(section==='crew')return 'Payroll · '+run.wages+' crowns'+(p.crew?' in '+nice(p.pay-2*p.clock):' per 180 seconds in flight')
+    if(section==='kit')return 'Surface equipment · Fitted once for your whole fleet'
     if(section==='decor')return 'Furnishings and crew appear on your ship’s deck.'
     if(section==='fleet')return 'Active escorts · '+run.escort+'   Local ships · '+p.fleet.length+'/4'
-    if(section==='ship')return 'Fuel '+Math.ceil(p.fuel)+'%  ·  Engine '+Math.ceil(p.engine)+'%  ·  Hull '+p.hull+'/12'
+    if(section==='ship')return 'Fuel '+Math.ceil(p.fuel)+'%  ·  Engine '+Math.ceil(p.engine)+'%  ·  Hull '+p.hull+'/'+run.systems.hull
     if(run.wreck&&run.hulk&2)return 'Tape · '+run.combination.map(k=>codewords[k]).join(' › ')+'  ·  '+run.tones+'/3'
     if(run.surface)return a.name+' · '+worldTypes[a.index]+'   Survey '+countBits(run.survey.survey)+'/3'
     return run.realm.blockade?'Blockade · Higher fuel use and wider customs scans':'Port services · Trade, repairs and commissions'
-  }
-  function routeList(body){
-    const list=el('div','voyageRoutes')
-    const near=run.targets.filter(o=>o.kind==='rock').sort((a,b)=>dist(p,a)-dist(p,b))
-    const points=[...run.targets.filter(o=>o.kind!=='rock')]
-    if(run.pirate)points.unshift(run.pirate)
-    for(const kind of ['Iron drift','Glass seam','Aether seam']){
-      const rock=near.find(o=>o.name===kind)
-      if(rock)points.push(rock)
-    }
-    const preview=art(424,131,(ctx,{box:b,oval:o})=>{
-      b('#17152a',0,0,424,131)
-      for(let i=0;i<200;i++)b('#58486c',i*177%424,i*31%131)
-      for(const z of points){
-        const x=212+z.x*.169,y=65+z.y*.058
-        const color=z.kind==='planet'?'#d385ff':z.kind==='rock'?amber:z.kind==='pirate'?red:cyan
-        o(color,x,y,z.kind==='rock'?2:3,z.kind==='rock'?2:3)
-        if(z.kind==='rock')continue
-        ctx.font='9px Jersey,monospace';ctx.fillStyle=pearl;ctx.textAlign='center'
-        ctx.fillText(z.name,x,y+(y<45?11:-6))
-      }
-      const x=212+p.x*.169,y=65+p.y*.058
-      b(amber,x-4,y,9);b(amber,x,y-4,1,9)
-    })
-    preview.className='voyagePreview'
-    for(const z of points){
-      const name=z.kind==='planet'&&!p.planets[z.index].survey?'Uncharted · '+z.name:z.name
-      const route=button(name,()=>{close();run.plot(z.id)},'voyageRoute')
-      const tag=({port:'Port',market:'Black market',beacon:'Silk buyer',yard:p.yards[z.index]?'Station':'Build site',
-        wreck:'Drifting wreck',planet:worldTypes[z.index],rock:'Asteroid',pirate:'Wanted'})[z.kind]
-      route.dataset.destination=z.id
-      route.append(el('small','',tag+'  ·  '+round(dist(p,z))+' px'))
-      list.append(route)
-    }
-    body.append(preview,list)
   }
   function menu(section,note=''){
     const top=shade.querySelector('.voyageBody')?.scrollTop||0
@@ -1275,11 +1448,12 @@ function mountSpace(run,done){
     const body=el('div','body voyageBody')
     if(!['near','chart'].includes(section)){
       const tabs=el('div','tabs')
-      for(const [id,title] of [['ship','Status'],['crew','Crew'],['decor','Decor'],['fleet','Fleet']]){
+      for(const [id,title] of [['ship','Status'],['kit','Kit'],['crew','Crew'],['decor','Decor'],['fleet','Fleet']]){
         tabs.append(button(title,()=>menu(id),id===section?'current':''))
       }
       body.append(tabs)
     }
+    if(section==='kit')body.append(button('Back to chart',()=>menu('chart')))
     if(section!=='chart'){
       const goods=el('div','goods')
       for(const [id,img] of [['coin','coin'],['ore','ore'],['crystal','crystal'],['glass','gem']]){
@@ -1289,7 +1463,10 @@ function mountSpace(run,done){
       body.append(goods)
     }
     body.append(el('div','voyageInfo',note||subtitle(section)))
-    if(section==='chart')routeList(body)
+    if(section==='chart'){
+      modal.classList.add('voyageChart')
+      spaceChart(run,body,{course:id=>{close();run.plot(id)},warp,close,kit:()=>menu('kit')})
+    }
     else {
       if(section==='decor'){
         const interior=cabin(run.s.shipIndex||0)
@@ -1301,7 +1478,7 @@ function mountSpace(run,done){
         const desc=el('div','info',a.label)
         desc.append(el('div','desc',a.hint))
         if(a.lock||Object.keys(a.cost).length)desc.append(el('div','price',a.lock||price(a.cost)))
-        const btn=button(a.lock?'Locked':'Select',()=>{
+        const btn=button(a.lock==='Fitted'?'Fitted':a.lock?'Locked':section==='kit'?'Fit':'Select',()=>{
           if(!btn.isConnected||!run.buy(a.id,section))return
           if(['bounty','load','tow'].includes(a.id))close()
           else menu(section,run.notice)
@@ -1320,28 +1497,32 @@ function mountSpace(run,done){
   function countBits(n){return (n&1)+((n>>1)&1)+((n>>2)&1)}
   function hud(){
     const spot=run.nearby
-    const objective=run.course?run.course.name+' · '+round(dist(p,run.course))+' px':
+    const objective=run.course?run.course.name+' · '+round(dist(p,run.course)).toLocaleString('en-US')+' px':
       run.surface?run.area.name+' · Survey '+countBits(run.survey.survey)+'/3':
       run.wreck?run.area.name+' · '+(['Generator','Tape','Hold','Cleared'][countBits(run.hulk)]):
-      p.cargo?'Ghost silk · Scan '+round(p.heat)+'%':p.wanted?'Hunt '+run.enemy.name:'Outer system'
-    text(tags,objective)
+      p.cargo?'Ghost silk · Scan '+round(p.heat)+'%':p.wanted?'Hunt '+run.enemy.name:run.sector.name+' sector'
+    text(tags,(run.cruising?'Cruise · ':'')+objective)
     text(gauges,run.wreck?'Air '+Math.ceil(p.air)+'%':run.surface?worldTypes[run.area.index]+' · '+gravities[run.area.index]+' g':
-      'Fuel '+Math.ceil(p.fuel)+'%  ·  Engine '+Math.ceil(p.engine)+'%  ·  Hull '+p.hull)
-    text(exit,run.area?'Launch':'Return')
+      'Fuel '+Math.ceil(p.fuel)+'%  ·  Engine '+Math.ceil(p.engine)+'%  ·  Hull '+p.hull+'/'+run.systems.hull)
+    const home=spot?.kind==='realm'&&spot.index===run.s.r
+    text(exit,run.area?'Launch':home?'Descend':'Home')
     chart.hidden=laser.hidden=!!run.area
     text(boost,run.area?'Run':'Boost')
     text(laser,run.seam?'Mine':'Fire')
-    dock.hidden=!spot
-    if(spot)text(dock,(run.area?'':(laserLock&&spot.kind==='rock'?'Stop':run.label)+'  ·  ')+spot.name)
+    dock.hidden=!spot||home
+    if(spot?.kind==='planet')text(dock,(run.access(spot).open?'Land · ':'Locked · Gas mask · ')+spot.name)
+    else if(spot?.kind==='realm')text(dock,(reachable(run.s,spot.index)?'Descend · ':'Locked · ')+spot.name)
+    else if(spot)text(dock,(run.area?'':(laserLock&&spot.kind==='rock'?'Stop':run.label)+'  ·  ')+spot.name)
     const msg=run.until>p.clock?run.notice:run.wreck&&run.hulk===3?'Tape · '+run.combination.map(k=>codewords[k]).join(' › '):''
     text(message,msg);message.hidden=!msg
-    const tips=run.area?'WASD  ·  Walk     E  ·  Use     Esc  ·  Launch':'WASD  ·  Steer    Space  ·  Beam    E  ·  Use    M  ·  Chart    B  ·  Ship'
+    const tips=run.area?'WASD  ·  Walk     E  ·  Use     Esc  ·  Launch':'WASD  ·  Fly    Shift  ·  Cruise    Space  ·  Fire    E  ·  Use    M  ·  Chart'
     text(hints,tips)
   }
   function key(e){
     if(e.ctrlKey||e.altKey||e.metaKey)return
     const k=e.key.toLowerCase(),down=e.type==='keydown'
     e.stopPropagation()
+    if(jump)return
     if(k==='escape'&&down&&!e.repeat){e.preventDefault();back();return}
     if(current){
       if(down&&!e.repeat&&(k==='m'||k==='b'))close()
@@ -1402,10 +1583,15 @@ function mountSpace(run,done){
     else if(hit)run.plot(hit.id)
     else run.course={...target,r:-13,name:'Waypoint'}
   }
+  const queueStart=p.clock
   function frame(now){
     if(finished)return
     const dt=clamp((now-last)/1000,0,.06);last=now
-    if(!current&&!document.hidden){
+    if(jump){
+      if(!document.hidden)jump.t=min(1,jump.t+dt)
+      scene.tunnel(jump.t,jump.index)
+      if(jump.t>=1)return finish({warp:jump.index})
+    }else if(!current&&!document.hidden){
       const pressed=(k,a)=>Number(keys.has(k)||keys.has(a))
       let x=axis[0]+pressed('d','arrowright')-pressed('a','arrowleft')
       let y=axis[1]+pressed('s','arrowdown')-pressed('w','arrowup')
@@ -1419,6 +1605,12 @@ function mountSpace(run,done){
         }else{x=(next.x-p.u)/len;y=(next.y-p.v)/len}
       }
       if(!run.seam)laserLock=false
+      if(typeof warpTo==='string'&&p.clock-queueStart>.9){run.plot(warpTo);warpTo=null}
+      if(Number.isInteger(warpTo)&&p.clock-queueStart>.9){
+        const destination=warpTo;warpTo=null
+        warp(destination)
+        if(finished)return
+      }
       run.tick(dt,{x,y,boost:fast||p.clock<boostUntil||keys.has('shift'),fire:held||p.clock<pulseUntil||laserLock||keys.has(' ')})
       scene.draw()
       hud()

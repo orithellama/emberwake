@@ -78,12 +78,21 @@ function grid(w,h,seed) {
   return {w,h,rand,offset,dot,box,oval,line,path,poly,edge,finish}
 }
 
-function fruit(g,x,y) {
+// The glints on harvestable plants match their backpack icons.
+const berries=[
+  ['#ae3556','#ff654c','#ffde81'],['#c0304b','#ff9c22','#fff386'],
+  ['#8884b7','#dfedff','#ffffff'],['#5e338e','#9450cf','#ffcdff'],
+]
+const cactusTips=[
+  ['#289a8c','#73e0ae','#fff386'],['#217fa8','#35d5df','#ffffff'],
+  null,['#9450cf','#d98dfa','#ffcdff'],
+]
+function fruit(g,x,y,tint=berries[0]) {
   const {oval,box,dot}=g
   oval(x,y,2,2,ink)
-  box(x-1,y-1,3,3,'#ae3556')
-  box(x-1,y-1,2,2,'#ff654c')
-  dot(x-1,y-1,'#ffde81')
+  box(x-1,y-1,3,3,tint[0])
+  box(x-1,y-1,2,2,tint[1])
+  dot(x-1,y-1,tint[2])
 }
 
 // Scalloped bunches of leaves. Each lobe has a ragged underside, smaller
@@ -269,7 +278,7 @@ function wild(g,kind,v,t,realm,frame) {
     tuft(g,13,9,8,t)
     tuft(g,8,11,5,t,-1)
     tuft(g,19,11,5,t,-1)
-    if(v!==1) for(const [x,y] of [[5,12],[12,7],[20,13]]) fruit(g,x,y)
+    for(const [x,y] of [[5,12],[12,7],[20,13]]) fruit(g,x,y,berries[realm])
   }
   if(kind==='shroom') {
     fungus(g,8,by-1,false,realm)
@@ -311,8 +320,9 @@ function wild(g,kind,v,t,realm,frame) {
       if(x!==10) box(Math.min(x,10),end-2,Math.abs(x-10),4,t[2])
       for(let j=y;j<end;j+=5) dot(x+1,j,t[5])
     }
-    fruit(g,10,3)
-    fruit(g,19,5)
+    const tint=cactusTips[realm]||cactusTips[0]
+    fruit(g,10,3,tint)
+    fruit(g,19,5,tint)
   }
 }
 
@@ -332,18 +342,25 @@ function arch(g,x,y,r,h,c) {
   g.box(x-r,y+r,r*2+1,h-r,c)
 }
 
-function windowPane(g,x,y,h=12) {
-  const {box,dot}=g
+function windowPane(g,x,y,h=12,r=gem) {
+  const {box,dot,path}=g
   arch(g,x,y,5,h,ink)
   arch(g,x,y+1,4,h-2,bark[0])
   arch(g,x,y+2,3,h-3,gold[2])
   box(x-3,y+5,7,h-6,gold[3])
   box(x-3,y+7,7,h-8,gold[4])
+  // Stained fanlight and curtains framing a strip of candlelight.
+  path(r[3],x-3,y+5,x-1,y+3,x+1,y+3,x+3,y+5)
+  for(const d of [-1,1]){
+    box(x+d*3,y+7,1,h-8,gold[2])
+    box(x+d*2,y+7,1,2,gold[3])
+    dot(x+d*2,y+h-2,gold[3])
+  }
   box(x,y+1,1,h-1,bark[0])
   box(x-4,y+6,9,1,bark[0])
   box(x-6,y+h,13,2,bark[0])
   box(x-6,y+h,12,1,bark[3])
-  dot(x-2,y+4,gold[4])
+  dot(x-2,y+4,gold[4]);dot(x,y+6,gold[2])
 }
 
 function doorway(g,x,by) {
@@ -369,156 +386,246 @@ function doorway(g,x,by) {
   path(stone[2],x-8,by+2,x+7,by+2)
 }
 
-function house(g,v,frame) {
-  const {box,dot,oval,line,path,poly,rand,edge}=g
-  const r=roofs[v%3]
-  // Chimney and pennant above the ridge.
-  box(42,4,8,19,stone[1])
-  box(42,5,4,18,stone[3])
-  box(41,2,10,4,ink)
-  box(41,2,10,2,stone[4])
-  box(47,2,4,2,stone[2])
-  box(44,8,3,1,stone[4]);box(47,10,2,1,stone[0])
-  path(ink,45,6,45,8,48,8)
-  line(20,1,20,12,ink)
-  poly('#d83e57',21,2,27,3,33,2+frame%2,30,6,26,7,21,6)
-  box(22,3,2,2,gold[3]);dot(20,1,gold[4])
-  edge()
-  // Gabled plaster walls, timber bracing and a stone footing.
-  box(6,37,53,30,bark[0])
-  box(7,38,28,24,'#edac76')
-  box(36,38,22,24,'#b56360')
-  poly('#e99465',5,39,20,12,36,39)
-  for(let i=0;i<30;i++) {
-    const x=8+rand(45),y=43+rand(18)
-    box(x,y,rand(3)+1,1,x<34?'#d57c61':bark[1])
-  }
-  box(6,62,53,5,stone[0])
-  for(let i=0;i<7;i++) {
-    box(7+7*i,63,6,3,stone[i<4?2:1])
-    box(7+7*i,63,5,1,stone[i<4?4:3])
-  }
-  box(7,41,51,3,bark[1])
-  box(33,43,25,2,bark[0])
-  box(8,41,22,1,bark[3])
-  for(const x of [6,31,56]) {
-    box(x,39,4,24,bark[0]);box(x,40,2,21,bark[1]);box(x,45,1,16,bark[3])
-    box(x,58,4,2,ink);dot(x+1,58,stone[3])
-  }
-  poly(bark[0],8,41,17,41,8,50)
-  poly(bark[0],32,41,23,41,32,50)
-  path(bark[2],9,47,14,42,26,42,31,47)
-  line(20,17,20,43,bark[0]);line(21,17,21,43,bark[2])
-  box(10,32,21,2,bark[0]);box(12,39,17,2,bark[0])
-  for(const x of [13,26]) box(x,29,2,10,bark[1])
-  box(37,44,18,17,bark[1])
-  box(39,46,15,14,bark[0])
-  for(const x of [37,51]) {
-    box(x,48,4,11,r[1]);box(x,48,1,11,r[3])
-    for(let i=0;i<4;i++) box(x,49+i*3,4,1,ink)
-  }
-  windowPane(g,46,45,14)
-  doorway(g,20,66)
-  // Hand-laid tiles on the receding roof plane.
-  poly(ink,19,9,43,9,54,30,63,40,63,43,34,43,20,14)
-  poly(r[1],20,10,43,10,53,29,62,40,35,40)
-  for(let row=6;row>=0;row--) {
-    const y=11+4*row,a=21+Math.round(row*1.9),b=42+Math.round(row*2.35)
-    for(let x=a;x<b;x+=5) {
-      const tone=1+rand(2)+(row<2?1:0)
-      const width=Math.min(5,b-x)
-      box(x+1,y+1,width,4,r[tone])
-      box(x+1,y+4,width,1,r[0])
-      box(x+2,y+5,width-1,1,r[0])
-      box(x+1,y+1,1,3,r[tone+1])
-      if(rand(5)===0) box(x+2,y+2,2,1,r[tone+1])
-    }
-  }
-  path(r[4],42,10,53,29,61,38)
-  path(ink,44,10,54,29,63,39)
-  box(19,9,26,3,ink);box(20,9,24,2,r[3]);box(21,9,20,1,r[4])
-  box(35,40,28,3,ink);box(35,40,28,1,bark[3]);box(35,41,28,1,bark[1])
-  // Long sweeping eaves and decorative finials.
-  for(const side of [-1,1]) {
-    const p=(color,...coords)=>poly(color,...coords.map((n,i)=>i%2?n:20+n*side))
-    p(ink,0,8,3,12,14,32,19,36,19,41,14,40,10,33,0,18)
-    p(bark[1],0,10,13,32,18,36,18,39,15,38,11,33,0,16)
-    p(r[3],0,10,12,29,18,35,18,37,12,33,0,14)
-    path(r[5],20,10,20+side*12,30,20+side*18,35)
-    path(bark[3],20+side,16,20+side*12,34,20+side*17,38)
-    box(20+side*17-1,38,3,2,gold[2])
-    dot(20+side*17-1,38,gold[4])
-  }
-  oval(20,31,6,6,ink);oval(20,31,5,5,bark[1])
-  oval(20,31,4,4,gold[2]);oval(20,32,3,3,gold[4])
-  box(16,31,9,1,bark[0]);box(20,27,1,9,bark[0]);dot(18,28,gold[4])
-  oval(20,11,2,2,ink);oval(20,11,1,1,gold[2]);dot(20,10,gold[4])
-  lantern(g,32,47,frame)
-  for(const x of [5,55]) {
-    oval(x,64,3,3,bark[0]);box(x-2,64,4,2,bark[3]);box(x-3,62,7,2,ink)
-    oval(x,61,4,2,gem[1]);oval(x-1,60,3,2,gem[3])
-    box(x+1,58,2,2,'#ff6163');box(x-3,59,2,2,gold[3])
+// Local timber and metalwork are shared by a district. Sunlight strikes
+// the left slope, while the return wall sits under the lower roof.
+const slate=['#24223f','#383f72','#45649c','#5096bd','#85deeb','#e5ffef']
+const copper=['#572343','#893554','#bd5741','#ed843e','#ffbf61','#fff5bd']
+const moss=['#222c46','#275056','#34816c','#64b96e','#aae57e','#edffb6']
+const tileSets=[
+  [gem,roofs[1],moss,slate],
+  [copper,roofs[1],slate,roofs[2]],
+  [slate,gem,copper,moss],
+  [roofs[2],slate,gem,roofs[1]]
+]
+const tile=(realm,v)=>(tileSets[realm]||tileSets[0])[v&3]
+const plaster=[
+  ['#a85551','#d47958','#fac47c','#ffe1a4'],['#79364a','#b24b43','#e47a49','#ffbb68'],
+  ['#995a6e','#cb887c','#ffe0ab','#fff4cb'],['#473259','#765283','#b089a5','#efd0cb']
+]
+
+function planter(g,x,y,w,t,realm,frame){
+  const {box,oval,rand,dot}=g,petal=leaf[realm]||leaf[0]
+  const bloom=['#fc6171','#ffbe49','#fff7d4','#ed87f4'][realm]||gold[4]
+  box(x,y,w,5,ink);box(x+1,y+1,w-2,3,bark[1]);box(x+1,y+1,w-3,1,bark[3])
+  for(let j=0;j<w-1;j+=3){
+    const u=x+j+1,z=y-rand(2)
+    oval(u,z,2,1,petal[1]);box(u-1,z-1,2,2,petal[3]);dot(u-1,z-1,petal[5])
+    if(rand(3)){
+      box(u,z-2,2,2,bloom);dot(u,z-2,gold[4])
+      if(frame%2)dot(u+1,z-2,t[5])
+    }else box(u+1,z+1,1,2+rand(3),petal[3])
   }
 }
 
-function market(g,v,frame) {
-  const {box,oval,dot,path,poly,line,edge,rand}=g
-  const canvas=v%3===0?roofs[1]:roofs[(v+1)%3]
-  for(const x of [6,51]) {
+// Tapered courses of interlocking slate, with a deep overhanging fascia.
+function shingles(g,t,x,y,w,h,left,right){
+  const {poly,box,rand}=g
+  poly(ink,x-2,y-1,x+w+1,y-1,right,y+h+3,left,y+h+3)
+  for(let j=0;j<h;j++){
+    const a=x+Math.round((left+1-x)*j/h),b=x+w+Math.round((right-1-x-w)*j/h)
+    const row=Math.floor(j/4),d=j%4
+    for(let i=a;i<b;i++){
+      const seam=(i-Math.round(j*.5)+row*3+60)%6
+      const shade=seam===0||d===3?0:seam===1&&d===0?3:d===2?1:2
+      const tone=Math.min(4,shade+(j<6||i-a<5?1:0)+(rand(35)===0?1:0))
+      g.dot(i,y+j,t[tone])
+    }
+  }
+  box(x-1,y-1,w+2,2,t[2]);box(x,y-1,w-1,1,t[4])
+  box(left,y+h,right-left+1,4,ink);box(left+1,y+h,right-left-1,2,bark[1])
+  box(left+1,y+h,right-left-2,1,bark[3])
+  for(let i=left+2;i<right-1;i+=5)box(i,y+h+1,2,2,bark[0])
+}
+function gable(g,x,y,r,h,t,wall){
+  const {path,poly,box,line,oval,dot}=g
+  const z=y+h
+  poly(wall[2],x-r+2,z,x,y+2,x+r-2,z)
+  for(const d of [-1,1]){
+    const a=x+d*(r-5),b=x+d*r
+    line(x,z-2,a,z-9,bark[1])
+    poly(ink,x,y-1,a,z-7,b,z-4,b,z+2,b-d*4,z+1,x,y+7)
+    path(bark[2],x,y+4,a,z-3,b,z)
+    path(t[3],x,y+2,a,z-5,b,z-2)
+    path(d<0?t[5]:t[4],x,y,a,z-6,b,z-3)
+    box(b-1,z,3,2,gold[1]);dot(b-1,z,gold[3])
+  }
+  box(x-1,y+6,3,h-6,bark[1]);box(x,y+6,1,h-6,bark[3])
+  oval(x,y,2,2,ink);oval(x,y,1,1,gold[2]);dot(x-1,y-1,gold[4])
+}
+function roseWindow(g,x,y,r,t,frame){
+  const {box,oval,dot}=g
+  oval(x,y,r+1,r+1,ink);oval(x,y,r,r,t[2]);oval(x,y,r-1,r-1,gold[2])
+  oval(x,y+1,r-2,r-2,gold[4])
+  box(x-r,y,2*r+1,1,ink);box(x,y-r,1,2*r+1,ink)
+  dot(x-1,y-2,frame%2?'#fffcdc':gold[3]);dot(x,y,gold[3])
+}
+
+function house(g,v,frame,realm) {
+  const {box,dot,oval,line,path,poly,edge}=g
+  const t=tile(realm,v),wall=plaster[realm]||plaster[0]
+  const y=[10,6,14,9][v],z=[39,40,37,40][v]
+  // A terracotta chimney and a little banner in the crosswind.
+  masonry(g,41,5,9,19)
+  box(39,2,13,5,ink);box(40,3,11,2,stone[2]);box(40,3,7,1,stone[4])
+  box(42,2,7,1,stone[1]);box(45,7,4,2,stone[0])
+  if(v!==1){
+    line(20,1,20,y,ink);dot(20,1,gold[4])
+    poly(v===2?t[3]:'#d83e57',21,2,27,3,33,2+frame%2,30,5,32,6,27,7,21,6)
+    box(22,3,2,2,gold[3])
+  }else{
+    box(16,2,9,2,gold[2]);box(20,1,1,6,gold[4])
+  }
+  edge()
+  // Recessed return wall, bright plaster bay and dressed stone footing.
+  box(6,34,53,33,bark[0]);box(7,40,26,22,wall[2]);box(34,42,24,20,wall[1])
+  masonry(g,6,61,53,6)
+  box(9,39,22,6,wall[0]);box(34,40,23,6,bark[0])
+  for(const x of [6,30,55]){
+    box(x,39,4,25,bark[0]);box(x+1,40,2,23,bark[1]);box(x,46,1,14,bark[3])
+    box(x-1,60,6,5,stone[1]);box(x-1,60,6,1,stone[3])
+  }
+  for(const x of [36,52]){
+    box(x,46,5,12,ink);box(x+1,47,3,10,t[2])
+    for(let i=0;i<4;i++)box(x+1,47+i*3,3,1,t[3])
+  }
+  windowPane(g,46,44,14,t)
+  for(const d of [-1,1]){
+    line(20+d*11,49,20+d*5,43,bark[0])
+    line(20+d*11,48,20+d*5,42,bark[3])
+  }
+  doorway(g,20,66)
+  if(v===2||v===3){
+    poly(ink,8,46,12,40,28,40,33,46,33,48,8,48)
+    for(let i=0;i<5;i++)box(12-i,41+i,17+i*2,1,t[4-Math.floor(i/2)])
+    box(8,46,25,1,gold[2]);box(10,47,2,5,bark[1]);box(28,47,2,5,bark[1])
+  }else{
+    box(6,40,26,4,bark[0]);box(7,40,23,1,bark[3])
+    for(let i=0;i<4;i++)box(11+i*6,41,2,2,bark[2])
+  }
+  shingles(g,t,20,y,22,40-y,34,63)
+  path(t[4],42,y,52,27,62,39);path(ink,43,y,53,27,63,39)
+  gable(g,20,y,18,z-y,t,wall)
+  if(v===1||v===3){
+    windowPane(g,20,23,14,t)
+    for(const x of [12,26])box(x,32,2,6,bark[1])
+  }else roseWindow(g,20,31,5,t,frame)
+  // The dormer projects from the roof. Its cast shadow follows the slope.
+  const top=v===1?12:v===2?19:16
+  poly(t[0],44,top,52,top+3,58,36,38,36,35,29)
+  box(38,27,15,9,ink);box(39,27,13,7,wall[1])
+  if(v===2){
+    box(37,23,17,3,ink);box(37,23,17,1,gold[3])
+    box(39,21,13,2,t[3]);box(41,20,9,1,t[4])
+  }else gable(g,45,top,10,29-top,t,wall)
+  roseWindow(g,45,29,4,t,frame)
+  box(37,34,17,2,ink);box(38,34,14,1,bark[3])
+  if(v===3)planter(g,38,35,14,t,realm,frame)
+  planter(g,37,59,19,t,realm,frame)
+  for(const x of [5,57]){
+    box(x-2,62,5,6,ink);box(x-1,65,3,2,bark[3])
+    planter(g,x-3,62,7,t,realm,frame)
+  }
+  lantern(g,32,47,frame)
+}
+
+function market(g,v,frame,realm) {
+  const {box,oval,dot,path,poly,line,edge}=g
+  const canvas=tile(realm,v+1),accent=tile(realm,v+2)
+  for(const x of [6,51]){
     box(x,1,4,50,ink)
     box(x+1,2,2,48,bark[1]);box(x+1,2,1,47,bark[3])
     oval(x+1,3,2,2,gold[2]);dot(x,2,gold[4])
   }
-  box(9,18,43,24,bark[0])
-  box(12,21,37,14,ink)
-  box(15,26,30,4,bark[1])
-  box(15,27,30,1,bark[3])
-  for(let i=0;i<5;i++) {
-    const x=19+i*5, c=roofs[i%3]
-    oval(x,25,1,2,c[3]);dot(x,22,gold[1]);dot(x-1,24,c[5])
+  box(9,18,43,24,bark[0]);box(11,21,39,14,ink)
+  box(12,26,37,2,bark[1]);box(13,26,35,1,bark[3])
+  for(let i=0;i<6;i++){
+    const x=15+i*6,c=tile(realm,i)
+    oval(x,25,1,1,c[2]);dot(x,23,gold[1]);dot(x-1,24,c[4])
   }
-  // Wooden counter and three trays of produce.
-  box(7,36,47,13,bark[0]);box(3,37,55,3,ink)
+  // Thick oiled countertop, copper studs and carved corner braces.
+  box(7,36,47,13,bark[0]);box(3,37,55,4,ink)
   box(4,37,53,1,bark[4]);box(4,38,53,1,bark[2])
-  for(let i=0;i<6;i++) {
+  for(let i=0;i<6;i++){
     const x=10+i*7
     box(x,40,6,8,bark[1]);box(x,41,1,6,bark[3]);box(x+1,41,3,5,bark[2])
     dot(x+3,46,bark[0])
   }
-  for(let i=0;i<3;i++) {
-    const x=11+i*13
+  for(let i=0;i<3;i++){
+    const x=11+i*13,c=tile(realm,v+i)
     box(x,34,12,3,ink);box(x+1,35,10,2,bark[2]);box(x+1,35,9,1,gold[3])
-    for(let j=0;j<5;j++) {
-      const xx=x+2+(j%3)*4+(j<3?0:2), y=j<3?33:31
-      oval(xx,y,2,1,ink);oval(xx,y-1,1,1,[gem[3],gold[2],'#fa5361'][i])
-      dot(xx-1,y-2,['#a6ffe2',gold[4],'#ffb366'][i])
-      dot(xx,y-3,gem[2+rand(2)])
+    switch((v+i)%4){
+      case 0: // Orchard pyramid
+        for(let j=0;j<5;j++){
+          const u=x+2+j%3*4+(j<3?0:2),y=j<3?33:30
+          oval(u,y,2,1,ink);oval(u,y-1,1,1,['#ff535c','#ff943a','#fbd758','#b780ff'][realm&3])
+          dot(u-1,y-2,gold[4]);dot(u,y-3,moss[4])
+        }
+        break
+      case 1: // Cut crystals
+        for(let j=0;j<3;j++){
+          const u=x+2+j*4,y=j===1?25:29
+          poly(c[2],u-2,y+3,u,y,u+2,y+3,u+1,34,u-1,34)
+          line(u,y,u,32,c[4]);dot(u-1,y+3,c[5])
+        }
+        break
+      case 2: // Flasks with wax seals
+        for(let j=0;j<2;j++){
+          const u=x+3+j*5,t=j?gem:roofs[2]
+          oval(u,32,2,2,t[2]);box(u-1,28,3,5,t[3]);box(u-1,27,3,1,gold[2])
+          box(u-1,30,1,2,t[5]);dot(u,31,t[4])
+        }
+        break
+      case 3: // Bolts of dyed fabric
+        for(let j=0;j<3;j++){
+          const u=x+1+j%2,y=32-j*3,t=tile(realm,j)
+          box(u,y,10,3,t[1]);box(u+1,y,8,1,t[4]);box(u+4,y,2,3,gold[3])
+        }
     }
   }
   edge()
-  // Canvas awning with rolled scalloped hems.
-  poly(ink,1,17,8,4,52,4,59,17,59,21,1,21)
-  for(let i=0;i<7;i++) {
-    const a=9+i*6,b=2+i*8
-    const stripe=i%2 ? ['#9a5655','#da8963','#ffbd86','#ffe2a0','#fff2c9'] : canvas
-    poly(stripe[3],a,5,a+5,5,b+7,16,b,16)
-    poly(stripe[2],a+4,6,a+5,6,b+7,16,b+4,16)
-    line(a,6,b,16,stripe[4])
-    box(b,17,8,4,stripe[1])
-    oval(b+3,20,3,3,ink);oval(b+3,19,3,3,stripe[2])
-    box(b+1,18,6,2,stripe[3]);box(b+1,16,6,1,stripe[4])
-    dot(b+1,20,stripe[4])
+  // Covered jeweller, spice merchant, silk pavilion and vintner.
+  if(v===1){
+    shingles(g,canvas,10,4,40,13,1,59)
+    for(const x of [9,51]){
+      path(gold[3],x-6,16,x,7,x+6,16)
+      oval(x,16,2,2,ink);oval(x,16,1,1,gold[2])
+    }
+  }else{
+    const tip=v===2?1:4
+    poly(ink,1,17,8,4,30,tip,52,4,59,17,59,21,1,21)
+    for(let i=0;i<7;i++){
+      const a=9+i*6,b=2+i*8,y=tip+Math.round((4-tip)*Math.abs(i-3)/3)+1
+      const stripe=i%2?(v===3?accent:['#9a5655','#da8963','#ffbd86','#ffe2a0','#fff2c9']):canvas
+      poly(stripe[3],a,y,a+6,y,b+7,16,b,16)
+      poly(stripe[2],a+4,y,a+6,y,b+7,16,b+4,16)
+      line(a,y+1,b,16,stripe[4]);line(b+1,15,b+7,15,stripe[4])
+      box(b,16,8,4,stripe[1])
+      if(v===2){
+        poly(stripe[2],b,18,b+7,18,b+4,22)
+        path(gold[2],b,18,b+4,21,b+7,18)
+      }else{
+        oval(b+3,19,3,3,ink);oval(b+3,18,3,3,stripe[2])
+        box(b+1,17,6,2,stripe[3]);dot(b+1,19,stripe[4])
+      }
+    }
+    path(ink,6,5,8,3,30,tip-1,52,3,54,5)
+    path(gold[3],9,4,30,tip,51,4)
   }
-  path(ink,6,5,8,3,52,3,54,5)
-  box(9,4,43,1,bark[4])
+  oval(30,11,7,7,ink);oval(30,11,6,6,gold[2]);oval(30,11,5,5,canvas[0])
+  path(gold[3],26,10,30,9,34,10);line(30,8,30,14,gold[3]);box(28,14,5,1,gold[3])
+  for(const x of [27,33]){
+    dot(x,11,gold[3]);box(x-1,12,3,1,gold[4])
+  }
   lantern(g,7,25,frame);lantern(g,52,25,frame+1)
-  // Tiny scales emblem on a hanging cloth.
-  poly(ink,23,39,37,39,37,47,30,51,23,47)
-  poly(canvas[1],24,39,36,39,36,46,30,50,24,46)
-  path(gold[3],26,43,30,42,34,43)
-  line(30,41,30,47,gold[3]);box(28,47,5,1,gold[3])
-  for(const x of [26,34]) {
-    dot(x,44,gold[3]);box(x-1,45,3,1,gold[4])
+  for(const x of [6,54]){
+    box(x-4,43,9,8,ink);box(x-3,44,7,5,bark[1]);box(x-1,45,4,4,bark[3])
+    box(x-3,47,7,1,bark[0]);planter(g,x-4,41,9,canvas,realm,frame)
+  }
+  poly(ink,20,38,40,38,40,47,30,51,20,47)
+  poly(canvas[1],21,38,39,38,39,46,30,50,21,46)
+  box(21,38,19,2,canvas[3]);path(gold[2],21,45,30,49,39,45)
+  for(const x of [24,30,36]){
+    path(gold[3],x-2,43,x,41,x+2,43,x,45,x-2,43);dot(x,43,gold[4])
   }
 }
 
@@ -544,12 +651,12 @@ function cornice(g,x,y,w) {
   for(let i=x+3;i<x+w-4;i+=5) box(i,y+3,2,2,gold[2])
 }
 
-function tower(g,v,frame) {
+function tower(g,v,frame,realm) {
   const {box,oval,line,path,poly,dot,edge}=g
-  const r=roofs[v%3]
+  const r=tile(realm,v)
   for(const x of [11,52]) {
     masonry(g,x-7,54,15,37)
-    windowPane(g,x,61,15)
+    windowPane(g,x,61,15,r)
     cornice(g,x-9,85,19)
     cornice(g,x-10,52,21)
     poly(ink,x-10,53,x-6,45,x,29,x+6,45,x+10,53)
@@ -570,30 +677,99 @@ function tower(g,v,frame) {
     cornice(g,x-4,88,9);lantern(g,x,71,frame)
   }
   cornice(g,11,59,42)
-  for(const x of [21,32,43]) windowPane(g,x,41,15)
+  for(const x of [21,32,43])windowPane(g,x,41,15,r)
   cornice(g,11,33,42)
-  oval(32,29,18,16,ink)
-  oval(32,29,17,15,r[1]);oval(30,27,15,13,r[2]);oval(28,25,12,11,r[3])
-  oval(26,22,7,5,r[4])
-  box(13,32,38,7,ink)
-  for(const s of [-1,1]) {
-    path(r[0],32,12,32+9*s,20,32+13*s,27,32+14*s,32)
-    path(r[4],32,13,32+8*s,20,32+12*s,27,32+13*s,31)
-    path(r[0],32,14,32+s*4,22,32+s*5,31)
-    path(gold[3],32,12,32+s*3,22,32+s*4,31)
+  // The top of a town tower doubles as its skyline landmark.
+  if(v===0||v===3){
+    for(let j=0;j<=20;j++){
+      const radius=Math.round(18*Math.sqrt(1-((j-16)/17)**2))-(v===3&&j<9?3:0)
+      const y=12+j
+      box(32-radius,y,2*radius+1,1,ink)
+      for(let i=1-radius;i<radius;i++){
+        const shade=Math.round(1+3*Math.max(0,1-Math.abs(i/radius+.38)*1.35))
+        dot(32+i,y,r[shade])
+      }
+    }
+    for(const s of [-1,1]){
+      path(r[0],32,12,32+9*s,20,32+13*s,27,32+14*s,32)
+      path(r[4],32,13,32+8*s,20,32+12*s,27,32+13*s,31)
+      path(r[0],32,14,32+s*4,22,32+s*5,31)
+      path(gold[3],32,12,32+s*3,22,32+s*4,31)
+    }
+    if(v===3){
+      for(const d of [-1,1]){
+        const x=32+d*17
+        poly(ink,x-3,32,x,13,x+3,32)
+        poly(r[2],x-2,30,x,17,x+2,30)
+        line(x,16,x-1,29,r[4]);oval(x,14,1,1,gold[3])
+      }
+    }
+  }else if(v===1){
+    for(const d of [-1,1]){
+      poly(ink,32,9,32+d*13,23,32+d*21,32,32,32)
+      for(let j=0;j<5;j++){
+        const w=4+j*4,y=15+j*4
+        poly(r[d<0?3:1],32,y-4,32+d*(w-4),y-4,32+d*w,y,32+d*w,y+1,32,y+1)
+        line(32,y,32+w*d,y,r[d<0?2:0])
+        line(32,y-3,32+d*(w-4),y-3,r[d<0?4:2])
+        line(32+d*(w-4),y-4,32+d*w,y,r[d<0?5:3])
+      }
+    }
+    box(31,13,3,19,r[0]);box(31,14,1,18,gold[3])
+    for(const x of [23,41])roseWindow(g,x,27,3,r,frame)
+  }else{
+    box(13,15,38,18,ink)
+    masonry(g,15,17,34,15,1)
+    for(const x of [16,24,32,40,48]){
+      box(x-3,11,7,7,ink);box(x-2,12,5,5,stone[2])
+      box(x-2,12,5,1,stone[5]);box(x-2,13,1,3,stone[4])
+    }
+    cornice(g,12,17,40)
+    for(const x of [21,32,43]){
+      arch(g,x,23,3,8,ink)
+      box(x-1,25,3,7,r[2]);box(x-1,26,1,5,gold[4])
+    }
   }
-  path(r[5],18,21,22,17,27,15);box(15,29,34,1,r[0])
   cornice(g,10,32,44)
-  for(let i=0;i<7;i++) {
+  for(let i=0;i<7;i++){
     const x=13+i*6
     oval(x,31,2,2,ink);oval(x,31,1,1,gold[2]);dot(x,30,gold[4])
   }
-  // Observatory clock inlaid with a crescent moon.
   oval(32,34,7,7,ink);oval(32,34,6,6,gold[2]);oval(32,34,5,5,r[0])
-  oval(32,34,4,4,gold[3]);oval(34,32,4,4,r[0])
-  dot(34,33,gold[4]);dot(30,32,gold[4]);dot(32,28,gold[4])
-  box(31,1,3,14,ink);box(32,2,1,12,gold[2])
-  poly('#d94157',34,3,40,4,47,2+frame%2,44,6,47,8,39,10,34,9)
+  if(v===0){
+    oval(32,34,4,4,gold[3]);oval(34,32,4,4,r[0])
+    dot(34,33,gold[4]);dot(30,32,gold[4])
+  }else if(v===1){
+    oval(32,34,4,4,gold[4]);path(ink,32,31,32,34,35,35);dot(32,34,gold[1])
+  }else if(v===2){
+    poly(gold[3],28,32,30,33,32,31,34,33,36,32,35,36,29,36)
+    box(29,37,7,1,gold[4])
+  }else{
+    path(gold[3],28,34,32,30,36,34,32,38,28,34)
+    box(31,33,3,3,r[4]);dot(32,34,gold[4])
+  }
+  dot(32,28,gold[4])
+  // Projecting gallery with corbels, iron balcony and brass rails.
+  for(const x of [15,24,40,49]){
+    poly(ink,x-3,63,x+3,63,x,69)
+    box(x-1,63,3,3,stone[3]);dot(x,66,stone[4])
+  }
+  for(let x=13;x<=51;x+=4){
+    box(x,54,2,6,ink);dot(x,54,gold[2]);box(x,56,1,3,stone[2])
+  }
+  box(11,54,42,2,ink);box(12,54,40,1,gold[2])
+  for(const x of [11,52]){
+    const d=x<32?-1:1
+    box(x+d*4,60,1,20,stone[4])
+    if(v%2===0)planter(g,x-5,78,10,r,realm,frame)
+    else{
+      poly(ink,x-4,77,x+4,77,x+4,83,x,86,x-4,83)
+      poly(r[2],x-3,78,x+3,78,x+3,82,x,85,x-3,82)
+      box(x,78,1,5,gold[3]);box(x-2,80,5,1,gold[3])
+    }
+  }
+  box(31,1,3,13,ink);box(32,2,1,12,gold[2])
+  poly(tile(realm,v+1)[3],34,3,40,4,47,2+frame%2,44,6,47,8,39,10,34,9)
   box(35,5,3,3,gold[3]);dot(36,6,gold[4])
   oval(32,13,3,3,ink);oval(32,13,2,2,gold[2]);dot(31,12,gold[4])
 }
@@ -703,9 +879,9 @@ export function scenery(kind,variant=0,realm=0,frame=0) {
   const [w,h]=spriteSize(kind,v)
   const g=grid(w,h,5813*v+3001)
   const palette=leaf[realm]||leaf[0]
-  if(kind==='house') house(g,v,frame)
-  else if(kind==='market') market(g,v,frame)
-  else if(kind==='tower') tower(g,v,frame)
+  if(kind==='house') house(g,v,frame,realm)
+  else if(kind==='market') market(g,v,frame,realm)
+  else if(kind==='tower') tower(g,v,frame,realm)
   else if(kind==='cave') cave(g,v,frame,palette)
   else if(kind==='dungeon') dungeon(g,v,frame)
   else wild(g,kind,v,palette,realm,frame)

@@ -1,0 +1,126 @@
+.voyagePanel.voyageChart {
+  --chart-gap:clamp(6px,1.3cqh,14px);
+  --chart-size:clamp(18px,min(2.5cqw,3.1cqh),25px);
+  --chart-muted:#cebbdf;
+  --chart-locked:#ff9780;
+  --chart-unlocked:#79efda;
+  --chart-button:clamp(36px,5.8cqh,49px);
+  width:97cqw;height:95cqh;max-height:95cqh;
+  gap:var(--chart-gap);padding:clamp(10px,1.9cqh,20px);
+  background:linear-gradient(#392a49,#241a35);
+}
+.voyageChart .voyageHead{margin:0 3px;line-height:1;gap:var(--chart-gap);white-space:nowrap}
+.chartFuel{font-size:var(--chart-size);color:var(--mint);margin-right:1cqw}
+.chartLegend{margin:0 auto;display:flex;gap:var(--chart-gap)}
+.chartToggle {
+  gap:5px;font-size:var(--chart-size);background:#221832;
+  padding:3px 10px;min-height:var(--chart-button);
+  border:2px solid #624b71;border-radius:5px;
+}
+.chartToggle[data-filter=unlocked],[data-access=unlocked] .chartAccess{color:var(--chart-unlocked)}
+.chartToggle[data-filter=locked],[data-access=locked] .chartAccess,.chartData .chartReason{color:var(--chart-locked)}
+.chartToggle[aria-pressed=true]{border-color:currentColor;background:#403453}
+.chartSeal{width:1em;height:1em;flex-shrink:0}
+.voyageChart .voyageBody {
+  display:grid;flex:1;min-height:0;overflow:hidden;padding:0;
+  grid-template-columns:minmax(0,1fr) clamp(210px,27cqw,410px);
+  gap:var(--chart-gap);font-size:var(--chart-size);line-height:1.05;
+}
+.chartIndex,.chartMap {
+  display:grid;min-width:0;min-height:0;gap:var(--chart-gap);
+  grid-template-rows:auto minmax(0,1fr);
+}
+.chartMap{grid-template-rows:auto minmax(0,1fr) auto}
+.chartNav,.chartFilter,.chartRoute{display:flex;gap:var(--chart-gap);align-items:center;min-width:0}
+.chartButton,.chartSelect,.chartCount,.chartFocus,.chartLaunch,.chartRoute {
+  min-height:var(--chart-button);border-radius:5px;
+  border:2px solid #6e5478;background:#291c39;
+}
+.chartButton,.chartLaunch {
+  padding:0 12px;color:#ffdf8d;background:#493554;
+  box-shadow:inset 0 2px #886080,inset 0 -3px #2a1b3b;
+}
+.chartButton[aria-pressed=true],.chartFocus[aria-pressed=true]{border-color:#79efda;background:#304052}
+.voyageChart .chartButton:active,.voyageChart .chartToggle:active{translate:none;filter:brightness(1.25)}
+.chartSelect{flex:1;width:0;min-width:0;padding:0 7px;cursor:pointer;color:var(--cream)}
+.chartCount{display:grid;place-items:center;min-width:var(--chart-button);padding:0 4px;color:var(--mint)}
+.chartStage {
+  position:relative;overflow:hidden;min-height:0;
+  border:2px solid #745779;border-radius:5px;background:#100d25;
+}
+.voyageBody .chartCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.chartCanvas:active{cursor:grabbing}
+.voyageChart :focus-visible{outline:2px solid var(--cream);outline-offset:-3px}
+.chartZoom{position:absolute;right:9px;top:9px;display:grid;gap:6px}
+.chartZoom button{width:var(--chart-button);font-size:27px;padding:0}
+.chartScale {
+  position:absolute;bottom:9px;left:9px;pointer-events:none;
+  white-space:nowrap;text-shadow:var(--shadow);font-size:.84em;
+  border-bottom:2px solid var(--cream);line-height:1.2;text-align:center;
+}
+.chartRoute{padding:7px 10px;background:#201730;min-height:106px}
+.chartThumb{object-fit:contain;flex:none;image-rendering:pixelated}
+.chartRoute .chartThumb{width:clamp(54px,7.5cqw,95px);height:74px}
+.chartData,.chartLabel{display:grid;min-width:0;gap:3px}
+.chartData{flex:1}
+.chartData strong,.chartLabel span{font-weight:400;color:var(--gold)}
+.chartData strong{display:flex;align-items:center;gap:.45em;font-size:1.2em;flex-wrap:wrap}
+.chartData span{color:var(--mint)}
+.chartData .chartShort{color:#ffab85}
+.chartData .chartAccess,.chartLabel .chartAccess {
+  display:flex;align-items:center;gap:.16em;
+  font-size:max(15px,calc(var(--chart-size) * .85));
+}
+.chartActions{display:grid;gap:5px;flex-shrink:0}
+.chartActions .action{padding:5px 13px;min-width:112px;font-size:var(--chart-size)}
+.chartActions .chartWarp{color:#a4f2e9}
+.chartList {
+  overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-color:#967399 #25172f;scrollbar-width:thin;min-height:0;
+}
+.chartEntry{display:grid;grid-template-columns:minmax(0,1fr) var(--chart-button);gap:4px}
+.chartEntry+.chartEntry{margin-top:6px}
+.chartFocus{justify-content:flex-start;text-align:left;gap:7px;padding:6px;min-width:0}
+.chartFocus .chartThumb{width:clamp(35px,4cqw,54px);height:clamp(37px,6.5cqh,60px)}
+.chartLabel{flex:1;grid-template-columns:minmax(0,1fr) auto}
+.chartLabel span,.chartLabel small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chartLabel span{color:var(--cream)}
+.chartLabel small{grid-column:1/-1}
+.chartLabel small,.chartData small{font-size:max(.84em,15px);color:var(--chart-muted)}
+.chartLabel small.chartOrder{color:var(--mint)}
+.chartLaunch{padding:0}
+.chartEntry[data-access=locked] .chartLaunch {
+  font-size:clamp(14px,1.3cqw,18px);color:var(--chart-locked);background:#482a40;
+}
+.chartEmpty{padding:9px;text-align:center;color:var(--chart-muted)}
+.chartLaunch canvas{width:70%;height:auto;image-rendering:pixelated}
+@container (max-height:500px) {
+  .voyagePanel.voyageChart{--chart-gap:5px;--chart-button:33px;padding:8px}
+  .voyageChart .voyageHead{font-size:23px}
+  .voyageChart .close{height:27px;width:32px;font-size:28px}
+  .chartRoute{padding:4px 6px;min-height:72px}
+  .chartRoute .chartThumb{width:52px;height:52px}
+  .chartData,.chartLabel{gap:0}
+  .chartActions{gap:3px}
+  .chartActions .action{min-height:29px;padding:3px 8px;min-width:88px}
+  .chartEntry+.chartEntry{margin-top:3px}
+  .chartFocus{gap:4px;padding:3px}
+  .chartScale{font-size:14px;bottom:5px}
+  .chartZoom{right:5px;top:5px;gap:4px}
+}
+@container (max-width:1150px) {
+  .chartLabel{grid-template-columns:minmax(0,1fr)}
+  .chartLabel .chartAccess+small{display:none}
+  .tradeRoutes .chartLabel .chartAccess+small{display:block;line-height:1.1}
+  .chartPilot{display:none}
+}
+@container (max-width:720px) {
+  .voyageChart .voyageBody{grid-template-columns:minmax(0,1fr) 187px}
+  .chartRoute .chartThumb{display:none}
+  .chartButton{padding:0 7px}
+  .chartSelect{padding:0 4px}
+  .chartFocus .chartThumb{width:29px}
+  .tradeRoutes .chartFocus .chartThumb{display:none}
+  .chartToggle{padding:1px 5px;gap:3px;font-size:16px;min-height:29px}
+  .chartData strong{font-size:1em;gap:4px}
+}

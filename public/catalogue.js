@@ -1,6 +1,7 @@
 import {companionPages} from './companions.js'
 import {disciplines,tempo} from './disciplines.js'
 import {professionPages} from './professions.js'
+import {skillThreshold} from './progression.js'
 import {realmPages} from './realm-panel.js'
 import {spacePages} from './space.js'
 import {sharedPages} from './shared.js'
@@ -10,17 +11,18 @@ import {rares,rareCost,rarePages} from './scarcity.js'
 import { worlds } from './lore.js'
 import { gravityAt, walkingSpeed, dodgeTime } from './orbit.js'
 import { currencyNames } from './currency.js'
-import { gearCount, gearInfo, materials, tiers } from './gear.js'
+import { gearCount, gearInfo, materials, tiers, wearable, rightHand, handNotes, salvageYield } from './gear.js'
 import { itemPages } from './wiki-items.js'
 import { worldPages } from './wiki-world.js'
 import { flightPages } from './dogfight.js'
 import { nightRules } from './night.js'
+import {packUpgrades} from './pack.js'
 
 const notes = [
   'Moth lands beside the rose meadows of an orchard world. Follow the road north for your first forge, or take the gold arrow to the village and look for Nell’s envelope.',
   'Fire runs between the foundries of Hell. Strong gravity cuts each roll short. Set a campfire near the vault and dodge the Iron Maw’s blazing cross on a diagonal.',
   'Heaven’s pools hang high above the old forges. The thin pull of the ground carries you farther with each dodge. Leave room to roll clear of the Heron’s falling stars.',
-  'Beyond the last bright gate, the inhabitants of the Hush read their coins by touch. Watch for lamps in the dark and bring the fourth sigil back to Moth.',
+  'Beyond the last bright gate, the inhabitants of the Hush read their coins by touch. Watch for lamps in the dark and bring the fourth sigil back to your ship.',
 ]
 const flightStats = state => {
   const g = gravityAt(state)
@@ -33,7 +35,7 @@ export function planetPages() {
     id:'planet-'+r, name:world.name, category:'Planets', art:['planet',r],
     description:notes[r],
     stats:{Type:'Planet',Capital:world.town,Village:world.village,Guardian:world.boss,Currency:currencyNames[['bloom','hellfire','halo','darkGold'][r]],...flightStats({r})},
-    source:r ? 'Recover the '+worlds[r-1].sigil+' in '+worlds[r-1].name+'. Use the warp drive and choose '+world.name+' in Galaxy.' :
+    source:r ? 'Recover the '+worlds[r-1].sigil+' in '+worlds[r-1].name+'. Take off in your repaired ship, ascend to orbit and select Warp to '+world.name+' on the chart.' :
       'Start a new voyage here. The first landing site is at 0, 0.',
     related:['place-capital-'+r,'place-village-'+r,'guardian-'+r],
   }))
@@ -41,28 +43,43 @@ export function planetPages() {
     id:'planet-vesper', name:'Vesper', category:'Planets', art:['planet',4],
     description:'A city of glass spires on a low-gravity moon. Find Oona west of the plaza, collect Dark Matter at the northwest still and tune the signal relay in the northeast.',
     stats:{Type:'Moon',Currency:currencyNames.darkMatter,'Vacuum still':'1 vial per game day per realm',...flightStats({r:0,inside:'moon'})},
-    source:'Take the lunar shuttle east of the square in any capital. The shuttle south of the plaza returns to that capital.',
+    source:'Repair your warp drive, then take the lunar shuttle east of the square in any capital. The shuttle south of the plaza returns to that capital.',
     related:['person-lunar','place-relay','currency-darkMatter'],
   })
   return pages
 }
 
-const stats = {attack:'Melee',magic:'Magic',gun:'Gun damage',defense:'Defense',wood:'Heartwood',ore:'Star ore'}
+const stats = {attack:'Melee',magic:'Magic',gun:'Gun damage',bow:'Bow damage',defense:'Defense',wood:'Heartwood',ore:'Star ore'}
+const handGuides = {staff:'guide-casting',wand:'guide-casting',shield:'recipe-shield',crossbow:'art-crossbow'}
 function gearPage(id) {
   const g = gearInfo(id), mat = materials[g.material], realm = worlds[g.realm].name
   const lines = {}
+  if(rightHand.includes(g.slot))lines.Hand='Right'
+  if(g.slot==='shield')lines.Hand='Left'
   for (const [k,v] of Object.entries(g.bonus)) lines[stats[k]] = '+'+(k==='defense'? Math.round(v*100)+'%' : v)
+  if(g.nightfire)return {
+    id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],
+    description:'Embers shine through a lattice of nightglass. Each hit sets the target alight for four seconds. Another hit refreshes the same flame.',
+    stats:{Slot:g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,Burn:'5 damage per second for 4 seconds',Source:'Drop only'},
+    source:'Defeat a night crawler. One kill in 1,000 yields a Fire of the Night weapon. Each of the four designs has equal odds.'+
+      (g.slot==='bow'?' Equipping it unlocks bow techniques.':''),
+    related:['creature-night-crawler','guide-combat','guide-gear']
+  }
   const {cost:stock,coin:coins,crystal:aether}=tiers[g.tier]
   const bill = stock+' '+mat.name+' · '+coins+' crowns'+(aether ? ' · '+aether+' aether' : '')+Object.entries(rareCost(g.tier)).map(([id,n])=>' · '+n+' '+rares[id].name).join('')
+  const use=handNotes[g.slot]
+  const related=['material-'+g.material,'planet-'+g.realm,'place-forge']
+  if(handGuides[g.slot])related.unshift(handGuides[g.slot])
+  if(g.slot==='shield')related.unshift('adventure-guard')
   return {
-    id:'gear-'+id, name:g.name, category:'Gear', art:['gear',id], description:mat.lore,
-    stats:{Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,...lines,Forge:bill,'Crafting XP':12+g.tier*6,Salvage:Math.max(1,Math.floor(stock/2))+' '+mat.name},
-    source:'Choose '+mat.name+' in the Armory forge. Equipment from '+realm+' can also drop from enemies or chests there.',
-    related:['material-'+g.material,'planet-'+g.realm,'place-forge'],
+    id:'gear-'+id, name:g.name, category:'Gear', art:['gear',id], description:use?use+' '+mat.lore:mat.lore,
+    stats:{Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,Forge:bill,'Crafting XP':12+g.tier*6},
+    source:'Choose '+mat.name+' in Menus → Forge. Equipment from '+realm+' can also drop from enemies or chests there.',
+    related,
   }
 }
 
-export const slots = ['Sword','Gun','Staff','Armor','Charm','Pickaxe','Axe']
+export const slots = wearable.map(slot=>slot.id==='pick'?'Pickaxe':slot.label)
 export const rarities = ['Common','Fine','Rare','Epic','Legendary']
 export const categories = ['Guides','Planets','Places','Creatures','People','Quests','Ships','Gear','Supplies','Materials','Currency','Treasures','Gathering','Crafting','Fishing','Skills']
 export const pageSize = 12
@@ -76,24 +93,37 @@ export function guidePages() {
   const time=minutes=>String(minutes/60).padStart(2,'0')+':00'
   add('start','Getting started & controls',['entity','hero',0,0],
     'Walk north from Moth to find a town. Approach a door and interact to go inside. The shopkeeper waits at the back. Leave by the south door. Follow the gold arrow to Nell’s first letter.',
-    {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or sword',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
-    'Hold the action button by a tree to keep chopping. Gather two heartwood before nightfall.',
-    ['guide-night','guide-combat','quest-letters'])
+    {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or attack button',Menus:'N or grid',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
+    'Press H for the field guide. Hold the action button by a tree to keep chopping. Gather two heartwood before nightfall.',
+    ['guide-menus','guide-night','guide-combat','quest-letters'])
+  add('menus','Menus & shortcuts',['icon','menus'],
+    'Press N or tap the grid to open Menus. You can jump from one panel to another or choose Back to return. Press Esc to close a panel.',
+    {Inventory:'B Items · G Gear · C Craft · Wallet',Character:'K Skills · Y Fighting book · X Survival · Companions',
+      Journal:'J Quest log · Letters · Fieldbook · Relics',Activities:'Professions · Fish · Forge · Z Build mode',
+      Realm:'L Dispatch · U Town · Domain · Council',Travel:'M World map · Ships · Ship upgrades · Take off',
+      System:'H Guide · P Friends · Esc Settings'},
+    'The backpack also has tabs for Gear, Craft, Fish and Wallet. To trade at a shop or use Crown Bank, visit the building in person.',
+    ['guide-pack','guide-gear','guide-housing','ship-moth','guide-coop'])
   add('night','Day and night',['icon','moon'],
     'Watch the clock under the region name. After sunset, keep a fire close or head for the lights of a settlement. The first light of dawn banishes the night hunters.',
     {Sunset:time(n.dusk)+'–'+time(n.hunt),Danger:time(n.hunt)+'–'+time(n.dawn),Dawn:time(n.dawn)+'–'+time(n.sunrise),Clock:'2 game minutes per second','Full day':'12 minutes of play'},
     'Landing sites, settlements, player towns and interiors are safe from night spawns. Ordinary monsters can still guard a cave or a chest.',
     ['guide-shelter','place-inn','station-bunk'])
   add('shelter','Campfires & night demons',['entity','fire',0,0],
-    'Press 6 or tap the fire slot to light a campfire. Return to full firelight to banish the demons and reset exposure. A nearby fire across a region boundary still counts.',
-    {Fuel:'2 heartwood',Protection:n.shelter+' px','Light fades by':n.reach+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
+    'Press 6 or tap the fire slot to light a campfire. Return to its shelter to banish night demons and crawlers and reset exposure. A nearby fire across a region boundary still counts.',
+    {Fuel:'2 heartwood',Protection:n.shelter+' px','Maximum glow':n.campGlow+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
     'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.',
-    ['recipe-fire','creature-demon','guide-respawn'])
+    ['recipe-fire','creature-night-demon','creature-night-crawler','guide-respawn'])
   add('combat','Weapons & special powers',['icon','sword'],
-    'Open the Book of Magic with Y or its purple book icon. Inspect any spell or weapon, then equip one you have unlocked. Q cycles melee, shooting and magic. Use slot 7 for a crafted bow. F activates your special. Lower gravity slows attacks and projectiles. Ranged damage lands on impact.',
-    {Blade:'Whirlwind · 69 px',Pistol:'Barrage · 158 px',Staff:'Starfall · 125 px','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Blink:'T or portal'},
-    'Land hits to gain mastery in that style. A guardian trophy stays active after you leave its realm.',
-    ['skill-sword','skill-gun','skill-staff','art-firewave','art-bow','guide-powers'])
+    'Open the fighting book with Y. Use Setup → Equipment to change your gear. Magic has ten schools with six ranks each. Choose your main spell, bind a quick spell to 8 and select a special from any unlocked discipline. Follow weapon makes F change with your weapon. Q cycles combat styles and 7 selects a bow or crossbow. Low gravity slows projectiles.',
+    {Special:'F · 20 stamina or 24 mana','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Movement:'T · Teleport, Roll or Jump',Teleport:'4 seconds, 2 after Highmere',Roll:'20 stamina · 2.5 seconds',Jump:'24 stamina · 4 seconds · stuns nearby foes on landing'},
+    'Each damaging hit earns 3 mastery XP for that style. Reach level 2 with '+skillThreshold(2)+' XP. A guardian trophy stays active after you leave its realm.',
+    ['skill-sword','skill-gun','guide-casting','art-firewave','art-bow','art-crossbow','guide-powers'])
+  add('casting','Staff or wand?',['icon','wand'],
+    'At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. If your staff hits for 100, your wand hits for 85. Compare their timing on each spell page.',
+    {'Staff interval':'100%','Wand interval':'80%','Staff damage':'100%','Wand damage':'85%',Hand:'Right',Training:'Magic'},
+    'Open G → Forge to make either weapon. Equip it in your right hand and keep a shield on the left. Swapping weapons keeps your normal spell and quick spell. Choose both in Y → Magic.',
+    ['item-staff','skill-staff','art-staff','guide-gear'])
   add('counter','Buying and selling',['icon','coin'],
     'Select a listing to inspect it before paying. At a striped market stall, switch to Sell to see the merchant’s offer for items in your backpack. The total updates as each unit changes local supply.',
     {Max:'Largest trade you can afford or supply',Prices:'Stock, local conditions, reputation and Diplomacy',Payment:'Crowns or the ingredients shown at the counter'},
@@ -101,17 +131,23 @@ export function guidePages() {
   add('powers','Trophy powers & blessings',['specimen','trophy',2],
     'Each guardian grants a permanent power. For a temporary advantage, buy a blessing from a town merchant. Taking a new blessing replaces the previous one.',
     {'Keen edge':'+3 attack at the forge','Bell ward':'+10% defense at the chapel','Moon bun':'+15% speed at the bakery',Duration:'2 game hours'},
-    'Check the timer beneath the clock. Find the four guardian powers in the Keepsakes tab.',
+    'Check the timer beneath the clock. Find the four guardian powers in Menus → Relics.',
     ['trophy-0','trophy-1','trophy-2','trophy-3'])
   add('potions','Potions, food & healing',['icon','potion'],
     'Brew a tonic in Craft with two glowshrooms and one sunleaf. Drink it from quick slot 4. In a hurry, eat a raw glowshroom with slot 5. Tonics restore missing health. Meals can also relieve hunger at full health.',
     {Tonic:'36 HP',Glowshroom:'14 HP','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 sunleaf'},
     'Bring a fresh catch to a fire, cook it and open Fish → Meals to eat. At Cooking level 2 add a leaf and a mushroom for glow stew.',
     ['item-potion','recipe-potion','item-shroom','meal-4'])
-  add('gear','Gear, forging & salvage',['gear',1999],
+  add('pack','Backpack & bank',['icon','bag'],
+    'Open the backpack with B. Each distinct design or ingredient takes one slot. Equipped gear stays on your character. Only spare copies stack in the bag. Wallet balances and permanent upgrades use no slots. Choose Upgrade to expand your pack.',
+    {Start:'28 slots',...Object.fromEntries(packUpgrades.map(({level,coin,name},i)=>
+      ['Level '+level,name+' · '+(35+7*i)+' slots · '+coin+' crowns']))},
+    'Deposit and withdraw inside a bank. Dropped items and extra rewards stay on the ground until collected. Press E nearby or tap a drop to pick it up.',
+    ['guide-gear','guide-combat'])
+  add('gear','Gear, forging & drops',['gear',1999],
     'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. The preview shows bonuses and the minimum level. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
-    {Designs:gearCount,Slots:slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
-    'Equip one piece per slot. Salvage a spare copy for its original material. A trader’s seal increases the contents of matching forge crates.',
+    {Designs:gearCount,'Gear types':slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
+    'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Carry a weapon on the right and a shield on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
     ['place-forge','guide-money','guide-combat'])
   add('money','Wallet & exchange',['specimen','currency','bloom'],
     'Every fourth timber or ore harvest and every fourth kill earns local currency. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
@@ -119,7 +155,7 @@ export function guidePages() {
     'Check the wallet in a backpack, market or ship. Guardians, expedition caches and the Vesper still yield Dark Matter.',
     ['place-still','currency-darkMatter','station-money'])
   add('housing','Housing & town building',['entity','house',1,0],
-    'Find dry wilderness away from landmarks. Stand south of your plot, open Town with U and build a house. Your first home registers a waystone and a return point. Move to a fresh plot for each addition.',
+    'Find dry wilderness away from landmarks. Stand south of your plot, open Menus → Town or press U and build a house. Your first home registers a waystone and a return point. Move to a fresh plot for each addition.',
     {House:'6 heartwood · 2 star ore · 10 crowns',Limit:'1 town per realm','Town size':'Up to 10 plots',Income:'Every 3 minutes of active play',Storage:'4 deliveries per business'},
     'Build a well to open the garden and inn. A market unlocks the forge. Return to town and open Ledger to collect supplies or sleep inside your house.',
     ['place-homestead','place-garden','guide-respawn'])
@@ -129,13 +165,13 @@ export function guidePages() {
     'Resting at a fire or sleeping in the cabin changes your checkpoint. A checkpoint in another realm defaults to the current landing site.',
     ['station-bunk','guide-housing','guide-shelter'])
   add('maps','Maps, gravity & fast travel',['icon','map'],
-    'Use M or tap the minimap. Set a pin to follow a mint arrow in place of the gold story arrow. The pin clears on arrival. Light waystones in person to unlock fast travel.',
-    {Recall:'Return to your ship',Galaxy:'Travel between worlds',Gravity:'Lower gravity lengthens dodges',Vesper:'Shuttle from the capital'},
+    'Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Open Places and choose Save here to name an exact outdoor spot. Edit or remove it under Saved. Search Cities or Explored to teleport to visited regions, including those in other unlocked worlds.',
+    {Teleport:'Outdoors and out of combat',Recharge:'24 real minutes shared by Teleport, Recall and waystones, even across reloads',Recall:'Return to your ship',Galaxy:'Take off → Ascend → Chart → Warp',Gravity:'Lower gravity lengthens dodges',Vesper:'Shuttle from the capital'},
     'Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.',
-    ['place-waystone','planet-vesper','quest-drive','flight-pirate'])
+    ['place-waystone','planet-vesper','quest-drive','ship-launch','ship-orbits','space-cruise','flight-pirate'])
   add('coop','Friends & co-op',['icon','portal'],
     'Have the host start a friends server with npm run friends. Open the host’s address, enter a pilot name and the private invitation, then send another player a friend request.',
-    {Menu:'P or Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Online friends only'},
+    {Menu:'P or Menus → Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Online friends only'},
     'The host can read chat. Messages clear on disconnect. Your co-op progress uses a separate local save. Leave the session to return to solo play.',
     ['skill-heal','guide-saves'])
   add('saves','Settings & local saves',['icon','gear'],

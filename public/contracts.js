@@ -5,8 +5,9 @@ import { layout, zoneKey } from './world.js'
 const jobs = [
   {
     name: 'Pip', title: 'The fading address',
+    objective: 'Gather ink and paper', target: () => [0, 0],
     request: 'The damp got into Nell’s mailbag. Every evening another name washes off an envelope. Bring me four glowshrooms for ink and two sunleaf for paper.',
-    hint: 'Look under the trees by Moth. Bushes give sunleaf too.',
+    hint: 'Look under the trees by Moth for glowshrooms. Pick the little flowers for sunleaf.',
     progress: ({ bag }) => [`Glowshrooms ${Math.min(4, bag.shroom)}/4`, `Sunleaf ${Math.min(2, bag.flower)}/2`],
     ready: ({ bag }) => bag.shroom >= 4 && bag.flower >= 2,
     delivery: { shroom: 4, flower: 2 },
@@ -16,6 +17,7 @@ const jobs = [
   },
   {
     name: 'Orra', title: 'The spark patrol',
+    objective: 'Patrol the mail routes', target: () => null,
     request: 'My little boy sends sparks up the chimney in pairs, just like Nell. The monsters have learned to follow them. Will you patrol the mail routes for us?',
     hint: 'Defeat four monsters after accepting. Any realm counts.',
     progress: ({ kills }, job) => [`Monsters defeated ${Math.min(4, kills - job.start)}/4`],
@@ -26,6 +28,7 @@ const jobs = [
   },
   {
     name: 'Kit', title: 'A hearth on each stair',
+    objective: 'Light both campfires', target: g => hasFire(g.s,'cave') ? g.goals.dungeon : g.goals.cave,
     request: 'Nell left a blanket on the long stairs for the next courier. Now there’s a whole flock of us. Can you light two campfires in Highmere, one inside the cave and one inside the dungeon?',
     hint: 'Craft a campfire in each place. Bring four heartwood in all. Fires you’ve already built count.',
     progress: s => [`Cave ${hasFire(s, 'cave') ? 'lit' : 'unlit'}`, `Dungeon ${hasFire(s, 'dungeon') ? 'lit' : 'unlit'}`],
@@ -36,6 +39,7 @@ const jobs = [
   },
   {
     name: 'Rue', title: 'The locksmith’s mark',
+    objective: 'Find the spare key', target: g => g.goals.dungeon,
     request: 'I cut the locks on Lantern Lane. I used to hide a tiny picture under each key’s teeth. There’s a spare from number eight in the Sealed Vault. Let me see it once more?',
     hint: 'Open the chest inside the dungeon in the Hush. Show Rue the spare house key. You keep it.',
     progress: s => [s.relics.includes(11) ? 'Spare key found' : 'Find the spare key in the dungeon chest'],
@@ -51,6 +55,18 @@ function hasFire(s, inside) {
 }
 
 const names = { coin: 'crowns', ore: 'star ore', crystal: 'aether', potion: 'tonics' }
+
+// The journal and the villager use the same requirements and kill baseline.
+export function contractEntry(game) {
+  const task=jobs[game.s.r], job=game.p.job
+  return {
+    title:task.title, patron:task.name, hint:task.hint, request:task.request,
+    rewards:task.reward, skill:task.skill, accepted:!!job, done:!!job?.done,
+    objective:task.objective, destination:task.target(game),
+    ready:!!job && task.ready(game.s,job),
+    progress:job && !job.done ? task.progress(game.s,job) : [],
+  }
+}
 
 export function contractNote(game) {
   const task = jobs[game.s.r]

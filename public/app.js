@@ -16,7 +16,6 @@ window.addEventListener('beforeinstallprompt',event=>{
 export function prepareApp(){
   if(!installed)return
   document.documentElement.classList.add('homeApp')
-  for(const a of document.querySelectorAll('a[href="./wiki.html"]'))a.removeAttribute('target')
   if(!isSecureContext||!('serviceWorker' in navigator))return
   const report=message=>{
     offline=message

@@ -1,20 +1,27 @@
-.flight-funds,.flight-cost{display:flex;align-items:center;gap:6px}
+.flight-funds,.flight-cost,.flight-order{display:flex;align-items:center;gap:6px}
 .flight-funds{justify-content:space-between;margin:9px 0;color:#e8cdda;font-size:21px}
 .flight-cost{color:var(--gold);font-size:21px;justify-content:center;min-height:23px}
 .flight-cost canvas{width:21px}
-.flight-cost canvas+canvas{margin-left:7px}
-.flight-fleet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.flight-card{background:#251931;border:2px solid #554167;border-radius:6px;overflow:hidden;padding:0 6px 9px;text-align:center;display:flex;flex-direction:column;align-items:center}
-.flight-card.selected{border-color:var(--mint)}
-.flight-card.selected .flight-name{color:var(--mint)}
-.flight-name{font-size:27px;margin-top:6px}
-.flight-card .flight-cost{margin:8px 0}
-.flight-plate{align-self:stretch;margin:0 -6px;border-bottom:2px solid #554167;background:radial-gradient(ellipse at 60% 85%,#664470,#2e2046 68%,#1b142c);display:grid;place-items:center;position:relative;overflow:hidden}
+.flight-cost span+canvas{margin-left:7px}
+.flight-cost .short{color:#ff9494}
+.flight-fleet{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.flight-card{background:#211731;border:2px solid #554167;border-radius:5px;padding:4px 0 5px;text-align:center;display:flex;flex-direction:column;align-items:center;color:#ddc3e2;font-size:clamp(15px,2.4cqw,19px)}
+.flight-card canvas{width:88%;max-width:82px}
+.flight-card.owned,.flight-owned{color:var(--mint)}
+.flight-card[aria-pressed=true]{background:#5f3850;color:var(--gold);border-color:var(--gold);box-shadow:0 2px #170e23}
+.flight-detail{display:grid;grid-template-columns:44% minmax(0,1fr);border:2px solid #795470;border-radius:6px;margin-top:10px;background:#211831;overflow:hidden}
+.flight-copy{display:flex;flex-direction:column;padding:12px 16px;line-height:1.07}
+.flight-name{font-size:33px;margin:1px 0 6px;color:var(--gold)}
+.flight-story{font-size:20px}
+.flight-bonus{grid-column:1/-1;font-size:21px;color:var(--mint);margin-bottom:5px}
+.flight-order{justify-content:space-between;margin-top:auto;padding-top:10px}
+.flight-order .action{min-width:84px}
+.flight-plate{align-self:stretch;background:radial-gradient(ellipse at 50% 90%,var(--plume),#2e2046 60%,#14112c);display:grid;place-items:center;position:relative;overflow:hidden;padding:0}
 .flight-plate:before{content:'';position:absolute;inset:0;background:radial-gradient(1px 1px at 12px 12px,#e6d2fb 100%,transparent),radial-gradient(1px 1px at 43px 32px,#bd87d0 100%,transparent);background-size:61px 51px,51px 67px}
-.flight-plate canvas{width:86%;max-width:145px;position:relative;margin:7px 0;filter:drop-shadow(0 4px 0 #21173391)}
-.flight-card .action{width:93%}
-.flight-card.selected .action{opacity:1;color:var(--mint)}
-.flight-card small{min-height:1em}
+.flight-plate canvas{position:absolute;width:70%;max-width:212px;max-height:calc(100% - 40px);object-fit:contain;top:42%;transform:translateY(-50%);filter:drop-shadow(0 6px #21173391)}
+.flight-plate.interior canvas{width:100%;max-width:none;max-height:100%;top:50%}
+.flight-plate span{position:relative;align-self:end;background:#21132cec;padding:3px 12px;border:1px solid #a287a6;border-radius:4px;color:var(--cream);font-size:18px;margin-bottom:7px}
+.flight-plate:focus-visible{outline-offset:-3px}
 #world .flight{position:absolute;inset:0;width:100%;height:100%;background:#18142c;z-index:20;overflow:hidden;container-type:size;touch-action:none;isolation:isolate;outline:none;text-shadow:var(--shadow)}
 .flight *{touch-action:none}
 .flight-window{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
@@ -24,7 +31,7 @@
 .flight-mission{font-size:clamp(18px,4.7cqh,41px)}
 .flight-life{font-size:clamp(18px,4cqh,36px);color:var(--cream)}
 .flight-cells{display:flex;gap:2px;margin-top:3px}
-.flight-cells i{display:block;width:min(1.95cqw,26px);height:clamp(9px,1.9cqh,20px);background:#65435d;border:2px solid #1d132b;transform:skewX(-11deg)}
+.flight-cells i{display:block;width:min(1.95cqw,26px);min-width:0;flex-shrink:1;height:clamp(9px,1.9cqh,20px);background:#65435d;border:2px solid #1d132b;transform:skewX(-11deg)}
 .flight-cells i.full{background:#52dacf;box-shadow:inset 0 2px #c6ffe7,inset 0 -2px #2597ad}
 .flight-skip{justify-self:end;padding:4px 13px 6px;font-size:clamp(19px,4cqh,33px);min-height:36px;border:2px solid #a68bab;border-radius:6px;color:#ffe9ce;background:#231935c9}
 .flight-help{position:absolute;bottom:2.4cqh;left:50%;transform:translateX(-50%);white-space:pre;padding:.85cqh 1.6cqw 1.1cqh;color:#fce7d7;background:#1a1028cf;font-size:clamp(16px,3.45cqh,30px);border:2px solid #614a6e;border-radius:6px}
@@ -51,15 +58,26 @@
   .flight-result canvas{display:none}
 }
 @media(max-height:500px),(orientation:portrait) and (pointer:coarse) and (max-width:500px){
-  .flight-plate canvas{max-width:90px;margin:2px 0}
-  .flight-funds,.flight-card .flight-cost{margin:3px 0}
-  .flight-card{padding-bottom:6px}
-  .flight-name{font-size:22px;margin-top:3px}
-  .flight-card small{display:none}
+  #panel.gamePanel:has(.flight-fleet) .body>.tabs:first-child{margin-bottom:4px;padding-bottom:4px}
+  .flight-funds{margin:2px 0;font-size:18px}
+  .flight-card{padding:1px}
+  .flight-card canvas{max-width:48px}
+  .flight-name{font-size:24px;margin:0 0 2px}
+  .flight-detail{grid-template-columns:33% minmax(0,1fr);margin-top:5px}
+  .flight-story{font-size:16px}
+  .flight-bonus{font-size:17px;margin-bottom:2px}
+  .flight-copy{padding:5px 9px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline}
+  .flight-copy small{grid-row:1;grid-column:2}
+  .flight-story,.flight-order{grid-column:1/-1}
+  .flight-order{padding-top:3px}
+  .flight-plate canvas{max-width:128px}
+  .flight-plate span{font-size:16px;margin-bottom:3px;padding:2px 8px}
 }
-@media(max-width:450px) and (pointer:fine){
-  .flight-fleet{gap:3px}
+@media(max-width:560px) and (pointer:fine){
+  .flight-fleet{gap:3px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .flight-detail{grid-template-columns:1fr}
+  .flight-plate{min-height:190px}
+  .flight-plate canvas{max-width:156px}
   .flight-cost{font-size:17px;gap:3px}
   .flight-cost canvas{width:16px}
-  .flight-card small{display:none}
 }

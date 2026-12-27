@@ -1,0 +1,40 @@
+#modal[data-panel=adventure] #panel{width:min(910px,96cqw);height:min(600px,94cqh)}
+#modal[data-panel=adventure] #panel .body{
+  display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;line-height:1.08
+}
+.survivalBook .pageList{position:relative;scroll-padding:6px}
+.survivalBook .pageRight,.survivalBook .pageTitle div{min-width:0}
+.survivalBook .panelChoice{text-align:left}
+.survivalBook button:focus-visible{outline-offset:-2px}
+.survivalBook .meter{height:14px}
+.survivalBook .low{color:#ff987c}
+.survivalBook .meter.low i{background:#eb465b;border-color:#ffaf79}
+.survivalNote{
+  color:#d9bcd9;background:#2a1c35;border-radius:5px;padding:10px;
+  line-height:1.12;font-size:.95em
+}
+.survivalBook .pageList .survivalNote{margin-bottom:7px;font-size:19px}
+.survivalActions,.survivalStock,.survivalStock span{display:flex;align-items:center;gap:7px}
+.survivalActions button{flex:1;min-width:0;padding:6px;line-height:1}
+.survivalStock{justify-content:space-between;gap:3px;padding:2px 2px 10px;color:var(--gold);font-size:21px}
+.survivalStock span{gap:2px}
+.survivalStock canvas{width:1.4em}
+.flaskCharges{
+  display:flex;gap:5px;align-items:center;color:#92effb;
+  background:#221d38;border-radius:6px;padding:6px 10px
+}
+.flaskCharges canvas{width:1.55em;flex:none}
+.flaskCharges .empty{filter:grayscale(1);opacity:.3}
+.flaskCharges span{margin-left:auto}
+.survivalBook [data-entry=thirst] small{white-space:nowrap}
+@container(max-height:525px) or (max-width:725px){
+  .survivalBook{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+  .survivalBook .pageGroup,.survivalBook .pageList .survivalNote{padding:3px 2px 6px;font-size:17px}
+  .survivalNote{padding:6px}
+  .survivalBook .meter{height:10px;border-width:2px}
+  .survivalActions{gap:4px}
+  .survivalStock{padding:0 0 5px;font-size:17px;flex-wrap:wrap}
+  .survivalStock canvas{width:1.25em}
+  .flaskCharges{gap:2px;padding:3px 6px}
+  .flaskCharges canvas{width:1.2em}
+}

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {region} from '../public/world.js'
 import {care,companionArt,companionPages,createCompanion,flying,hire,mixBait,ride,rideSpeed,
   selectCompanion,tame,tickCompanions,wildlifeNear} from '../public/companions.js'
 
@@ -12,26 +13,46 @@ function stock(g){
   Object.assign(g.s.workshop,{parts:4,hide:1,rations:4,essence:3})
 }
 function stalk(g,kind){
-  for(let i=1;i<=80;i++){
-    g.jump(i,4,0,0,'',kind==='lynx'?1:0)
-    const w=wildlifeNear(g)
-    if(w?.kind!==kind)continue
-    g.s.x=w.x;g.s.y=w.y
-    return w
-  }
-  assert.fail('No sightings of '+kind)
+  const [i,j]={fox:[2,0],elk:[-5,-6],lynx:[-1,7]}[kind]
+  g.jump(i,j,0,0)
+  const w=wildlifeNear(g)
+  assert.equal(w?.kind,kind)
+  g.s.x=w.x;g.s.y=w.y
+  return w
 }
+test('wild companions are rare, stable and never appear in neighboring regions or harbors',()=>{
+  const {s}=play(),time=0
+  const seen=new Set(),species=new Set()
+  for(let i=-18;i<=18;i++)for(let j=-18;j<=18;j++){
+    const zone={...region(s.seed,0,i,j),objects:[]}
+    const w=wildlifeNear({s,zone,time})
+    if(!w)continue
+    assert.equal(zone.type,zone.biome)
+    assert.deepEqual(wildlifeNear({s,zone:{...zone},time}),w)
+    for(let x=i-1;x<=i+1;x++)for(let y=j-1;y<=j+1;y++)assert.ok(!seen.has(x+','+y))
+    seen.add(i+','+j)
+    species.add(w.kind)
+  }
+  assert.ok(seen.size>30&&seen.size<110)
+  assert.deepEqual(species,new Set(['fox','lynx','elk']))
+})
 test('a fox can be befriended through ordinary interaction, costs bait and collects nearby herbs once',()=>{
   let dialog
   const g=new Game(newGame(21),(k,v)=>{if(k==='dialog')dialog=v})
-  const w=wildlifeNear(g)
-  assert.equal(w.kind,'fox')
+  assert.equal(wildlifeNear(g),null)
+  stalk(g,'fox')
   assert.equal(tame(g,'fox'),false)
-  g.s.x=w.x;g.s.y=w.y
-  assert.equal(tame(g,'fox'),false)
-  g.s.bag.flower=1
+  g.s.bag.flower=2
+  assert.ok(mixBait(g))
   assert.ok(mixBait(g))
   assert.equal(g.s.bag.flower,0)
+  g.train('hunting',41)
+  assert.equal(tame(g,'fox'),false)
+  assert.equal(g.s.workshop.bait,2)
+  g.train('hunting',1)
+  g.s.x+=50
+  assert.equal(tame(g,'fox'),false)
+  g.s.x-=50
   assert.match(g.action,/Befriend/)
   g.use()
   dialog.buttons[0][1]()
@@ -108,9 +129,14 @@ test('sky eggs incubate in the save, hatch once, fly over obstacles and can only
 })
 test('a tame elk speeds travel, responds to training and needs feeding after a long ride',()=>{
   const g=play()
-  stock(g);g.s.workshop.bait=2
+  stock(g);g.s.workshop.bait=3
   stalk(g,'elk')
+  g.train('hunting',192)
+  assert.equal(tame(g,'elk'),false)
+  assert.equal(g.s.workshop.bait,3)
+  g.s.workshop.bait++
   assert.ok(tame(g,'elk'))
+  assert.equal(g.s.workshop.bait,0)
   assert.ok(ride(g))
   assert.equal(flying(g),false)
   assert.equal(rideSpeed(g),1.55)
@@ -167,8 +193,11 @@ test('a hired resident charges once, leaves the finishing blow and never breaks 
   const loaded=reload(g)
   assert.equal(loaded.s.companions.roster[0].name,'Hedda')
   assert.equal(hire(loaded,{id:311,name:'Finch'}),false)
-  loaded.s.workshop.bait=2
+  loaded.s.workshop.bait=5
   stalk(loaded,'lynx')
+  loaded.train('hunting',431)
+  assert.equal(tame(loaded,'lynx'),false)
+  loaded.train('hunting',1)
   assert.ok(tame(loaded,'lynx'))
   assert.equal(loaded.s.companions.active,'lynx')
 })

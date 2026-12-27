@@ -1,14 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
-import {disciplines,equipArt,selected,tempo} from '../public/disciplines.js'
-import {advanceShots} from '../public/combat.js'
+import {bindMove,disciplines,equipArt,preparedSpell,selected,tempo} from '../public/disciplines.js'
+import {advanceBurns,advanceShots} from '../public/combat.js'
+import {skillThreshold} from '../public/progression.js'
 import {heroMotion} from '../public/art/motion.js'
 import {byId} from '../public/catalogue.js'
 
 function encounter(tool,id,n=1){
   const g=new Game(newGame(10)),s=g.s
-  s.mastery={staff:2000,sword:2000,gun:2000}
+  const level=disciplines[tool].find(a=>a.id===id).level
+  s.mastery={staff:Math.max(4000,skillThreshold(level)),sword:4000,gun:4000}
   s.gear.bow=true
   s.hp=10
   assert.ok(equipArt(s,tool,id))
@@ -16,7 +18,7 @@ function encounter(tool,id,n=1){
   g.zone.objects=foes
   return {g,s,foes}
 }
-test('all 20 techniques use their listed normal cost, speed, damage, target count and special',()=>{
+test('all 69 techniques use their listed normal cost, speed, damage, target count and special',()=>{
   for(const [tool,arts] of Object.entries(disciplines))for(const art of arts){
     const meter=tool==='staff'?'mana':'stamina'
     const {g,s,foes}=encounter(tool,art.id,14)
@@ -45,8 +47,69 @@ test('all 20 techniques use their listed normal cost, speed, damage, target coun
     assert.equal(trial.foes.filter(e=>e.hp<999).length,art.limit,art.special)
     assert.equal(trial.foes[0].hp,999-Math.round(expected*art.mult),art.special)
     if(art.specialStun)assert.equal(trial.foes[0].stunned,art.specialStun)
-    assert.equal(trial.s.hp,10+(art.specialHeal||0))
+    assert.equal(trial.s.hp,Math.min(trial.g.max,10+(art.specialHeal||0)))
     assert.equal(trial.s.adventure[meter],tool==='staff'?76:80)
+  }
+})
+test('a quick spell is independent of the staff attack, hand, tool, bow and reload',()=>{
+  const {g,s,foes:[foe]}=encounter('staff','ice')
+  assert.equal(preparedSpell(s),undefined)
+  assert.ok(bindMove(s,'spell','thunder'))
+  assert.equal(selected(s).id,'ice')
+  assert.ok(equipArt(s,'staff','firewave'))
+  g.changeStyle()
+  assert.equal(selected(s).id,'sword')
+  assert.ok(equipArt(s,'gun','gun'))
+  assert.ok(equipArt(s,'bow','longbow'))
+  assert.equal(s.slot,6)
+  assert.equal(preparedSpell(s).id,'thunder')
+  const reload=new Game(structuredClone(s))
+  assert.equal(preparedSpell(reload.s).id,'thunder')
+  assert.equal(selected(reload.s,'staff').id,'firewave')
+  s.slot=2
+  g.cast()
+  assert.equal(g.swing.weapon,'thunder')
+  assert.equal(s.slot,2)
+  assert.equal(selected(s,'staff').id,'firewave')
+  assert.ok(bindMove(s,'spell',''))
+  assert.ok(equipArt(s,'staff','ice'))
+  assert.equal(preparedSpell(s),undefined)
+  advanceShots(g,.2)
+  assert.equal(foe.infusion.type,'spark')
+})
+
+test('Thunder stuns and branches at half damage beyond the reach of Spark',()=>{
+  for(const id of ['spark','thunder']){
+    const {g,s,foes:[a,b,c]}=encounter('staff',id,3)
+    b.x=a.x+68
+    c.x=a.x+81
+    const art=selected(s),damage=g.damageFor('staff',art)
+    g.attack(a)
+    advanceShots(g,.1)
+    assert.equal(a.hp,999-damage)
+    assert.equal(b.hp,999)
+    advanceShots(g,.1)
+    assert.equal(b.hp,id==='thunder'?999-Math.ceil(damage/2):999)
+    assert.equal(c.hp,999)
+    if(id==='thunder'){
+      assert.ok(a.stunned>0)
+      assert.equal(b.stunned,a.stunned)
+      assert.equal(b.infusion.type,'spark')
+    }
+  }
+})
+
+test('infernal spells only ignite from rank three and burn once per second',()=>{
+  for(const id of ['brimstone','hellgate']){
+    const {g,foes:[e]}=encounter('staff',id)
+    g.attack(e)
+    advanceShots(g,.1)
+    const hp=e.hp
+    for(let i=1;i<=5;i++){
+      advanceBurns(g,1)
+      assert.equal(e.hp,id==='hellgate'?hp-5*Math.min(i,4):hp)
+    }
+    assert.equal(e.burn,undefined)
   }
 })
 test('pistol hits a stationary foe later under low gravity, at both 30 and 120 fps',()=>{
@@ -79,7 +142,7 @@ test('a spell in flight retains its element and skill through equipment changes'
   advanceShots(g,.1)
   assert.equal(e.infusion.type,'frost')
   assert.equal(e.chilledUntil,3)
-  assert.deepEqual(s.mastery,{staff:2003,gun:2000,sword:2000})
+  assert.deepEqual(s.mastery,{staff:4003,gun:4000,sword:4000})
   assert.equal(new Game(structuredClone(s)).s.arts.bow,'longbow')
 })
 test('a dead or unloaded target cannot award damage, mastery or lifesteal',()=>{
@@ -88,6 +151,6 @@ test('a dead or unloaded target cannot award damage, mastery or lifesteal',()=>{
     g.attack(e)
     cancel(g,e)
     advanceShots(g,.5)
-    assert.deepEqual([s.hp,e.hp,s.mastery.staff],[10,999,2000])
+    assert.deepEqual([s.hp,e.hp,s.mastery.staff],[10,999,4000])
   }
 })

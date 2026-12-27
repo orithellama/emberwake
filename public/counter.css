@@ -163,6 +163,15 @@
   border-radius:5px
 }
 .shopTab canvas{width:25px}
+.shopFreight{
+  color:var(--mint);font-size:21px;align-self:stretch;gap:6px;
+  padding:0 9px;border:2px solid #73556f;background:#281932;border-radius:5px
+}
+.shopFreight canvas{width:24px}
+.shopFreight:after{content:"›";font-size:1.3em}
+.cargoMarket .shopFreight:after{content:"‹";order:-1}
+.cargoRoute,.category.wanted{color:var(--gold)}
+.cargoRoute{font-size:20px;margin-top:7px}
 .shopTab[aria-pressed=true]{color:#ffe49e;background:#704057;box-shadow:inset 0 0 0 2px #efaf65,inset 0 -5px #57283c,0 1px #201326}
 .stockList{padding:7px;flex:1}
 .listing{
@@ -233,6 +242,8 @@
   .shopModes{font-size:21px;margin:0 0 5px}
   .shopTab,.stepOrder{height:34px;font-size:20px}
   .shopTab canvas{width:22px}
+  .shopFreight{font-size:19px}
+  .cargoRoute{font-size:17px;margin-top:3px}
   .stockList{padding:5px}
   .listing{min-height:44px;font-size:20px;gap:7px;padding:4px 8px}
   .listing+.listing{margin-top:3px}
@@ -264,6 +275,14 @@
   .displayItem{width:44px}
   .order{padding-inline:8px}
   .shopLink{font-size:16px}
+  .shopFreight{gap:3px;padding:0 5px;font-size:17px}
+  .shopFreight canvas{width:18px}
+  .shopTab canvas{display:none}
+  .cargoMarket .productInfo{grid-template-columns:1fr;text-align:center}
+  .cargoMarket .displayItem{display:none}
+  .cargoMarket .availability{justify-content:center}
+  .cargoMarket .effect,.cargoMarket .availability,.cargoMarket .cargoRoute{font-size:16px}
+  .cargoMarket .spec h3{font-size:22px;margin-bottom:2px}
 }
 @container(max-width:500px){
   #modal[data-panel=trade] #panel .body{display:flex;flex-direction:column;overflow:auto}
@@ -279,4 +298,9 @@
 }
 @container(max-height:350px){
   #modal[data-panel=speech] #panel{max-height:76cqh}
+  .cargoMarket .productInfo{padding-block:0}
+  .cargoMarket .order{padding-block:5px}
+  .cargoMarket .checkout{padding-top:3px}
+  .cargoMarket .orderControls{margin-bottom:3px}
+  .cargoMarket .orderStatus{font-size:16px;margin-top:2px}
 }

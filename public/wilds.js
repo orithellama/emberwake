@@ -1,3 +1,5 @@
+import {skillThreshold} from './progression.js'
+
 // The same spot always has the same puzzle, even if the player leaves or
 // loads a save. Individual sites pay once. Each kind adds a page to the book.
 const routes = {
@@ -148,13 +150,26 @@ function stamps(s) {
   return new Set(Object.values(s.discoveries || {}).map(site => site?.kind).filter(kind => Object.hasOwn(routes, kind)))
 }
 
-export function fieldbook(game) {
+export function fieldbookData(game) {
   const found = stamps(game.s)
   const text = kinds.map(kind => found.has(kind) ? routes[kind].fragment : '… ' + routes[kind].name + ' …').join('\n')
   const note = found.size === kinds.length
     ? 'Letter restored · +24 mastery XP in all three weapons.'
     : 'Finish one encounter of each kind to restore Nell’s letter and earn 24 XP in each weapon style.'
-  game.dialog(`Fieldbook · ${found.size}/${kinds.length}`, text + '\n\n' + note)
+  const sites=kinds.map(kind=>{
+    const {name,skill,opening,loot,shortcut,fragment,rest}=routes[kind]
+    const xp=skill==='fish'?game.s.fishing?.xp:game.s.skill[skill]
+    const rewards=Object.entries(loot).map(([key,n])=>n+' '+labels[key])
+    rewards.push('16 '+skills[skill]+' XP')
+    if(rest)rewards.push('Full heal')
+    return {kind,name,opening,rewards,shortcut,skill:skills[skill],xp:xp||0,
+      fragment:found.has(kind)?fragment:''}
+  })
+  return {sites,title:`Fieldbook · ${found.size}/${kinds.length}`,text,note,found:found.size}
+}
+
+export function fieldbook(game) {
+  game.emit('panel','fieldbook')
 }
 
 export function discover(game, o) {
@@ -167,7 +182,8 @@ export function discover(game, o) {
   const name = site.places[(seed >>> 12) % site.places.length]
   const host = {observatory:'Astronomer',sanctuary:'Hearth keeper',graveyard:'Restless spirit',fair:'Paper prince'}[kind]
   const speaker = host && {name:host,role:kind==='sanctuary'?'chapel':kind==='graveyard'?'angel':'villager',variant:seed%4}
-  const show = (text,buttons) => game.dialog(name,text,buttons,{speaker})
+  const show = (text,buttons,phase='Complete') => game.dialog(name,text,buttons,
+    {speaker,scene:{kind,label:site.name,phase}})
   const question = site.challenge(seed >>> 1)
   const book = ['Fieldbook', () => fieldbook(game)]
   const exit = ['Leave', () => {}]
@@ -177,7 +193,7 @@ export function discover(game, o) {
   }
 
   const skill = skills[site.skill]
-  const experienced = () => (site.skill === 'fish' ? s.fishing?.xp : s.skill[site.skill]) >= 24
+  const experienced = () => (site.skill === 'fish' ? s.fishing?.xp : s.skill[site.skill]) >= skillThreshold(2)
   function resolve(special) {
     if (game.s !== s || Object.hasOwn(s.discoveries, id) || (special && !experienced())) return
     const found = stamps(s), fresh = !found.has(kind)
@@ -206,10 +222,11 @@ export function discover(game, o) {
       const i = (n + (seed >>> 8)) % 3
       return [question.answers[i], () => i === 0 ? resolve(false) : puzzle(true)]
     })
-    show(question.text + (hint ? '\n\n' + question.hint : ''), options)
+    show(question.text + (hint ? '\n\n' + question.hint : ''), options,hint?'Try again':'Puzzle')
   }
   const options = [['Take a look', () => puzzle()]]
   if (experienced()) options.push([site.shortcut + ' · +10 crowns', () => resolve(true)])
   options.push(book, exit)
-  show(site.opening + `\n\n${skill} Lv. 2 unlocks “${site.shortcut}”.`, options)
+  const bonus=experienced() ? skill+' Lv. 2 · Shortcut ready' : skill+' Lv. 2 unlocks “'+site.shortcut+'”.'
+  show(site.opening + '\n\n' + bonus, options,'Encounter')
 }

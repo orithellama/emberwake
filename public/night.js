@@ -1,16 +1,17 @@
 import {firePower} from './climate.js'
 import {occupiedBase} from './obstacles.js'
-import {W,H,hash,solid,distance} from './world.js'
+import {W,H,hash,solid,distance,monsterHP} from './world.js'
 import {wards} from './districts.js'
 import {walkable} from './art/terrain.js'
 
 export const nightRules=Object.freeze({
   dusk:18*60, hunt:20*60, dawn:5*60, sunrise:6*60,
-  shelter:72, reach:185, grace:12, interval:14, limit:3
+  shelter:72, campGlow:68, reach:185, grace:12, interval:14, limit:3
 })
 const rules=nightRules
 const clamp=n=>Math.min(1,Math.max(0,n))
-const daylight={darkness:0,fire:0,distance:Infinity,lights:[],safe:true,hunt:false}
+const daylight={phase:0,darkness:0,fire:0,distance:Infinity,lights:[],safe:true,hunt:false}
+export const crawlerHP=(realm,level=1)=>220+55*realm+12*(level-1)
 
 // Count from sunset, rather than midnight, so a blood moon cannot change
 // halfway through the same watch. The first is on the fourth evening.
@@ -47,7 +48,7 @@ export function fireDistance(game,lights){
 
 export function nightState(game){
   const {s,zone}=game
-  const m=s.minutes%1440
+  const m=s.frontier===9||s.frontier===12||s.frontier===14?0:s.minutes%1440
   if(s.inside||m>=rules.sunrise&&m<rules.dusk)return daylight
   const phase=m>=rules.dusk?clamp((m-rules.dusk)/(rules.hunt-rules.dusk)):
     clamp((rules.sunrise-m)/(rules.sunrise-rules.dawn))
@@ -63,7 +64,7 @@ export function nightState(game){
   const fire=clamp((rules.reach-nearest)/(rules.reach-rules.shelter))
   const carried=s.adventure?.light==='lantern'?.4:s.adventure?.torch>0?.23:0
   const blood=bloodMoon(s)
-  return {darkness:phase*(.30+(town?.20:.70)*(1-fire)*(1-carried)),fire,distance:nearest,lights,
+  return {phase,darkness:phase*(.30+(town?.20:.70)*(1-fire)*(1-carried)),fire,distance:nearest,lights,
     safe:!hunt||!!town||nearest<=rules.shelter,hunt,blood}
 }
 
@@ -76,12 +77,15 @@ function summon(game){
     if(!walkable(x,y,z.seed,'',z)||Math.abs(x)>W/2-12||Math.abs(y)>H/2-12)continue
     if(occupiedBase(z,x,y,8)||z.objects.some(o=>!o.gone&&distance(o,{x,y})<(o.kind==='fire'?rules.shelter:(solid[o.kind]||5)+8)))continue
     const blood=bloodMoon(s)
-    const hp=46+s.r*11+(blood?16:0)
-    z.objects.push({kind:'demon',nightborn:true,blood,x,y,v:s.r,hp,max:hp,homeX:x,homeY:y,phase,
-      id:z.key+'@night'+time,alert:time+10,ready:time+1})
-    game.fx.push({x,y:y-10,nova:41,color:'#b978ff',ttl:.72,life:.72})
+    // Count successful spawns, so killing the first hunters doesn't stop
+    // a crawler from appearing. It occupies a regular slot in the pack.
+    const crawler=++game.huntCount%(blood?2:3)===0&&!z.objects.some(o=>o.crawler&&!o.gone)
+    const hp=(crawler?crawlerHP(s.r,s.level):monsterHP('demon',s.r))+(blood?16:0)
+    z.objects.push({kind:'demon',nightborn:true,crawler,blood,x,y,v:s.r,hp,max:hp,homeX:x,homeY:y,phase,
+      id:z.key+'@night'+time+'-'+game.huntCount,alert:time+10,ready:time+1})
+    game.fx.push({x,y:y-10,nova:41,color:crawler?'#ff7059':'#b978ff',ttl:.72,life:.72})
     game.sound('staff')
-    game.emit('toast',blood?'Blood moon hunter  ·  Find shelter':'Night demon  ·  Seek firelight')
+    game.emit('toast',crawler?'Night crawler  ·  Dodge the marked ground':blood?'Blood moon hunter  ·  Find shelter':'Night demon  ·  Seek firelight')
     return true
   }
   return false
@@ -108,6 +112,7 @@ export function updateNight(game,dt){
     return
   }
   if(!game.exposed){
+    game.huntCount=0
     game.nextHunt=n.blood?8:rules.grace
     game.emit('toast',n.blood?'Blood moon  ·  Hunters gather faster':'Darkness gathers  ·  Light a fire with 2 wood')
   }

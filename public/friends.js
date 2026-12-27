@@ -64,9 +64,9 @@ async function rpc(data,token){
   return result
 }
 function locationOf(g){
-  const {x,y,i,j,r,inside,dir,slot,style}=g.s
+  const {x,y,i,j,r,frontier,inside,dir,slot,style}=g.s
   const tool=slot===1?'axe':slot===2?'pick':slot===6?'bow':style
-  return {x,y,i,j,r,inside,dir,style:tool,walking:g.walking,swing:!!g.swing&&g.time-g.swing.start<g.swing.ttl}
+  return {x,y,i,j,r,frontier,inside,dir,style:tool,walking:g.walking,swing:!!g.swing&&g.time-g.swing.start<g.swing.ttl}
 }
 function conversation(body,session,id,history,note,back,send){
   const modal=body.closest('#modal')
@@ -176,7 +176,7 @@ export function friends({current,onJoin,onLeave,show,toast}){
       const updated=new Map()
       for(const p of s.players){
         const prev=g.peers?.get(p.id)
-        if(!p.pos)continue
+        if(!p.pos||p.pos.frontier!==g.s.frontier)continue
         const {i,j,r,inside,x,y}=p.pos
         const same=prev&&prev.i===i&&prev.j===j&&prev.r===r&&prev.inside===inside
         updated.set(p.id,{...p.pos,name:p.name,friend:p.friend,at:performance.now(),

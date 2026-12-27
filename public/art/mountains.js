@@ -175,9 +175,10 @@ export function mountains(width,height,realm=0){
   return c
 }
 
-export function peak(realm,v){
+const glacial='182645 26375b 2d5474 37587e 567ba0 6597aa 81abbb 92bacf aecee5 c2e1f1 e2f6ff fffffc'.split(' ').map(hex=>'#'+hex)
+export function peak(realm,v,frozen=false){
   const c=document.createElement('canvas'),h=c.height=64+v*9,w=c.width=87
-  const p=hues[realm],g=c.getContext('2d')
+  const p=frozen?glacial:hues[realm],g=c.getContext('2d')
   let state=28371*(v+1)
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)>>>8)/16777216
   const line=(x,y,n,color)=>{g.fillStyle=color;g.fillRect(Math.round(x),y,Math.round(n),1)}
@@ -192,7 +193,7 @@ export function peak(realm,v){
       line(x-r,y,r*2,p[1])
       line(x-r+1,y,ridge-x+r,p[4])
       line(x-r+1,y,r*.27,p[6])
-      if(t<.23+rand()*.07){
+      if(t<(frozen?.41:.23)+rand()*.07+Math.sin(y*.7)*.04){
         line(x-r,y,r*1.6,p[9])
         line(x-r,y,r*.9,p[11])
       }else{

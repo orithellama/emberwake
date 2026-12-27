@@ -19,10 +19,17 @@
 <link rel="stylesheet" href="./maps.css">
 <link rel="stylesheet" href="./flight.css">
 <link rel="stylesheet" href="./space.css">
+<link rel="stylesheet" href="./space-chart.css">
 <link rel="stylesheet" href="./realm.css">
 <link rel="stylesheet" href="./counter.css">
 <link rel="stylesheet" href="./chat.css">
 <link rel="stylesheet" href="./grimoire.css">
+<link rel="stylesheet" href="./pack.css">
+<link rel="stylesheet" href="./panels.css">
+<link rel="stylesheet" href="./adventure.css">
+<link rel="stylesheet" href="./quest-log.css">
+<link rel="stylesheet" href="./skill-panel.css">
+<link rel="stylesheet" href="./navigation.css">
 </head>
 <body>
 <main id="world">
@@ -32,7 +39,7 @@
     <button id="player" data-panel="skills" aria-label="Character and skills">
       <span class="portrait frame"><span id="avatar"></span><span id="level"></span></span>
       <span id="vitals">
-        <span id="hearts"></span>
+        <span id="health" class="meter"><i></i><b></b></span>
         <span id="xp" class="meter"><i></i></span>
         <span id="energy" title="Stamina and mana"><span><i></i></span><span><i></i></span></span>
         <span id="wallet"><i data-icon="coin"></i><span id="coin"></span><i data-icon="crystal"></i><span id="crystal"></span></span>

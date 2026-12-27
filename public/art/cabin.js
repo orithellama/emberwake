@@ -6,6 +6,9 @@ const steel=[0x262241,0x353156,0x504974,0x6a6694,0x8c8db6,0xc0c5de,0xe9eff5]
 const brass=[0x491e3e,0x78324a,0xb4523e,0xec8741,0xffbc53,0xffe890,0xfff9cd]
 const red=[0x3c1434,0x70203e,0x9b2b47,0xdf3e4d,0xff694e,0xffb870,0xffebad]
 const aqua=[0x15223f,0x203c5a,0x206685,0x2698aa,0x33daca,0x9affe0,0xe6ffe9]
+const ice=[0x192040,0x28385b,0x406a9a,0x6199c6,0x8ecfed,0xc0f4ff,0xf8fffd]
+const jade=[0x112638,0x174655,0x17605b,0x178071,0x55c589,0x94edbc,0xd6ffd7]
+const plasma=[0x261430,0x59183e,0x912451,0xd51e62,0xff467e,0xff9aab,0xffe5cf]
 const suits=[
   {shell:[0x35223d,0x644059,0x9c626b,0xcd8980,0xf6b89a,0xffe4bd,0xfffbe0], trim:red,light:aqua,
     floor:[0x342b4c,0x41385e,0x524968,0x5c5273,0x665c7d,0x827795,0xa9a2bb]},
@@ -13,7 +16,19 @@ const suits=[
     floor:[0x1a253e,0x263957,0x314866,0x37536e,0x3e5e77,0x588091,0x85a9b5]},
   {shell:[0x311a45,0x503169,0x7546a0,0x9560c9,0xc88fe9,0xeebbf9,0xffe0f6],trim:brass,
     light:[0x321744,0x553064,0x86378c,0xc44eac,0xf879bc,0xffbfda,0xffeef6],
-    floor:[0x2d1f45,0x402955,0x4b3562,0x594070,0x694d82,0x8a6da3,0xbd9ac6]}
+    floor:[0x2d1f45,0x402955,0x4b3562,0x594070,0x694d82,0x8a6da3,0xbd9ac6]},
+  {shell:brass,trim:brass,light:red,planet:brass,
+    sky:[0x180f29,0x36172f,0x592139,0x8b3338,0xb94932,0xfb8756],
+    floor:[0x281e30,0x372437,0x453043,0x533747,0x603f4a,0x8b5e57,0xd59a7d]},
+  {shell:ice,trim:aqua,light:aqua,planet:ice,
+    sky:[0x0d1c3e,0x122c5a,0x114678,0x11658d,0x1799a3,0x70ecd8],
+    floor:[0x192142,0x1f2d52,0x22446b,0x2d517e,0x365d89,0x6098ba,0x95dae1]},
+  {shell:[0x180f28,0x281e42,0x352556,0x453473,0x7059a1,0x9c86d3,0xe8c4ed],trim:plasma,light:plasma,planet:plasma,
+    sky:[0x110d27,0x1e1237,0x3c1748,0x551554,0x8a236b,0xd34688],
+    floor:[0x16152c,0x211c37,0x2b2749,0x322b54,0x3c365e,0x5e557b,0x8b81ab]},
+  {shell:jade,trim:brass,light:jade,planet:jade,
+    sky:[0x0d112d,0x112742,0x134456,0x11635e,0x368875,0x79c593],
+    floor:[0x152234,0x183345,0x214755,0x245457,0x306461,0x679680,0xb6cc98]}
 ]
 const glyphs={
   A:'25755',B:'65656',D:'65556',E:'74647',G:'34453',H:'55755',I:'72227',K:'55655',
@@ -21,7 +36,7 @@ const glyphs={
 }
 
 export function cabin(variant=0,frame=0){
-  const v=variant===1||variant===2?variant:0, f=frame&3
+  const v=Number.isInteger(variant)&&suits[variant]?variant:0, f=frame&3
   const {shell,trim,light,floor:deck}=suits[v]
   const {abs,sin,cos,round,floor,sqrt}=Math
   const w=442,h=292,px=new Uint32Array(w*h),pulse=[0,1,2,1][f]
@@ -111,7 +126,7 @@ export function cabin(variant=0,frame=0){
 
   // A layered nebula, a moving beacon and a ringed body beyond the glass.
   function panorama(){
-    const space=[
+    const space=suits[v].sky||[
       [0x100f2b,0x19183d,0x2b275a,0x41316d,0x57438b,0x8764b3],
       [0x14102b,0x1a2348,0x233e61,0x255677,0x437e9a,0x86b9c9],
       [0x1d102c,0x331437,0x4e1f4a,0x702659,0x973b64,0xd3667a]
@@ -128,8 +143,8 @@ export function cabin(variant=0,frame=0){
       if(i%27===0)cross(x,y,(f+i)%4===1?2:1,light[4])
       else dot(x,y,i%7?steel[3+rand(3)]:white)
     }
-    const a=v===0?78:v===1?-71:82
-    const planet=[aqua,red,brass][v]
+    const a=[78,-71,82,-83,71,-76,85][v]
+    const planet=suits[v].planet||[aqua,red,brass][v]
     oval(a,-93,41,38,space[4]);oval(a,-93,40,37,planet[5])
     for(let j=-36;j<=4;j++){
       const span=floor(39*sqrt(1-j*j/1333))
@@ -206,7 +221,7 @@ export function cabin(variant=0,frame=0){
       line(d*(169-6*i),74,d*(166-6*i),77,brass[4])
     }
   }
-  // The press seal, the falcon and the solar collector are inlaid in the deck.
+  // Each deck carries a different inlaid crest.
   function emblem(){
     oval(0,9,54,39,deck[1]);oval(0,9,52,37,deck[5]);oval(0,9,51,36,deck[3])
     oval(0,9,46,32,deck[1]);oval(0,9,45,31,deck[2])
@@ -232,13 +247,44 @@ export function cabin(variant=0,frame=0){
           line(0,11+i*6+k,d*(35-i*7),-6+i*9+k,i?deck[5]:trim[4])
         line(0,-9,10*d,9,deck[6]);line(0,-8,0,10,deck[6])
       }
-    }else{
+    }else if(v===2){
       for(let i=0;i<16;i++){
         const x=cos(i*Math.PI/8),y=sin(i*Math.PI/8)
         line(round(x*21),9+round(y*14),round(x*33),9+round(y*23),trim[3])
       }
       oval(0,9,19,13,trim[3]);oval(0,9,17,11,deck[1]);oval(0,9,13,9,trim[3])
       cross(0,9,6,trim[5])
+    }else if(v===3){
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6
+        box(round(22*cos(a))-4,6+round(16*sin(a)),9,7,trim[3])
+      }
+      oval(0,9,21,15,trim[4]);oval(0,9,14,10,deck[1])
+      for(let i=-1;i<=1;i++)for(let k=0;k<4;k++)line(i*8-3+k,14,i*8+1+k,4,trim[4])
+    }else if(v===4){
+      for(let i=0;i<300;i++){
+        const a=i*.05,r=28-i*.09
+        oval(round(cos(a)*r),9+round(sin(a)*r*.71),2,1,i>120?light[4]:deck[6])
+      }
+      for(let i=0;i<3;i++)line(-30,25+i*4,30,25+i*4,trim[3])
+    }else if(v===5){
+      for(const d of [-1,1]){
+        for(let i=0;i<8;i++)line(0,26-i,d*33,-5-i,i<2?trim[4]:deck[5])
+        line(0,11,18*d,2,trim[3])
+      }
+      oval(0,3,6,6,deck[1]);cross(0,3,4,trim[4])
+    }else{
+      for(const d of [-1,1]){
+        for(let i=0;i<6;i++){
+          const gilt=trim[i<2?5:3]
+          line(0,-9+i,12*d,9+i,gilt)
+          line(12*d,9+i,26*d,-1+i,gilt)
+          line(26*d,-1+i,18*d,18+i,gilt)
+          line(18*d,18+i,0,18+i,gilt)
+        }
+        oval(25*d,0,3,3,trim[5])
+      }
+      oval(0,-8,4,4,trim[4]);cross(0,12,5,light[4]);box(-16,26,33,2,trim[4])
     }
   }
   emblem()

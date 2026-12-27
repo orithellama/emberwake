@@ -61,7 +61,7 @@ try{
   await safari.close()
 
   const app=await phone(true)
-  assert.equal(await app.locator('#links a').getAttribute('target'),null)
+  assert.equal(await app.locator('#links a').getAttribute('target'),'_blank')
   await app.getByRole('button',{name:'Bring a save',exact:true}).tap()
   await app.locator('#offlineStatus').filter({hasText:/ready offline/}).waitFor()
   await app.waitForFunction(()=>!!navigator.serviceWorker.controller)
@@ -81,20 +81,21 @@ try{
   await app.setViewportSize({width:390,height:844})
   await app.waitForFunction(()=>document.querySelector('#world').clientWidth>document.querySelector('#world').clientHeight)
   await app.setViewportSize({width:844,height:390})
-  await app.locator('#links a').tap()
-  await app.locator('.card').first().waitFor()
-  await app.fill('#query','Vesper')
-  await app.locator('[data-id="planet-vesper"]').tap()
-  await app.locator('.location').waitFor()
-  await app.screenshot({path:screenshot('iphone-wiki')})
+  const [guide]=await Promise.all([app.context().waitForEvent('page'),app.locator('#links a').tap()])
+  assert.equal(await app.locator('#choices button.primary').isVisible(),true)
+  await guide.locator('.card').first().waitFor()
+  await guide.fill('#query','Vesper')
+  await guide.locator('[data-id="planet-vesper"]').tap()
+  await guide.locator('.location').waitFor()
+  await guide.screenshot({path:screenshot('iphone-wiki')})
   for(const css of ['.location','.category[aria-pressed=true]']){
-    const style=await app.locator(css).first().evaluate(n=>{
+    const style=await guide.locator(css).first().evaluate(n=>{
       const s=getComputedStyle(n)
       return [s.borderLeft,s.borderRight,s.boxShadow]
     })
     assert.equal(style[0],style[1]);assert.equal(style[2],'none')
   }
-  await app.goto(url)
+  await guide.close()
   await app.locator('#choices button.primary').tap()
   await app.locator('#minimap').tap()
   await app.locator('.atlasCanvas[aria-busy=false]').waitFor()

@@ -1,0 +1,154 @@
+#modal:has(.logStage){grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#modal:has(.logStage) #panel{
+  width:min(928px,96cqw);height:min(684px,94cqh);max-height:94cqh;
+  max-width:calc(100% - max(9px,env(safe-area-inset-left)) - max(9px,env(safe-area-inset-right)));
+  padding:18px 22px;background:linear-gradient(150deg,#57344e,#3a2845 43%,#30223f);
+  box-shadow:inset 0 0 0 2px #c18c92,inset 0 0 0 6px #593455,0 5px #140e26,0 12px 50px #14071f99
+}
+#panel:has(.logStage) header{margin:0 0 9px}
+#panel:has(.logStage) #heading,.logSigils,.logChoice,.logHero,.logStep,.logRewards,.logRewards span,.logActions{
+  display:flex;align-items:center;gap:8px
+}
+#panel:has(.logStage) #heading canvas{width:39px}
+.logSigils{margin-left:auto;color:var(--mint);font-size:23px;text-shadow:var(--shadow)}
+.logSigils canvas{width:25px}
+#panel .body:has(.logStage){
+  min-height:0;flex:1;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);
+  margin:0;padding:0;gap:11px;overflow:visible;font-size:22px
+}
+#panel .logTabs{margin:0;flex-wrap:nowrap;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;touch-action:pan-x}
+#panel .logTabs>*{flex:auto;text-align:center;white-space:nowrap;min-height:37px;font-size:22px;padding:5px 8px}
+#panel .logTabs a{text-decoration:none;color:var(--mint);line-height:1.1}
+.logStage{display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);min-height:0;gap:13px}
+.throneArt{width:min(40%,194px);flex:none}
+.throneArt .vista{display:block;width:100%;border-radius:4px;box-shadow:0 0 0 2px #e2a468}
+.logStage[data-mode=saga] .logActions{flex-wrap:wrap}
+.logStage[data-mode=saga] .logActions button{min-width:0;flex:auto}
+.logList,.logPage{
+  border:2px solid #1a1026;border-radius:7px;background:#251a33;
+  box-shadow:inset 0 0 0 2px #60435d,0 2px #755070;min-height:0
+}
+.logList,.logScroll{overflow:auto;scrollbar-width:thin;scrollbar-color:#916b83 #291b35}
+.logList{display:flex;flex-direction:column;gap:6px;padding:9px}
+.logChoice{
+  justify-content:start;flex-shrink:0;text-align:left;min-height:88px;
+  background:linear-gradient(#47314f,#372640);border:2px solid #190f26;
+  border-radius:5px;box-shadow:inset 0 0 0 2px #624564,0 2px #130b22;
+  padding:10px 11px;text-shadow:0 2px #1e1128
+}
+.logChoice[aria-pressed=true]{
+  background:linear-gradient(#7c4f57,#51344a);
+  box-shadow:inset 0 0 0 2px #efb965,0 2px #130b22;color:var(--gold)
+}
+.logChoice canvas{width:42px;flex-shrink:0}
+.logChoice strong,.logChoice small{display:block;font-weight:400}
+.logChoice strong{font-size:1.1em}
+.logChoice small,.logScroll small{color:#dcbfd5;font-size:.86em}
+.logChoice .logState{color:var(--mint);margin-top:4px}
+.logPage{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;background:linear-gradient(145deg,#392743,#261a34 75%)}
+.logScroll{padding:15px 18px;margin:3px}
+.logHero{gap:14px}
+.logHero small{color:var(--mint)}
+#panel .logHero h3{margin:3px 0 0;color:var(--gold);font-size:1.45em;line-height:1;font-weight:400;text-shadow:var(--shadow)}
+#panel .logScroll p{margin:11px 0;line-height:1.13;font-size:1em}
+#panel .logScroll .logStory{white-space:pre-line;line-height:1.28;font-size:1.1em;margin-top:19px}
+.logSignature{color:var(--mint);text-align:right}
+.logScroll h4{font-weight:400;color:#ffcf89;font-size:1.06em;margin:14px 0 5px}
+.logMeter{border-radius:4px;border:2px solid #160f24;background:#573b58;height:10px;margin-bottom:7px}
+.logMeter i{height:100%;display:block;background:#64dacc;box-shadow:inset 0 2px #a0f7d8}
+.logStep{padding:3px 0;gap:9px;color:#d4bed6}
+.logStep span{
+  display:grid;place-items:center;flex:0 0 22px;height:22px;background:#493151;
+  box-shadow:inset 0 0 0 2px #775571;border-radius:4px;font-size:.85em
+}
+.logStep.done{color:var(--mint)}
+.logStep.next{color:var(--cream)}
+.logStep.next span{box-shadow:inset 0 0 0 2px #edb563;background:#754452;color:var(--gold)}
+.logRewards{flex-wrap:wrap;margin-bottom:4px;font-size:.93em;gap:5px 14px}
+.logRewards span{gap:5px}
+.logRewards canvas{width:25px}
+.logActions{padding:9px 14px 12px;border-top:1px solid #694964;justify-content:flex-end;margin:0 4px}
+.logActions button{min-width:115px}
+@container(max-height:570px) or (max-width:800px){
+  #modal:has(.logStage) #panel{padding:10px 14px;height:97cqh;max-height:97cqh}
+  #panel:has(.logStage) header{margin:0 0 4px}
+  #panel:has(.logStage) #heading{font-size:27px}
+  #panel:has(.logStage) #heading canvas{width:30px}
+  .logSigils{font-size:19px}
+  #panel .body:has(.logStage){gap:6px;font-size:19px}
+  #panel .logTabs{gap:4px}
+  #panel .logTabs>*{font-size:19px;min-height:30px;padding:3px 5px}
+  .logStage{gap:8px}
+  .logList{gap:4px;padding:5px}
+  .logChoice{padding:6px 7px;gap:5px;min-height:61px}
+  .logChoice strong{font-size:1.02em}
+  .logChoice .logState{margin-top:0}
+  .logChoice canvas{width:32px}
+  .logHero{gap:9px}
+  #panel .logHero h3{font-size:1.22em}
+  .logScroll{padding:8px 11px}
+  #panel .logScroll p,.logScroll h4{margin:6px 0}
+  #panel .logScroll .logStory{font-size:1em;margin-top:8px}
+  .logStep{padding:2px 0}
+  .logStep span{height:18px;flex-basis:18px}
+  .logMeter{height:8px;margin-bottom:4px}
+  .logActions{padding:4px 7px 6px;gap:5px}
+  .logActions button{min-height:32px;padding:3px 8px;min-width:0;font-size:19px}
+}
+@container(max-height:361px) or (max-width:660px){
+  #panel .logTabs{gap:2px}
+  #panel .logTabs button,#panel .logTabs a{font-size:15px;padding-inline:1px}
+  .logTabs .letterCount{display:none}
+  .logChoice{min-height:55px}
+  .logChoice canvas{width:24px}
+  .logChoice small:not(.logState){font-size:16px}
+  .logHero{gap:6px}
+  #panel .body:has(.logStage){font-size:18px}
+  .logScroll{padding:6px 8px}
+}
+
+/* Panoramic chapter plates share the game's sprites and region palettes. */
+.logHero{
+  position:relative;isolation:isolate;overflow:hidden;background:#26182f;
+  border-radius:6px;min-height:115px;padding:12px 16px;border:2px solid #936079
+}
+.logHero>canvas{position:absolute;right:0;top:0;height:100%;width:60%;object-fit:cover;object-position:70% center;z-index:-2}
+.logHero>canvas.vista{width:43%;object-position:50% 60%}
+.logHero:has(.vista)::before{background:linear-gradient(90deg,#301e3b 55%,transparent 72%)}
+.logHero::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#301e3b 36%,#301e3be8 44%,transparent 76%)}
+.logCaption{max-width:60%;text-shadow:var(--shadow);text-wrap:balance}
+.logCaption small{display:block}
+.logCaption .logBearing{color:#fff3cb;margin-top:6px}
+.logScroll .logSignature{white-space:pre-line;text-align:left;background:#513347;color:#ffdaa4;padding:11px;border-radius:4px;margin-top:11px}
+.logFact{padding:10px 0;display:grid;grid-template-columns:minmax(max-content,23%) 1fr;gap:8px;border-top:1px solid #5f435f}
+.logFact strong{font-weight:400;color:var(--gold)}
+.logStamps{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.logStamps button{gap:6px;justify-content:start;padding:8px;border-radius:5px;background:#20142c;color:#d8c1db;font-size:.94em}
+.logStamps .stamped{background:#274048;color:var(--mint)}
+.logStamps canvas{width:26px}
+.logStage:not([data-mode=journal]) .logChoice{min-height:63px}
+.logChoice[aria-pressed=true]{background:linear-gradient(120deg,#835149,#553044)}
+.logStep.next{background:#50304d;border-radius:4px;padding-inline:5px}
+.logStep.done span{box-shadow:inset 0 0 0 2px #5ca895;background:#2a4745}
+.logStep.done{color:#98cdbf}
+.logScroll .logHint{color:#fff4da}
+.logActions button:first-child{margin-right:auto}
+@container(max-height:570px) or (max-width:800px){
+  .logHero{min-height:78px;padding:8px}
+  .logCaption .logBearing{margin-top:3px}
+  .logFact{padding:7px 0}
+  .logStage:not([data-mode=journal]) .logChoice{min-height:49px}
+  .logStamps button{padding:4px}
+  .logStamps canvas{width:21px}
+  .logActions button{white-space:nowrap}
+}
+@container(max-height:361px) or (max-width:660px){
+  .logHero{min-height:65px;padding:5px 6px}
+  #panel .logHero h3{font-size:1.15em;margin:1px 0}
+  .logActions button{font-size:17px;padding:3px 5px}
+  .logActions{padding-inline:4px}
+  .logCaption{max-width:61%}
+  .logCaption small{font-size:16px}
+  .logStamps button{font-size:16px}
+  .logStage .logChoice{padding:5px;gap:4px}
+}

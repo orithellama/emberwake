@@ -40,12 +40,16 @@ test('all monster health, guardian tactics and sentinel values match the playabl
       assert.ok(page.stats.Attack && page.stats.Warning && page.stats.Difficulty)
       if(boss.boss)assert.equal(page.name,world.boss)
     }
-    for(const inside of ['','cave','dungeon']){
-      for(const o of generate(413,r,0,0,inside,true).objects){
+    const areas=[[0,0,''],[0,0,'cave'],[0,0,'dungeon']]
+    // Bloomreach's native species live beyond the harbor and safe settlements.
+    if(!r)for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++)areas.push([i,j,''])
+    for(const [i,j,inside] of areas){
+      for(const o of generate(413,r,i,j,inside,true).objects){
         if(!monsters.includes(o.kind)||o.kind==='guardian')continue
         found.add(o.kind)
         const page=index.get('creature-'+o.kind)
-        assert.equal(Number(page.stats.HP.split(' / ')[r]),o.max)
+        const bonus=inside?0:Math.min(5,Math.floor(Math.hypot(i,j)/4))*3
+        assert.equal(Number(page.stats.HP.split(' / ')[r])+bonus,o.max)
       }
     }
   })

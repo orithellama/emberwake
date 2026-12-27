@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
-import {shops} from '../public/districts.js'
+import {paving,shops} from '../public/districts.js'
 import {areaAt,H,monsters} from '../public/world.js'
+import {pointTo,follow,hasPath} from '../public/path.js'
+import {occupiedBase} from '../public/obstacles.js'
+import {moveStack} from '../public/pack.js'
 
 test('the north road reaches a populated town on foot even with different world seeds',()=>{
   for(let seed=0;seed<60;seed++){
@@ -15,7 +18,7 @@ test('the north road reaches a populated town on foot even with different world 
   }
 })
 
-test('capital districts, village farms and all eight building interiors are reachable',()=>{
+test('capital districts, village farms and all building interiors are reachable',()=>{
   const g=new Game(newGame(335))
   for(let r=0;r<4;r++){
     g.jump(0,0,0,0,'',r)
@@ -45,6 +48,81 @@ test('capital districts, village farms and all eight building interiors are reac
     }
     assert.deepEqual(visited,new Set(shops))
   }
+})
+
+test('a bank visit can be made entirely by tapping from the street, including after a reload',()=>{
+  let opened
+  const hear=(type,id)=>{if(type==='panel')opened=id}
+  let g=new Game(newGame(413),hear)
+  function tap(o){
+    assert.ok(o)
+    assert.ok(pointTo(g,o,o))
+    for(let n=0;n<300&&hasPath(g);n++){
+      const [x,y]=follow(g,1/30)
+      g.move(g.s.x+x*2,g.s.y,true)
+      g.move(g.s.x,g.s.y+y*2,true)
+      g.time+=1/30
+    }
+    assert.ok(!hasPath(g))
+  }
+  for(let r=0;r<4;r++){
+    g.jump(0,0,0,0,'',r)
+    for(const [kind,[i,j]] of Object.entries({city:g.goals.city,village:g.goals.village,haven:[0,-1]})){
+      g.jump(i,j,0,36)
+      const bank=g.zone.objects.find(o=>o.kind==='bank')
+      assert.ok(paving(g.zone,bank.x,bank.y+21))
+      assert.ok(!occupiedBase(g.zone,bank.x,bank.y+21,3))
+      assert.equal(moveStack(g,'potion'),false)
+      tap(bank)
+      assert.equal(g.s.inside,'room-bank')
+      if(!r&&kind==='city')assert.ok(moveStack(g,'potion',false,1))
+      g=new Game(structuredClone(g.s),hear)
+      assert.equal(g.zone.shop,'bank')
+      const stations=g.zone.objects.filter(o=>o.service==='bank')
+      assert.equal(stations.length,3)
+      for(const station of stations){
+        opened=''
+        tap(station)
+        assert.equal(opened,'bank')
+      }
+      if(r===3&&kind==='haven')assert.ok(moveStack(g,'potion',true,1))
+      tap(g.zone.objects.find(o=>o.exit))
+      assert.equal(g.s.inside,'')
+      assert.deepEqual([g.s.x,g.s.y],[bank.x,bank.y+21])
+    }
+  }
+  assert.equal(g.s.bag.potion,2)
+})
+
+test('ship and shop visits cannot deposit or withdraw bank items',()=>{
+  const g=new Game(newGame(413))
+  g.jump(...g.goals.city,0,25,'room-bank')
+  assert.ok(moveStack(g,'potion',false,1))
+  for(const inside of ['cabin','room-inn','']){
+    g.jump(0,0,0,25,inside)
+    assert.equal(g.s.inside,inside)
+    assert.equal(moveStack(g,'potion'),false)
+    assert.equal(moveStack(g,'potion',true),false)
+    assert.equal(g.s.pack.locker.potion,1)
+    assert.equal(g.s.bag.potion,1)
+  }
+})
+
+test('older saves move both the player and their stocked chest clear of a new bank',()=>{
+  const g=new Game(newGame(413))
+  g.jump(...g.goals.city)
+  const bank=g.zone.objects.find(o=>o.kind==='bank')
+  const {r,i,j}=g.s
+  g.s.x=bank.x
+  g.s.y=bank.y
+  g.s.outposts=[{type:'chest',r,i,j,x:bank.x+18,y:bank.y-7,stash:{ore:9}}]
+  const loaded=new Game(structuredClone(g.s))
+  assert.equal(occupiedBase(loaded.zone,loaded.s.x,loaded.s.y,5),false)
+  const chest=loaded.zone.objects.find(o=>o.camp?.type==='chest')
+  assert.ok(Math.hypot(chest.x-bank.x,chest.y-bank.y)>40)
+  assert.equal(chest.camp.stash.ore,9)
+  loaded.move(bank.x,bank.y+20)
+  assert.equal(loaded.action,'Enter Crown Bank')
 })
 
 test('pursuit, projectile positions and hit cooldowns persist across wilderness seams',()=>{

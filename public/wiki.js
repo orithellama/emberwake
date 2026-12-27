@@ -6,7 +6,7 @@ import { logo } from './art/logo.js'
 import { mountains } from './art/mountains.js'
 import { sky } from './art/sky.js'
 import { wikiArt, specimen, gearArt } from './wiki-art.js'
-import { materials, gearInfo } from './gear.js'
+import { materials, gearInfo, tiers } from './gear.js'
 
 const $ = selector => document.querySelector(selector)
 function node(tag,cls='',text='') {
@@ -126,7 +126,7 @@ function illustration(p,large=false) {
   return holder
 }
 function accent(n,p) {
-  const tone = p.category==='Gear'?gearInfo(p.art[1]).color:accents[p.category][1]
+  const tone = p.category==='Gear'?tiers[gearInfo(p.art[1]).tier].color:accents[p.category][1]
   n.style.setProperty('--tone',tone)
   n.style.setProperty('--halo',tone+'25')
 }

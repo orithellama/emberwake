@@ -1,4 +1,4 @@
-import { W, H, distance, monsters, solid, zoneKey } from './world.js'
+import { W, H, distance, monsters, solid, zoneKey, fixedBox } from './world.js'
 import { walkable, surfaceAt } from './art/terrain.js'
 import { landscape, onRoute } from './art/continents.js'
 import { footprint } from './art/footprints.js'
@@ -7,6 +7,7 @@ import { icon } from './art/icons.js'
 import { paving } from './districts.js'
 import { rest, nourish } from './adventure.js'
 import { updateNight, nightRules } from './night.js'
+import { fitsPack, packFull } from './pack.js'
 
 const plans={
   fire:{name:'Campfire',size:10,cost:{wood:2},icon:'fire',prompt:'Rest',help:'Light a fire, set a checkpoint and shelter from night hunters. Rest beside it to cook your catch.'},
@@ -75,10 +76,12 @@ export function populateCamp(s,z){
   const fire=s.camps?.[z.key]
   if(fire?.outpost===true)z.objects=z.objects.filter(o=>!o.placed||o.id!==z.key+'@camp')
   function restore(p,type){
-    // A new route, cliff face or channel can cover an existing camp.
+    // A new building, route, cliff face or channel can cover an existing camp.
     // Move the existing record intact, preserving stash, timers and fuel.
-    if(z.continent&&(!walkable(p.x,p.y,z.seed,'',z)||onRoute(z,p.x,p.y))){
-      const size=plans[type].size
+    const size=plans[type].size
+    const blocked=z.objects.some(o=>!o.gone&&(o.doorway||o.role==='archive')&&
+      Math.hypot(o.x-p.x,(o.y-p.y)*1.24)<(solid[o.kind]||6)+size+20)
+    if(z.continent&&(blocked||!walkable(p.x,p.y,z.seed,'',z)||onRoute(z,p.x,p.y))){
       for(let n=1;n<=480;n++){
         const x=Math.round(p.x+Math.cos(n*2.4)*n),y=Math.round(p.y+Math.sin(n*2.4)*n)
         if(!integer(x,W/2-size-3)||!integer(y,H/2-18))continue
@@ -130,11 +133,11 @@ function clearance(z,type,x,y,replacing=false){
     if(o.gone||replacing&&o.placed)continue
     const radius=o.camp?plans[o.camp.type].size:solid[o.kind]||6
     const npc=o.resident||['angel','villager','king','guard'].includes(o.kind)
-    const gap=npc||monsters.includes(o.kind)?26:o.doorway?20:5
+    const gap=npc||monsters.includes(o.kind)?26:o.doorway||o.role==='archive'?20:5
     if(Math.hypot(o.x-x,(o.y-y)*1.24)<radius+size+gap)return npc?'Leave room for people':'Site occupied'
     if(o.doorway&&Math.abs(o.x-x)<size+20&&y>=o.y&&y<o.y+45)return 'Keep doorways clear'
     if(type==='fire'){
-      const box=footprint(o)
+      const box=footprint(o)||fixedBox(o)
       if(box&&Math.abs(o.x-x)<box[0]+13&&y-27<o.y&&o.y-box[1]<y+6)return 'Site occupied'
     }
   }
@@ -219,16 +222,19 @@ function salvage(p){
 export function packCamp(game,o){
   const {s,zone:z}=game, p=o?.camp, list=records(s)
   if(!p||!list.includes(p)||!sameArea(z,p)||!z.objects.includes(o)||distance(s,o)>128)return 'Select a nearby camp structure'
+  const refunds=salvage(p)
+  if(p.type==='chest')for(const [k,n] of Object.entries(p.stash)){
+    if(n)refunds[k]=(refunds[k]||0)+n
+  }
+  if(!fitsPack(s,refunds))return packFull
   list.splice(list.indexOf(p),1)
   z.objects.splice(z.objects.indexOf(o),1)
-  if(p.type==='chest')for(const [k,n] of Object.entries(p.stash))game.gain(k,n)
   if(p.type==='fire'){
     mirrorFire(s,z)
     updateNight(game,0)
   }
   // Quick-camp entries in the town ledger use a three-pixel doorstep.
   if((p.type==='fire'||p.type==='tent')&&s.respawn&&sameArea(s.respawn,p)&&distance(s.respawn,checkpoint(p))<4)s.respawn=null
-  const refunds=salvage(p)
   for(const [k,n] of Object.entries(refunds))game.gain(k,n)
   changed(game,'Packed up · '+costText(refunds))
   return ''
@@ -256,6 +262,7 @@ function supplies(game,o,item){
   }
   const transfer=n=>()=>{
     if(!here(game,o)||!n||bag[item]<n||p.stash[item]+n<0||total(p)+n>40)return
+    if(n<0&&!fitsPack(game.s,{[item]:-n}))return game.emit('toast',packFull)
     p.stash[item]+=n
     game.gain(item,-n)
     game.sound('loot');game.emit('save')

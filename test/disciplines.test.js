@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {activeTool,artLevel,disciplines,equipArt,initDisciplines,selected,tempo} from '../public/disciplines.js'
+import {activeTool,artLevel,bindMove,disciplines,equipArt,initDisciplines,preparedSpell,schools,selected,tempo} from '../public/disciplines.js'
 import {train} from '../public/professions.js'
+import {skillThreshold} from '../public/progression.js'
 
 const fresh=()=>({r:0,inside:'',slot:0,style:'sword',mastery:{sword:0,staff:0,gun:0},gear:{}})
 
@@ -22,30 +23,63 @@ test('old saves keep their weapon, original timings and resource costs',()=>{
   }
 })
 
+test('all ten schools have six ascending ranks, preserving every old spell and unlock',()=>{
+  assert.deepEqual(schools,['arc','air','water','earth','lightning','fire','ice','death','hell','heaven'])
+  const legacy=['staff','air','water','earth','spark','fire','ice','firewave','death','hell','heaven']
+  for(const [i,id] of legacy.entries()){
+    const spell=disciplines.staff.find(a=>a.id===id)
+    assert.equal(spell.element,id==='staff'?'cycle':id)
+    assert.equal(spell.level,i||1)
+    const s={...fresh(),style:'staff',arts:{staff:id},fighting:{spell:id,special:id}}
+    train(s,'magic',skillThreshold(spell.level))
+    initDisciplines(s)
+    assert.equal(selected(s),spell)
+    assert.equal(preparedSpell(s),spell)
+    assert.equal(s.fighting.special,id)
+  }
+  for(const school of schools){
+    const tiers=disciplines.staff.filter(a=>a.school===school)
+    assert.deepEqual(tiers.map(a=>a.rank),[1,2,3,4,5,6])
+    for(const [i,spell] of tiers.entries()){
+      assert.equal(spell.icon,'spell-'+school+'-'+spell.rank)
+      if(!i)continue
+      const prior=tiers[i-1]
+      assert.ok(spell.level>prior.level&&spell.cost>prior.cost&&spell.power>prior.power,spell.name)
+      assert.ok(spell.power/spell.delay>prior.power/prior.delay,spell.name)
+      assert.ok(spell.mult*spell.power>prior.mult*prior.power,spell.special)
+    }
+  }
+})
+
 test('each combat art becomes available at its exact mastery threshold',()=>{
   const ids=new Set(),specials=new Set()
-  assert.deepEqual(disciplines.staff.map(a=>a.element),['cycle','air','water','earth','spark','fire','ice','firewave','death','hell','heaven'])
   for(const [tool,list] of Object.entries(disciplines)){
     const skill={sword:'swordsmanship',staff:'magic',bow:'archery',gun:'archery'}[tool]
-    assert.equal(list.length,tool==='staff'?11:3)
+    assert.equal(list.length,tool==='staff'?60:3)
     for(const entry of list){
       const {id,level,special}=entry
       assert.ok(!ids.has(id)&&!specials.has(special))
       ids.add(id);specials.add(special)
-      assert.ok(entry.icon===id&&entry.detail&&entry.effect)
+      assert.ok((tool==='staff'||entry.icon===id)&&entry.detail&&entry.effect)
       assert.ok(entry.limit>0&&entry.radius>=entry.range&&entry.mult>1)
       assert.ok(entry.power>0&&entry.delay>0&&entry.cost>0)
       assert.ok(tool==='sword'?entry.speed===0:entry.speed>0)
       const s=fresh()
       s.gear.bow=true
+      initDisciplines(s)
       if(level>1){
-        train(s,skill,24*(level-1)**2-1)
+        train(s,skill,skillThreshold(level)-1)
         const before=structuredClone(s)
         assert.equal(equipArt(s,tool,id),false)
+        assert.equal(bindMove(s,'special',id),false)
+        assert.equal(bindMove(s,'spell',id),false)
         assert.deepEqual(s,before)
         train(s,skill,1)
       }
       assert.equal(artLevel(s,tool),level)
+      assert.ok(bindMove(s,'special',id))
+      assert.equal(bindMove(s,'spell',id),tool==='staff')
+      assert.equal(activeTool(s),'sword')
       assert.ok(equipArt(s,tool,id))
       assert.equal(activeTool(s),tool)
       assert.equal(selected(s),entry)
@@ -58,7 +92,7 @@ test('each combat art becomes available at its exact mastery threshold',()=>{
 
 test('archery is shared, but bows need crafting and keep their own slot',()=>{
   const s=fresh()
-  train(s,'archery',600)
+  train(s,'archery',1200)
   assert.ok(equipArt(s,'gun','rifle'))
   assert.equal(equipArt(s,'bow','crossbow'),false)
   assert.equal(selected(s).id,'rifle')

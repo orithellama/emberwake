@@ -1,8 +1,11 @@
-import {areaAt,layout,hash,monsters,solid,distance,W,H} from './world.js'
+import {areaAt,layout,hash,monsters,solid,distance} from './world.js'
 import {worlds} from './lore.js'
+import {onFrontier,planetStory} from './frontier.js'
 import {transfer,afford,rank,points,describe} from './professions.js'
 import {terrainBlock,landscape} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
+import {fitsPack,packFull} from './pack.js'
+import {shipment,liveShipment,driveCoach} from './caravan.js'
 
 export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
 const stockLimit=96,bagLimit=1e9
@@ -37,9 +40,9 @@ const tier=(s,r,d)=>{
   const plots=s.estates?.[r]?.plots?.length||0
   return !plots?0:d.port&&d.fleet?6:d.keep?5:plots>=7&&d.wall?4:plots>=5?3:plots>=3?2:1
 }
-function settlementSites(seed,r){
+function settlementSites(seed,r,w){
   const g=layout(seed,r,true)
-  const list=[[...g.city,worlds[r].town],[...g.village,worlds[r].village],[0,-1,['Rosegate','Ashgate','Frostgate','Dusk Gate'][r]]]
+  const list=[[...g.city,w.town],[...g.village,w.village],[0,-1,['Rosegate','Ashgate','Frostgate','Dusk Gate'][r]]]
   // Discover the four principal frontier boroughs independently of visit order.
   for(let n=9;n<=16&&list.length<7;n++)for(let i=-n;i<=n&&list.length<7;i++){
     for(const j of [n,-n]){
@@ -66,9 +69,10 @@ export function initRealms(s){
   // Sleep, instant travel and menus move the calendar, never the payday clock.
   if(!Number.isFinite(s.workMinutes)||s.workMinutes<0)s.workMinutes=s.minutes
   const saved=s.realms,beat=Math.floor(s.minutes/180)
-  s.realms=worlds.map((w,r)=>{
+  s.realms=worlds.map((base,r)=>{
+    const local=onFrontier(s)&&s.r===r,w=local?planetStory(s):base
     const a=saved?.[r]
-    const sites=settlementSites(s.seed,r).map(([i,j,name],k)=>{
+    const sites=settlementSites(s.seed,r,w).map(([i,j,name],k)=>{
       const p=a?.sites?.[k],focus=['potion','ore','wood','crystal','flower','shroom','ore'][k]
       return {i,j,name,focus,pop:val(p?.pop,k===0?480:k<3?220:115,850),health:val(p?.health,90,100),
         stock:Object.fromEntries(resources.map(id=>[id,val(p?.stock?.[id],id===focus?42:19+hash(s.seed,r,k,id.length)%8,stockLimit)]))}
@@ -79,7 +83,7 @@ export function initRealms(s){
       memory[id]={trust:val(p?.trust,0,8,-8),last:val(p?.last,-1,1e9,-1),act:val(p?.act,0,5),hired:p?.hired===true}
     }
     const news=Array.isArray(a?.news)?a.news.slice(0,20).filter(v=>Number.isSafeInteger(v?.at)&&typeof v.line==='string').map(v=>({at:v.at,line:v.line.slice(0,160)})):[]
-    const realm={sites,news,memory,d:domain(a?.d),name:factions[r],rival:opposite[r],
+    const realm={sites,news,memory,d:domain(a?.d),name:local?w.town+' council':factions[r],rival:local?w.village+' league':opposite[r],
       rep:val(a?.rep,0,100,-100),war:!!a?.war,pact:val(a?.pact,0,1e9),balance:val(a?.balance,0,80,-80),
       beat:val(a?.beat,beat,beat,Math.max(0,beat-112)),last:val(a?.last,-1,1e9,-1),
       helped:val(a?.helped),reign:val(a?.reign),taken:val(a?.taken),cleared:val(a?.cleared,0,7),
@@ -110,6 +114,8 @@ function incidentAt(s,r,n){
   return {kind,name,art,desc,i,j,n,threat:p,count:kind===2||kind===3?3:kind===6?1:0,ends:(n+1)*720,done:a.last===n}
 }
 export const incident=s=>incidentAt(s,s.r,season(s))
+export const incidentHP=(kind,r)=>kind===6?201+15*r:40+16*r
+export const incidentPrize=kind=>[{ore:5,crystal:3},{coin:55},{crystal:6},{coin:70,parts:3},{coin:48,chart:2},{rune:1,essence:3},{coin:90,ore:6}][kind]
 export function domainInfo(s){
   const a=realm(s),d=a.d,e=incident(s)
   return {tier:tier(s,s.r,d),spaceport:d.port,fleet:d.fleet,blockade:e.kind===3&&!e.done,
@@ -249,6 +255,7 @@ export function quoteTrade(s,key,buy,quantity=1){
   let stock=site.stock[key]
   const limit=buy?stock:stockLimit-stock
   const rates=marketRates(s,key,site),{coin}=s.bag,held=s.bag[key]
+  const fits=!buy||fitsPack(s,{[key]:1})
   // Match successive one-unit trades, even if a rank improves mid-order.
   // Only the simulated stock and XP can change while browsing a quote.
   const preview={professions:{diplomacy:points(s,'diplomacy')}}
@@ -259,12 +266,13 @@ export function quoteTrade(s,key,buy,quantity=1){
     stock+=buy?-1:1
     preview.professions.diplomacy+=2
     if(n===quantity)total=sum
-    if(buy?sum<=coin&&held+n<=bagLimit:n<=held&&coin+sum<=bagLimit)max=n
+    if(buy?fits&&sum<=coin&&held+n<=bagLimit:n<=held&&coin+sum<=bagLimit)max=n
   }
   let error=''
   if(!Number.isSafeInteger(quantity)||quantity<1)error='Invalid quantity.'
   else if(quantity>limit&&!buy)error='Storehouse full.'
   else if(quantity>limit)error=limit?'Not enough stock.':'Sold out.'
+  else if(!fits)error=packFull
   else if(quantity>max&&buy)error=coin<total?'Not enough crowns.':'Backpack full.'
   else if(quantity>max)error=held<quantity?'Not enough items.':'Purse full.'
   return {total,max,error}
@@ -323,7 +331,7 @@ export function refreshSite(game,z){
   z.objects.push({...mark,kind:['ore','guard','shrine','relay','shrine','market','sign'][e.kind],v:2,id:z.key+'@event',incident:true,story:true,prompt:e.name})
   for(let i=0;i<e.count;i++){
     if(realm(s).cleared&(1<<i))continue
-    const {x,y}=spot(-80+82*i,-51),hp=(e.kind===6?175:33)+s.r*13
+    const {x,y}=spot(-80+82*i,-51),hp=incidentHP(e.kind,s.r)
     z.objects.push({kind:e.kind===6?'guardian':e.kind===2?'wraith':'demon',x,y,v:s.r,hp,max:hp,homeX:x,homeY:y,phase:i+1,
       id:z.key+'@foe'+i,incident:true,raider:i,champion:e.kind===6})
   }
@@ -341,9 +349,9 @@ export function siteAction(game,o){
     if(incident(s).done||season(s)!==e.n)return
     if(e.count&&a.cleared!==(1<<e.count)-1)return game.dialog(e.name,'Clear all raiders to recover the site.')
     if(e.kind===1){a.war=false;a.balance=0;a.pact=a.beat+9}
-    if(e.kind===5&&!transfer(s,{coin:15}))return game.dialog(e.name,'Bring 15 crowns for the eclipse chest.')
-    const prize=[{ore:5,crystal:3},{coin:55},{crystal:6},{coin:70,parts:3},{coin:48,chart:2},{rune:1,essence:3},{coin:90,ore:6}][e.kind]
-    transfer(s,{},prize)
+    const prize=incidentPrize(e.kind)
+    if(e.kind===5&&!fitsPack(s,prize))return game.dialog(e.name,packFull)
+    if(!transfer(s,e.kind===5?{coin:15}:{},prize))return game.dialog(e.name,'Bring 15 crowns for the eclipse chest.')
     if(s.pin?.r===s.r&&s.pin.dispatch)s.pin=null
     a.last=e.n;a.helped++;a.rep=Math.min(100,a.rep+9)
     if(e.kind===4){
@@ -372,31 +380,24 @@ export function siteAction(game,o){
 
 // Caravans operate at world scale. Only the active stretch of road has a
 // rendered wagon. Travel time and stocks continue through sleeps and jobs.
-export function caravan(s){
+function schedule(s){
   const a=realm(s),n=a.sites.length,b=a.beat+1
   const from=a.sites[b%n],to=a.sites[(b+1)%n]
   if(!from.health||!to.health||domainInfo(s).blockade)return null
   const t=clamp(s.minutes/180-a.beat,0,1)
-  const dx=to.i-from.i,dy=to.j-from.j,frac=Math.abs(dx*W)/(Math.abs(dx*W)+Math.abs(dy*H))
-  const u=frac?Math.min(1,t/frac):1,v=frac<1?Math.max(0,(t-frac)/(1-frac)):1
-  return {x:(from.i+u*dx)*W+18,y:(from.j+v*dy)*H+22,from,to,progress:t}
+  return shipment(s,from,to,t)
+}
+export function caravan(s){
+  const current=schedule(s)
+  if(!current)return null
+  const local=liveShipment(s)
+  const {x,y,route,d}=local?.car.v===s.r&&local.minutes===s.minutes?local:current
+  return {x,y,from:route.from,to:route.to,progress:d/route.length}
 }
 export function tickWorld(g){
   const s=g.s
   if(realm(s).beat!==Math.floor(s.minutes/180))advanceWorld(g)
-  if(s.inside||!s.continent)return
-  const z=g.zone,c=caravan(s)
-  let car=z.objects.find(o=>o.caravan)
-  const x=c?.x-s.i*W,y=c?.y-s.j*H
-  if(!c||Math.abs(x)>W/2||Math.abs(y)>H/2){
-    if(car)car.gone=true
-    return
-  }
-  if(!car){
-    car={kind:'wagon',v:s.r,caravan:true,merchant:true,id:z.key+'@coach'}
-    z.objects.push(car)
-  }
-  Object.assign(car,{x,y,gone:false,prompt:'Trade · '+c.from.name+' → '+c.to.name})
+  driveCoach(g,s.inside||!s.continent?null:schedule(s))
 }
 export function directive(g,action,index=0){
   const {s}=g,a=realm(s),d=a.d,p=a.sites[index],tierNow=tier(s,s.r,d),t=s.estates[s.r]
@@ -445,12 +446,14 @@ export function directive(g,action,index=0){
   else if(action==='ledger'){
     if(!atHome)return 'Collect from your settlement.'
     const gain={...d.storage,coin:d.treasury}
+    if(!fitsPack(s,gain))return packFull
     d.treasury=0;for(const k of resources)d.storage[k]=0
     transfer(s,{},gain);log='Collected '+describe(Object.fromEntries(Object.entries(gain).filter(([,n])=>n)))+'.'
   }else if(action==='deposit'||action==='withdraw'){
     if(!atHome||!Object.hasOwn(goods,index))return 'Store goods at home.'
     const deposit=action==='deposit',amount=deposit?Math.min(5,s.bag[index]):Math.min(5,d.storage[index])
     if(amount===0)return 'No stock available.'
+    if(!deposit&&!fitsPack(s,{[index]:amount}))return packFull
     d.storage[index]+=deposit?amount:-amount;g.gain(index,deposit?-amount:amount)
   }else if(action==='route'){
     if(!d.depot||!p)return 'Build a caravan depot first.'

@@ -1,4 +1,28 @@
 #world .voyage{position:absolute;inset:0;container-type:size;background:#130f22;color:var(--cream);z-index:24;isolation:isolate;outline:none;overflow:hidden}
+#world .hoverFlight{background:transparent}
+#world.airborne #hud,#world.airborne #toast{visibility:hidden}
+.flightVeil{position:absolute;inset:0;pointer-events:none;z-index:60;width:100%;height:100%}
+.hoverFlight .clearPad{color:#a2ffcf}
+.hoverFlight .voyageMsg{color:var(--cream)}
+.hoverFlight .flight-fire{background:#234e7abf;border-color:#8cddf6}
+.departureCard{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:15px;align-items:center}
+.departureArt{
+  padding:7% 6%;border:2px solid #805471;border-radius:6px;
+  background:radial-gradient(ellipse at 50% 80%,#3d9eac88,transparent 60%),radial-gradient(#b5a1c999 1px,transparent 1px) 1px 2px/41px 35px,#1a142b
+}
+.departureArt canvas{width:100%;max-height:42cqh;object-fit:contain}
+.departureInfo{line-height:1.12;font-size:22px}
+#panel.gamePanel .departureInfo h3{margin-top:0}
+.departureStock,.departureStock span{display:flex;gap:5px;align-items:center}
+.departureStock{gap:13px;margin-top:12px;color:var(--mint)}
+.departureStock canvas{width:1.25em}
+.departureStock .missing{color:#ffa988}
+.departureCard+.actions{margin-top:16px}
+@container(max-height:485px){
+  .departureCard{grid-template-columns:33% 1fr}
+  .departureInfo{font-size:19px}
+  .departureCard+.actions{margin-top:9px}
+}
 .voyage,.voyage *{touch-action:none}
 .voyageScene{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;image-rendering:pixelated}
 .voyageBar{position:absolute;inset:0 0 auto;padding:2cqh 2.2cqw 5cqh;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:6px;background:linear-gradient(#130f23ee,#170e2566 70%,transparent);pointer-events:none}
@@ -43,3 +67,25 @@
   .voyageTitle{grid-row:2;grid-column:span 2}
   .voyageRoutes{grid-template-columns:1fr}
 }
+
+#modal[data-panel="survey"] #panel{width:min(920px,96%);max-width:96%}
+.fieldSurvey{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:12px;font-size:20px;line-height:1.08}
+.fieldSurvey section{background:#21182f;border:2px solid #674866;border-radius:6px;padding:14px;min-width:0}
+.fieldSurvey h3{margin:0 0 6px;color:#ffda81;font-size:1.23em}
+.fieldSurvey p{margin:10px 0}
+.surveyTitle,.surveyLine{display:flex;align-items:center;gap:10px}
+.surveyTitle{background:radial-gradient(ellipse at left,#544072,#15122a 82%);padding:8px;color:#bbf2ff}
+.surveyTitle canvas{width:30%;max-width:100px;image-rendering:pixelated}
+.surveyLine{padding:8px 0;border-top:1px solid #543b55}
+.surveyLine div{flex:1;min-width:0}
+.surveyLine small{display:block;color:#d3badd;font-size:.92em;margin-top:3px}
+.surveyLine canvas{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
+.surveyDone,.surveyIntel{color:#7ff5d4}
+.fieldSurvey .action{font-size:inherit}
+@media(max-height:510px),(max-width:780px){
+  .fieldSurvey{gap:5px;font-size:17px}
+  .fieldSurvey section{padding:7px}
+  .surveyLine{gap:5px;padding:5px 0}
+  .surveyLine canvas{width:27px;height:27px}
+}
+@media(max-width:490px){.fieldSurvey{grid-template-columns:1fr}}

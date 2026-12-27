@@ -1,9 +1,10 @@
 import {hash,monsters} from './world.js'
-import {weather} from './climate.js'
+import {weather,localBiome} from './climate.js'
 import {wards} from './districts.js'
 import {bloodMoon,fireDistance,generatorPoint,nightRules} from './night.js'
 import {crackArmor} from './bosses.js'
 import {icon} from './art/icons.js'
+import {hasRangedWeapon} from './disciplines.js'
 
 // Persistent bars range from 0 to 100. Hunger, thirst and exhaustion measure
 // need, while temperature measures exposure from freezing (0) to burning (100).
@@ -62,8 +63,13 @@ export function rest(game){
 const powered=g=>(generatorPoint(g.s)?.d??Infinity)<=nightRules.shelter
 const byFire=g=>fireDistance(g)<=nightRules.shelter
 function waterSource(g){
-  return town(g.zone)||powered(g)||g.ground==='water'||weather(g.s)==='rain'
+  if(town(g.zone))return g.zone.cabin?'Ship tap':'Town tap'
+  if(powered(g))return 'Field generator'
+  if(g.ground==='water')return 'Shallow water'
+  return weather(g.s)==='rain'?'Rain':''
 }
+const fizzCost={crystal:1}
+const canDrink=a=>a.water>=1&&a.thirst>=1
 export function storm(game){
   const {s,zone:z}=game
   if(s.inside||town(z)||s.minutes<540)return ''
@@ -80,8 +86,12 @@ function climate(game,sheltered,stormName){
   const sky=weather(s),night=s.minutes%1440<360||s.minutes%1440>1080
   let heat=z.moon?15:underground(z)?(s.r===1?83:34):[50,89,14,39][s.r]
   if(!s.inside){
-    if(z.biome==='desert')heat+=19
-    if(z.biome==='tundra')heat-=18
+    const biome=localBiome(s,z)
+    if(biome==='desert')heat+=(s.r===0?39:19)-(s.gear.kit_desert?20:0)
+    if(biome==='tundra')heat-=(s.r===0?36:18)-(s.gear.kit_tundra?22:0)
+    if(biome==='elfwood')heat-=16
+    if(biome==='rainforest')heat+=26
+    if(biome==='sulfur')heat+=s.gear.kit_sulfur?-21:7
     if(night)heat-=6
     if(sky==='ash')heat+=6
     if(sky==='snow'||sky==='rain'||game.wet)heat-=8
@@ -144,11 +154,11 @@ export function tickAdventure(game,dt){
   const active=game.walking?1:.55
   if(!sheltered){
     a.hunger=clamp(a.hunger+dt*.11*active)
-    a.thirst=clamp(a.thirst+dt*(a.temperature>76?.26:.17)*active)
+    a.thirst=clamp(a.thirst+dt*(a.temperature>76?.26:.17)*active*(s.gear.kit_meadow?.75:1)*(localBiome(s,z)==='desert'?1.35:1))
   }
   a.exhaustion=clamp(a.exhaustion+dt*(sheltered?-.9:game.walking?.084:-.16))
   const airless=z.moon||z.depth>=3
-  a.oxygen=clamp(a.oxygen+dt*(airless&&!sheltered?(a.outfit==='suit'?-.17:-.64):6))
+  a.oxygen=clamp(a.oxygen+dt*(airless&&!sheltered?(a.outfit==='suit'?-.17:-.64)*(s.gear.kit_coast?.7:1):6))
   const desired=climate(game,sheltered,severe)
   const step=Math.min(Math.abs(a.temperature-desired),dt*(sheltered?3:severe?.95:.53))
   a.temperature+=step*Math.sign(desired-a.temperature)
@@ -194,8 +204,9 @@ export function target(game,near){
 export function guard(game){
   const a=A(game)
   if(game.fallen||game.victory||game.guardReady>game.time)return false
-  if(a.stamina<14){game.emit('toast','Need 14 stamina');return false}
-  a.stamina-=14;a.stealth=false
+  const cost=game.s.armory?.equipped?.shield!=null?10:14
+  if(a.stamina<cost){game.emit('toast','Need '+cost+' stamina');return false}
+  a.stamina-=cost;a.stealth=false
   game.guardUntil=game.time+.9;game.guardReady=game.time+1.25;game.parryUntil=game.time+.24
   game.sound('ui')
   return true
@@ -330,9 +341,12 @@ export function supply(game,name){
     for(const [k,n] of Object.entries(cost))game.gain(k,-n)
     return true
   }
-  if(name==='drink'){
-    if(a.water<1||a.thirst<1)return false
-    a.water--;a.thirst=clamp(a.thirst-55)
+  if(name==='drink'||name==='ionFizz'){
+    const fizz=name==='ionFizz'
+    if(!canDrink(a)||(fizz&&!pay(fizzCost)))return false
+    a.water--
+    a.thirst=clamp(a.thirst-(fizz?80:55))
+    if(fizz)a.mana=clamp(a.mana+35)
   }else if(name==='fill'){
     if(a.water===3||!waterSource(game))return false
     a.water=3
@@ -394,91 +408,205 @@ export function adventurePanel(game,body,show,close){
     b.onclick=()=>{if(!b.disabled&&b.isConnected&&game.s===s)fn()}
     return b
   }
-  function draw(tab,scroll=0){
-    body.replaceChildren()
-    const nav=node('div','','tabs')
+  const part=(cls,text)=>node('div',text,cls)
+  const materials={wood:'Heartwood',ore:'Star ore',shroom:'Glowshroom',flower:'Sunleaf',crystal:'Aether'}
+  function draw(tab,selected,scroll=0){
+    const nav=part('tabs'),book=part('panelBook survivalBook'),list=part('pageList'),right=node('section','','pageRight')
+    right.setAttribute('aria-live','polite')
     for(const page of pages){
       const b=button(page,()=>draw(page))
-      if(tab===page)b.className='current'
+      b.className=page===tab?'current':''
+      b.setAttribute('aria-pressed',page===tab)
       nav.append(b)
     }
-    body.append(nav)
-    const note=text=>body.append(node('p',text,'desc'))
-    const head=text=>body.append(node('h3',text))
-    function row(pic,title,desc,buttons=[]){
-      const line=node('div','','row'),info=node('div',title,'info')
-      info.append(node('div',desc,'desc'));line.append(icon(pic),info)
-      if(buttons.length===1)line.append(buttons[0])
-      else if(buttons.length){
-        const acts=node('div','','actions')
-        acts.append(...buttons);info.append(acts)
-      }
-      body.append(line)
-    }
-    const use=(id,label,disabled=false,primary=false)=>button(label,()=>{
-      if(supply(game,id))draw(tab,body.scrollTop)
+    book.append(list,right)
+    body.replaceChildren(nav,book)
+    const entries=[]
+    const note=text=>part('survivalNote',text)
+    const group=text=>list.append(part('pageGroup',text))
+    const use=(id,label,disabled=false,primary=true)=>button(label,()=>{
+      if(supply(game,id))draw(tab,selected,list.scrollTop)
     },disabled,primary)
+    function table(cost){
+      const box=part('ingredients')
+      for(const [id,n] of Object.entries(cost)){
+        const held=id==='flask'?a.water:s.bag[id]
+        const row=part(held<n?'missing':'')
+        row.append(icon(id),node('span',id==='flask'?'Flask drink':materials[id]),node('span',held+' / '+n))
+        box.append(row)
+      }
+      return box
+    }
+    function meter(label,value,warning=false){
+      const bar=part('meter'+(warning?' low':'')),fill=node('i')
+      bar.setAttribute('role','meter')
+      bar.setAttribute('aria-label',label)
+      bar.setAttribute('aria-valuenow',Math.round(value))
+      fill.style.width=pct(value)
+      bar.append(fill)
+      return bar
+    }
+    function inspect(entry){
+      selected=entry.id
+      for(const item of entries)item.card.setAttribute('aria-pressed',item===entry)
+      const heading=part('pageTitle'),summary=part('',entry.title),copy=part('pageText')
+      summary.append(node('small',entry.subtitle))
+      heading.append(icon(entry.pic),summary)
+      copy.append(...entry.text.map(v=>typeof v==='string'?part('',v):v))
+      right.replaceChildren(heading,copy)
+      if(entry.actions.length){
+        const actions=part('survivalActions')
+        actions.append(...entry.actions)
+        right.append(actions)
+      }
+    }
+    function choice(id,pic,title,status,subtitle,text,actions=[],warning=false){
+      const card=button('',()=>inspect(entry))
+      const entry={id,pic,title,subtitle,text,actions,card,warning}
+      card.className='panelChoice'
+      card.dataset.entry=id
+      card.append(icon(pic),node('span',title),node('small',status,warning?'low':''))
+      list.append(card)
+      entries.push(entry)
+    }
     if(tab==='Needs'){
       const sheltered=town(game.zone)||powered(game)||byFire(game)
       const forecast=sheltered?'':storm(game)
       const trend=Math.round(climate(game,sheltered,forecast))
-      head(crisis(a)||(sheltered?'Sheltered':forecast||'Field supplies'))
-      if(bloodMoon(s))note('Blood moon · Reach a settlement, fire or generator before the hunters arrive.')
-      row('shroom','Hunger · '+pct(a.hunger),a.rations+' packed · '+(s.workshop?.rations||0)+' workshop rations · '+s.bag.shroom+' glowshrooms',[
-        use('eat','Eat ration',!(a.rations||s.workshop?.rations)||a.hunger<1),use('snack','Eat shroom',!s.bag.shroom||a.hunger<1)])
-      row('fish','Thirst · '+pct(a.thirst),'Flask '+a.water+'/3 · Refill in town, by a generator, in rain or standing in water.',[
-        use('drink','Drink',!a.water||a.thirst<1),use('fill','Refill',a.water===3||!waterSource(game))])
-      row('heart','Oxygen · '+pct(a.oxygen),a.air+' canisters · Vesper and floors B3–B5 use air.',[use('breathe','Use air',!a.air||a.oxygen>=99)])
-      row('fire','Temperature · '+Math.round(a.temperature)+'/100',outfits[a.outfit]+' · Trending toward '+trend+'. Aim for 50. Extreme cold or heat causes damage.')
-      row('boots','Exhaustion · '+pct(a.exhaustion),'Stop moving to recover. Rest by a fire or in a bunk for a full recovery.')
-      note('Open Kit to pack rations, craft air and equip clothing. Survival pressure stops near a fire, indoors in town and at powered camps.')
+      const danger=crisis(a)
+      group(danger||(sheltered?'Sheltered':forecast||'Field supplies'))
+      if(bloodMoon(s))list.append(part('survivalNote low','Blood moon · Seek a settlement, fire or generator.'))
+      const need=(id,pic,title,subtitle,description,actions,warning)=>{
+        const value=a[id],status=id==='temperature'?Math.round(value)+'/100':pct(value)
+        choice(id,pic,title,status,subtitle,[meter(title,value,warning),description,
+          note('A fire, town or powered camp stops hunger and thirst from rising. Pack rations, make oxygen and equip clothing in Kit.')],actions,warning)
+      }
+      need('hunger','rations','Hunger',a.rations+' packed · '+(s.workshop?.rations||0)+' workshop rations',
+        'A ration eases hunger by 55. A glowshroom eases it by 24 and heals up to 14 HP. You carry '+s.bag.shroom+'.',
+        [use('eat','Eat ration',!(a.rations||s.workshop?.rations)||a.hunger<1),
+          use('snack','Eat shroom',!s.bag.shroom||a.hunger<1,false)],a.hunger>=80)
+      const source=waterSource(game)
+      const charges=part('flaskCharges')
+      for(let i=0;i<3;i++){
+        const drop=icon('water')
+        drop.className=i<a.water?'filled':'empty'
+        charges.append(drop)
+      }
+      charges.append(node('span',a.water+' / 3 drinks'))
+      const blocked=!a.water?'Empty':a.thirst<1?'Hydrated':''
+      const thirst='Thirst '+pct(a.thirst)
+      choice('thirst','flask','Water flask',thirst,!a.water?'Empty · Refill to drink':a.thirst<1?'Fully hydrated':'1 drink · −55 thirst',
+        [charges,meter('Thirst',a.thirst,a.thirst>=80),
+          thirst+' · Aim for 0%. At 100% you lose HP outside shelter.',
+          note((a.water===3?'Flask full.':source?source+' · Refill here for free.':'No water source here.')+
+            ' Refill anywhere in town or aboard your ship. Outside, stand in shallow water, near a field generator or in the rain.'),
+          'Dewpear and Frostaloe in your backpack also reduce thirst.'],
+        [use('drink','Drink water −55',!canDrink(a)),use('fill','Refill flask',a.water===3||!source,false)],a.thirst>=80)
+      const ready=canBuy(s,fizzCost)
+      choice('ionFizz','ionFizz','Ion fizz',blocked||(ready?'Ready':'Missing'),
+        '−80 thirst · +35 mana',
+        [thirst+' · Mana '+pct(a.mana),
+          'Infuse 1 flask drink with 1 aether and drink immediately.',
+          table({flask:1,...fizzCost}),
+          note(!a.water?'Refill the water flask first.':a.thirst<1?'Fully hydrated. Save your aether until you’re thirsty.':
+            ready?'You have everything you need.':'Mine star ore to find aether.')],
+        [use('ionFizz','Mix & drink',!canDrink(a)||!ready),button('Water flask',()=>draw('Needs','thirst'))])
+      need('oxygen','air','Oxygen',a.air+' / 5 canisters','Vesper and floors B3–B5 consume oxygen. A canister restores 70 air.',
+        [use('breathe','Use air',!a.air||a.oxygen>=99),button('Make oxygen',()=>draw('Kit','air'))],a.oxygen<22)
+      need('temperature','fire','Temperature',outfits[a.outfit]+' · Trending toward '+trend,
+        'Aim for 50. Extreme cold and heat cause damage. Wear a fleece cloak in the cold or a heat mantle in the heat.',
+        [button('Choose outfit',()=>draw('Kit',trend<50?'cloak':'mantle'),false,true)],a.temperature>=86||a.temperature<=14)
+      need('exhaustion','boots','Exhaustion','Stamina '+pct(a.stamina)+' · Mana '+pct(a.mana),
+        'Stop moving to recover. Rest by a fire or in a bunk for a full recovery.',
+        [button('Combat basics',()=>draw('Combat'))],a.exhaustion>=80)
+      if(!selected&&danger)selected=['oxygen','temperature','thirst','hunger','exhaustion']
+        .find(id=>entries.some(entry=>entry.id===id&&entry.warning))
     }else if(tab==='Kit'){
-      note('You carry '+price(Object.fromEntries(['wood','ore','crystal','flower','shroom'].map(k=>[k,s.bag[k]]))))
-      for(const [id,[title,pic,cost,desc]] of Object.entries(crafts)){
+      const bag=part('survivalStock')
+      for(const id of Object.keys(materials)){
+        const stack=node('span',s.bag[id])
+        stack.title=materials[id]
+        stack.prepend(icon(id));bag.append(stack)
+      }
+      list.append(bag)
+      for(const [id,[title,pic,cost,desc,skill]] of Object.entries(crafts)){
         const owned=a.kit[id]
         let label=owned?'Equip':'Craft',blocked=!owned&&!canBuy(s,cost)
-        let detail=desc
-        if(owned&&a.outfit===id)label='Remove'
-        if(id==='lantern'&&owned)label=a.light==='lantern'?'Switch off':'Light'
+        let status=owned?'Owned':blocked?'Missing':'Ready',detail=desc
+        if(owned&&a.outfit===id){label='Remove';status='Worn'}
+        if(id==='lantern'&&owned){
+          label=a.light==='lantern'?'Switch off':'Light'
+          status=a.light==='lantern'?'Lit':'Owned'
+        }
         if(id==='dynamo'){
           blocked||=!canDeploy(game)
           if(owned)label='Move here'
-          if(!canDeploy(game))detail='Leave this room before deploying.'
-          else if(a.generator)detail+=' Deployed at '+a.generator.i+', '+(-a.generator.j)+'.'
+          if(!canDeploy(game)){detail+=' Leave this room before deploying.';status='Outdoors'}
+          else if(a.generator){detail+=' Deployed at '+a.generator.i+', '+(-a.generator.j)+'.';status='Deployed'}
         }
         if(id==='torch'){
           if(a.kit.lantern)continue
-          if(a.torch){blocked=true;label=Math.ceil(a.torch)+' s'}
+          if(a.torch){blocked=true;label='Lit';status=Math.ceil(a.torch)+' s'}
         }
-        if(id==='air')blocked||=a.air>=5
-        if(id==='rations')blocked||=a.rations>=12
-        if(!owned)detail+=' '+price(cost)
-        row(pic,title,detail,[use(id,label,blocked)])
+        if(id==='air'||id==='rations'){
+          const cap=id==='air'?5:12
+          blocked||=a[id]>=cap
+          status=a[id]+' / '+cap
+          if(a[id]>=cap)label='Full'
+        }
+        const subtitle=owned?status:skill[0].toUpperCase()+skill.slice(1)+' · +6 XP'
+        const text=[detail]
+        if(!owned&&!(id==='torch'&&a.torch))text.push(table(cost))
+        choice(id,id==='rations'?'rations':id==='air'?'air':pic,title,status,subtitle,text,[use(id,label,blocked)])
       }
     }else if(tab==='Combat'){
-      head('Stamina '+pct(a.stamina)+' · Mana '+pct(a.mana))
-      note('Face the foe. R guards for 0.9 seconds. Catch a hit in the first 0.24 seconds to parry, then strike within two seconds. A parry breaks armor faster.')
-      note('Move to aim. V quiets your steps. Approach from behind before a foe spots you and strike with your sword for a backstab.')
-      body.append(button(a.stealth?'Stop sneaking':'Sneak',()=>{sneak(game);close()},false,true))
-      head('Maintenance')
-      row('sword','Sharp edge · '+a.edge+' hits','One ore · +24% blade power for the next 20 hits.',[use('hone','Sharpen',!s.bag.ore||a.edge>=20)])
+      group('Stamina '+pct(a.stamina)+' · Mana '+pct(a.mana))
+      choice('stance','shield','Guard & stealth',a.stealth?'Sneaking':'Ready','R · Guard    V · Sneak',[
+        'Guard costs 14 stamina, or 10 with a shield. Face the foe and guard for 0.9 seconds. Parry in the first 0.24 seconds, then strike within two seconds to break armor faster.',
+        note('Move to aim. Sneaking quiets your steps. Approach an unaware foe from behind and strike with your sword for a backstab.')],
+        [button(a.stealth?'Stop sneaking':'Sneak',()=>{sneak(game);close()},false,true)])
+      group('Maintenance')
+      choice('edge','saber','Sharp edge',a.edge+' hits','+24% blade power',
+        ['Sharpen to power your next 20 blade hits.',table({ore:1})],[use('hone','Sharpen',!s.bag.ore||a.edge>=20)])
       for(const k of tools){
-        if(k==='bow'&&!s.gear.bow)continue
-        row(k,names[k]+' · '+Math.floor(a.condition[k])+'%','Below 25% weapon power falls. Repair for one ore.',[use('repair:'+k,'Repair',s.bag.ore<1||a.condition[k]>=100)])
+        if(k==='bow'&&!hasRangedWeapon(s))continue
+        const condition=a.condition[k]
+        choice(k,k,names[k],Math.floor(condition)+'%','Weapon condition',
+          [meter(names[k],condition,condition<25),'Power falls below 25% condition. One ore restores the weapon to full strength.',table({ore:1})],
+          [use('repair:'+k,'Repair',s.bag.ore<1||condition>=100)],condition<25)
       }
     }else{
-      head('Arc staff · '+spells[a.element])
-      body.append(button('Book of Magic',()=>game.emit('panel','grimoire'),false,true))
-      note('These settings apply to the Arc staff. A cast costs 7 mana. Starfall costs 24. Strike the same foe twice within four seconds to combine spells.')
-      const buttons=node('div','','actions')
-      for(const [id,name] of Object.entries(spells))buttons.append(use('spell:'+id,name,id===a.element,id===a.element))
-      body.append(buttons)
-      note('Cycle rotates through frost, spark and fire. Water and ice count as frost. Firewave and Hellfire count as fire. Hit demons with frost, wraiths with sparks and bats with fire.')
-      row('crystal','Flash freeze','Frost + spark · Briefly stun the target.')
-      row('fire','Plasma','Fire + spark · Deal 90% extra damage.')
-      row('shield','Steam break','Fire + frost · Shatter guardian armor.')
+      group('Arc staff · '+spells[a.element])
+      const images={cycle:'staff',frost:'ice',spark:'spark',fire:'fire'}
+      const bookLink=()=>button('Fighting book',()=>game.emit('panel','grimoire'))
+      const hints={
+        cycle:'Rotate through frost, spark and fire on successive casts.',
+        frost:'Slow enemies and exploit a demon’s weakness. Water and ice also count as frost.',
+        spark:'Hit wraiths with sparks. Combine a spark with fire to trigger Plasma.',
+        fire:'Bats are vulnerable to fire. Firewave and Hellfire also count as fire.'
+      }
+      for(const [id,name] of Object.entries(spells)){
+        const active=id===a.element
+        choice(id,images[id],name,active?'Active':'','Arc staff · 7 mana · Starfall 24 mana',
+          [hints[id],note('This setting applies to the Arc staff. Hit the same foe twice within four seconds to combine elements.')],
+          [use('spell:'+id,active?'Active':'Set '+name,active),bookLink()])
+      }
+      group('Reactions · 4 second window')
+      for(const [title,pic,first,second,explanation] of [
+        ['Flash freeze','ice','frost','spark','Stun the target briefly.'],
+        ['Plasma','firewave','fire','spark','Deal 90% extra damage.'],
+        ['Steam break','shield','fire','frost','Shatter guardian armor.']
+      ]){
+        choice(title,pic,title,'',spells[first]+' + '+spells[second],
+          [explanation,note('Hit the same foe with both elements within four seconds. Either order works.')],[bookLink()])
+      }
+      selected??=a.element
     }
-    body.scrollTop=scroll
+    inspect(entries.find(entry=>entry.id===selected)||entries[0])
+    list.scrollTop=scroll
+    const current=list.querySelector('[aria-pressed=true]')
+    if(current.offsetTop+current.offsetHeight>list.scrollTop+list.clientHeight||current.offsetTop<list.scrollTop)
+      current.scrollIntoView({block:'nearest'})
   }
   draw('Needs')
 }
@@ -640,8 +768,10 @@ export function adventurePages(){
   function add(id,name,art,description,stats,source,category='Guides'){
     pages.push({id:'adventure-'+id,name,art:['icon',art],description,stats,source,category})
   }
-  add('needs','Hunger and thirst','shroom','Refill the flask while standing in water, at a town tap, in rain or near a generator. Eat a ration or a glowshroom to ease hunger. Fire shelters you while you rest.',
-    {Flask:'3 drinks',Drink:'−55 thirst',Ration:'−55 hunger',Warning:'80%'},'Open Survival with X and choose Needs.')
+  add('needs','Hunger and thirst','flask','Aim for 0% thirst. Refill your flask for free in town, aboard your ship, in shallow water, in rain or near a generator. Eat a ration or a glowshroom to ease hunger. Fire shelters you while you rest.',
+    {Flask:'3 drinks',Water:'−55 thirst',Ration:'−55 hunger',Warning:'80%'},'Open Survival with X and choose Needs → Water flask.')
+  add('ionFizz','Ion fizz','ionFizz','An aether infusion for thirsty spellcasters. Mix and drink in one action. Supplies stay in your pack when you are fully hydrated.',
+    {Water:'1 flask drink',Aether:1,Thirst:'−80',Mana:'+35'},'Open Survival → Needs → Ion fizz. Refill the water flask first if empty.')
   add('climate','Temperature and air','heart','Wear fleece in snow, a mantle in ash and a pressure suit on Vesper. Underground floors B3–B5 also consume oxygen. Restore air by a fire, near a generator or on the surface.',
     {Comfort:50,Freezing:'4 or below',Burning:'96 or above',Canister:'+70 air'},'Check Needs and craft protective clothing in Kit.')
   add('stamina','Exhaustion and recovery','boots','Long walks cause exhaustion. Stand still to recover or rest at a campfire or bunk. Hunger, thirst and exhaustion slow stamina and mana recovery.',
@@ -651,7 +781,7 @@ export function adventurePages(){
   add('storms','Storm hazards','crystal','Blizzards, gales, cinder storms and thunderstorms mark a patch of ground before they strike. Leave the red circle or return to shelter.',
     {Warning:'1.65 seconds',Radius:'28 px',Weather:'Local'},'Watch the sky in the wilderness. Fire, frost and spark resistance reduce storm damage.')
   add('guard','Blocking and parrying','shield','Face an attacker or incoming bolt. Time a guard to parry the hit and power up your next strike. Hold your ground through a later hit to block most of the force.',
-    {Cost:'14 stamina',Guard:'0.9 seconds',Parry:'First 0.24 seconds',Counter:'Within 2 seconds'},'Tap guard or press R just before a blow lands.')
+    {Cost:'14 stamina, 10 with shield',Guard:'0.9 seconds',Parry:'First 0.24 seconds',Counter:'Within 2 seconds'},'Tap guard or press R just before a blow lands.')
   add('sneak','Sneaking and backstabs','sword','Moving sets your aim. Enemies notice quiet footsteps at a much shorter range behind them. Approach along a patrol route and strike an unaware foe from behind. Guardians cannot be backstabbed.',
     {Damage:'×2.6',Weapon:'Blade',Speed:'68%'},'Toggle Sneak with V or in Survival → Combat.')
   add('edge','Repair and sharpening','ore','A worn weapon gradually loses power below 25% condition. Repair any weapon or sharpen a blade with star ore. Your equipment stays usable even at zero condition.',

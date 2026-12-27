@@ -1,6 +1,17 @@
 import { W, H, hash, random } from './world.js'
+import {climateSample,terrains} from './geography.js'
 import { walkable, surfaceAt } from './art/terrain.js'
 import { waterKind } from './art/continents.js'
+
+// Follow the player across the landscape. A streamed region edge is
+// neither a climate boundary nor a reason to switch fog on all at once.
+export function climateUnderfoot(s){
+  return climateSample(s.seed,s.r,s.i+(s.x??0)/W,s.j+(s.y??0)/H)
+}
+export function localBiome(s,z){
+  return s.continent&&!s.inside&&!Number.isInteger(s.frontier)?
+    terrains[climateUnderfoot(s)&15]:z?.biome
+}
 
 // Sample at the existing audio update rate, including just off either
 // side of a bridge. No neighbouring region or canvas needs to be loaded.
@@ -17,9 +28,20 @@ export function nearbyWater(game) {
 // The first watch in Bloomreach is calm, even after reloading a new game.
 export function weather(s) {
   if (s.inside) return 'cave'
-  if (!s.r && !s.i && !s.j && s.minutes < 540) return 'clear'
+  if(s.frontier===7||s.frontier===10)return 'mist'
+  if(s.frontier===6)return 'rain'
+  if(s.frontier===1)return 'snow'
+  if(s.frontier===0)return s.minutes%360<80?'rain':'wind'
   const watch = Math.floor(s.minutes / 90)
   const roll = hash(s.seed, watch, s.i, s.j, s.r, 811) % 100
+  if(s.continent&&!s.r&&!Number.isInteger(s.frontier)){
+    const zone=localBiome(s)
+    if(zone==='rainforest')return roll<68?'rain':roll<89?'mist':'clear'
+    if(zone==='tundra')return 'snow'
+    if(zone==='elfwood')return roll<30?'rain':'mist'
+    if(zone==='desert'||zone==='highlands')return 'wind'
+  }
+  if (!s.r && !s.i && !s.j && s.minutes < 540) return 'clear'
   if (s.r === 1) return roll < 75 ? 'ash' : roll < 90 ? 'wind' : 'clear'
   if (s.r === 2) return roll < 72 ? 'snow' : roll < 90 ? 'wind' : 'clear'
   if (s.r === 3) return roll < 81 ? 'mist' : 'clear'
@@ -134,8 +156,9 @@ function rain(g, game, w, h, count, t, quality) {
 
 // Wisps are drawn in stepped, overlapping ribbons, with a bright lip on the
 // leading edge and detached strands drifting a little faster above them.
-function fog(g, w, h, t, cx, cy, quality) {
-  g.fillStyle = '#52338416'
+function fog(g, w, h, t, cx, cy, quality, frontier) {
+  const gas=frontier===7||frontier===10
+  g.fillStyle = frontier===7?'#8bb72019':frontier===10?'#ffbe2022':'#52338416'
   g.fillRect(0, 0, w, h)
   for (let i = 0; i < quality * 3 + 3; i++) {
     const p = grains[i * 9]
@@ -143,8 +166,8 @@ function fog(g, w, h, t, cx, cy, quality) {
     const fogY = round(wrap(p.y * (h + 44) - cy * .64 + 6 * sin(t * .41 + p.phase), h + 44)) - 22
     const width = round(47 + 48 * p.depth)
     const wave = t * .6 + p.phase
-    g.fillStyle = i % 2 ? '#ada6fd' : '#89d9ea'
-    g.globalAlpha = .037 + .018 * sin(wave)
+    g.fillStyle = gas?(frontier===7?'#d8ff60':'#ffe85b'):i % 2 ? '#ada6fd' : '#89d9ea'
+    g.globalAlpha = (gas?.115:.037) + .018 * sin(wave)
     for (let j = -4; j <= 4; j++) {
       const len = round(width * (1 - j * j / 21))
       const dx = round(9 * sin(j * .76 + wave))
@@ -190,7 +213,7 @@ export function weatherFX(g, game, w, h, quality = 2) {
     g.restore()
     return
   }
-  if (kind === 'mist') fog(g, w, h, t, cx, cy, quality)
+  if (kind === 'mist') fog(g, w, h, t, cx, cy, quality, s.frontier)
   if (kind === 'ash' || kind === 'snow') {
     g.fillStyle = kind === 'ash' ? '#fa643011' : '#cedfff17'
     g.fillRect(0, 0, w, h)
@@ -236,7 +259,7 @@ export function weatherFX(g, game, w, h, quality = 2) {
       }
     } else {
       g.globalAlpha = .44 + .4 * sin(a)
-      const glow = kind === 'mist' ? '#ebafff' : '#a9fff9'
+      const glow = kind === 'mist' ? (s.frontier===7?'#caff43':s.frontier===10?'#ffde7b':'#ebafff') : '#a9fff9'
       if (p.depth > .72 && sin(a) > .75) glint(g, x, y, '#fffbea', glow)
       else { g.fillStyle = glow; g.fillRect(x, y, 1, 2) }
     }

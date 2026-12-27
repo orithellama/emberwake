@@ -13,12 +13,13 @@ const text=(v,max)=>{
 const idPattern=/^[0-9a-f]{32}$/
 function position(input){
   if(!input||typeof input!=='object')reject(400,'Position missing')
-  const {x,y,i,j,r,inside,dir,style}=input
+  const {x,y,i,j,r,frontier,inside,dir,style}=input
   if(!Number.isFinite(x)||Math.abs(x)>280||!Number.isFinite(y)||Math.abs(y)>220||
+    (frontier!==undefined&&(!Number.isInteger(frontier)||frontier<0||frontier>=15))||
     ![i,j].every(a=>Number.isInteger(a)&&Math.abs(a)<=1e7)||![r,dir].every(a=>Number.isInteger(a)&&a>=0&&a<4)||
     typeof inside!=='string'||!/^(|moon|cabin|cave|dungeon|deep[1-5]|room-[a-z]{2,12})$/.test(inside)||
     !['gun','staff','sword','bow','axe','pick'].includes(style))reject(400,'Invalid location')
-  return {x,y,i,j,r,inside,dir,style,walking:input.walking===true,swing:input.swing===true}
+  return {x,y,i,j,r,frontier,inside,dir,style,walking:input.walking===true,swing:input.swing===true}
 }
 export const statement=(origin,id,name,nonce)=>Buffer.from(JSON.stringify(['Emberwake/v1/login',origin,id,name,nonce]))
 export const fingerprint=publicKey=>digest(publicKey).toString('hex').slice(0,32)
@@ -147,7 +148,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
     if(op==='pulse'){
       if(frontier.active(p.id)||frontier.active(q.id))reject(409,'Both pilots must be in the campaign.')
       const a=p.pos,b=q.pos
-      if(!a||!b||a.r!==b.r||a.inside!==b.inside||a.i!==b.i||a.j!==b.j||Math.hypot(a.x-b.x,a.y-b.y)>90)
+      if(!a||!b||a.r!==b.r||a.frontier!==b.frontier||a.inside!==b.inside||a.i!==b.i||a.j!==b.j||Math.hypot(a.x-b.x,a.y-b.y)>90)
         reject(409,'Move within 90 steps of your friend.')
       if(p.pulse>now())reject(429,'Your healing pulse needs 30 seconds to recharge.')
       p.pulse=now()+30000

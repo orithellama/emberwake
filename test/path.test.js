@@ -6,6 +6,7 @@ import { fish } from '../public/fishing.js'
 import { wildlifeNear, mixBait } from '../public/companions.js'
 import { distance, W } from '../public/world.js'
 import { surfaceAt } from '../public/art/terrain.js'
+import { terrainBlock } from '../public/art/continents.js'
 
 function voyage(){
   const game=new Game(newGame(413))
@@ -41,6 +42,28 @@ test('a blank tap walks around a solid row, manual cancellation clears its trans
   })
   assert.ok(distance(game.s,target)<4)
   assert.equal(hasPath(game),false)
+})
+
+test('walking off a road clears a jagged cliff at low and variable frame rates',()=>{
+  // World 106 has a narrow ledge below the road. A diagonal step of more
+  // than one pixel used to wedge the player at (157, -203) indefinitely.
+  const goal={x:133,y:-179}
+  for(const seam of [false,true])for(const fps of [[20],[30],[60],[120],[20,60,45,24,30]]){
+    const game=new Game(newGame(106))
+    game.jump(-1,seam?-2:-1,122,seam?218:-218)
+    const cell=game.at(-1,-1)
+    assert.equal(terrainBlock(cell,159,-203),'cliff')
+    assert.ok(pointTo(game,goal,null,cell))
+    for(let frame=0;frame<480&&hasPath(game);frame++){
+      const dt=1/fps[frame%fps.length]
+      game.hurt=2
+      game.tick(dt,...follow(game,dt))
+      assert.equal(terrainBlock(game.zone,game.s.x,game.s.y),'')
+    }
+    assert.equal(hasPath(game),false)
+    assert.equal(game.zone,cell)
+    assert.ok(distance(game.s,goal)<4,'seam='+seam+', fps='+fps)
+  }
 })
 
 test('an adjacent-cell target stays in the clicked cell across a streaming edge',()=>{
@@ -184,10 +207,14 @@ test('a bobber checks a waiting line without consuming bait, then collects at th
 
 test('a click on wildlife tracks the moving animal and offers its normal recruitment dialogue once',()=>{
   const game=voyage(),dialogs=[]
+  game.jump(-5,-1,0,0)
+  game.train('hunting',48)
   game.dialog=(title,body,options)=>dialogs.push(options)
-  game.s.bag.flower=1
+  game.s.bag.flower=2
+  assert.ok(mixBait(game))
   assert.ok(mixBait(game))
   const w=wildlifeNear(game)
+  assert.equal(w?.kind,'fox')
   const pet=overlayTarget(game,{x:w.x,y:w.y-10})
   assert.ok(pet)
   assert.ok(overlayTarget(game,{x:w.x,y:w.y-24}))

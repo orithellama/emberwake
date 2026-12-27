@@ -37,6 +37,27 @@ test('comets cause damage and dash immunity blocks it without allowing rapid das
   }
 })
 
+test('ship modules improve interceptions on every retry and leave boarding suits and sidearms alone',()=>{
+  for(let tier=1;tier<=3;tier++){
+    const upgrades={plating:tier,thrusters:tier,cannons:tier}
+    const b=sortie(1,413,false,upgrades)
+    assert.equal(b.pilot.hp,8+2*tier)
+    advance(b,{dash:true,fire:true},1/120)
+    assert.equal(b.pilot.dashCD,(145-15*tier)/100)
+    assert.equal(b.pilot.cd,.14/(1+15*tier/100))
+    b.phase='defeat'
+    assert.ok(proceed(b))
+    assert.deepEqual(b,sortie(1,413,false,upgrades))
+    hold(b,20,{fire:true})
+    assert.equal(b.phase,'disabled')
+    assert.ok(proceed(b))
+    assert.equal(b.pilot.hp,5)
+    advance(b,{dash:true,fire:true},1/120)
+    assert.equal(b.pilot.dashCD,1.45)
+    assert.equal(b.pilot.cd,.22)
+  }
+})
+
 test('defeat retries the current stage with a fresh hull or suit and no payout',()=>{
   for(const deck of [false,true]){
     const b=sortie(2,611,deck)

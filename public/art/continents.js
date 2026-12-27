@@ -1,3 +1,4 @@
+import {climateSample} from '../geography.js'
 import {onStreet} from './footprints.js'
 import {trails} from './trails.js'
 import {watershed} from './watershed.js'
@@ -9,11 +10,18 @@ import {cliffColors,cliffInk} from './cliffs.js'
 
 // All positions here are in world pixels. A zone is just a window into the
 // same field, including the small details that cross the window's edges.
-const biomes=['meadow','forest','desert','wetlands','highlands','coast','badlands','tundra']
+const biomes=['meadow','forest','desert','wetlands','highlands','coast','badlands','tundra','rainforest','elfwood','obsidian','sulfur']
 const materials=['grass','moss','sand','snow','gravel','ash','water','dirt','wood','stone','moonstone','crystal']
-const soil=[0,1,2,1,4,0,5,3]
-const moisture=[0,.03,-.19,.25,-.11,.36,-.16,-.02]
-const uplift=[0,0,-.08,-.2,.26,-.1,.19,.07]
+const soil=[0,1,2,1,4,0,5,3,1,1,4,5]
+const baseKinds=[0,1,2,3,4,5,6,7,1,3,4,6]
+const extraDyes=[
+  '103c40 135552 1c6b55 258456 339b5d 55b455 87cf62 cee880',
+  '191932 242245 312857 41356a 544681 69529b 8f72bd d598fa',
+  '1a152c 241c36 32253e 46334d 573d57 72506c 985c7a dc898a',
+  '582532 753631 98502f ac6a37 c28739 d5ac3a f6d759 fff489'
+].map(row=>row.split(' ').map(hex=>blend(parseInt(hex,16),0,0)))
+const moisture=[0,.03,-.19,.25,-.11,.36,-.16,-.02,.21,.05,-.13,-.09]
+const uplift=[0,0,-.08,-.2,.26,-.1,.19,.07,-.1,0,.2,.08]
 const colors=[
   '903855 b9445b d45368 e35d72 eb6875 f4787b ff9987 ffd29b', // rose meadow
   '2e3b52 395065 346b72 3c837b 479980 68af88 93cc90 e1e79b', // woodland
@@ -45,9 +53,45 @@ const seas=[
   [0x295594,0x316eb0,0x488dc8,0x57b8d5,0x62dae1,0x8febee,0xc0fbf4,0xf0ffff],
   [0x212049,0x302d67,0x3e3f88,0x4c55a6,0x626acc,0x779fea,0x90dff8,0xddfdf9]
 ]
+// Ground colors are indexed just like the landscape. Preserve water depth,
+// paving, bridge boards and the contrast of cliff faces.
+const soils=[
+  '1a626b 38a699 e7ecad','627bac addbee ffffff','8b423e e89147 ffdd89',
+  '592741 ac4c39 ffab55','554789 9681db e4efff','164044 48994e c8ef7d',
+  '205156 69ae5b f4f686','243734 719548 e2fd92','566385 a6adba fff7c5',
+  '201934 384161 8fb1b7','6e4145 c5a443 fff697','472337 b64843 ff9360',
+  '251b41 6a3a80 e093ee','74473a d89840 fff29a','142944 1f577a 78e3db'
+].map(list=>list.split(' ').map(v=>parseInt(v,16)))
 const tints=[0,6,7,13].map((r,realm)=>colors.flatMap((ramp,row)=>ramp.map((a,i)=>{
   const weight=row<8?[0,.53,.44,.60][realm]:[0,.23,.15,.45][realm]
   return row===8?blend(seas[realm][i],0,0):blend(a,colors[r][i],weight)
+})))
+// Interpolate the native byte-order ramps once per pair, never per pixel.
+const ranges=tints.map((palette,r)=>{
+  const list=biomes.map((_,i)=>i>=8?extraDyes[i-8]:palette.slice(i*8,i*8+8))
+  if(!r)list[4]='2f4558 436076 5e7e88 749993 8daea1 a6c5b6 c6dccd e8eff2'.split(' ').map(v=>blend(parseInt(v,16),0,0))
+  return list
+})
+const mixtures=ranges.map(()=>[])
+// Terrain metadata uses 16–19 and 24–31 only. Bit 23 is reserved for
+// cliff collision and must never be set by a secondary color index.
+const stampBits=n=>((n&255)<<24)|(((n>>8)+1)<<16)
+const stampOf=code=>(code>>>24)|(((code>>>16&15)-1)<<8)
+function rampFor(f,code){
+  const stamp=stampOf(code),ramps=ranges[f.realm],steps=stamp>>8
+  const left=ramps[stamp&15]
+  if(!steps)return left
+  const right=ramps[stamp>>4&15]
+  return mixtures[f.realm][stamp]??=left.map((v,i)=>{
+    const channel=n=>Math.round(((v>>>n&255)*(14-steps)+(right[i]>>>n&255)*steps)/14)
+    return (0xff000000|channel(16)<<16|channel(8)<<8|channel(0))>>>0
+  })
+}
+const planetary=soils.map(([shadow,mid,light])=>colors.flatMap((ramp,row)=>ramp.map((value,i)=>{
+  const accent=i<4?[shadow,mid,i/4]:[mid,light,(i-4)/3]
+  const rgb=blend(...accent)
+  const tone=(rgb&255)<<16|(rgb&0xff00)|(rgb>>16&255)
+  return blend(value,tone,row<8||row>=14&&row<=17?.77:row===10?.46:row===9?.24:0)
 })))
 // Keep the same depth indices for clipping and ripples across all waters.
 // Realm tints remain recognizable even in the cold sea or a volcanic lake.
@@ -92,6 +136,7 @@ function field(z){
   const saved=fields.get(z)
   if(saved)return saved
   const seed=hash(z.worldSeed,z.r,15),realm=z.r
+  const archipelago=z.frontier===0||z.frontier===14
   const zones=new Map(),sites=new Map(),nodes=new Map()
   // Nearby cell offsets fit compact integer keys. The climate calculation
   // reads these maps multiple times per node, including on sparse charts.
@@ -99,8 +144,8 @@ function field(z){
     const key=(i-z.i)*65536+(j-z.j)
     let value=zones.get(key)
     if(value===undefined){
-      const b=biomeAt(z.worldSeed,realm,i,j)
-      value=Math.max(0,biomes.indexOf(b))
+      const b=biomeAt(z.worldSeed,realm,i,j,z.frontier,true)
+      value=biomes.indexOf(b)
       zones.set(key,value)
     }
     return value
@@ -131,13 +176,14 @@ function field(z){
     const u=(x+warpX)/W,v=(y+warpY)/H,i=Math.floor(u),j=Math.floor(v)
     const a=biome(i,j),b=biome(i+1,j),c=biome(i,j+1),d=biome(i+1,j+1)
     const tx=smooth(u-i),ty=smooth(v-j)
-    const wet=sample(moisture[a],moisture[b],moisture[c],moisture[d],tx,ty)
-    const height=sample(uplift[a],uplift[b],uplift[c],uplift[d],tx,ty)
+    const wet=sample(moisture[a&15],moisture[b&15],moisture[c&15],moisture[d&15],tx,ty)
+    const height=sample(uplift[a&15],uplift[b&15],uplift[c&15],uplift[d&15],tx,ty)
     const patch=noise(seed+4,x,y,61,41)
     const grain=noise(seed+5,x,y,21,14)
     const detail=noise(seed+6,x,y,9,8)
-    const biomeIndex=tx+patch*.19+grain*.07>.5?
-      (ty+grain*.10+patch*.18>.5?d:b):(ty+grain*.10+patch*.18>.5?c:a)
+    const climate=Number.isInteger(z.frontier)?(tx+patch*.19+grain*.07>.5?
+      (ty+grain*.10+patch*.18>.5?d:b):(ty+grain*.10+patch*.18>.5?c:a)):climateSample(z.worldSeed,realm,u+patch*.1,v+grain*.054)
+    const biomeIndex=climate&15
     // Preserve the original object placement stream in old saves.
     const basin=noise(seed+8,x+warpX*.43,y+warpY*.45,290,210)
     const contour=noise(seed+9,x+warpX*.54,y+warpY*.52,315,256)
@@ -146,8 +192,9 @@ function field(z){
     const river=channel-.067-wet*.145
     const coast=.635-wet-basin*.79+grit
     const original=Math.min(river*174,coast*121)
-    const {channel:bed,coast:salt,hollow,creek}=hydro.water(x,y,patch,grain)
-    const open=Math.min(bed,hollow,creek)
+    const {channel:bed,coast:salt,hollow,creek}=archipelago?
+      {channel:0,coast:1,hollow:1,creek:1}:hydro.water(x,y,patch,grain)
+    let open=Math.min(bed,hollow,creek)
     const ridge=noise(seed+12,x+warpY*.47,y,133,98)*.68+grit*1.52+height-.39
     // Retain the old placement stream and preference for bridge surveys.
     const route=x+y*.51+53*(noise(seed+16,x,y,126,119)-baseX)+
@@ -200,8 +247,22 @@ function field(z){
       const rx=place==='fair'||place==='caravan'||place==='graveyard'?212:193
       home=Math.max(home,Math.min(rx-Math.abs(px),147-Math.abs(py))+patch*11)
     }
+    if(archipelago){
+      // The enclosed shelf supports the same populated districts as the
+      // mainland. Between them, leave navigable straits around low islands.
+      const swell=noise(seed+334,x+warpX*.35,y+warpY*.35,218,154)
+      const island=(swell+patch*.21+grain*.07-(z.frontier===14?.48:.36))*126
+      const inlet=Math.hypot(x,y*.9)-298
+      if(place==='harbor'){
+        const bay=152-Math.hypot(Math.max(0,Math.abs(px)-112)*1.08,py*.97)
+        home=Math.max(bay+patch*25+grain*6,64-Math.hypot(px,py+129),
+          52-Math.hypot(px-165,py-101),42-Math.hypot(px+203,py-83),
+          38-Math.hypot(Math.max(0,Math.abs(px)-160),py-112))
+      }
+      open=Math.max(home,Math.min(island,inlet))
+    }
     const n={
-      biome:biomeIndex,lawn,
+      climate,biome:archipelago?(z.frontier===14?3:biomeIndex%2?1:5):biomeIndex,lawn,
       shore:open,legacyShore,legacyHeight,laneA,oldPath,salt,bed,hollow,creek,
       // The face projects up to 16 pixels toward the camera. Flatten the
       // bank before projecting it so the bottom reaches solid ground,
@@ -214,15 +275,26 @@ function field(z){
     nodes.set(key,n)
     return n
   }
-  const {plan,path}=trails(goals,z,seed,site,raw,hydro.course,noise,hash)
+  // No road or bridge can end in the open ocean. Keep the local streets
+  // inside each town and use the skiff between districts.
+  const vacant=()=>[]
+  const {plan,path,ridge}=archipelago?
+    {plan:Object.assign(vacant,{between:vacant}),path:()=>99,ridge:(_,band)=>band*H*2+H/2}:
+    trails(goals,z,seed,site,raw,hydro.course,noise,hash)
   function node(x,y){
     const n=raw(x,y)
     if(n.path===undefined)n.path=path(x,y)
     return n
   }
-  const value={seed,realm,X,Y,raw,node,plan}
+  const value={seed,realm,painted:!Number.isInteger(z.frontier),palette:planetary[z.frontier]||tints[realm],X,Y,raw,node,plan,ridge,archipelago}
   fields.set(z,value)
   return value
+}
+
+// Navigation uses the same surveyed crossings and trade road as the painter.
+export function tradeRoad(z){
+  const {plan,ridge}=field(z)
+  return {crossings:plan.between,ridge}
 }
 
 // Bits 0..7 palette, 8..11 material, 12..14 elevation, 15 deep water.
@@ -233,7 +305,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
   const jitter=hash(f.seed+10,Math.floor(x/3),Math.floor(y/2))/4294967296-.5
   const shade=sample(a.light,b.light,c.light,d.light,u,v)+jitter*.34+rough*.13
   const climate=u+jitter*.33>.5?(v+rough*.18>.5?d:b):(v+rough*.18>.5?c:a)
-  const kind=climate.biome
+  const band=climate.biome,kind=baseKinds[band]
   if(!legacy&&!underDeck){
     // Each lattice square only checks decks that can affect this square.
     if(a.decks===undefined){
@@ -258,7 +330,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
   }
   let shore=bed+rough*1.5+jitter*1.4
   let lake=false
-  if(x>18&&x<108&&y>22&&y<91){
+  if(!f.archipelago&&x>18&&x<108&&y>22&&y<91){
     const dx=(x-62)/34,dy=(y-56)/20,angle=Math.atan2(dy,dx)
     shore=Math.min(shore,(Math.sqrt(dx*dx+dy*dy)-.71)*20+
       Math.sin(3*angle+.8)*1.4+Math.sin(5*angle+.1)*.84+Math.cos(9*angle)*.45+rough*.8)
@@ -325,10 +397,10 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
   if(f.realm>1&&facet>.80+rough*.039){
     return (10<<8)|lunar+(facet>.91?6:rough>.34?5:4)
   }
-  const ground=kind===0&&f.realm===1?5:soil[kind]
+  const ground=kind===0&&f.realm===1?5:soil[band]
   const tint=elevation>0?1:0
   const tone=shade<-.77?1:shade<-.42?2:shade<.13?3:shade<.46?4:shade<.85?5:6
-  return (ground<<8)|(kind*8+tone+tint)
+  return (ground<<8)|(kind*8+tone+tint)|(f.painted?stampBits(climate.climate):0)
 }
 
 function point(f,x,y,legacy=false,paint=false,underDeck=false){
@@ -342,7 +414,7 @@ export function landscape(z,x,y){
   return materials[point(f,f.X+Math.floor(x),f.Y+Math.floor(y))>>8&15]
 }
 
-export function mapMaterial(z,x,y,distinguish=false){
+export function mapMaterial(z,x,y,distinguish=false,climateCode=false){
   const f=field(z)
   const code=point(f,f.X+Math.floor(x),f.Y+Math.floor(y))
   if(distinguish){
@@ -355,9 +427,15 @@ export function mapMaterial(z,x,y,distinguish=false){
     if(f.town===undefined){
       const type=z.type||areaAt(z.worldSeed,z.r,z.i,z.j,true)
       f.town=z.roads?z:type==='harbor'||wards.includes(type)?
-        generate(z.worldSeed,z.r,z.i,z.j,'',true):null
+        generate(z.worldSeed,z.r,z.i,z.j,'',true,undefined,undefined,z.frontier):null
     }
     if(f.town&&paving(f.town,x,y))return 'road'
+    if(climateCode&&f.painted&&(code&255)>=112&&(code&255)<144)return climateSample(z.worldSeed,z.r,z.i+x/W,z.j+y/H)
+    if((code>>>16)&&!(code&wall)){
+      const stamp=stampOf(code)
+      if(climateCode)return stamp
+      if((stamp&15)>=8)return biomes[stamp&15]
+    }
   }
   return code&deep?'deep':materials[code>>8&15]
 }
@@ -412,6 +490,7 @@ landscape.clearBase=(z,x,y,radius,box,kind)=>{
 
 landscape.placement=(z,x,y)=>{
   const f=field(z)
+  if(f.archipelago)return landscape(z,x,y)
   return materials[point(f,f.X+Math.floor(x),f.Y+Math.floor(y),true)>>8&15]
 }
 
@@ -440,8 +519,11 @@ export function terrainBlock(z,x,y){
   const f=field(z)
   x=Math.floor(x);y=Math.floor(y)
   const code=point(f,f.X+x,f.Y+y,false,true)
-  if(code&deep)return 'water'
-  if(code&wall&&!(z.streets&&paving(z,x,y)))return 'cliff'
+  // Only interpret collision flags on their own material. Other terrain
+  // data (including colour blends) must never block an open shoulder.
+  const material=code>>8&15
+  if(material===6&&code&deep)return 'water'
+  if(material===9&&code&wall&&!(z.streets&&paving(z,x,y)))return 'cliff'
   return ''
 }
 
@@ -464,14 +546,14 @@ export function onRoute(z,x,y){
 // bounded cache matches it by world and coordinates, without retaining zones
 // or generating any extra fields for map and collision queries.
 const surfaces=new Map()
-const surfaceKey=z=>[z.worldSeed,z.r,z.i,z.j,z.estateSize||0].join('/')
+const surfaceKey=z=>[z.worldSeed,z.r,z.i,z.j,z.estateSize||0,z.frontier].join('/')
 export const surfacePalette=z=>surfaces.get(surfaceKey(z))
 export const waterStart=ocean
 
 // Scatter decoration on a global lattice. Include one cell of overscan
 // so the two halves of a flower or ripple match at a streaming boundary.
 function decorate(f,pixels,surface,left,top){
-  const palette=tints[f.realm]
+  const palette=f.palette
   const light=blend(0xffedb5,0,0)
   const orange=blend(0xffad48,0,0)
   const violet=blend(0xf792ca,0,0)
@@ -494,7 +576,8 @@ function decorate(f,pixels,surface,left,top){
       const n=hash(f.seed+306,gx,gy),r=n>>>27
       const wx=gx*12+n%12,wy=gy*10+(n>>>8)%10,x=wx-left,y=wy-top
       const code=point(f,wx,wy,false,true),mat=code>>8&15,ramp=code&248
-      const dark=palette[ramp+1],lit=palette[ramp+6],bright=palette[ramp+7]
+      const dye=code>>>16&&ramp<64&&!(code&wall)?rampFor(f,code):null
+      const dark=dye?.[1]??palette[ramp+1],lit=dye?.[6]??palette[ramp+6],bright=dye?.[7]??palette[ramp+7]
       sourceRamp=ramp
       if(ramp>=144)continue
       if(ramp>=112){
@@ -555,7 +638,7 @@ function decorate(f,pixels,surface,left,top){
 // upper apron of the next tile can project into this one, as can a nearby
 // post or shadow. Sample the short overhangs before drawing back to front.
 function bridges(f,pixels,surface,rows,left,top){
-  const palette=tints[f.realm]
+  const palette=f.palette
   function sampleEdge(x,y){
     const code=point(f,left+x,top+y)
     if((code>>8&15)===8)(rows[y]??=[]).push(x,code)
@@ -631,7 +714,7 @@ export function prepareContinent(z){
   const ctx=c.getContext('2d')
   const image=ctx.createImageData(W,H),pixels=new Uint32Array(image.data.buffer)
   const surface=new Uint8Array(W*H),decks=[]
-  const f=field(z),n=f.node,palette=tints[f.realm]
+  const f=field(z),n=f.node,palette=f.palette
   const left=f.X-W/2,top=f.Y-H/2
   let next=Math.floor(top/8)*8
   function stripe(by){
@@ -648,7 +731,8 @@ export function prepareContinent(z){
             const body=code>>16&3
             const ramp=body<2?estuaries[f.realm][code>>18]:depthTints[f.realm][body]
             pixels[index++]=ramp[code&7]
-          }else pixels[index++]=palette[code&255]
+          }else if((code>>>16)&&!(code&wall)&&(code>>8&15)!==8)pixels[index++]=rampFor(f,code)[code&7]
+          else pixels[index++]=palette[code&255]
         }
       }
     }
