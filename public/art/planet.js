@@ -22,6 +22,12 @@ const wash=(rgb,to,t)=>[16,8,0].reduce((v,n)=>v|(round(mix(rgb>>n&255,to>>n&255,
 const hex=color=>'#'+color.toString(16).padStart(6,'0')
 export const surveySky=[],surveyColors=[]
 for(const {theme,tint} of biomes){
+  if(theme==='Cyberpunk'){
+    ramps.push([0x151436,0x252063,0x443fb6,0x2eeedc,0x805dff,0x5434a4,0x302361,0x2c2043,0x8a6fd5,0xf3a8ff,0x4adaff,0x100f2c,0xff55d3])
+    surveySky.push(['#252059','#7743be','#ff6dcc','#51eed1'])
+    surveyColors.push(['#100f2c','#231d50','#394087','#6251aa','#9862ea','#ff6dcc','#51eed1','#c5ffff'])
+    continue
+  }
   const hue=parseInt(tint.slice(1),16)
   const dark=t=>wash(hue,0x150e32,t),light=t=>wash(hue,0xfff9df,t)
   const sea=theme==='Green'?[0x193952,0x215468,0x2f8e8a,0x5edabb]:
@@ -73,6 +79,7 @@ function geography(seed,r){
     if(r===1&&Math.abs(d)<.034)c=Math.abs(d)<.011?4:3
     if((r===0||r===2||r===5)&&lat+hills*.18>(r===5?.57:.84))c=8
     if(c>=4&&c<8&&fine>.51&&random()<(c===4?.16:.024))c|=16
+    if(theme==='Cyberpunk'&&c>=4&&(x%32===0||y%48===0||(x-y)%64===0))c|=16
     map[j]=c
     const row=y*2+noise(x,y,16)*14+hills*10
     const mist=noise(x+84,row,32)*.65+noise(x+70,row,16)*.25+fine*.19
@@ -123,6 +130,7 @@ export function drawPlanet(ctx,x,y,radius,r=0,time=0,seed=0){
     scratch={w:canvas.width,h:canvas.height,canvas,g,image,data:new Uint32Array(image.data.buffer)}
   }
   const {map,cloud,tones,air,rim,ice}=geography(seed,r)
+  const neon=biomes[r-surveyOffset]?.theme==='Cyberpunk'
   const {data,canvas,g,image,w:stride}=scratch
   const spin=floor(time*3.5)+256,wind=floor(time*5)
   const haloRatio=radius/halo,rimWidth=max(.011,1.2/radius)
@@ -149,7 +157,7 @@ export function drawPlanet(ctx,x,y,radius,r=0,time=0,seed=0){
       let c=tile&15
       if(fog===2)c=9
       else if(fog)c=10
-      else if(sun<-.22&&tile&16)c=12
+      else if((neon||sun<-.22)&&tile&16)c=12
       data[at]=tones[c+(c===12?12:shade)*16]
     }
   }

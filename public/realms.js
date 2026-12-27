@@ -6,6 +6,8 @@ import {terrainBlock,landscape} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
 import {fitsPack,packFull} from './pack.js'
 import {shipment,liveShipment,driveCoach} from './caravan.js'
+import {jobs,workShift,defense,hireLimit} from './household.js'
+import {raw,rawId,localIngredient,localYield} from './harvests.js'
 
 export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
 const stockLimit=96,bagLimit=1e9
@@ -15,8 +17,8 @@ const resources=Object.keys(goods)
 const day=s=>Math.floor(s.minutes/1440)
 export const season=s=>Math.floor(s.minutes/720)
 const names=['Glass','Amber','Dusk','Wind','Stone','Acorn','Silver','Dawn','Sage','Moss','Storm','Hawk']
-const factions=['Orchard Pact','Furnace League','Choir of Glass','Quiet Court']
-const opposite=['Gilt Company','Ash Corsairs','Cloudbreakers','Pale Banner']
+import {villageState,villageTick,syncRaid,industry} from './villages.js'
+import {culture,dressCitizens} from './cultures.js'
 export const incidents=[
   ['Meteor fall','ore','Excavate a fallen star for ore and aether before the collectors arrive.'],
   ['The empty throne','king','A blade struck the regent. Rescue the witness and end the succession war.'],
@@ -30,9 +32,9 @@ export const stages=['Camp','Homestead','Village','Town','City','Kingdom','Civil
 export const works=[
   {id:'farm',name:'Cropland',art:'flower',cost:{wood:3,flower:1},requires:1,detail:'Plant crops and raise livestock.'},
   {id:'barn',name:'Cattle barn',art:'house',cost:{wood:6,ore:2},requires:1,detail:'Raise cattle for hides and rations. Requires cropland.'},
-  {id:'depot',name:'Caravan depot',art:'bag',cost:{planks:3,coin:14},requires:2,detail:'Start trade routes and hire workers.'},
+  {id:'depot',name:'Caravan depot',art:'bag',cost:{planks:3,coin:14},requires:2,detail:'Start trade routes and ship timber.'},
   {id:'barracks',name:'Barracks',art:'sword',cost:{ore:6,coin:18},requires:2,detail:'Recruit guards to defend the settlement.'},
-  {id:'wall',name:'City walls',art:'shield',cost:{planks:8,ore:4},requires:3,detail:'Raise defense by 12 and unlock the citadel.'},
+  {id:'wall',name:'City walls',art:'shield',cost:{wood:8,ore:4},requires:1,detail:'Raise defense by 12 and unlock the citadel.'},
   {id:'keep',name:'Citadel',art:'relic',cost:{parts:5,coin:60,ore:8},requires:4,detail:'Form a kingdom, recruit armies and negotiate as a sovereign.'},
   {id:'port',name:'Spaceport',art:'warp',cost:{parts:8,crystal:6,coin:90},requires:5,detail:'Build fleet ships and provision orbital expeditions.'},
 ]
@@ -40,7 +42,7 @@ const tier=(s,r,d)=>{
   const plots=s.estates?.[r]?.plots?.length||0
   return !plots?0:d.port&&d.fleet?6:d.keep?5:plots>=7&&d.wall?4:plots>=5?3:plots>=3?2:1
 }
-function settlementSites(seed,r,w){
+function settlementSites(seed,r,w,court){
   const g=layout(seed,r,true)
   const list=[[...g.city,w.town],[...g.village,w.village],[0,-1,['Rosegate','Ashgate','Frostgate','Dusk Gate'][r]]]
   // Discover the four principal frontier boroughs independently of visit order.
@@ -50,6 +52,10 @@ function settlementSites(seed,r,w){
       if(['borough','hamlet'].includes(areaAt(seed,r,i,j,true)))
         list.push([i,j,names[hash(seed,r,i,j)%names.length]+[' Ford',' Hollow',' Ridge',' Vale'][list.length-3]])
     }
+  }
+  if(court.id>3){
+    const [first,...others]=court.houses
+    for(let k=2;k<list.length;k++)list[k][2]=(others[k-2]||first)+' '+['Gate','Ford','Reach','Rise','Vale'][k-2]
   }
   return list
 }
@@ -62,6 +68,11 @@ function domain(raw){
     storage:Object.fromEntries(resources.map(k=>[k,val(raw?.storage?.[k])])),
     stock:val(raw?.stock,0,200),losses:val(raw?.losses)
   }
+  d.jobs=Array.from({length:d.workers},(_,i)=>{
+    const id=raw?.jobs?.[i]
+    return typeof id==='string'&&Object.hasOwn(jobs,id)?id:'miner'
+  })
+  d.pantry=val(raw?.pantry,0,60)
   for(const w of works)d[w.id]=raw?.[w.id]===true
   return d
 }
@@ -71,10 +82,11 @@ export function initRealms(s){
   const saved=s.realms,beat=Math.floor(s.minutes/180)
   s.realms=worlds.map((base,r)=>{
     const local=onFrontier(s)&&s.r===r,w=local?planetStory(s):base
+    const court=culture(local?s:{r})
     const a=saved?.[r]
-    const sites=settlementSites(s.seed,r,w).map(([i,j,name],k)=>{
+    const sites=settlementSites(s.seed,r,w,court).map(([i,j,name],k)=>{
       const p=a?.sites?.[k],focus=['potion','ore','wood','crystal','flower','shroom','ore'][k]
-      return {i,j,name,focus,pop:val(p?.pop,k===0?480:k<3?220:115,850),health:val(p?.health,90,100),
+      return {i,j,name,focus,v:villageState(p?.v,k,court.id,beat),pop:val(p?.pop,k===0?480:k<3?220:115,850),health:val(p?.health,90,100),
         stock:Object.fromEntries(resources.map(id=>[id,val(p?.stock?.[id],id===focus?42:19+hash(s.seed,r,k,id.length)%8,stockLimit)]))}
     })
     const memory={}
@@ -83,12 +95,15 @@ export function initRealms(s){
       memory[id]={trust:val(p?.trust,0,8,-8),last:val(p?.last,-1,1e9,-1),act:val(p?.act,0,5),hired:p?.hired===true}
     }
     const news=Array.isArray(a?.news)?a.news.slice(0,20).filter(v=>Number.isSafeInteger(v?.at)&&typeof v.line==='string').map(v=>({at:v.at,line:v.line.slice(0,160)})):[]
-    const realm={sites,news,memory,d:domain(a?.d),name:local?w.town+' council':factions[r],rival:local?w.village+' league':opposite[r],
+    const realm={sites,news,memory,d:domain(a?.d),name:court.kingdom,rival:court.rival,
       rep:val(a?.rep,0,100,-100),war:!!a?.war,pact:val(a?.pact,0,1e9),balance:val(a?.balance,0,80,-80),
       beat:val(a?.beat,beat,beat,Math.max(0,beat-112)),last:val(a?.last,-1,1e9,-1),
       helped:val(a?.helped),reign:val(a?.reign),taken:val(a?.taken),cleared:val(a?.cleared,0,7),
       tone:val(a?.tone,0,2),arrival:val(a?.arrival,-1,1e9,-1)}
-    if(!news.length)announce(realm,beat,w.village+' miners are selling star ore. '+w.town+' is looking for tonic shipments.')
+    if(!news.length){
+      const planet=local?s:{r},ore=raw[rawId(planet,'ore')]?.name||'Star ore'
+      announce(realm,beat,w.village+' miners are selling '+ore+'. '+w.town+' needs supplies for '+industry(planet)[0].toLowerCase()+'.')
+    }
     return realm
   })
 }
@@ -119,7 +134,7 @@ export const incidentPrize=kind=>[{ore:5,crystal:3},{coin:55},{crystal:6},{coin:
 export function domainInfo(s){
   const a=realm(s),d=a.d,e=incident(s)
   return {tier:tier(s,s.r,d),spaceport:d.port,fleet:d.fleet,blockade:e.kind===3&&!e.done,
-    defense:12*Number(d.wall)+d.guard*3+d.army*2+Math.min(12,s.workshop.sentinel*2)}
+    defense:defense(s,d)}
 }
 function advanceRealm(s,r,a,beat){
   const d=a.d,n=Math.floor(beat/4),event=incidentAt(s,r,n)
@@ -161,6 +176,7 @@ function advanceRealm(s,r,a,beat){
     const p=a.sites[k],local=hash(s.seed,r,k,beat,33)
     const attack=(a.war&&local%4===0)||local%31===0
     const prev=p.health
+    villageTick(p,a,k,beat,local,blockade,announce)
     if(p.health||k<3)p.health=clamp(p.health+(attack?-22:2),k<3?15:0,100)
     if(prev>0&&!p.health)announce(a,beat,p.name+' fell to raiders. Its market is closed.')
     p.pop=clamp(p.pop+(p.health>75?2:p.health>=45?0:-4),p.health?20:0,k?320:850)
@@ -179,9 +195,9 @@ function advanceRealm(s,r,a,beat){
     }
   }
   if(!s.estates?.[r])return
-  const defense=12*Number(d.wall)+d.guard*3+d.army*2+Math.min(12,s.workshop.sentinel*2)
+  const strength=defense(s,d)
   const raid=a.war&&roll%3===0
-  if(raid&&defense<10+roll%18){
+  if(raid&&strength<10+roll%18){
     const loss=Math.min(d.treasury,12+roll%21)
     d.treasury-=loss;d.losses+=loss
     d.morale=Math.max(0,d.morale-10)
@@ -215,7 +231,7 @@ function payroll(s,r,a,beat){
     d.storage.shroom=Math.min(40,d.storage.shroom+d.cattle)
     d.storage.flower=Math.min(40,d.storage.flower+Math.ceil(d.cattle/2))
   }
-  if(d.workers&&d.morale>=30&&d.storage.ore<40)d.storage.ore=Math.min(40,d.storage.ore+Math.ceil(d.workers/5))
+  workShift(s.estates[r],d)
   d.treasury=clamp(d.treasury+trade+earn+d.fleet*2-Math.floor((d.army+d.guard)/3),0,1e6)
 }
 export function advanceWorld(g){
@@ -236,7 +252,9 @@ export function advanceWorld(g){
 }
 function marketRates(s,key,site){
   const a=realm(s)
-  const local=(1+(90-site.health)/165)*(a.war?1.18:1)*(domainInfo(s).blockade?1.28:1)
+  const [,output,need]=industry(s),resource=key==='wood'?'tree':key
+  const demand=need===resource?1.32:output===resource?.8:1
+  const local=demand*(1+(90-site.health)/165)*(a.war?1.18:1)*(domainInfo(s).blockade?1.28:1)
   return (stock,level)=>{
     const favor=clamp(a.rep/600+(level-1)*.003,-.12,.18)
     const base=goods[key]*local*clamp(1.7-stock*.03,.62,1.7)
@@ -244,18 +262,30 @@ function marketRates(s,key,site){
     return {buy,sell:Math.min(buy-1,Math.max(1,Math.floor(base*(.55+favor/2))))}
   }
 }
-export function price(s,key,site=nearestSite(s)){
-  if(!Object.hasOwn(goods,key))return null
+// Towns keep one stock ledger per staple. The actual stack exchanged with
+// the traveller depends on the planet, while imports use a separate market.
+export const localSupply=localIngredient
+function stockKey(s,id){
+  if(typeof id!=='string')return
+  if(Object.hasOwn(goods,id))return id
+  const base=raw[id]?.base
+  if(Object.hasOwn(goods,base)&&localSupply(s,base)===id)return base
+}
+export function price(s,id,site=nearestSite(s)){
+  const key=stockKey(s,id)
+  if(!key)return null
   return marketRates(s,key,site)(site.stock[key],rank(s,'diplomacy'))
 }
-export function quoteTrade(s,key,buy,quantity=1){
-  if(typeof key!=='string'||!Object.hasOwn(goods,key)||typeof buy!=='boolean')return {total:0,max:0,error:'Invalid order.'}
+export function quoteTrade(s,id,buy,quantity=1){
+  const key=stockKey(s,id)
+  if(!key||typeof buy!=='boolean')return {total:0,max:0,error:'Invalid order.'}
   const site=nearestSite(s)
   if(!site.health)return {total:0,max:0,error:'Market closed.'}
   let stock=site.stock[key]
   const limit=buy?stock:stockLimit-stock
-  const rates=marketRates(s,key,site),{coin}=s.bag,held=s.bag[key]
-  const fits=!buy||fitsPack(s,{[key]:1})
+  const item=localSupply(s,key)
+  const rates=marketRates(s,key,site),{coin}=s.bag,held=s.bag[item]
+  const fits=!buy||fitsPack(s,{[item]:1})
   // Match successive one-unit trades, even if a rank improves mid-order.
   // Only the simulated stock and XP can change while browsing a quote.
   const preview={professions:{diplomacy:points(s,'diplomacy')}}
@@ -277,11 +307,11 @@ export function quoteTrade(s,key,buy,quantity=1){
   else if(quantity>max)error=held<quantity?'Not enough items.':'Purse full.'
   return {total,max,error}
 }
-export function trade(game,key,buy,quantity=1,expectedTotal){
-  const s=game.s,{total,error}=quoteTrade(s,key,buy,quantity)
+export function trade(game,id,buy,quantity=1,expectedTotal){
+  const s=game.s,{total,error}=quoteTrade(s,id,buy,quantity)
   if(error)return error
   if(expectedTotal!==undefined&&expectedTotal!==total)return 'Price changed. Review your order.'
-  const coins={coin:total},items={[key]:quantity}
+  const key=stockKey(s,id),coins={coin:total},items={[localSupply(s,key)]:quantity}
   if(!transfer(s,buy?coins:items,buy?items:coins))return 'Insufficient funds or supplies.'
   nearestSite(s).stock[key]+=buy?-quantity:quantity
   game.train('diplomacy',2*quantity);game.sound('loot');game.emit('save')
@@ -296,7 +326,7 @@ export function refreshSite(game,z){
   const e=incident(s)
   if(!p&&z.eventSeason===e.n&&!e.done)return
   z.eventSeason=e.n
-  z.objects=z.objects.filter(o=>!o.incident)
+  z.objects=z.objects.filter(o=>!o.incident||o.raid)
   if(p){
     for(const o of z.objects){
       if(o.resident||o.doorway||o.kind==='market'||o.merchant||o.smith){
@@ -308,6 +338,11 @@ export function refreshSite(game,z){
     for(const o of ruins)z.objects.push({kind:'stump',x:o.x,y:o.y,id:o.id+'/ruin',incident:true,ruin:true})
     if(!p.health)z.objects.push({kind:'sign',x:18,y:47,id:z.key+'relief',incident:true,relief:true,prompt:'Rebuild '+p.name})
     if(p.health>=98&&p.pop>=150)z.objects.push({kind:'villager',x:42,y:-35,homeX:42,homeY:-35,id:z.key+'settler',resident:3,incident:true,v:2})
+  }
+  if(p){
+    z.placeName=p.name
+    syncRaid(s,z,p,spot)
+    dressCitizens(z)
   }
   if(e.done||e.i!==z.i||e.j!==z.j)return
   function spot(x,y,marker=false){
@@ -414,6 +449,17 @@ export function directive(g,action,index=0){
     if(action==='port')s.drops.starheart--
     d[action]=true;g.train('construction',45)
     log=t.name+' completed the '+project.name+'.'
+  }else if(action==='assign'||action==='feed'){
+    if(!atHome)return 'Return to your settlement first.'
+    if(action==='assign'){
+      const {slot,job}=index||{}
+      if(!Number.isInteger(slot)||slot<0||slot>=d.workers||typeof job!=='string'||!Object.hasOwn(jobs,job))return 'Choose a villager and a job.'
+      d.jobs[slot]=job
+    }else{
+      if(!d.workers||d.pantry>56)return 'The pantry needs room for four meals.'
+      if(!transfer(s,{shroom:2}))return 'Bring two mushrooms for the pantry.'
+      d.pantry+=4
+    }
   }else if(action==='relief'){
     if(!p||p.health>=100)return 'Already thriving.'
     const cost=activeSite?{wood:3,ore:1}:{wood:4,ore:2,coin:8}
@@ -445,16 +491,16 @@ export function directive(g,action,index=0){
   else if(action==='tax')d.tax=d.tax>=30?0:d.tax+5
   else if(action==='ledger'){
     if(!atHome)return 'Collect from your settlement.'
-    const gain={...d.storage,coin:d.treasury}
+    const gain=localYield(s,{...d.storage,coin:d.treasury})
     if(!fitsPack(s,gain))return packFull
     d.treasury=0;for(const k of resources)d.storage[k]=0
     transfer(s,{},gain);log='Collected '+describe(Object.fromEntries(Object.entries(gain).filter(([,n])=>n)))+'.'
   }else if(action==='deposit'||action==='withdraw'){
     if(!atHome||!Object.hasOwn(goods,index))return 'Store goods at home.'
-    const deposit=action==='deposit',amount=deposit?Math.min(5,s.bag[index]):Math.min(5,d.storage[index])
+    const item=localSupply(s,index),deposit=action==='deposit',amount=deposit?Math.min(5,s.bag[item]||0):Math.min(5,d.storage[index])
     if(amount===0)return 'No stock available.'
-    if(!deposit&&!fitsPack(s,{[index]:amount}))return packFull
-    d.storage[index]+=deposit?amount:-amount;g.gain(index,deposit?-amount:amount)
+    if(!deposit&&!fitsPack(s,{[item]:amount}))return packFull
+    d.storage[index]+=deposit?amount:-amount;g.gain(item,deposit?-amount:amount)
   }else if(action==='route'){
     if(!d.depot||!p)return 'Build a caravan depot first.'
     if(d.routes.includes(index))d.routes=d.routes.filter(i=>i!==index)
@@ -471,22 +517,26 @@ export function directive(g,action,index=0){
   }else if(action==='harvest'){
     if(!atHome||!d.crop||d.crop>s.minutes)return 'Return when crops are ready.'
     d.crop=0;const qty=4+Math.floor(rank(s,'farming')/3)
-    transfer(s,{},{rations:qty,flower:qty,seed:1});g.train('farming',28)
-    log='Harvested '+qty+' rations, '+qty+' sunleaf and seed.'
+    const bloom=localIngredient(s,'flower')
+    transfer(s,{},{rations:qty,[bloom]:qty,seed:1});g.train('farming',28)
+    log='Harvested '+qty+' rations, '+qty+' '+(raw[bloom]?.name||'sunleaf')+' and seed.'
   }else if(action==='shear'){
     if(!atHome||!d.cattle||d.sheared===day(s))return 'Tend your animals at home once a day.'
     d.sheared=day(s)
     transfer(s,{},{hide:d.cattle,rations:d.cattle*2});g.train('farming',22)
   }else{
-    const options={workers:[2,20,{coin:8}],guard:[2,30,{coin:10,ore:1}],army:[5,40,{coin:14,rations:2}],fleet:[5,12,{pilot:1,parts:3,coin:30}],cattle:[1,10,{rations:2,coin:8}]}
+    if(action==='workers'&&!atHome)return 'Hire villagers at your settlement.'
+    const options={workers:[1,hireLimit(t),{coin:8}],guard:[2,30,{coin:10,ore:1}],army:[5,40,{coin:14,rations:2}],fleet:[5,12,{pilot:1,parts:3,coin:30}],cattle:[1,10,{rations:2,coin:8}]}
     if(!Object.hasOwn(options,action))return 'Unknown order.'
     const [stage,limit,cost]=options[action]
     if(stage>tierNow||d[action]>=limit||action==='cattle'&&!d.barn||action==='guard'&&!d.barracks||action==='fleet'&&!d.port)return 'Check requirements and capacity.'
     if(!transfer(s,cost))return 'Need '+describe(cost)
     d[action]++
+    if(action==='workers')d.jobs.push('miner')
   }
+  if(['wall','workers','assign'].includes(action))g.refreshEstate?.()
   if(log)announce(a,a.beat,log)
-  if(action!=='wait'&&action!=='deposit'&&action!=='withdraw'&&action!=='ledger'&&action!=='tax'&&action!=='route')g.train('diplomacy',8)
+  if(!['wait','deposit','withdraw','ledger','tax','route','assign','feed'].includes(action))g.train('diplomacy',8)
   advanceWorld(g)
   g.sound('ui');g.emit('save')
   return ''

@@ -1,3 +1,4 @@
+import {roamer} from './roaming.js'
 import {surface} from './actors.js'
 import {wildSprite} from './wild-monsters.js'
 
@@ -25,7 +26,72 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
   const spark=(x,v)=>{
     b(c,x-2,v,5);b(c,x,v-2,1,5);b('C',x,v)
   }
-  if(native.wild){
+  if(shape==='cavern'){
+    const v=y-2-(native.flies?3+lift:0),dx=rush?3:0
+    const light=wind?'F':c
+    if(native.form==='widow'){
+      for(const s of [-1,1])for(let n=0;n<4;n++){
+        const tip=round(2*sin(t+n*2)),i=19+s*(16-n),h=v-11+n*5
+        l('N',19+s*5,v,i-s*4,h,i+s,30+tip)
+        l(d,19+s*5,v-1,i-s*4,h-1,i,29+tip)
+        b(c,i-s*4-1,h-2,3,2);b('I',i,29+tip,1,2)
+      }
+      o('N',17,v-5,9,9);o(d,17,v-6,8,7)
+      l(c,12,v-9,17,v-5,22,v-10);l(light,16,v-12,17,v-10,19,v-12)
+      o('N',21,v+2,8,6);b(d,16,v-2,11,3)
+      for(let i=0;i<4;i++)b(eye,16+i*3,v+1,2,2)
+      for(const x of [18,24])l('I',x,v+5,x+1,v+8,x+2,v+6)
+    }else if(native.form==='hound'){
+      const u=25+dx
+      for(const s of [-1,1])for(const j of [10,21]){
+        const k=j+s*(3+lift)
+        l('N',j,v,k,v+6,k+1,31);b(d,k,27,3,5);b(c,k,31,4)
+      }
+      l(c,12,v,5,v-3,2,v-9+lift,5,v-13+lift)
+      l(d,13,v+2,3,v,1,v-6+lift)
+      o('N',15,v,12,7);o(d,14,v-1,10,5)
+      for(let j=0;j<3;j++)p(c,7+j*4,v-4,6+j*4,v-11-j,12+j*4,v-5)
+      p('N',u-8,v-2,u-11,v-14,u-3,v-9,u+2,v-14,u+5,v-4,u+10,v-2,u+7,v+3,u-4,v+4)
+      p(d,u-7,v-2,u-9,v-12,u-2,v-7,u+1,v-11,u+4,v-3,u+9,v-1,u+6,v+2,u-4,v+3)
+      l(light,u-5,v-6,u,v-3,u+2,v-4);b('W',u,v-4,2);b('I',u+5,v+1,1,4)
+    }else{
+      for(const s of [-1,1]){
+        const u=19+s*9
+        if(native.form==='kite'){
+          const tip=wind?2:7+3*lift
+          p('N',19,v-5,u+s*9,tip,u+s*6,v+3,u,v+11,19,v+4)
+          p(d,19,v-4,u+s*8,tip+2,u+s*4,v+1,u,v+9,19,v+3)
+          l(light,19,v-2,u+s*7,tip+4,u+s*3,v,u,v+5)
+          b('I',u-1,v-3,2,2)
+        }else if(native.form==='beetle'){
+          for(let i=0;i<3;i++)l(d,u,v-4+i*4,u+s*5,v-2+i*4,u+s*(7-lift),v+i*5)
+          p('N',19,v-10,u,v-7,u+s*3,v+3,u,v+9,19,v+6)
+          p(d,19,v-9,u-s,v-6,u+s*2,v+3,u,v+7,19,v+5)
+          l(c,19,v-8,u-s,v-4,u+s,v+3);b(light,u-1,v+2,3,2)
+          l(c,u,v-7,u+s*3,v-13,u,v-16)
+        }else{
+          for(let n=0;n<3;n++){
+            const k=u-s*n*3
+            l(d,k,v,k+s*(4+lift),v+6,k-s*lift,v+11-n)
+            b(c,k-s*lift,v+10-n,2,2)
+          }
+          o('N',u,v-3,6,5);o(d,u,v-4,5,4);o(c,u,v-5,3,2)
+        }
+      }
+      o('N',19,v-1,7,9);o(d,19,v-2,6,8)
+      l(c,14,v-6,19,v-10,24,v-6);b('N',14,v-2,11,5)
+      b(eye,16,v-1,2,3);b(eye,21,v-1,2,3)
+      if(native.form==='bulb'){
+        for(let i=-2;i<=2;i++){
+          const h=v-15+i*i
+          b(c,19+i*3,h,1,7);o(light,19+i*3,h,2,2);b('W',19+i*3,h-1)
+        }
+      }else b(light,18,v-7,3,4)
+    }
+    if(wind)spark(19,4)
+  }else if(shape==='roamer'){
+    roamer(canvas,native,f,action)
+  }else if(native.wild){
     wildSprite(canvas,native,f,action)
   }else if(native.yield){
     // Keep every ore seam inside the original rock's 31 x 19 footprint.
@@ -191,7 +257,16 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
     b('W',22,v+3,3,2)
   }
   // Local adaptations remain visible even outside an attack.
-  if(crest==='flag'){
+  if(crest==='circuit'){
+    const u=17+lift
+    for(const sign of [-1,1]){
+      const x=18+sign*9
+      l('N',x,y-3,x,y-10,x+4*sign,y-14,x+4*sign,y-17)
+      l('T',x+1,y-3,x+1,y-10,x+1+4*sign,y-14,x+1+4*sign,y-17)
+      b('l',x+4*sign-1,y-17,3,3);b('C',x+4*sign,y-16)
+    }
+    b('N',11,y-9,15,4);b('T',12,y-8,13);b('W',u,y-8,4)
+  }else if(crest==='flag'){
     l('I',10,y+5,10,y-17);p(d,9,y-16,1,y-14+pulse,5,y-11,9,y-10);b('F',6,y-14,2,2)
   }else if(crest==='drill'){
     p('I',26,y-4,37,y-10,31,y-2);l('V',29,y-5,31,y-3,31,y-6,33,y-5)

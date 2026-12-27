@@ -149,11 +149,11 @@ test('outdoor sites, household favors and statue honors have independent realm l
     s.hp = 16
     g.visit('fountain','Drink')
     assert.equal(s.hp,16)
-    const ore = s.bag.ore
+    const id=r?'raw'+r+'ore':'ore',ore=s.bag[id]
     g.visit('well','2 then 1')
-    assert.equal(s.bag.ore,ore)
+    assert.equal(s.bag[id],ore)
     g.visit('well','1 then 2')
-    assert.equal(s.bag.ore,ore+1)
+    assert.equal(s.bag[id],ore+1)
     Object.assign(s.bag,{wood:3,ore:2,flower:3,shroom:4})
     g.visit('house','Give')
     assert.equal(g.visit('house').buttons.length,1)

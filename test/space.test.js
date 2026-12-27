@@ -307,9 +307,9 @@ test('deep space retains legacy coordinates, surveys, colony and wreck saves whi
   assert.deepEqual(run.bodies.filter(b=>b.kind==='planet'&&b.sector===0).map(o=>[o.id,o.x,o.y]),[
     ['planet0',-722,-618],['planet1',857,-641],['planet2',-3,916]
   ])
-  assert.equal(run.sectors.length,13)
+  assert.equal(run.sectors.length,14)
   assert.equal(run.bodies.filter(o=>o.kind==='realm').length,4)
-  assert.equal(run.bodies.filter(o=>o.kind==='planet').length,15)
+  assert.equal(run.bodies.filter(o=>o.kind==='planet').length,16)
   assert.equal(run.bodies.filter(o=>o.kind==='wreck').length,6)
   for(const seed of [413,43,77,1,2915]){
     const all=outerSystem(seed)

@@ -1,3 +1,4 @@
+import {available,costPlan,ingredientPlan,localYield,raw} from './harvests.js'
 import {footprint,onStreet} from './art/footprints.js'
 import { W, H, hash, region, zoneKey, monsters, distance } from './world.js'
 import { shops } from './districts.js'
@@ -5,22 +6,30 @@ import { townscape } from './art/townscape.js'
 import { scenery } from './art/scenery.js'
 import { landscape, terrainBlock, onRoute } from './art/continents.js'
 import { icon } from './art/icons.js'
+import { actor } from './art/actors.js'
+import { occupiedBase } from './obstacles.js'
+import { fitsPack,packFull } from './pack.js'
+import { directive,realm,works,stages } from './realms.js'
+import { jobs,employee,hireLimit,mealsNeeded,countJob } from './household.js'
+import { dressCitizens } from './cultures.js'
 
 // Income accrues per plot. A shop built just before payday starts its own clock.
 const plans = {
   house:   { name:'House', cost:[6,2,10], worker:5, help:'Your own bed, a waystone and a safe return point.' },
-  well:    { name:'Well', cost:[2,3,6], worker:2, help:'Draw ore from the well. Opens the inn and garden.' },
-  garden:  { name:'Garden', cost:[3,0,4], worker:3, needs:'well', yield:{flower:2,shroom:2}, help:'Grow 2 sunleaf and 2 glowshrooms.' },
+  well:    { name:'Well', cost:[2,3,6], worker:2, help:'Clean water for villagers. Opens the inn and garden.' },
+  garden:  { name:'Garden', cost:[3,0,4], worker:3, needs:'well', yield:{flower:2,shroom:2}, help:'Grow 2 native flowers and 2 mushrooms.' },
   market:  { name:'Market', cost:[5,1,14], worker:1, yield:{coin:2}, help:'Trade supplies with traveling merchants.' },
-  forge:   { name:'Forge', cost:[4,5,18], worker:7, needs:'market', yield:{ore:1,coin:1}, help:'Temper weapons and collect 1 star ore.' },
+  bank:    { name:'Crown Bank', cost:[10,6,40], worker:6, needs:'market', help:'Walk inside and speak to the teller to access your vault.' },
+  forge:   { name:'Forge', cost:[4,5,18], worker:7, needs:'market', yield:{ore:1,coin:1}, help:'Temper weapons and collect 1 local ore.' },
   bakery:  { name:'Bakery', cost:[6,2,16], worker:5, needs:'garden', yield:{coin:2}, help:'Pack stew and buy moon buns.' },
   inn:     { name:'Inn', cost:[8,3,22], worker:4, needs:'well', yield:{coin:3}, help:'Welcome guests for supper and a bed.' },
   chapel:  { name:'Chapel', cost:[6,4,20], worker:2, needs:'inn', yield:{potion:1}, help:'Receive a ward and collect 1 tonic.' },
   library: { name:'Library', cost:[8,2,24], worker:6, needs:'bakery', yield:{crystal:1}, help:'Solve riddles and collect 1 aether.' },
   guild:   { name:'Guild', cost:[8,6,36], worker:4, needs:'forge', yield:{coin:4}, help:'Train, sign patrols and collect guild dues.' },
 }
+export {plans as townPlans}
 const names = ['Willow Post','Goldfinch','Bellflower','Lark Vale','Hearthpine','Fox Hollow','Lantern Hill','Mossbank','Gilded Glen','Applewick','Copper Vale','Morningstar']
-const units = {wood:'heartwood',ore:'star ore',coin:'crowns',flower:'sunleaf',shroom:'glowshrooms',potion:'tonics',crystal:'aether'}
+const units = {wood:'timber',ore:'ore',coin:'crowns',flower:'sunleaf',shroom:'glowshrooms',potion:'tonics',crystal:'aether'}
 const costs = ['wood','ore','coin']
 const cycle = 360
 const terrain = new Set(['forest','meadow','wetlands','coast','highlands','desert','badlands','tundra','rainforest','elfwood','obsidian','sulfur'])
@@ -28,7 +37,12 @@ const wilderness = z => z.continent && !z.inside && terrain.has(z.type)
 const integer = (n,bound) => Number.isInteger(n) && Math.abs(n) <= bound
 const siteKey = (s,t) => zoneKey(s.r,t.i,t.j)
 const atTown = (s,t) => t && s.i === t.i && s.j === t.j
-const title = t => ['Homestead','Hamlet','Village','Town','Borough'][[1,3,5,8,10].filter(n => n <= t.plots.length).length-1]
+const title = game => stages[game.domain().tier]
+const validName = input => {
+  const name = typeof input==='string' ? input.trim().normalize('NFC').replace(/\s+/gu,' ') : ''
+  return /^[\p{L}\p{N}][\p{L}\p{N}\p{M} ’'-]{0,23}$/u.test(name) ? name : ''
+}
+const nameHint='Use up to 24 letters, numbers, spaces, apostrophes or hyphens. Start with a letter or number.'
 const has = (t,kind) => t?.plots.some(p => p.kind === kind)
 const ready = (t,kind) => kind === 'house' ? !t : has(t,plans[kind].needs || 'house')
 const extent = kind => ['garden','well'].includes(kind) ? 25 : kind === 'house' || kind === 'market' ? 39 : 47
@@ -61,9 +75,9 @@ function estates(s) {
   for (let r=0;r<4;r++) {
     const t = saved?.[r]
     if (!Array.isArray(t?.plots) || !integer(t.i,1e7) || !integer(t.j,1e7)) continue
-    const z = region(s.seed,r,t.i,t.j)
+    const z = region(s.seed,r,t.i,t.j,r===s.r?s.frontier:undefined)
     if (!wilderness(z)) continue
-    const town = {i:t.i,j:t.j,name:names.includes(t.name) ? t.name : names[0],plots:[]}
+    const town = {i:t.i,j:t.j,name:validName(t.name)||names[0],plots:[]}
     for (const p of t.plots.slice(0,Object.keys(plans).length)) {
       if (typeof p?.kind !== 'string' || !Object.hasOwn(plans,p.kind) || !ready(town.plots.length ? town : null,p.kind)) continue
       // Keep a previously valid building when a river widens. New builds
@@ -82,7 +96,7 @@ function estates(s) {
 export function populateEstate(s,z) {
   const t = estates(s)[z.r]
   if (!t || !wilderness(z) || !atTown(z,t) || z.estateSize === t.plots.length) return
-  const home = t.plots[0]
+  const home = t.plots[0], d = s.realms[z.r].d
   z.estateName = t.name
   z.estateSize = t.plots.length
   z.objects = z.objects.filter(o => !o.estate)
@@ -116,12 +130,76 @@ export function populateEstate(s,z) {
   }
   // A new lane can cross earlier scenery even far from the house plots.
   for(const o of z.objects){
-    if(o.gone||o.estate||o.kind==='chest')continue
+    if(o.gone||o.estate||o.kind==='chest'||o.camp||o.placed)continue
     if(onStreet(z,o.x,o.y,footprint(o)))o.gone=true
+  }
+  dressCitizens(z)
+  if(d.wall)fortify(s,z,t,add)
+  // Start each household member on a free stretch of lane near their plot.
+  for(const [k,job] of d.jobs.entries()){
+    const p=t.plots[k%t.plots.length],citizen=employee(s,k)
+    let x=p.x,y=p.y+26
+    search: for(const dy of [30,44,56,18])for(const dx of [15,-15,32,-32,0,45,-45]){
+      const u=p.x+dx,b=p.y+dy
+      if(b>=H/2-8||!levelGround(z,u,b)||occupiedBase(z,u,b,3))continue
+      if(z.objects.some(o=>o.resident&&Math.hypot(o.x-u,o.y-b)<13))continue
+      x=u;y=b;break search
+    }
+    add('villager',x,y,citizen.variant%4,'hire-'+k,{resident:1+k%7,homeX:x,homeY:y,citizen,
+      employee:k,duty:jobs[job],prompt:'Manage '+citizen.name+' · '+citizen.trade})
   }
 }
 
-function site(game,kind) {
+// Leave an open gate and skip occupied sections. Walls follow the outer
+// streets as plots are added, without consuming any player-built structures.
+function fortify(s,z,t,add){
+  const xs=t.plots.map(p=>p.x),ys=t.plots.map(p=>p.y)
+  const left=Math.min(...xs)-68,right=Math.max(...xs)+68
+  const gate=Math.round((left+right)/2),walls=[]
+  const camps=(s.outposts||[]).filter(p=>p.r===z.r&&atTown(z,p))
+  const north=Math.max(-H/2+20,Math.min(...ys)-60)
+  const south=Math.min(H/2-6,Math.max(...ys)+66)
+  for(const y of [north,south]){
+    for(const side of [-1,1])for(let x=gate+side*48;x>=left&&x<=right;x+=side*44){
+      if(Math.abs(x)>W/2-30||onStreet(z,x,y,[22,17]))continue
+      if(camps.some(p=>Math.abs(x-p.x)<46&&Math.abs(y-p.y)<34))continue
+      if([-20,-10,0,10,20].some(dx=>!vacantPlot(z,x+dx,y)||occupiedBase(z,x+dx,y,4)))continue
+      walls.push([x,y])
+    }
+  }
+  for(const [x,y] of walls)add('fence',x,y,4,'wall-'+x+'-'+y,{fortified:true})
+}
+
+export function refreshEstate(game){
+  const {s}=game,t=estates(s)[s.r]
+  if(!t)return
+  const key=siteKey(s,t),original=game.zones.get(key)
+  if(!original)return
+  const next = {...original,estateSize:undefined}
+  populateEstate(s,next)
+  game.zones.set(key,next)
+  if(game.current===original){
+    game.current=next
+    if(occupiedBase(next,s.x,s.y)&&!occupiedBase(original,s.x,s.y)){
+      const home=position(s.r,t)
+      s.x=home.x;s.y=home.y
+    }
+  }
+}
+
+export function renameEstate(game,input){
+  const {s}=game,t=estates(s)[s.r],name=validName(input)
+  if(!t||!atTown(s,t))return 'Return to your settlement to rename it.'
+  if(!name)return nameHint
+  t.name=name
+  const key=siteKey(s,t),z=game.zones.get(key)
+  if(z)z.estateName=name
+  if(s.waystones[key])s.waystones[key].name=name
+  game.emit('save')
+  return ''
+}
+
+function site(game,kind,auto=false) {
   const {s,zone:z} = game, town = estates(s)[s.r]
   if (town && !atTown(s,town)) return 'Return to '+town.name+' to expand.'
   if (s.inside) return 'Step outside to build.'
@@ -130,6 +208,33 @@ function site(game,kind) {
   if (z.objects.some(o => !o.gone && monsters.includes(o.kind) && o.alert>game.time && distance(s,o)<80)) return 'Finish the fight first.'
   if (has(town,kind)) return 'Already built.'
   if (!ready(town,kind)) return 'Build the '+plans[plans[kind].needs || 'house'].name.toLowerCase()+' first.'
+  if(auto){
+    // Prefer the nearest unused frontage, then fill remaining dry lots.
+    const lots=[]
+    for(let y=-H/2+60;y<=H/2-55;y+=10)for(let x=-W/2+60;x<=W/2-58;x+=10){
+      if(Math.abs(s.x-x)<extent(kind)+10&&Math.abs(s.y-y)<33)continue
+      const p={kind,x,y,last:now(s)}
+      const range=Math.hypot(x-s.x,y-s.y+48)
+      p.score=town?Math.min(...town.plots.map(q=>distance(q,p)+.45*Math.min(Math.abs(q.x-x),Math.abs(q.y-y))))+.15*range:range
+      lots.push(p)
+    }
+    for(const {score,...p} of lots.sort((a,b)=>a.score-b.score)){
+      if(!fits(z,town?.plots||[],p,vacantPlot))continue
+      if(!levelGround(z,p.x,p.y+30))continue
+      // Check the whole foundation, including the sides that nine sparse
+      // collision probes can miss over a narrow channel or cliff.
+      const w=extent(kind)-6
+      let clear=true
+      for(let x=p.x-w;x<=p.x+w&&clear;x+=6)for(let y=p.y-23;y<=p.y+15;y+=6){
+        if(!vacantPlot(z,x,y)){clear=false;break}
+      }
+      if(!clear)continue
+      if(z.objects.some(o=>!o.gone&&!o.estate&&(o.camp||o.placed||o.kind==='chest'||o.kind==='peak'||o.kind==='fire'||o.kind==='ship'||o.kind==='pickup')&&
+        Math.abs(o.x-p.x)<extent(kind)+25&&Math.abs(o.y-p.y)<65))continue
+      return p
+    }
+    return 'No open lot in this region. Move away from empty building sites or pack nearby tents.'
+  }
   // Search above the player, with a little room to step around a blocked plot.
   for (const dy of [32,48,68,88]) for (const dx of [0,-9,9,-18,18,-27,27,-36,36,-45,45,-56,56]) {
     const p = {kind,x:Math.round(s.x)+dx,y:Math.round(s.y)-dy,last:now(s)}
@@ -141,31 +246,30 @@ function site(game,kind) {
   return 'No clear plot to the north. Walk closer to open ground.'
 }
 
-export function buildEstate(game,kind) {
+export function buildEstate(game,kind,{auto=false,name}={}) {
   if (typeof kind !== 'string' || !Object.hasOwn(plans,kind)) return 'Unknown plan.'
-  const {s,zone} = game, plot = site(game,kind)
+  const {s} = game, plot = site(game,kind,auto)
+  if(kind==='house'&&name!=null&&(typeof name!=='string'||name.trim()&&!validName(name)))return nameHint
   if (typeof plot === 'string') return plot
   const plan = plans[kind]
-  if (costs.some((k,i) => s.bag[k]<plan.cost[i])) return 'Gather the missing supplies first.'
+  if (costs.some((k,i) => available(s,k)<plan.cost[i])) return 'Gather the missing supplies first.'
   const list = estates(s)
-  const town = list[s.r] ??= {i:s.i,j:s.j,name:names[hash(s.seed,s.r,s.i,s.j)%names.length],plots:[]}
-  for (const [i,k] of costs.entries()) game.gain(k,-plan.cost[i])
+  const town = list[s.r] ??= {i:s.i,j:s.j,name:validName(name)||names[hash(s.seed,s.r,s.i,s.j)%names.length],plots:[]}
+  const bill=Object.fromEntries(costs.map((k,i)=>[k,plan.cost[i]]))
+  for(const [id,n] of Object.entries(costPlan(s,bill)))game.gain(id,-n)
   town.plots.push(plot)
   // Refresh the navigation grid for townspeople without regenerating
   // harvested trees, collected chests or the player's current campfire.
-  const next = {...zone}
-  populateEstate(s,next)
-  game.current = next
-  game.zones.set(next.key,next)
+  refreshEstate(game)
   if (kind === 'house') {
     s.respawn = position(s.r,town)
-    s.waystones[next.key] = {...s.respawn,name:town.name}
+    s.waystones[game.zone.key] = {...s.respawn,name:town.name}
   }
   game.train?.('construction',32)
   game.xp(20,'craft')
   game.sound('level')
   game.emit('save')
-  game.emit('toast',plan.name+' built · '+town.name+' · '+title(town))
+  game.emit('toast',plan.name+' built · '+town.name+' · '+title(game))
   return ''
 }
 
@@ -177,12 +281,16 @@ function earnings(s,t,collect=false) {
     for (const [id,n] of Object.entries(plans[p.kind].yield || {})) total[id] = (total[id] || 0)+periods*n
     if (collect) p.last = now(s)-(now(s)-p.last)%cycle
   }
-  return total
+  return localYield(s,total)
 }
 
 export function collectEstate(game) {
   const {s} = game, t = estates(s)[s.r]
   if (!atTown(s,t)) return {}
+  if(!fitsPack(s,earnings(s,t))){
+    game.emit('toast',packFull)
+    return {}
+  }
   const total = earnings(s,t,true)
   if (Object.keys(total).length) {
     for (const [id,n] of Object.entries(total)) game.gain(id,n)
@@ -235,21 +343,105 @@ function row(image,title,text,action) {
   if (action) line.append(action)
   return line
 }
-const labels = obj => Object.entries(obj).map(([k,n])=>n+' '+units[k]).join(' · ')
+const labels = obj => Object.entries(obj).map(([k,n])=>n+' '+(raw[k]?.name||units[k])).join(' · ')
 const art = (kind,r) => ['house','market'].includes(kind) ? scenery(kind,r%3,r) : townscape(kind,r)
-const tabs = new WeakMap()
+const tabs = new WeakMap(), focusHire = new WeakMap()
 
-export function estatePanel(game,body,show,close) {
-  const {s} = game, town = estates(s)[s.r], local = atTown(s,town)
-  const page = tabs.get(game) || 'Build'
-  const nav = el('div','tabs')
-  for (const label of ['Build','Ledger','Respawn']) {
-    const b = el('button',page===label?'current':'',label)
-    b.onclick = () => { tabs.set(game,label); show() }
+export function resetTownTab(game){
+  tabs.delete(game)
+  focusHire.delete(game)
+}
+
+export function manageEmployee(game,index){
+  tabs.set(game,'People')
+  focusHire.set(game,index)
+  game.emit('panel','estate')
+}
+
+function nearestWilderness(s){
+  for(let r=1;r<=6;r++)for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
+    if(Math.max(Math.abs(a),Math.abs(b))!==r)continue
+    const i=s.i+a,j=s.j+b
+    if(wilderness(region(s.seed,s.r,i,j,s.frontier)))return {r:s.r,i,j}
+  }
+}
+
+function staffPanel(game,body,local,run){
+  const {s}=game,d=realm(s).d,limit=hireLimit(s.estates[s.r])
+  const controls=el('div','townTools')
+  const hire=button('Hire villager · 8 crowns',()=>{
+    focusHire.set(game,d.workers)
+    run('workers')
+  },true)
+  hire.disabled=!local||d.workers>=limit||s.bag.coin<8
+  const feed=button('Stock 4 meals · 2 mushrooms',()=>run('feed'))
+  feed.disabled=!local||!d.workers||d.pantry>56||available(s,'shroom')<2
+  controls.append(hire,feed)
+  const demand=mealsNeeded(d),supply=countJob(d,'grower')*2
+  body.append(controls)
+  const status=el('div','townBrief')
+  const morale=d.morale<30?'On strike':d.morale<55?'Restless':d.morale<80?'Content':'Thriving'
+  const seconds=Math.ceil((180-s.workMinutes%180)/2)
+  status.append(el('b','',morale+' · '+d.workers+'/'+limit+' hired · '+s.bag.coin+' crowns · Next shift in '+seconds+'s'),
+    el('span','',d.pantry+' meals stored · +'+supply+' grown / '+demand+' eaten per shift'),
+    el('small','',!local?'Return home to hire and assign jobs.':!d.workers?'Each plot supports two hires. Your first miner can switch jobs right away.':
+      d.pantry+supply<demand?'Food is running low. Assign a grower or stock the pantry.':
+      d.morale<30?'Keep everyone fed. Gathering resumes at 30% happiness.':'Well, garden and inn improve happiness after meals. High taxes and raids lower it.'))
+  body.append(status)
+  const list=el('div','townGrid')
+  const focus=focusHire.get(game)
+  focusHire.delete(game)
+  for(const [slot,id] of d.jobs.entries()){
+    const person=employee(s,slot),job=jobs[id],choice=el('select')
+    choice.setAttribute('aria-label','Task for '+person.name)
+    for(const [key,item] of Object.entries(jobs)){
+      const option=el('option','',item.name)
+      option.value=key
+      option.selected=key===id
+      choice.append(option)
+    }
+    choice.disabled=!local
+    choice.onchange=()=>{focusHire.set(game,slot);run('assign',{slot,job:choice.value})}
+    const effect=job.effect||('Team · '+labels(localYield(s,{[job.output]:Math.ceil(countJob(d,id)/2)}))+' per shift')
+    const card=row(actor('villager',person.variant%4,0,0),person.name,effect,choice)
+    const task=icon(job.art)
+    task.className='jobIcon'
+    card.querySelector('.desc').prepend(task)
+    if(slot===focus){
+      card.classList.add('onDuty')
+      requestAnimationFrame(()=>card.scrollIntoView({block:'nearest'}))
+    }
+    list.append(card)
+  }
+  body.append(list,el('small','','Shifts last 90 seconds of play. Collect materials in Ledger. Growers and sentries keep working during a strike.'))
+}
+
+export function estatePanel(game,body,show,close,build){
+  const {s}=game,town=estates(s)[s.r],local=atTown(s,town),d=realm(s).d
+  const page=tabs.get(game)||'Build'
+  const nav=el('div','tabs townTabs')
+  function visit(label){tabs.set(game,label);show()}
+  for(const label of ['Build','People','Ledger','Respawn']){
+    const b=el('button',page===label?'current':'',label)
+    b.onclick=()=>visit(label)
     nav.append(b)
   }
-  body.append(nav)
-  if (page === 'Respawn') {
+  const quick=button('Build mode',build,true)
+  quick.prepend(icon('house'))
+  nav.append(quick)
+  const content=el('div','townContent')
+  body.append(nav,content)
+  body=content
+  const feedback=el('div','townError')
+  feedback.setAttribute('role','alert')
+  function result(error){
+    if(error){
+      feedback.textContent=error
+      feedback.scrollIntoView({block:'nearest'})
+    }else show()
+  }
+  const run=(cmd,arg)=>result(directive(game,cmd,arg))
+  if(page==='Respawn'){
     const home = town && position(s.r,town), current = s.respawn?.r === s.r ? s.respawn : null
     function choice(image,label,detail,key,point) {
       const active = point ? current && current.i===point.i && current.j===point.j && current.inside===point.inside && distance(current,point)<4 : !current
@@ -264,25 +456,43 @@ export function estatePanel(game,body,show,close) {
     if (!Object.keys(s.camps).length) body.append(el('small','','Craft a campfire to add another return point.'))
     return
   }
-  if (town) {
-    const data = title(town)+' · '+town.plots.length+' residents · '+town.i+', '+(-town.j)
-    const go = !local && button('Pin',()=>{
-      s.pin = {r:s.r,i:town.i,j:town.j}
-      game.emit('save')
-      close()
-      game.emit('toast',town.name+' marked on your map.')
-    })
-    body.append(row(art('house',s.r),town.name,data,go))
-  }
-  if (page === 'Ledger') {
-    if (!town) {
-      body.append(el('p','','Build a house in the wilderness to start a settlement. Each realm has room for one.'))
-      return
+  const banner=el('div','townBanner'), summary=el('div','townSummary')
+  const pin=(p,name)=>button('Pin '+name,()=>{
+    s.pin={r:s.r,i:p.i,j:p.j}
+    game.emit('save')
+    close()
+    game.emit('toast',name+' marked on your map.')
+  })
+  banner.append(art('house',s.r),summary)
+  if(town){
+    summary.append(el('b','',town.name+' · '+title(game)),
+      el('small','',town.plots.length+' plots · '+d.workers+' hired · '+town.i+', '+(-town.j)))
+    const stats=el('div','townStats')
+    stats.append(el('b','',d.morale+'% happy'),el('span','',game.domain().defense+' defense'))
+    banner.append(stats)
+    if(!local)banner.append(pin(town,'home'))
+  }else{
+    summary.append(el('b','','Found a settlement'),el('small','','Build a house to create a waystone and set your return point. For a tent and fire, choose Build mode.'))
+    if(!wilderness(game.zone)&&!s.inside){
+      const site=nearestWilderness(s)
+      if(site)banner.append(pin(site,'wilderness'))
     }
+  }
+  body.append(banner,feedback)
+  if(!town&&page!=='Build'){
+    body.append(button('Plan a house',()=>visit('Build'),true))
+    return
+  }
+  if(page==='People')return staffPanel(game,body,local,run)
+  if(page==='Ledger'){
+    const stores=localYield(s,Object.fromEntries(Object.entries({...d.storage,coin:d.treasury}).filter(([,n])=>n)))
+    const take=button('Collect stores',()=>run('ledger'),true)
+    take.disabled=!local||!Object.keys(stores).length
+    body.append(row(icon('bag'),'Workers & treasury',labels(stores)||'No deliveries yet',take))
     const total = earnings(s,town)
     const collect = button('Collect',()=>{collectEstate(game);show()},true)
     collect.disabled = !local || !Object.keys(total).length
-    body.append(row(icon('coin'),'Town stores',labels(total) || 'Nothing ready yet',collect))
+    body.append(row(icon('coin'),'Business income',labels(total) || 'Nothing ready yet',collect))
     body.append(el('small','', 'Each business produces every three minutes of active play. Stores hold four deliveries. Collect in town.'))
     if (local && s.inside === 'room-house') {
       body.append(button('Sleep at home',()=>{
@@ -297,49 +507,62 @@ export function estatePanel(game,body,show,close) {
     for (const p of town.plots) {
       const output = plans[p.kind].yield
       const until = Math.max(0,p.last+cycle-now(s))
-      const status = output ? labels(output)+' · '+(until ? until+' min left' : 'Ready') : plans[p.kind].help
+      const status = output ? labels(localYield(s,output))+' · '+(until ? until+' game min left' : 'Ready') : plans[p.kind].help
       body.append(row(art(p.kind,s.r),plans[p.kind].name,status))
     }
     return
   }
-  const money = el('div','goods')
-  for (const id of costs) {
-    const n = el('span','',s.bag[id]+' '+units[id])
-    n.prepend(icon(id))
-    money.append(n)
-  }
-  body.append(money)
-  if (town && !local) {
-    body.append(el('p','','Return to '+town.name+' to build. Use the waystone on your map for fast travel.'))
+  if(town&&!local){
+    body.append(el('p','','Return to '+town.name+' to expand. Choose its waystone on the map.'))
     return
   }
-  const issue = site(game,town?'well':'house')
-  const message = s.inside ? 'Step outside to build.' : !wilderness(game.zone) ? 'Find a wild meadow, forest or other open country outside town.' :
-    'Stand south of a dry plot. Builders clear nearby trees and brush.'+(town?'':' Your first house sets your respawn and unlocks fast travel.')
-  body.append(el('p','',message))
-  if (!town && typeof issue === 'string' && wilderness(game.zone)) body.append(el('b','',issue))
-  for (const [kind,plan] of Object.entries(plans)) {
-    if (has(town,kind)) continue
-    const missing = !ready(town,kind)
-    const canPay = costs.every((id,i)=>s.bag[id]>=plan.cost[i])
-    const action = button(missing?'Locked':'Build',()=>{
-      const error = buildEstate(game,kind)
-      if (error) game.emit('toast',error)
-      else close()
-    },canPay && !missing)
-    action.disabled = !!(missing || !canPay || !wilderness(game.zone))
-    const info = plan.help+(plan.yield?.coin?' +'+plan.yield.coin+' crowns.':'')
-    const line = row(art(kind,s.r),plan.name,info,action)
-    const cost = el('div','price')
-    for (const [i,id] of costs.entries()) {
-      if (!plan.cost[i]) continue
-      const span = el('span','',plan.cost[i]+' '+units[id])
-      if (s.bag[id] < plan.cost[i]) span.style.color = '#ffa28e'
+  if(s.inside||!wilderness(game.zone)){
+    body.append(el('p','',s.inside?'Step outside to build.':'Find dry, open wilderness outside towns and landmarks.'))
+    return
+  }
+  const tools=el('div','townTools'),name=el('input')
+  name.setAttribute('aria-label','Village name')
+  name.placeholder='Village name (optional)'
+  name.maxLength=24
+  name.value=town?.name||''
+  tools.append(name)
+  if(town)tools.append(button('Rename',()=>result(renameEstate(game,name.value))))
+  for(const id of costs){
+    const value=el('span','',available(s,id)+' '+units[id])
+    value.prepend(icon(id))
+    tools.append(value)
+  }
+  body.append(tools)
+  const list=el('div','townGrid')
+  body.append(list)
+  function offer(kind,plan,bill,missing,fn){
+    const pay=Object.entries(bill).every(([id,n])=>available(s,id)>=n)
+    const action=button(missing?'Locked':'Build',fn,pay&&!missing)
+    action.setAttribute('aria-label','Build '+plan.name)
+    action.disabled=!!missing||!pay
+    const image=kind==='wall'?townscape('fence',s.r,4):art(kind,s.r)
+    const card=row(image,plan.name,plan.help||plan.detail,action)
+    const cost=el('div','price')
+    for(const [id,n] of Object.entries(ingredientPlan(s,bill))){
+      if(!n)continue
+      const span=el('span','',n+' '+(raw[id]?.name||units[id]))
+      if((s.bag[id]||0)<n)span.style.color='#ffa28e'
       cost.append(span)
     }
-    line.children[1].append(cost)
-    if (missing) line.children[1].append(el('small','','Needs '+plans[plan.needs || 'house'].name))
-    body.append(line)
+    card.children[1].append(cost)
+    if(missing)card.children[1].append(el('small','','Needs '+plans[plan.needs||'house'].name))
+    list.append(card)
   }
-  if (town?.plots.length===Object.keys(plans).length) body.append(el('p','','Every workshop has a light in the window. Visit the ledger to collect your town’s produce.'))
+  if(town&&!d.wall){
+    const wall=works.find(w=>w.id==='wall')
+    offer('wall',wall,wall.cost,false,()=>run('wall'))
+  }
+  const availablePlans=Object.entries(plans).filter(([kind])=>!has(town,kind))
+  availablePlans.sort(([a],[b])=>Number(ready(town,b))-Number(ready(town,a)))
+  for(const [kind,plan] of availablePlans){
+    const bill=Object.fromEntries(costs.map((id,i)=>[id,plan.cost[i]]))
+    offer(kind,plan,bill,!ready(town,kind),()=>result(buildEstate(game,kind,{auto:true,name:name.value})))
+  }
+  if(!list.children.length)body.append(el('p','','All plots complete. Open Domain to manage trade, farming and armies.'))
+  else body.append(el('small','','Builders find a nearby dry lot and clear brush. Each world supports one settlement.'))
 }

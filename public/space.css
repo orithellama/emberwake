@@ -89,3 +89,30 @@
   .surveyLine canvas{width:27px;height:27px}
 }
 @media(max-width:490px){.fieldSurvey{grid-template-columns:1fr}}
+
+.underwater .voyageBar{grid-template-columns:auto 1fr auto}
+.underwater .voyageCommands{white-space:nowrap}
+.underwater .voyageVitals{font-variant-numeric:tabular-nums;white-space:nowrap}
+.underwater .diveTank{min-width:clamp(116px,15cqw,210px)}
+.underwater .diveTank span{display:block;background:linear-gradient(to right,#69ffe8 var(--oxygen),#322142 var(--oxygen));height:clamp(6px,1.2cqh,10px);border:2px solid #181830;border-radius:4px}
+.underwater .diveTank.low .voyageVitals{color:#ff9276}
+.underwater .diveTank.low span{background:linear-gradient(to right,#ff614e var(--oxygen),#322142 var(--oxygen))}
+.underwater .voyagePanel{width:min(785px,95cqw)}
+.underwater .voyageRoute{display:grid;grid-template-columns:clamp(44px,7cqw,74px) 1fr;align-items:center;column-gap:9px;row-gap:0}
+.underwater .voyageRoute canvas{grid-row:span 2;width:100%;height:clamp(38px,8cqh,65px);object-fit:contain;image-rendering:pixelated}
+.underwater .voyageRoute span{align-self:end}
+.underwater .voyageRoute small{align-self:start}
+.underwater .restored small{color:var(--mint)}
+.underwater .voyageRoute:disabled{opacity:.65}
+@container (max-height:400px){
+  .underwater .voyageInfo{margin:1px 0 6px;font-size:18px}
+  .underwater .voyageRoute{padding:4px 8px}
+  .underwater .voyageRoutes{gap:5px}
+}
+@container (max-width:700px){
+  .underwater .voyageBar{grid-template-columns:1fr auto}
+  .underwater .voyageTitle{grid-row:2;grid-column:span 2}
+  .underwater .voyageMsg{top:22cqh}
+  .underwater .voyageRoute{font-size:18px}
+  .underwater .voyageRoute small{font-size:16px}
+}

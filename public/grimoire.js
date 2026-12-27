@@ -194,6 +194,7 @@ export function grimoire(game,body,{btn,close,openPanel}){
         const b=btn(name,()=>showSchool(key),'school')
         b.setAttribute('aria-label',name+' school')
         b.dataset.school=key
+        if(key==='lightning')b.replaceChildren(make('span','wideTab',name),make('span','shortTab','Bolt'))
         b.prepend(icon('spell-'+key+'-1'))
         families.append(b)
       }

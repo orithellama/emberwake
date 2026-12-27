@@ -1,3 +1,5 @@
+import {ingredientPlan} from './harvests.js'
+import {depthAt} from './caverns.js'
 import {acts,chapters,aftermath} from './throne.js'
 import {wildlife} from './wildlife.js'
 import {trail} from './trail.js'
@@ -63,6 +65,7 @@ function locate(z,x,y){
     if(Math.max(Math.abs(i),Math.abs(j))!==d)continue
     const a=x+i,b=y+j
     if(Math.abs(a)>201||Math.abs(b)>140||occupiedBase(z,a,b,12))continue
+    if(z.cavern&&depthAt(z.cavern,a,b)<18)continue
     if(!z.inside&&(terrainBlock(z,a,b)||landscape(z,a,b)==='water'))continue
     if(z.objects.some(o=>!o.gone&&Math.hypot(o.x-a,o.y-b)<25))continue
     return {x:a,y:b}
@@ -102,7 +105,7 @@ export function readMission(game,o){
   const {entry:e,step}=m
   const alive=z.objects.filter(p=>!p.gone&&(p.guardPost===m.id||e.depth&&monsters.includes(p.kind)))
   if(alive.length)return game.emit('toast','Defeat '+alive.length+' remaining · '+(alive[0].native?.name||'guardian'))
-  const costs=Object.entries(e.cost||{})
+  const costs=Object.entries(ingredientPlan(s,e.cost||{}))
   const needed=costs.map(([k,n])=>game.itemName(k)+' '+s.bag[k]+'/'+n).join(' · ')
   const scene={kind:e.scene,label:acts[s.r][0],phase:'Chapter '+(step+1)}
   const pay=()=>costs.every(([k,n])=>s.bag[k]>=n)

@@ -1,3 +1,4 @@
+import {roamingPack} from './roaming-species.js'
 import {distance,hash,monsters,region,W,H} from './world.js'
 import {moves} from './enemies.js'
 import {wards} from './districts.js'
@@ -14,6 +15,31 @@ const soldier=(name,shape,color,shade,hp,damage,attack,faction,stats)=>
   species(name,shape,'thornling',color,shade,hp,damage,attack,{
     faction,range:148,sight:110,reach:191,pace:43,bolt:185,wideFan:false,spread:0,...stats
   })
+
+// One local specialist patrols each vault and every expedition floor.
+// Ordinary survey caves still introduce the pair found on the surface.
+export const cavePacks=[
+  ['Rootbinder','sporecap','bulb','#ffc95d','#217067','Briar snare',118,15,{radius:36}],
+  ['Crucible hound','demon','hound','#ff8e37','#863343','Cinder trail',185,23,{aftershock:48,element:'fire'}],
+  ['Chorus shard','duskwing','kite','#c6ffff','#418ac7','Fracture hymn',132,18,{followSpread:.56,element:'frost'}],
+  ['Veil widow','wraith','widow','#c28eff','#5455b6','Eclipse web',228,22,{radial:8,element:'shade'}],
+  ['Polyp shepherd','thornling','bulb','#ff997d','#127d8b','Anemone darts',133,14,{spread:.43}],
+  ['Hoarfang','reedstalker','hound','#91f8ff','#4766ba','Glacial pounce',159,20,{radius:31}],
+  ['Banner spider','mossguard','widow','#ffca5b','#b84c38','Buried spears',199,23,{radius:26,flanks:{offset:44,radius:17},cross:true}],
+  ['Piston scarab','tuskboar','beetle','#ffa442','#687083','Ramjet',218,26,{speed:299}],
+  ['Spectral splitter','wraith','kite','#ffc7ff','#7351c0','Sixfold light',148,19,{radial:6,bolt:147}],
+  ['Bronze cicada','duskwing','beetle','#fdce72','#397563','Resonance',156,16,{followSpread:.53}],
+  ['Dewbell','sporecap','bulb','#fc7bc4','#4c9356','Seed shower',129,16,{flanks:{offset:49,radius:23}}],
+  ['Silver mimic','reedstalker','widow','#dbff92','#735fac','Mercury leap',158,20,{radius:35,delay:.68}],
+  ['Halo moth','duskwing','kite','#fff39b','#6573ca','Falling stars',149,20,{bolt:183}],
+  ['Hollow jaw','demon','hound','#81facf','#553a8a','Howling rush',190,24,{followUp:.51,aftershock:40}],
+  ['Sun driller','thornling','beetle','#fff697','#dc7735','Salt needles',163,20,{spread:.39,element:'fire'}],
+  ['Tunnel crawler','tuskboar','widow','#efb271','#98314a','Iron skewer',207,27,{overshoot:54}],
+  ['Candle wisp','wraith','bulb','#ff82a9','#593f98','Wick flare',127,15,{spread:.55,bolt:176,element:'fire'}],
+  ['Silk jackal','reedstalker','hound','#ffcc36','#a14365','Thread cutter',184,19,{speed:285}],
+  ['Abyssal sail','wraith','kite','#83ffe6','#9b50b6','Deep current',178,19,{radial:10,bolt:99}],
+  ['Packet widow','mossguard','widow','#65ffeb','#9120b7','Circuit breaker',210,26,{element:'spark',cross:true,flanks:{offset:46,radius:20}}]
+].map(([name,kind,form,color,shade,attack,hp,damage,stats])=>species(name,'cavern',kind,color,shade,hp,damage,attack,{form,...stats}))
 
 // Survey order is permanent. The two regiments on each contested world
 // fight one another and can also catch a passing pilot in the crossfire.
@@ -63,10 +89,16 @@ export const frontierPacks=[
   ],[
     species('Abyssal ray','ray','duskwing','#95b1ff','#473284',142,21,'Black tide',{crest:'angler',element:'frost',followUp:.56,followSpread:.26}),
     species('Beacon eel','eel','demon','#78ffee','#258686',198,27,'Current surge',{element:'spark',speed:271,aftershock:40})
+  ],[
+    species('Ticker drone','drone','duskwing','#61faff','#5836aa',150,24,'Flash sale',{crest:'circuit',element:'spark',followUp:.63,followSpread:.31}),
+    species('Neon enforcer','guard','thornling','#ff4fea','#384d91',211,27,'Power surge',{crest:'circuit',element:'spark',brace:.25})
   ]
 ]
 
-for(const [i,pack] of frontierPacks.entries())for(const [j,species] of pack.entries())species.id='survey-'+i+'-'+j
+for(const [i,pack] of frontierPacks.entries())for(const [j,species] of pack.entries()){
+  species.id='survey-'+i+'-'+j
+  species.damage=Math.round(species.damage*1.12)
+}
 
 export const seams={
   3:{name:'Brass vein',color:'#ffbb58',shade:'#bc492c',yield:4},
@@ -88,13 +120,18 @@ export function habitat(z){
   if(!Number.isInteger(z.frontier)&&z.inside==='dungeon')return []
   if(z.cabin||z.moon||z.shop||!z.inside&&(z.type==='harbor'||wards.includes(z.type)||z.estateName||
     ['fair','caravan','sanctuary','waystone','oasis'].includes(z.type)))return []
-  return lairAt(z)?.pack??strengthen(Number.isInteger(z.frontier)?frontierPacks[z.frontier]||[]:localPack(z),z)
+  const lair=lairAt(z)
+  if(lair)return lair.pack
+  const base=Number.isInteger(z.frontier)?frontierPacks[z.frontier]||[]:localPack(z)
+  return strengthen(roamingPack(z,base),z)
 }
 
 export function speciesHP(z,native){
-  if(native.lair)return native.hp
+  // Roamers already scale by distance through species replacement and
+  // veteran bonuses. Their posted HP is independent of the terrain palette.
+  if(native.lair||native.shape==='roamer')return native.hp
   const danger=Math.floor(Math.hypot(z.i,z.j)/4)
-  const bonus=Number.isInteger(z.frontier)?Math.min(28,danger*4)+(z.depth||0)*6:
+  const bonus=Number.isInteger(z.frontier)?(z.i||z.j||z.inside?64:0)+Math.min(112,danger*16)+(z.depth||0)*32:
     Math.min(72,danger*9)+(z.depth||0)*45+z.r*100
   return native.hp+bonus
 }
@@ -130,7 +167,8 @@ export function populateEcology(game,z){
   const lair=residents[0]?.lair&&lairAt(z)
   const pack=lair?residents.slice(1):residents
   if(!lair&&pack[0]?.veteran)z.veteran=ranks[pack[0].veteran-1].name
-  if(!pack.length&&!survey)return
+  const specialist=z.cavern&&(z.depth||z.cavern.vault)?cavePacks[z.cavern.style.id]:null
+  if(!pack.length&&!survey&&!specialist)return
   let chief
   if(lair){
     z.placeName=lair.name
@@ -145,7 +183,13 @@ export function populateEcology(game,z){
     if(o.incident||o.boss||o.champion||o.story||o.nightborn)continue
     if(seams[f]&&(o.kind==='rock'||o.kind==='ore'))richVein(game,z,o,seams[f])
     if(!monsters.includes(o.kind))continue
-    if(!pack.length){o.gone=true;continue}
+    if(specialist&&!index){
+      index++
+      const hp=speciesHP(z,specialist)
+      Object.assign(o,{kind:specialist.kind,native:specialist,element:specialist.element,hp,max:hp})
+      continue
+    }
+    if(!pack.length){if(survey)o.gone=true;continue}
     if(o===chief){
       const native=lair.boss
       Object.assign(o,{id:lair.id,kind:native.kind,native,element:native.element,hp:native.hp,max:native.hp,gone:!!game.s.changes[lair.id]})
@@ -157,7 +201,10 @@ export function populateEcology(game,z){
     if(!survey&&z.r===0&&!z.depth&&!pack[0].veteran&&index>pack.length&&index%3!==1)continue
     // Count dead enemies too. Killing the first member must never change
     // the species, faction or maximum health of later spawns after reload.
-    const native=pack[member++%pack.length]
+    // Deal one regional specialist per ordinary patrol. Keep the old
+    // population budget and both factions of a skirmish intact.
+    const roaming=pack[0].shape==='roamer'
+    const native=roaming?(index===2?pack[0]:pack[1+member++%(pack.length-1)]):pack[member++%pack.length]
     const hp=speciesHP(z,native)
     Object.assign(o,{kind:native.kind,native,element:native.element,hp,max:hp})
   }

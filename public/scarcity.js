@@ -24,7 +24,7 @@ export function findRare(g,source){
   return '+1 '+spec.name
 }
 export function rareCost(tier){
-  return tier===4?{resin:2,starheart:1,pearl:1}:tier===3?{resin:1}:{}
+  return tier===4?{resin:5,starheart:3,pearl:3}:tier===3?{resin:2,starheart:1}:{}
 }
 export const missingRare=(s,cost)=>Object.keys(cost).find(k=>(s.drops?.[k]||0)<cost[k])
 export function consumeRare(s,cost){

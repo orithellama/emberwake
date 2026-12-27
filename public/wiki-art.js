@@ -4,6 +4,9 @@ export {gearArt} from './art/gear.js'
 import {companionArt} from './companions.js'
 import {rareArt} from './scarcity.js'
 import {actor} from './art/actors.js'
+import {heraldry} from './art/citizens.js'
+import {portrait} from './art/portraits.js'
+import {culture} from './cultures.js'
 import {bloomActors} from './art/bloomreach.js'
 import {scenery} from './art/scenery.js'
 import {peak} from './art/mountains.js'
@@ -12,11 +15,15 @@ import {townscape} from './art/townscape.js'
 import {royal} from './art/royal.js'
 import {vessel,corsair,raider,meteor,sentry} from './flight.js'
 import {icon} from './art/icons.js'
-import {frontierPacks,seams} from './frontier-ecology.js'
+import {siteArt} from './art/ocean.js'
+import {cavernGate} from './art/caverns.js'
+import {frontierPacks,seams,cavePacks} from './frontier-ecology.js'
 import {wildlife} from './wildlife.js'
+import {roaming} from './roaming-species.js'
 import {champions} from './lairs.js'
 import {frontierSprite} from './art/frontier-fauna.js'
 import {fieldMaterials,mints} from './regions.js'
+import {raw} from './harvests.js'
 import {cargoArt} from './cargo.js'
 
 const terrain='tree bush rock ore shroom flower log stump cactus house market tower cave dungeon'.split(' ')
@@ -31,9 +38,27 @@ const aliases={
 }
 export function wikiArt(kind,variant=0,realm=0){
   const k=String(kind).toLowerCase()
+  if(k==='culture'){
+    const c=culture(variant<4?{r:variant}:{frontier:variant-4})
+    const citizen={id:c.id,variant:c.id*29093,name:c.names[0]}
+    const bust=portrait({name:citizen.name,citizen},false)
+    const plate=document.createElement('canvas')
+    plate.width=60;plate.height=42
+    const ctx=plate.getContext('2d')
+    ctx.drawImage(bust.firstChild,0,0)
+    ctx.drawImage(heraldry(c.id),35,11)
+    return plate
+  }
   if(k==='cargo')return cargoArt(variant)
-  if(k==='native'||k==='seam'||k==='wild'||k==='lair'){
-    const native=k==='lair'?champions[realm][variant]:k==='wild'?wildlife[realm][variant]:k==='seam'?seams[variant]:frontierPacks[variant][realm]
+  if(k==='submerged'||k==='echo'){
+    const frame=k==='echo'?cavernGate({echo:true},{r:0},0):siteArt({kind:['wreck','home','home','city'][variant]},false,variant===2)
+    const img=document.createElement('canvas')
+    img.width=frame.width;img.height=frame.height
+    img.getContext('2d').drawImage(frame,0,0)
+    return img
+  }
+  if(k==='cavern'||k==='native'||k==='seam'||k==='wild'||k==='lair'){
+    const native=k==='cavern'?cavePacks[variant]:k==='lair'?champions[realm][variant]:k==='wild'?(wildlife[realm]??roaming[realm])[variant]:k==='seam'?seams[variant]:frontierPacks[variant][realm]
     // A card and its open article coexist. Keep the shared sprite in the
     // renderer cache and give each DOM container an independent canvas.
     const frame=frontierSprite(native,2),image=document.createElement('canvas')
@@ -64,6 +89,7 @@ const currencies={bloom:1,hellfire:4,halo:8,darkGold:7,darkMatter:11,coin:2}
 const {sin,cos,abs,round,floor,sqrt}=Math
 // Fieldbook specimens are drawn at a uniform scale independent of world art.
 export function specimen(type,id){
+  if(type==='raw')return cargoArt(id,raw)
   if(type==='field')return cargoArt(id,fieldMaterials)
   if(type==='fish')return fishSprite(Number(id))
   const {p,b,l,o,star,jewel,disc,rune,finish}=grid()

@@ -142,7 +142,9 @@ function epilogue(game, c, role, ask) {
 export function intrigue(game, role) {
   const s=game.s
   const c=s.crown || initCrown(s)
-  const speaker=['king','guard','lunar'].includes(role)?{name:names[role],role}:undefined
+  const host=game.zone?.objects?.find(o=>o.role===role)?.citizen
+  const citizen=role==='lunar'||host?.name===names[role]?host:undefined
+  const speaker=['king','guard','lunar'].includes(role)?{name:names[role],role,citizen}:undefined
   const ask=(text, options, title=names[role])=>{
     // Discard stale buttons, including a second tap on the same relay key.
     const stage=c.stage, turn=c.turn

@@ -1,3 +1,5 @@
+import {castSeal,spellImpact} from './spellcraft.js'
+
 // Transient effects use the simulation clock, including during slow frames.
 // Keep silhouettes and timing cues at low detail, scale secondary particles.
 const {sin,cos,PI,round}=Math
@@ -66,6 +68,7 @@ export function courierFX(pixel,glow,item,game,colors,detail){
     const tint=colors[a.element]||'#a3fffa',r=(special?21:14)*(1-p*.58)
     if(q>1)glow(x,y,r*1.8,tint+'48')
     halo(pixel,x,item.footY-2,r,r*.34,tint,p*2,10+q*5)
+    if(a.art?.school)castSeal(pixel,a,x,y,p,tint)
     for(let i=0;i<(special?6:3)+q;i++){
       const angle=i*2.4+p*4,k=(p+i*.21)%1
       const u=x+cos(angle)*r,v=y+10-k*(special?38:24)
@@ -199,25 +202,14 @@ export function enemyFX(pixel,item,time,q){
   }
 }
 
-// Project a point of contact into short, tapering splinters. The element
-// comes from the fired shot, never from a later weapon selection.
-export function impactFX(pixel,o,x,y,p,q){
-  const {element,special}=o,tint=o.color||'#ffce73'
-  const ice=element==='ice'||element==='frost',fire=['fire','hell','firewave'].includes(element)
-  const stone=element==='earth',holy=element==='heaven',dark=element==='death'
-  const radius=(special?25:ice?16:13)*Math.sqrt(p)
-  const n=(special?7:4)+q*2
+export function impactFX(pixel,o,x,y,p,q,cx,cy){
+  if(o.art?.school)return spellImpact(pixel,o,x,y,p,q,cx,cy)
+  // Arrows and rounds split into short, tapering splinters.
+  const radius=(o.special?25:13)*Math.sqrt(p),n=(o.special?7:4)+q*2
   for(let i=0;i<n;i++){
-    const angle=i*tau/n+(dark?p*2:0),dx=cos(angle),dy=sin(angle)
-    const r=radius*(.75+.15*(i%3)),u=x+dx*r,v=y+dy*r
-    if(holy||dark)cross(pixel,u,v-8*p,1,tint)
-    else if(stone||fire){
-      const lift=stone?28*p*(1-p):p*14
-      pixel(u,v-lift,3,3,stone?'#8f624e':tint)
-      pixel(u,v-lift,2,1,i%2?light:stone?tint:'#ffb242')
-    }else{
-      for(let j=0;j<(ice?6:3);j++)pixel(u-j*dx,v-j*dy,2,2,j? tint:light)
-    }
+    const angle=i*tau/n,dx=cos(angle),dy=sin(angle)
+    const r=radius*(.75+.15*(i%3))
+    for(let j=0;j<3;j++)pixel(x+(r-j)*dx,y+(r-j)*dy,2,2,j?o.color:light)
   }
   if(p<.4)cross(pixel,x,y,round((.4-p)*15),light)
 }

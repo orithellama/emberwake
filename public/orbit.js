@@ -1,3 +1,4 @@
+import {localVoice} from './cultures.js'
 import {intrigue} from './crown.js'
 import {surveys} from './starfields.js'
 import {earnMoney} from './currency.js'
@@ -51,6 +52,14 @@ export function palace(z,add){
 
 export function operate(game,o){
   const s=game.s
+  // Orren travels with the Black Post. The host court still fields its
+  // own officials and can introduce you to the visiting delegation.
+  if(s.r&&o.citizen&&(o.role==='king'||o.role==='guard')){
+    const guest=o.role==='king'?'King Orren':'Captain Ives'
+    return localVoice(game,o,guest+' is with the Black Post delegation. I can show you in.',[
+      ['Meet '+guest,()=>intrigue(game,o.role)]
+    ])
+  }
   if(o.role)return intrigue(game,o.role)
   switch(o.station){
     case 'helm':return game.emit('panel','ship')
@@ -76,8 +85,8 @@ export function operate(game,o){
       game.sound('loot');game.emit('save')
       return game.dialog('Vacuum still',gain+'\nThe glass hums. For a moment every shadow in the city points up.')
     }
-    case 'watch':return game.dialog('Flight marshal','The king pays us in crowns. The relay buys our silence with Dark Matter. West of the plaza, the still yields a fresh vial every morning.',undefined,{speaker:{name:'Flight marshal',role:o.station}})
-    case 'navigator':return game.dialog('Dockmaster','Travel light. Gravity here is 0.22 g. Take a long roll across the plaza to reach the south shuttle.',undefined,{speaker:{name:'Dockmaster',role:o.station}})
+    case 'watch':return game.dialog(o.citizen?.name||'Flight marshal','The king pays us in crowns. The relay buys our silence with Dark Matter. West of the plaza, the still yields a fresh vial every morning.',undefined,{speaker:{name:o.citizen?.name||'Flight marshal',role:o.station,citizen:o.citizen}})
+    case 'navigator':return game.dialog(o.citizen?.name||'Dockmaster','Travel light. Gravity here is 0.22 g. Take a long roll across the plaza to reach the south shuttle.',undefined,{speaker:{name:o.citizen?.name||'Dockmaster',role:o.station,citizen:o.citizen}})
     case 'tower':return game.dialog('Vesper skyline','Behind the glass, a thousand families watch the same silent transmission from the capital. Someone has cut a word out of every sentence.')
   }
 }

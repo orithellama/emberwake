@@ -30,7 +30,8 @@ test('each local plant advertises its own harvest and keeps its stack across tra
   assert.equal(loaded.s.bag.flower,8)
   for(const id of Object.keys(plants))assert.equal(loaded.s.bag[id],1)
   loaded.gather({kind:'flower',x:0,y:0,id:'field-flower'})
-  assert.equal(loaded.s.bag.flower,9)
+  assert.equal(loaded.s.bag.flower,8)
+  assert.equal(loaded.s.bag.raw3flower,1)
 })
 
 test('eating only spends useful produce and cooling gel never chills a cold player',()=>{

@@ -12,7 +12,7 @@ export function surveyPanel(game,body,{el,action,openPanel,close,toast}){
   const form=el('div','fieldSurvey'),left=el('section'),right=el('section')
   const header=el('div','surveyTitle')
   const title=el('div')
-  title.append(el('h3','',area.name),el('b','',spec.type+' · '+spec.gravity+' g'),el('div','',b.hazard))
+  title.append(el('h3','',area.name),el('b','',(area.name===spec.type?b.theme:spec.type)+' · '+spec.gravity+' g'),el('div','',b.hazard))
   header.append(globe(index,s.campaign?.seed??s.seed),title)
   left.append(header,el('p','',b.tip))
   if(b.theme==='Ocean')left.append(el('p','surveyIntel','Sail south from the first landing pad. Press E in deep water. Outfit your ship in orbit under Ship → Kit.'))
@@ -45,7 +45,8 @@ export function surveyPanel(game,body,{el,action,openPanel,close,toast}){
       close()
       toast('Follow the mint arrow to '+place)
     }
-    const row=stack(icon(['ore','relic','star'][o.index]),o.name,place+' · '+o.i+', '+(-o.j))
+    const finding=o.done&&b.findings?.[o.index]
+    const row=stack(icon((index===15?['warp','book','compass']:['ore','relic','star'])[o.index]),o.name,finding||place+' · '+o.i+', '+(-o.j))
     if(o.done)row.append(el('b','surveyDone','Recorded'))
     else if(o.here){
       const btn=action(game.canRest()?'Scan':'In combat',()=>purchase('survey'),true)

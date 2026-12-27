@@ -1,7 +1,8 @@
-import {items,recipes,weapons} from './game.js'
+import {items,recipes,weapons,recipeFor} from './game.js'
 import {currencyLabel,moneyIcon,funds} from './currency.js'
 import {itemArt} from './pack-art.js'
 import {regions,province} from './regions.js'
+import {ingredientPlan} from './harvests.js'
 import {cargo} from './cargo.js'
 import {trail} from './trail.js'
 import {icon} from './art/icons.js'
@@ -10,7 +11,7 @@ import {relics,worlds} from './lore.js'
 import {trophies} from './bosses.js'
 
 export const panelEmblems={
-  departure:'warp',
+  departure:'warp',milestones:'relic',village:'house',exchange:'coin',
   craft:'hammer',relics:'relic',realm:'crown',domain:'house',council:'mail',professions:'book',adventure:'heart',
   companions:'feather',fish:'fish',hangar:'warp',money:'coin',estate:'house',loadout:'shield',upgrades:'gear',
   settings:'gear',mobile:'compass',friends:'portal',dialog:'book',encounter:'compass'
@@ -37,14 +38,16 @@ export function craftPanel(game,body,{el,btn}){
       card.setAttribute('aria-pressed',recipe===rec)
       const label=el('span','',title(recipe))
       if(recipe.group)label.append(el('small','craftOrigin',recipe.biome?regions[recipe.biome].climate:cargo[Object.keys(recipe.cost)[0]].origin))
-      card.replaceChildren(icon(recipe.icon),label,el('small','',done?'Done':issue?'':'Ready'))
+      const status=!issue?'Ready':done?'Done':issue.startsWith('Visit ')?'Away':issue.startsWith('Requires Crafting')?issue.slice(-5):'Need'
+      card.replaceChildren(icon(recipe.icon),label,el('small',issue&&!done?'craftLock':'',status))
     }
     const lock=game.blocked(rec)
+    const plan=recipeFor(s,rec)
     const heading=el('div','pageTitle'),copy=el('div','pageText'),needs=el('div','ingredients')
     const summary=el('div','',title(rec))
-    summary.append(el('small','',rec.id==='fire'?'Firemaking · 15 XP':'Crafting · 15 XP'))
+    summary.append(el('small','',rec.id==='fire'?'Firemaking · 15 XP':'Crafting'+(plan.craft?' Lv. '+plan.craft:'')+' · 15 XP'))
     heading.append(icon(rec.icon),summary)
-    for(const [id,n] of Object.entries(rec.cost)){
+    for(const [id,n] of Object.entries(ingredientPlan(s,plan.cost))){
       const part=el('div',s.bag[id]<n?'missing':'')
       part.append(itemArt(id),el('span','',game.itemName(id)),el('span','',s.bag[id]+' / '+n))
       needs.append(part)
@@ -62,6 +65,7 @@ export function craftPanel(game,body,{el,btn}){
       if(where&&!s.inside)copy.append(btn('Locate '+b.climate.toLowerCase(),()=>game.emit('mapFocus',where)))
     }
     if(rec.mint)copy.append(el('small','craftHint',cargo[Object.keys(rec.cost)[0]].source+' Earn local money from hunts and treasure.'))
+    if(current==='Equipment')copy.append(btn('Forge weapons & armor',()=>game.emit('panel','forge')))
     const make=btn(lock||'Craft item',()=>{game.craft(rec.id);current==='Ready'?draw(current):inspect(rec)},'action primary')
     make.disabled=!!lock
     right.replaceChildren(heading,copy,make)

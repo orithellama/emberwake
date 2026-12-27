@@ -158,6 +158,12 @@ planet(14,9,
   ['Black sail eel',68,'Aether spines run along its back.'],
   ['Wingbone ray',137,'Its wings match the fossils buried beneath the reef.'])
 
+planet(15,9,
+  ['Packet fry',10,'Follows pulses through the copper spillways.'],
+  ['Relay bream',23,'Its scales flash in time with the street signs.'],
+  ['Firewall skate',65,'It can heat the canal water to a boil.'],
+  ['Ghost signal koi',138,'It still answers calls from the first tower.'])
+
 export function fishingGround(s,z){
   if(Number.isInteger(s.frontier))return habitat['planet'+s.frontier]??s.r
   if(z.type==='harbor'||s.inside)return s.r

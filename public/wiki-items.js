@@ -1,7 +1,9 @@
 import {shoals} from './fish-species.js'
+import {disciplines} from './disciplines.js'
+import {raw} from './harvests.js'
 import {cargo, localCargo} from './cargo.js'
 import {fieldMaterials, mints, planetRecipes} from './regions.js'
-import { items, recipes, weapons } from './game.js'
+import { items, recipes, weapons, bladeRanks } from './game.js'
 import { plants, brews } from './botany.js'
 import { worlds, relics } from './lore.js'
 import { trophies } from './bosses.js'
@@ -29,7 +31,7 @@ const recipeNotes = {
   fire: ['A camp restores health and sets a return point. Rest there to cook fresh fish. A new fire replaces your earlier one in the same area.',
     {Healing:'Full',Slot:6}],
   bow: ['Loose arrows of light without carrying ammunition. Bows, crossbows and pistols train Archery. At Archery 6, the Comet bow can use the Iron crossbow technique.',
-    {Range:'122 px',Interval:'0.55 s',Slot:7}],
+    {Range:disciplines.bow[0].range+' px',Interval:disciplines.bow[0].delay+' s',Slot:7}],
   blade: ['Reheat your blade with star ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],
   shield: ['Fit a permanent plate of star ore under your coat. You can still carry a shield in your left hand. Its Guard bonus combines with the plate’s protection.',{Mitigation:'30%'}],
   warp: ['A salvaged engine that carries your ship between realms. Guardians hold the sigils that open later routes.',{Requires:'Seed Sigil'}],
@@ -47,9 +49,9 @@ const namedTools = [
   ['axe','Axe','A short-handled axe for cutting heartwood. Hold the action button by a tree to keep swinging.',{Slot:2,Skill:'Woodcutting'}],
   ['pick','Pickaxe','Crack star ore to collect metal in three strikes with a chance for aether.',{Slot:3,Skill:'Mining'}],
   ['gun','Pulse pistol','Fast shots at long range. Barrage strikes up to four foes for five times normal damage.',
-    {Range:'139 px',Interval:'0.24 s',Special:'Barrage',Stamina:'2 per shot · 20 per special'}],
+    {Range:disciplines.gun[0].range+' px',Interval:disciplines.gun[0].delay+' s',Special:'Barrage',Stamina:'2 per shot · 20 per special'}],
   ['staff','Arc staff','An arc jumps to a nearby second enemy for half damage. Combine elements within four seconds on the same target to trigger a reaction.',
-    {Range:'109 px',Interval:'0.63 s',Special:'Starfall',Mana:'7 per cast · 24 per special'}],
+    {Range:disciplines.staff[0].range+' px',Interval:disciplines.staff[0].delay+' s',Special:'Starfall',Mana:'7 per cast · 24 per special'}],
 ]
 const caseItems = [
   ['seal','Royal seal','relic','A warm wax seal bearing Orren’s crest. Show it to the captain outside the palace.','Accept the king’s errand in any capital.'],
@@ -81,6 +83,10 @@ export function itemPages() {
     add('item-'+id,plant.name,'Supplies',plant.description,
       {Harvest:'1 base',Skill:'Herbalism',Use:'Backpack',Recipe:brew.title},pic(plant.icon),plant.source)
   }
+  for(const m of Object.values(raw)){
+    add('native-'+m.id,m.name,'Materials','Use in recipes, take to a workshop or export to a foreign village.',
+      {Origin:m.origin,'Can replace':items[m.base]||plants[m.base].name},specimen('raw',m.id),m.source)
+  }
   for(const m of Object.values(fieldMaterials)){
     const upgrade=recipes.find(r=>r.biome===m.biome)
     add('field-'+m.id,m.name,'Materials','Keep two for '+upgrade.title+'. '+upgrade.desc,
@@ -89,7 +95,7 @@ export function itemPages() {
   for (const r of recipes) {
     const [text,stats] = recipeNotes[r.id]||[r.desc,{Collection:r.group,...(r.fee?{Fee:r.fee+' '+currencyLabel(r.mint)}:{})}]
     const skill = r.id === 'fire' ? 'Firemaking' : 'Crafting'
-    add('recipe-'+r.id.replaceAll('_','-'),r.title,'Crafting',text,{Ingredients:price(r.cost),...stats,Experience:'15 '+skill+' XP'},
+    add('recipe-'+r.id.replaceAll('_','-'),r.title,'Crafting',text,{Ingredients:price(r.cost),...(r.craft?{'Crafting level':r.craft}:{}),...stats,Experience:'15 '+skill+' XP'},
       pic(r.icon),'Backpack → Craft. '+r.desc)
   }
   for (const [i,name] of weapons.entries()) {
@@ -97,7 +103,7 @@ export function itemPages() {
     add('blade-'+i,name,'Supplies',
       i ? 'The next temper of the '+previous+'. Whirlwind sweeps nearby foes in a wide circle.' :
         'A mail carrier’s first weapon. Switch to this blade for close combat and the Whirlwind special.',
-      {Rank:i,'Level 1 damage':11+i*7,Range:'39 px',Interval:'0.31 s'},pic('sword'),
+      {Rank:i,...(i?{Ingredients:price(bladeRanks[i-1].cost),'Crafting level':bladeRanks[i-1].craft}:{}),'Level 1 damage':11+i*7,Range:'39 px',Interval:'0.31 s'},pic('sword'),
       i ? 'Use Temper blade on the '+previous+' in Backpack → Craft.' : 'Carried from the start.')
   }
   for (const [id,name,text,stats] of namedTools) {

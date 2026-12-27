@@ -1,4 +1,5 @@
 import {hitsBase} from './obstacles.js'
+import {clearGallery} from './caverns.js'
 import {walkable} from './art/terrain.js'
 import {distance,hash,monsters,W,H} from './world.js'
 import {bloomEnemies} from './bloomreach-enemies.js'
@@ -227,6 +228,10 @@ export function advanceBolts(game,dt){
   for(const fx of game.fx){
     if(!fx.bolt||fx.life<=0)continue
     const step=dt*(fx.speed||105)
+    if(game.zone?.cavern&&!clearGallery(game.zone.cavern,fx.x,fx.y+9,fx.x+fx.dx*step,fx.y+9+fx.dy*step)){
+      fx.life=0
+      continue
+    }
     fx.x+=fx.dx*step;fx.y+=fx.dy*step
     if(Math.hypot(fx.x-game.s.x,fx.y+9-game.s.y)<11){
       game.lastBolt=fx

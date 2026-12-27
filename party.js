@@ -15,7 +15,7 @@ function position(input){
   if(!input||typeof input!=='object')reject(400,'Position missing')
   const {x,y,i,j,r,frontier,inside,dir,style}=input
   if(!Number.isFinite(x)||Math.abs(x)>280||!Number.isFinite(y)||Math.abs(y)>220||
-    (frontier!==undefined&&(!Number.isInteger(frontier)||frontier<0||frontier>=15))||
+    (frontier!==undefined&&(!Number.isInteger(frontier)||frontier<0||frontier>=16))||
     ![i,j].every(a=>Number.isInteger(a)&&Math.abs(a)<=1e7)||![r,dir].every(a=>Number.isInteger(a)&&a>=0&&a<4)||
     typeof inside!=='string'||!/^(|moon|cabin|cave|dungeon|deep[1-5]|room-[a-z]{2,12})$/.test(inside)||
     !['gun','staff','sword','bow','axe','pick'].includes(style))reject(400,'Invalid location')

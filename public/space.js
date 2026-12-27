@@ -1,7 +1,7 @@
 import {cargo} from './cargo.js'
 import {bestBuyer} from './imports.js'
 import {walkingSpeed} from './orbit.js'
-import {access,kit,equipment,scanSites,onFrontier,biomes} from './frontier.js'
+import {access,kit,equipment,scanSites,readings,onFrontier,biomes} from './frontier.js'
 import {workTick} from './realms.js'
 import {spaceChart} from './space-chart.js'
 import {drawPlanet,surveyColors} from './art/planet.js'
@@ -289,8 +289,9 @@ export class Expedition{
       const dy=site.index%3===1?-1:1
       const rng=random(this.s.seed+site.index*7151)
       const offset=()=>site.index<3?0:round((rng()-.5)*34)
-      this.spots.push(point('soil','Sample the soil',-74+offset(),-73*dy+offset()),point('fossil','Read fossil',35+offset(),75*dy+offset(),1),
-        point('sky','Align telescope',158+offset(),-62*dy+offset(),2),point('colony','Colony site',106+offset(),17+offset()))
+      const labels=readings(site.index)
+      this.spots.push(point('soil',labels[0],-74+offset(),-73*dy+offset()),point('fossil',labels[1],35+offset(),75*dy+offset(),1),
+        point('sky',labels[2],158+offset(),-62*dy+offset(),2),point('colony','Colony site',106+offset(),17+offset()))
     }
   }
   get surface(){return this.area?.kind==='planet'}
@@ -382,8 +383,9 @@ export class Expedition{
     if(section==='kit'){
       for(const item of kit)offer('fit-'+item.id,item.name,item.desc,item.cost,()=>{
         p.kit[item.id]=true
+        if(item.id==='sub')p.kit.dive=true
         this.grant(item.name+' fitted',{},'engineering',12)
-      },p.kit[item.id]?'Fitted':item.id==='sub'&&!p.kit.dive?'Fit a diving suit first':'')
+      },p.kit[item.id]?'Fitted':'')
       return list
     }
     if(section==='crew'){
@@ -455,10 +457,10 @@ export class Expedition{
       if(['soil','fossil','sky'].includes(o.id)){
         const reward=[{ore:2},{coin:8},{glass:1}][o.index]
         const site=this.area,spec=surveys[site.index],port=this.sectors[site.sector]
-        const lore=site.index<3?
+        const lore=biomes[site.index].findings??(site.index<3?
           ['Silver veins branch beneath the roots.','The fossils bear the imprint of a tiny bell.','Three suns form the outline of a bird.']:
           [spec.description,'Fossil records show how life adapted to '+spec.gravity+' g. The colony can export '+names[spec.resource]+'.',
-            'Line up the signal from '+port.name+'. Register there and file all three readings for a permanent service contract.']
+            'Line up the signal from '+port.name+'. Register there and file all three readings for a permanent service contract.'])
         const bit=1<<o.index
         offer('survey',o.name,lore[o.index],{},()=>{
           c.survey|=bit
@@ -846,6 +848,15 @@ export function globe(i,seed){
         if(family===3)tone+=texture>.2?1.1:-.65
         if(family===4&&sin(x*.14+z*6+i)*cos(y*.21+z*7)>.59)tone+=2.4
         if(family===5)tone+=sin((band+z*5)*.32)*1.35
+        // The city lights wrap around the globe in great orbital rail lines.
+        if(i===15){
+          const track=round(y+z*7+x*.14),trunk=round(x-z*11)
+          if(track%13===0||trunk%17===0){
+            b((track+trunk)%7?'#54f7f2':'#ff93ee',79+x,60+y)
+            continue
+          }
+          tone-=1.5
+        }
         b(ramp[clamp(round(tone),0,7)],79+x,60+y)
       }
     }
@@ -1031,14 +1042,15 @@ export function spacePages(){
       {Origin:item.origin,Value:item.base+' crowns base','Best buyer':buyer+' · '+peak+' crowns',Storage:'Backpack or bank'},'Market → Planet cargo → Sell')
   }
   add('kit','Surface equipment','Guides',['icon','warp'],
-    'Buy a gas mask to land on Mirror fen or Solar salt. On the ocean planets sail south from the landing pad. Use the skiff in deep water to dive into a sunken city. Use a diving suit to search archives or a submarine to reach the mining trench.',
-    {Skiff:'Standard',Mask:'32 crowns and 3 ore',Suit:'45 crowns, 4 ore, 1 aether',Submarine:'Suit, 160 crowns, 12 ore, 4 aether, 1 star glass'},'In orbit → Ship → Kit')
+    'Buy a gas mask to land on Mirror fen or Solar salt. On the ocean planets sail south from the pad and dive in deep blue water. A submarine comes with a suit. Press Q to leave the hatch, swim to an archive or wreck, then return to board and drill the seam.',
+    {Skiff:'Standard',Mask:'32 crowns and 3 ore',Suit:'45 crowns, 4 ore, 1 aether',Submarine:'160 crowns, 12 ore, 4 aether, 1 star glass',Chart:'M · Pick a dive site',Sonar:'Space · Stun predators and reveal vaults'},'In orbit → Ship → Kit')
   worldTypes.forEach((type,i)=>add('survey-'+i,type,'Planets',['planet',i+5],
-    surveys[i].description+' '+biomes[i].tip+' Open the journal to scan the harbor, cave entrance and capital. Each seed gives the planet its own name.',
-    {Gravity:gravities[i]+' g','Walking speed':round(walkingSpeed(gravities[i]))+' px/s',Capital:biomes[i].town,Hazard:biomes[i].hazard,Trade:Object.values(cargo)[i+4].name,Export:names[resources[i]],Tasks:'Sample soil, read the fossil and align the telescope'},
+    surveys[i].description+' '+biomes[i].tip+' Open the journal to scan the harbor, cave entrance and capital. '+(i===15?'Find Neon Meridian east of Relay Zero in every system.':'Each seed gives the planet its own name.'),
+    {Gravity:gravities[i]+' g','Walking speed':round(walkingSpeed(gravities[i]))+' px/s',Capital:biomes[i].town,Hazard:biomes[i].hazard,Trade:Object.values(cargo)[i+4].name,Export:names[resources[i]],Tasks:readings(i).join(' · ')},
+    i===15?'Ascend → Chart → Relay Zero → Neon Meridian':
     'Ascend → Chart → '+hubs[max(0,i-2)][0]+' · Select the '+type.toLowerCase()+' survey and land at the marked site.'))
   add('settle','Uncharted colonies','Places',['entity','house',0,2],
-    'Land on an uncharted world. Sample soil, examine fossils and align the telescope. Build at the marked colony site. Collect exports in person and upgrade to a spaceport.',
+    'Land on an uncharted world. Complete the three local readings. Build at the marked colony site. Collect exports in person and upgrade to a spaceport.',
     {Worlds:surveys.length,Tiers:3,Production:'180 seconds in flight',Storage:'Two deliveries',Spaceport:'Requires a Starheart from a vein or vault'})
   add('fleet','Expedition fleet','Ships',['entity','ship',2,2],
     'A colony, spaceport or orbital station unlocks commissioning. Retain idle escorts as wingmen or dispatch them on paid expeditions. Collect completed routes from the fleet tab.',
@@ -1429,7 +1441,7 @@ function mountSpace(run,done,warpTo){
     if(section==='fleet')return 'Active escorts · '+run.escort+'   Local ships · '+p.fleet.length+'/4'
     if(section==='ship')return 'Fuel '+Math.ceil(p.fuel)+'%  ·  Engine '+Math.ceil(p.engine)+'%  ·  Hull '+p.hull+'/'+run.systems.hull
     if(run.wreck&&run.hulk&2)return 'Tape · '+run.combination.map(k=>codewords[k]).join(' › ')+'  ·  '+run.tones+'/3'
-    if(run.surface)return a.name+' · '+worldTypes[a.index]+'   Survey '+countBits(run.survey.survey)+'/3'
+    if(run.surface)return a.name+(a.name===worldTypes[a.index]?'':' · '+worldTypes[a.index])+'   Survey '+countBits(run.survey.survey)+'/3'
     return run.realm.blockade?'Blockade · Higher fuel use and wider customs scans':'Port services · Trade, repairs and commissions'
   }
   function menu(section,note=''){

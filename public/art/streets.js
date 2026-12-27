@@ -1,4 +1,5 @@
 import {W,H,random} from '../world.js'
+import {pathStyle} from './planet-paths.js'
 
 // Match the packed RGBA layout of the terrain buffer. Keep the studs and
 // petals in the same pass, avoiding a separate canvas drawing per brick.
@@ -52,12 +53,18 @@ export function streets(pixels,z,surface){
     ['#382457','#5a3f77','#6b518e','#76578b','#5b4278','#92689c','#493267','#2d274f','#363563','#424074']
   ][z.r].map(ink)
   const edge=['#594259','#705267','#ae806e','#edc990','#794556','#f3cc89'].map(ink)
+  const paths=pathStyle(z)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const n=buffer[y*w+x]
     if(!n)continue
     if(surface){
       const material=surface[y*w+x]&248
       if(material===96||material===64)continue
+    }
+    if(paths){
+      pixels[y*w+x]=n===1?paths.tile[(x&63)+((y&63)<<6)]:paths.edge[n]
+      if(surface)surface[y*w+x]=255
+      continue
     }
     const row=Math.floor(y/8),col=Math.floor((x+row%2*7)/14),ix=(x+row%2*7)%14,iy=y%8
     let val=Math.abs((row*7189+col*19423+z.seed)|0)%17
@@ -74,7 +81,7 @@ export function streets(pixels,z,surface){
     if(surface)surface[y*w+x]=255
   }
   // Wayfinding studs and flower petals soften the joins.
-  const brass=ink('#ffcd75'),glint=ink('#ffffb6')
+  const brass=paths?.stud??ink('#ffcd75'),glint=paths?.spark??ink('#ffffb6')
   const petals=[ink('#fff2a1'),ink('#ffb380')]
   function dot(x,y,c){
     if(x<0||x>=w||y<0||y>=h)return

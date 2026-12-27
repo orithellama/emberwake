@@ -12,7 +12,7 @@ test('old saves keep their weapon, original timings and resource costs',()=>{
   initDisciplines(s)
   assert.deepEqual(s.arts,{sword:'sword',gun:'gun',bow:'bow',staff:'staff'})
   assert.equal(selected(s).id,'gun')
-  for(const [tool,range,delay,cost] of [['sword',39,.31,4],['gun',139,.24,2],['staff',109,.63,7],['bow',122,.55,4]]){
+  for(const [tool,range,delay,cost] of [['sword',39,.31,4],['gun',163,.24,2],['staff',133,.63,7],['bow',146,.55,4]]){
     const art=selected(s,tool)
     assert.deepEqual([art.id,art.range,art.delay,art.cost,art.power],[tool,range,delay,cost,1])
   }

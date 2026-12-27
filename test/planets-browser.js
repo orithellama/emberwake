@@ -6,7 +6,7 @@ import {Expedition} from '../public/space.js'
 import {surveys} from '../public/starfields.js'
 import {frontierPacks} from '../public/frontier-ecology.js'
 
-for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5],[chromium,1280,720,2],[chromium,844,390,3]]){
+for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5],[chromium,1280,720,2],[chromium,844,390,3],[chromium,844,390,15]]){
   const mobile=width<900
   const executablePath=engine===chromium?process.env.CHROMIUM:process.env.WEBKIT
   const browser=await engine.launch({executablePath,args:engine===chromium?['--enable-unsafe-swiftshader']:[]})
@@ -62,6 +62,7 @@ for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5
     await click(page.locator('#quest'))
     await survey.getByText('Survey · 1/3',{exact:true}).waitFor()
     await survey.getByText('Recorded',{exact:true}).waitFor()
+    if(b.findings)await survey.getByText(b.findings[0],{exact:true}).waitFor()
     const map=survey.getByRole('button',{name:'World map'})
     await map.scrollIntoViewIfNeeded()
     if(mobile)await shot('controls')

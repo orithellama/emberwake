@@ -7,7 +7,7 @@ import {planetSeed} from '../public/frontier.js'
 import {surveys} from '../public/starfields.js'
 
 const pack=z=>z.objects.filter(o=>!o.gone&&monsters.includes(o.kind))
-test('training previews match the ordinary spawns on all 19 worlds and leave the map unexplored',()=>{
+test('training previews match the ordinary spawns on all 20 worlds and leave the map unexplored',()=>{
   const states=[0,1,2,3].map(r=>({...newGame(413),r})).concat(
     surveys.map(({palette:r},frontier)=>({...newGame(planetSeed(413,frontier)),r,frontier})))
   for(const state of states){

@@ -9,6 +9,7 @@ export const hubs=[
   ['Iris Anchorage',-16600,-18200],['Daybreak',-2400,-20900],['Bellwright',16000,-15200],
   ['Sunvault',20800,-1900],['Tallow Pier',17800,16900],['Black Lantern',3600,20600],
   ['Sparrow Yard',-15900,15400],['Fallow Deep',-20800,-1100],
+  ['Relay Zero',4800,-10600],
 ]
 export const derelicts=[
   ['The Lark',0,'Nobody answer the knock. We counted twelve bunks and thirteen voices.'],
@@ -22,13 +23,13 @@ export const derelicts=[
 // Terrain family selects the surface colors and flora. The palette selects
 // mountain and tree art. Each world has its own gravity, yields and survey.
 export const surveys=[
-  ['Coral sea',.85,'ore',0,0,'Turquoise shallows cover the western survey world. Its heavier reefs supply star ore.'],
-  ['Frost plain',.56,'flower',1,2,'Cold greenhouses beneath an icy ring grow sunleaf in perpetual twilight.'],
+  ['Coral sea',.85,'ore',0,0,'Turquoise shallows cover the western survey world. Its heavier reefs supply Tide quartz.'],
+  ['Frost plain',.56,'flower',1,2,'Cold greenhouses beneath an icy ring grow Glacier stars in perpetual twilight.'],
   ['Amber waste',1.42,'wood',2,1,'Orchards survive in sheltered pockets under the desert cliffs.'],
   ['Brass caldera',1.71,'ore',2,1,'Furnace vents forge metal petals. The oldest still ring when struck.'],
   ['Opal shelf',.42,'crystal',1,2,'A thin shelf of violet ice refracts starlight into shards of aether.'],
   ['Bellwood',.92,'wood',3,0,'Timber from the singing groves chimes softly aboard passing freighters.'],
-  ['Rain orchard',1.12,'flower',0,0,'Rain rises at midnight, carrying sunleaf seeds up the terraces.'],
+  ['Rain orchard',1.12,'flower',0,0,'Rain rises at midnight, carrying Monsoon lotus seeds up the terraces.'],
   ['Mirror fen',.76,'crystal',4,3,'Every reflection hangs a heartbeat behind. Violet crystals grow between the reeds.'],
   ['Ivory crown',.28,'ore',1,2,'Mineral spires drift in the weak gravity of the crown.'],
   ['Hollow forest',1.26,'wood',3,0,'The trunks are hollow. A distant voice reads the names of missing pilots.'],
@@ -37,6 +38,7 @@ export const surveys=[
   ['Lantern moor',.68,'flower',4,3,'Lanterns in the heather glow whenever mail arrives from home.'],
   ['Saffron steppe',1.05,'wood',5,0,'The timber here smells of saffron and bends like sailcloth.'],
   ['Night reef',.51,'crystal',4,3,'Starless pools hide aether spines and the fossils of enormous wings.'],
+  ['Neon Meridian',.96,'crystal',4,3,'A planet of electric rain and rented memories. An outlaw transmitter under the rail line is waking the dead.'],
 ].map(([type,gravity,resource,family,palette,description])=>({type,gravity,resource,family,palette,description}))
 
 export function expandSystem(bodies,seed,random){
@@ -52,7 +54,9 @@ export function expandSystem(bodies,seed,random){
   }
   bodies[0].tier=0
   const ports=[bodies[0]]
-  for(let i=1;i<hubs.length;i++){
+  // Generate the original thirteen sectors before adding fixed contacts.
+  // Their saved names, orbits and mined seams depend on this exact stream.
+  for(let i=1;i<13;i++){
     const [name,x,y]=hubs[i]
     const drift=()=>Math.round((rng()-.5)*700)
     ports.push(add('port'+i,'port',name,x+drift(),y+drift(),42,i,i,{tier:i<=4?1:2}))
@@ -86,6 +90,14 @@ export function expandSystem(bodies,seed,random){
       if(!clear(x,y,r))continue
       add('rock'+n,'rock',n%9===0?'Glass seam':n%5===0?'Aether seam':'Iron drift',x,y,r,n,i)
     }
+  }
+  const sector=13,[name,x,y]=hubs[sector],index=15
+  add('port'+sector,'port',name,x,y,42,sector,sector,{tier:2})
+  add('planet'+index,'planet',surveys[index].type,x+700,y,54,index,sector,{palette:surveys[index].palette})
+  for(let k=0;k<18;k++){
+    const a=k*2.4,d=325+rng()*800,u=x+d*Math.cos(a),v=y+d*Math.sin(a)
+    const n=90+sector*45+k
+    if(clear(u,v,14))add('rock'+n,'rock',k%3?'Aether seam':'Glass seam',u,v,14,n,sector)
   }
   return bodies
 }

@@ -1,3 +1,6 @@
+import {localIngredient,raw} from './harvests.js'
+import {letterOption} from './field-jobs.js'
+import {culture,civicPlace,speakerFor,customs} from './cultures.js'
 import {basesOf,baseDistance} from './obstacles.js'
 import {hire} from './companions.js'
 import {realm,nearestSite} from './realms.js'
@@ -64,13 +67,6 @@ const greetings = {
   ash: 'Ash in my tea again. Keep your water bottle corked.',
   mist: 'Even our lamplighters go out in pairs when the mist rolls in.',
 }
-const local = [
-  'The first petals came down this morning. It’ll be pear season soon.',
-  'We bake bread in the hillsides here. Saves a fortune in firewood.',
-  'Up by the falls you can watch snow drift right back into the clouds.',
-  'Once your eyes adjust, you’ll see thousands of little lights in the dark.',
-]
-
 // Keep routes and dialogue timers out of the save. Streaming a region out of
 // memory also releases its navigation grid and residents.
 const neighborhoods = new WeakMap()
@@ -143,16 +139,18 @@ function route(map, e, x, y) {
 }
 
 function profile(game, e) {
-  if (residents.has(e)) return residents.get(e)
-  const person = people[(e.resident - 1) % people.length]
+  const identity=e.citizen?.variant
+  if (residents.has(e) && residents.get(e).identity===identity) return residents.get(e)
+  const base = people[(e.resident - 1) % people.length]
+  const person = e.duty ? {...base,...e.duty,trade:e.duty.name} : base
   const objects = game.zone.objects
   const index = objects.indexOf(e)
   const duplicate = objects.slice(0, index).some(o => o.resident === e.resident)
-  const id = hash(game.zone.seed, e.resident, index)
+  const id = e.guest && identity!=null ? identity : hash(game.zone.seed, e.resident, index)
   const homes=objects.filter(o=>o.kind==='house'&&!o.gone)
   const home=homes[id%homes.length]
   const p = {
-    id, address:home?'door '+(homes.indexOf(home)+1):'the travelers’ lodge', person, name: person.names[duplicate ? 1 : 0], homeX: home?.x ?? e.homeX ?? e.x, homeY: home?home.y+19:e.homeY ?? e.y,
+    id, identity, address:home?'door '+(homes.indexOf(home)+1):'the travelers’ lodge', person, name: e.citizen?.name || person.names[duplicate ? 1 : 0], homeX: home?.x ?? e.homeX ?? e.x, homeY: home?home.y+19:e.homeY ?? e.y,
     slot: objects.slice(0, index).filter(o => o.resident).length,
     next: 0, nextCall: 0, near: false, route: [], trip: 0,
   }
@@ -163,13 +161,19 @@ function profile(game, e) {
 function errand(game, e, p, map, shift, sky) {
   const { person, id, homeX, homeY } = p
   const hour = (game.s.minutes % 1440) / 60
-  const guard = person.trade === 'Trail guard'
+  const guard = person.trade === 'Trail guard' || person.trade === 'Sentry'
   // Limit each market visit to six shoppers. In a busy district half of
   // the residents keep working while the first lunch group is out.
   const busy = map.population > 6 && map.places.market?.length === 1
   const early = p.slot < 6
   let activity, sites
-  if (sky === 'rain' || ((sky === 'snow' || sky === 'ash') && (shift + id) % 3 === 0)) {
+  const alarm=game.zone.alarm
+  const alerted=p.alarm!==alarm
+  p.alarm=alarm
+  if (alarm) {
+    activity='Sheltering'
+    sites=['house','inn','bank','chapel','tower','bakery','guild']
+  } else if (sky === 'rain' || ((sky === 'snow' || sky === 'ash') && (shift + id) % 3 === 0)) {
     activity = 'Sheltering'
     sites = ['house', 'market', 'tower', 'ship', 'inn', 'awning', 'bakery']
   } else if (hour < 5 || hour >= 21) {
@@ -195,7 +199,7 @@ function errand(game, e, p, map, shift, sky) {
   // Keep a seat until the next activity. A clock tick should never send
   // somebody wandering out of bed or out from under an awning.
   const settled = ['Resting', 'Sheltering', 'Supper', 'Breakfast', 'Packing up'].includes(activity)
-  if (activity === e.activity && (p.route.length || settled)) return
+  if (!alerted && activity === e.activity && (p.route.length || settled)) return
   e.activity = activity
   p.chat = null
   const n = hash(id, shift, p.trip++)
@@ -255,13 +259,14 @@ export function roam(game, e, dt) {
     map.shift = shift
     map.sky = weather(s)
   }
-  if (shift !== p.shift || (!p.route.length && now >= p.next)) errand(game, e, p, map, shift, map.sky)
+  if (game.zone.alarm !== p.alarm || shift !== p.shift || (!p.route.length && now >= p.next)) errand(game, e, p, map, shift, map.sky)
   const d = distance(e, s)
   e.walking = false
   e.bargaining = false
   if (d < 80 && now >= map.nextCall && now >= p.nextCall) {
     const greeting = d < 32 && !p.near
-    const phrase = greeting ? ((s.realms&&realm(s).memory[p.id]?.trust<0)?'Keep away!':'Courier!') : e.activity === 'Sheltering' ? 'Under here!' :
+    const phrase = game.zone.alarm ? (game.zone.alarm==='defend'?'Bandits!':'To shelter!') :
+      greeting ? ((s.realms&&realm(s).memory[p.id]?.trust<0)?'Keep away!':'Courier!') : e.activity === 'Sheltering' ? 'Under here!' :
       e.activity === p.person.work && !p.route.length ? p.person.call :
       e.activity === 'Packing up' ? 'Last orders!' : e.activity === 'Supper' ? 'Soup’s on!' : ''
     if (phrase) {
@@ -271,7 +276,7 @@ export function roam(game, e, dt) {
     }
   }
   p.near = d < 32
-  if (p.near) {
+  if (p.near && !game.zone.alarm) {
     e.facing = facing(s.x - e.x, s.y - e.y)
     return
   }
@@ -294,12 +299,42 @@ export function roam(game, e, dt) {
   }
 }
 
+// Some locals are devout, others question the rites or keep them for family.
+function recollection(c,e,person){
+  const memories=[
+    'I blow the glass for the temple lamps. Every bubble carries a wish from my apprentices.',
+    'I ferry pilgrims for free. I make my living carrying their luggage.',
+    'I tend a little garden behind the altar. Every last stem grew from an offering.',
+    'My first patrol was a funeral procession. We marched all night to bring a stranger home.',
+    'I repair the oldest machines in town. Half of them still print letters addressed to Lowbell.',
+    'My mother drew the first map of this place on the lining of her coat. I still wear it.',
+    'I cast two bells from a wrecked mailship. One rings on its own whenever a courier arrives.'
+  ]
+  const voices=[
+    'I took my vows with the '+c.faith.replace(/^The /,'')+'. My father was so proud.',
+    'My mother swore by the old rites. I still have my doubts.',
+    'My sister left the '+c.faith.replace(/^The /,'')+'. We still share supper every week.',
+    'I joined the temple for the free supper. Somehow I ended up cooking it.',
+    'I’d take a village vote over another decree from the capital.',
+    'I sent a petition to the court last year. Do you have a reply for me?'
+  ]
+  const n=e.citizen.variant
+  const memory=c.id===0&&n%2 ? person.line : memories[(e.resident-1)%memories.length]
+  return memory+'\n\n'+voices[(n>>>4)%voices.length]
+}
+
 export function talk(game, e) {
   const citizen=profile(game,e)
   const { person, name } = citizen
   const s = game.s, p = game.p
-  const title = name + ' · ' + person.trade
-  const say = (text, buttons) => game.dialog(title, text, buttons, {speaker:{name,role:'villager',variant:e.v}})
+  const title = name + ' · ' + (e.citizen?.trade||person.trade)
+  const court=culture(s), speaker={...speakerFor(e,'villager'),name}
+  const say = (text, buttons) => game.dialog(title, text, buttons, {speaker})
+  const village=civicPlace(game.zone)?[['Village',()=>game.emit('panel','village')]]:[]
+  if(game.zone.alarm){
+    const line=game.zone.alarm==='defend'?'Get the children inside! You can still stop the raiders.':'Leave us in peace! We need those stores for winter.'
+    return say(line,[...village,['Leave',()=>{}]])
+  }
   const hour = s.minutes % 1440 / 60
   const time = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   if (!Array.isArray(p.friends)) p.friends = []
@@ -311,7 +346,7 @@ export function talk(game, e) {
   }
   const sky = weather(s)
   const after = p.boss ? 'I heard the guardian fall. The sky feels a little closer now.' :
-    sky === 'clear' && familiar ? local[s.r] : greetings[sky]
+    sky === 'clear' && familiar ? court.rumor : greetings[sky]
   const hello = familiar ? 'Good to see you again.' : 'I’m ' + name + '.'
   const note = p.letter ? person.nell : 'Look in ' + game.w.village + ' for a letter tied with yellow ribbon. ' + person.nell
   const tip = (Math.floor(s.minutes / 360) + Number(familiar)) % 2
@@ -333,9 +368,10 @@ export function talk(game, e) {
       answer(text+'\nStanding '+(change>0?'+':'')+change+' · Trust '+memory.trust)
     }
     const news=a.news[0]
+    const gift=localIngredient(s,'flower'),bloom=raw[gift]?.name||'sunleaf'
     const story=memory.hired?'I’m on your crew. Find me in Companions.':
       memory.trust<0?memory.act===3?'I called you a friend. Then you sold our names.':'I saw you take those coins.':
-      memory.trust>0?'That sunleaf you brought helped my whole household.':'My family could use sunleaf for the fever.'
+      memory.trust>0?'That '+bloom+' you brought helped my whole household.':'My family could use '+bloom+' for the fever.'
     if(!memory.hired&&memory.last!==day){
       if(memory.trust<0)options.push(['Make amends · 12 crowns',()=>{
         if(s.bag.coin<12)return answer('My family is still out of pocket.')
@@ -343,9 +379,9 @@ export function talk(game, e) {
         finish(3,0,4,'You’ve made good on the debt. We can start over.')
       }])
       else{
-        options.push(['Give sunleaf',()=>{
-          if(!s.bag.flower)return answer('Look for yellow flowers in the meadows.')
-          game.gain('flower',-1)
+        options.push(['Give '+bloom,()=>{
+          if(!s.bag[gift])return answer('Gather '+bloom+' in the wild or try the local market.')
+          game.gain(gift,-1)
           finish(2,memory.trust+1,1,'I’ll steep these tonight. Thank you, Courier.')
         }])
         options.push([memory.trust>=2?'Betray family · 9 crowns':'Steal purse · 3 crowns',()=>{
@@ -358,16 +394,19 @@ export function talk(game, e) {
     if(!memory.hired&&memory.trust>=2)options.push(['Recruit · 32 crowns',()=>{
       if(hire(game,citizen)){memory.hired=true;game.emit('save')}
     }])
-    options.push(['Local news',()=>answer(news?.line||local[s.r])],['Back',menu])
+    options.push(['Local news',()=>answer(news?.line||court.rumor)],['Back',menu])
     say(story+'\nI live at '+citizen.address+' near '+town.name+'.\nTrust '+memory.trust+' · '+a.name+' standing '+a.rep+
       (memory.hired?'':memory.last===day?'\nVisit again tomorrow.':'\nTwo favors earn a chance to recruit me.'),options)
   }
   function menu() {
     say(`${time}, Courier. ${hello} ${after}`, [
-      ['Your story', () => answer(person.line)],
+      ['Your story', () => answer(e.citizen ? recollection(court,e,person) : person.line)],
       ['Any advice?', () => advice(tip)],
       Number.isInteger(s.frontier)?['About this world', () => answer(game.w.tip)]:['About Nell', () => answer(note)],
       ...(s.realms?[['Family & favors',affairs]]:[]),
+      ...letterOption(game,speaker,menu),
+      ['Faith & crown',()=>customs(game,speaker,menu)],
+      ...village,
       goodbye,
     ])
   }

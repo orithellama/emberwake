@@ -1,3 +1,4 @@
+import {ingredientPlan,localYield} from './harvests.js'
 import {W,H} from './world.js'
 import {vessel} from './flight.js'
 import {realm,incident,incidentHP,price,stages,works,directive,incidents,caravan} from './realms.js'
@@ -73,7 +74,7 @@ export function realmPanel(id,game,body,ui){
     title(stages[level]+' · '+(t?.plots.length||0)+(t?.plots.length===1?' plot · ':' plots · ')+d.treasury+' crowns')
     body.append(panorama(s,d,level))
     say(requirements[level]+' Morale '+d.morale+'% · Defense '+info.defense+' · Colonies '+info.colonies)
-    body.append(buttons(['Build mode',build,true],t&&pin(t),['Professions',go('professions')]))
+    body.append(buttons(['Build mode',build,true],['Manage town',go('estate')],t&&pin(t),['Professions',go('professions')]))
     if(!level)return
     title('Household')
     say('Payroll and deliveries run every 90 seconds of active play. Sleep advances the calendar only.')
@@ -82,17 +83,20 @@ export function realmPanel(id,game,body,ui){
       buttons(d.crop?doOrder('Harvest','harvest'):doOrder('Plant','sow'))))
     for(const [k,name,desc,active] of [
       ['cattle','Cattle','8 crowns and 2 rations',d.barn],
-      ['workers','Workers','8 crowns · Mine ore',level>=2],
+      ['workers','Villagers','8 crowns · Assign jobs in Town → People',level>=1],
       ['guard','Guards','10 crowns and 1 ore',d.barracks],
       ['army','Soldiers','14 crowns and 2 rations',d.keep],
       ['fleet','Fleet ships','30 crowns, 1 pilot and 3 parts',d.port]
     ])if(active)body.append(row(k==='fleet'?'warp':k==='cattle'?'shroom':'sword',name+' × '+d[k],desc,
       buttons(doOrder('Add',k),k==='cattle'&&doOrder('Tend herd','shear'))))
     title('Civic works')
-    for(const w of works)body.append(row(w.art,w.name+' · '+stages[w.requires],w.detail+(d[w.id]?'':' '+describe(w.cost)+(w.id==='port'?' · 1 Starheart':'')),
+    for(const w of works)body.append(row(w.art,w.name+' · '+stages[w.requires],w.detail+(d[w.id]?'':' '+describe(ingredientPlan(s,w.cost))+(w.id==='port'?' · 1 Starheart':'')),
       d[w.id]?el('span','complete','Built'):buttons(doOrder('Build',w.id))))
     title('Local stores')
-    for(const [k,n] of Object.entries(d.storage))body.append(row(k,label(k)+' × '+n,s.bag[k]+' carried',buttons(doOrder('Store 5', 'deposit',k),doOrder('Take 5','withdraw',k))))
+    for(const [k,n] of Object.entries(d.storage)){
+      const item=Object.keys(localYield(s,{[k]:1}))[0]
+      body.append(row(k,label(item)+' × '+n,(s.bag[item]||0)+' carried',buttons(doOrder('Store 5', 'deposit',k),doOrder('Take 5','withdraw',k))))
+    }
   }
   if(id==='professions'){
     const heading=el('h3','','Workshop · '+s.bag.coin+' crowns')
@@ -120,14 +124,14 @@ export function realmPanel(id,game,body,ui){
         meter.setAttribute('aria-valuetext',goal)
         next.textContent=goal
         make.disabled=p.level<2||p.full
-        recipe.textContent=p.full?'Fully improved':describe(t.cost)+' → '+describe(t.gain)+' · '+p.minutes+'m'
+        recipe.textContent=p.full?'Fully improved':describe(ingredientPlan(s,t.cost))+' → '+describe(localYield(s,t.gain))+' · '+p.minutes+'m'
       }
       function work(){
         const reason=practice(game,t.id,true)
         if(reason){result.textContent=reason;return}
         heading.textContent='Workshop · '+s.bag.coin+' crowns'
         draw(progress(s,t.id))
-        result.textContent=describe(t.gain)
+        result.textContent=describe(localYield(s,t.gain))
       }
       draw(progress(s,t.id))
       body.append(n)

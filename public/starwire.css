@@ -1,0 +1,46 @@
+#modal[data-panel=exchange] #panel>.body{display:flex;flex-direction:column;gap:9px;overflow:auto}
+.wireHeading,.wireProduct,.wireMode,.wireTicket .action{display:flex;align-items:center;gap:9px}
+.wireHeading{color:#88ead6;justify-content:space-between;font-size:21px}
+.wireHeading span,.wireListing b,.wireProduct,.wireReceipt strong{color:#ffe497}
+.wireModes,.wireFields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.wireMode,.wireListing,.wireTicket,.wireReceipt{color:#f2d7e4;background:#271a32;border:2px solid #674661;border-radius:5px}
+.wireMode,.wireTicket .action{justify-content:center;padding:6px}
+.wireView{min-height:185px;overflow:auto;flex:1;scrollbar-color:#966183 #21172a}
+.wireColumns{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;height:100%}
+.wireColumns>*{min-width:0;overflow:auto}
+.wireListings{display:flex;flex-direction:column;gap:5px;padding-right:3px}
+.wireListing,.wireReceipt{display:grid;align-items:center;grid-template-columns:auto 1fr auto;padding:7px 10px;text-align:left;gap:10px;flex:none}
+.wireListing canvas,.wireReceipt canvas,.wireProduct canvas{width:40px;height:40px;image-rendering:pixelated}
+.wireListing[aria-pressed=true],.wireMode[aria-pressed=true]{background:#774058;border-color:#f7bb73;color:#ffe593}
+.wireMode:hover,.wireListing:hover{border-color:#efbc87}
+.wireTicket{display:flex;flex-direction:column;gap:12px;padding:14px;background:linear-gradient(#482942,#291d34);border-color:#99647a}
+.wireProduct{font-size:24px}
+.wireTicket .action{margin-top:auto}
+.wireTicket .action canvas{width:22px;image-rendering:pixelated}
+.wireRate,.wireReceipt small{color:#85ecd9}
+.wireFields{grid-template-columns:1fr 1fr;color:#ebc4e0}
+.wireFields input{width:100%;font:inherit;font-size:22px;color:#ffeeba;background:#1e132a;border:2px solid #885675;padding:4px 7px;border-radius:4px;display:block}
+.wireTrend{display:grid;grid-template-columns:1fr auto;gap:6px;color:#dcbada;font-size:17px;line-height:1}
+.wireTrend span{color:#8defdd}
+.wireBars{grid-column:1/-1;display:flex;gap:4px;align-items:end;height:42px;border-bottom:2px solid #a97b90;background:#271a32}
+.wireBars i{flex:1;background:linear-gradient(#62dac9 3px,#407685 3px,#3e425e)}
+.wireBars i:last-child{background:linear-gradient(#ffdf85 3px,#bd6b4d 3px,#623851)}
+@container (max-height:710px) or (max-width:900px){.wireTrend{display:none}}
+.wireTotal,.wireNote{font-size:18px;line-height:1.15}
+.wireNote{color:#d9bbda}
+.wireReceipt{margin-bottom:6px;line-height:1.2}
+.wireReceipt .action{margin:0}
+@container(max-height:530px) or (max-width:800px){
+  #modal[data-panel=exchange] #panel>.body{gap:4px;line-height:1.05;font-size:16px}
+  .wireHeading,.wireMode,.wireProduct,.wireNote,.wireFields input,.wireTotal,.wireTicket .action,.wireReceipt .action,.wireListing{font-size:16px}
+  .wireHeading{display:none}
+  .wireTicket{gap:4px;padding:5px}
+  .wireTicket .action,.wireMode,.wireFields input{padding:3px 4px}
+  .wireListing,.wireReceipt{padding:3px;gap:5px}
+  .wireListing canvas,.wireReceipt canvas,.wireProduct canvas{width:28px;height:28px}
+  .wireColumns{grid-template-columns:1fr 1.1fr;gap:6px}
+  .wireView{min-height:173px}
+  .wireProduct canvas{width:22px;height:22px}
+  .wireTicket .action{min-height:27px}
+  .wireTicket{padding:4px;gap:3px}
+}

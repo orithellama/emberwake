@@ -34,7 +34,7 @@ export function chapters(s){
         text:'A scout puts a red flare in your hand. “Feed the lift and we can bring up the prisoners. Fire the guns and we keep the city walls. The same coal cannot do both.” Behind her, the first shell lands in the hospital garden.',
         choice:'siege',options:[['Power the lift','lift'],['Hold the wall','wall']]},
       rescue?{name:'The last cage',place:'sulfur',scene:'watchpost',cost:{ore:4,wood:2},
-        task:'Bring 4 star ore and 2 heartwood to the jammed lift in Brimstone Flats. Dodge the vents.',
+        task:'Bring 4 ore and 2 timber to the jammed lift in Brimstone Flats. Dodge the vents.',
         text:'A boy climbs out carrying a helmet full of teeth. “The gears kept slipping,” he says. “The engineer took them out of his own machine.” The walls have fallen. The miners are alive.'}:
         {name:'Black glass battery',place:'obsidian',scene:'watchpost',foes:['iron-scorpion','slag-hound'],
         task:'Take the battery on Glass Spires. Defeat its two sentries and turn the guns.',
@@ -53,7 +53,7 @@ export function chapters(s){
         task:'Light the pass beacon above Aureole. Defeat the roc circling the ridge. A torch helps in fog.',
         text:'A rope runs from the beacon into the clouds. When you pull, a basket rises. Inside is a warm cup of tea, a severed glove and a message. “I am still climbing. Keep the fire lit.” — Oona'},
       {name:'The broken signal',place:'tundra',scene:'camp',cost:{wood:3,crystal:1},
-        task:'Rebuild the second beacon in the snow with 3 heartwood and 1 aether.',
+        task:'Rebuild the second beacon in the snow with 3 timber and 1 aether.',
         text:'The fire catches. A courier in a torn coat crosses the last span on her knees. “The bridge was cut from our side,” she says. She hands you the regent’s cipher, still wet with snow.'},
       {name:'A mirror in the clouds',place:'observatory',scene:'observatory',
         task:'Decode Oona’s signal at the observatory. The order of the lamps is reversed in the lens.',

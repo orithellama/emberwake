@@ -78,6 +78,58 @@ test('a quick spell is independent of the staff attack, hand, tool, bow and relo
   assert.equal(foe.infusion.type,'spark')
 })
 
+test('auto aim and specials use the extended reach without shortening flight time',()=>{
+  for(const [tool,id,reach] of [['gun','rifle',207],['bow','bow',146],['bow','crossbow',163],['staff','staff',133],['staff','earth',114]]){
+    const {g,s,foes:[e]}=encounter(tool,id)
+    const art=selected(s)
+    assert.equal(art.range,reach)
+    e.x=s.x+reach-1
+    g.face=[1,0]
+    g.attack()
+    assert.equal(g.fx.find(f=>f.shot).to,e)
+    advanceShots(g,(reach-2)/tempo(s,art).speed)
+    assert.equal(e.hp,999)
+    advanceShots(g,.01)
+    assert.ok(e.hp<999)
+    e.x=s.x+art.radius+1
+    g.special()
+    assert.equal(g.specialCD,0)
+    e.x-=2
+    g.special()
+    assert.ok(g.specialCD>0)
+    assert.ok(g.fx.some(f=>f.shot?.special&&f.to===e))
+  }
+})
+
+test('quick spells preserve their school and rank on a chain even after changing spells',()=>{
+  const {g,s,foes:[a,b]}=encounter('staff','thunder',2)
+  a.x=s.x+132;b.x=a.x+5
+  g.face=[1,0]
+  assert.ok(bindMove(s,'spell','thunder'))
+  assert.ok(equipArt(s,'gun','gun'))
+  g.cast()
+  assert.equal(g.swing.art.school,'lightning')
+  assert.equal(g.swing.art.rank,3)
+  assert.ok(bindMove(s,'spell','water'))
+  advanceShots(g,.2)
+  const bounce=g.fx.find(f=>f.bounce)
+  assert.equal(bounce.ox,a.x)
+  assert.equal(bounce.to,b)
+  advanceShots(g,.1)
+  const impacts=g.fx.filter(f=>f.weapon==='thunder')
+  assert.equal(impacts.length,2)
+  assert.ok(impacts.every(f=>f.art===g.swing.art))
+})
+
+test('a healing volley shows a return trail only for health actually restored',()=>{
+  const {g,s}=encounter('staff','heaven',5)
+  s.hp=g.max-4
+  g.special()
+  advanceShots(g,.1)
+  assert.deepEqual(g.fx.filter(f=>f.restored).map(f=>f.restored),[4])
+  assert.equal(s.hp,g.max)
+})
+
 test('Thunder stuns and branches at half damage beyond the reach of Spark',()=>{
   for(const id of ['spark','thunder']){
     const {g,s,foes:[a,b,c]}=encounter('staff',id,3)

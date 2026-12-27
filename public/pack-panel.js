@@ -1,3 +1,4 @@
+import {raw} from './harvests.js'
 import {fieldMaterials,fieldRecipes} from './regions.js'
 import {cargo} from './cargo.js'
 import {bestBuyer} from './imports.js'
@@ -16,6 +17,13 @@ import {capacity,stacks,moveStack,dropStack,atLocker,packUpgrades,upgradePack,fi
 function describe({id,count}){
   const [kind,num]=id.split(':'), n=Number(num)
   const item={id,count,art:()=>itemArt(id),group:'Materials',color:'#ffe3a4',tier:0}
+  if(raw[id]){
+    const a=raw[id]
+    const plant=plants[a.base]
+    return {...item,name:a.name,color:a.color,type:'Native material · '+a.origin,tier:1,
+      group:plant||a.base==='shroom'?'Food':'Materials',text:a.source+(plant?' '+plant.description:''),
+      bonus:'Use directly in basic recipes or process for workshop orders. Foreign villages pay an import premium.'}
+  }
   if(fieldMaterials[id]){
     const a=fieldMaterials[id],recipe=fieldRecipes.find(r=>r.biome===a.biome)
     return {...item,name:a.name,color:a.color,type:'Field material · '+a.origin,tier:1,text:a.source,bonus:'Collect two to make '+recipe.title+' in Craft → Field gear.'}
@@ -64,7 +72,47 @@ const orderings={
   'Name':(a,b)=>a.name.localeCompare(b.name)
 }
 
-export function packPanel(game,body,{btn,el,openPanel,close},armory,forge){
+function rowControls(shelf,grid,tools,rows,scroll,{btn,el}){
+  grid.style.setProperty('--rows',rows)
+  shelf.scrollTop=scroll
+  shelf.tabIndex=0
+  shelf.setAttribute('aria-label','Backpack slots')
+  const pager=el('div','packPager'), range=el('span')
+  range.title='Visible rows'
+  const up=btn('',()=>shift(-1),''),down=btn('',()=>shift(1),'')
+  up.setAttribute('aria-label','Scroll items up')
+  down.setAttribute('aria-label','Scroll items down')
+  pager.append(up,range,down)
+  tools.append(pager)
+  let step=0
+  function shift(direction){
+    shelf.scrollTop=(Math.round(shelf.scrollTop/step)+direction)*step
+    update()
+  }
+  function update(){
+    const y=shelf.scrollTop,max=shelf.scrollHeight-shelf.clientHeight
+    pager.hidden=max<2
+    if(pager.hidden)return
+    up.disabled=y<1
+    down.disabled=y>=max-1
+    const first=Math.max(0,Math.floor((y+1)/step))
+    const last=Math.min(rows,Math.ceil(rows-(max-y+1)/step))
+    const label=(first+1)+'–'+last+' / '+rows
+    if(range.textContent!==label)range.textContent=label
+  }
+  function measure(){
+    if(!shelf.isConnected)return observer.disconnect()
+    step=parseFloat(getComputedStyle(grid.firstElementChild).height)+parseFloat(getComputedStyle(grid).rowGap)
+    update()
+  }
+  const observer=new ResizeObserver(measure)
+  observer.observe(shelf)
+  shelf.addEventListener('scroll',update,{passive:true})
+  measure()
+  return observer
+}
+
+export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearing=false){
   const {s}=game
   const header=body.previousElementSibling, heading=header.firstElementChild
   heading.prepend(icon(armory?'sword':'bag'))
@@ -73,9 +121,15 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge){
   header.lastElementChild.before(count,purse,expand)
   const stage=el('div','packStage')
   body.append(stage)
-  let filter=forge?'Forge':armory?'Pack':'All', sort=armory?'Newest':'Pack order', slot=0
-  let mode='', selection=''
+  let filter=forge?'Forge':wearing?'Equipped':armory?'Pack':'All', sort=armory?'Newest':'Pack order', slot=0
+  let mode='', selection='', view='', observer
   function draw(receipt){
+    observer?.disconnect()
+    const key=[filter,sort,slot].join('/')
+    const before=view===key&&stage.querySelector('.packShelf')
+    const scroll=before?.scrollTop||0
+    const index=before?[...before.querySelectorAll('[data-item]')].findIndex(o=>o.dataset.item===selection):-1
+    view=key
     const all=stacks(s), limit=capacity(s), locker=Object.entries(s.pack.locker).map(([id,count])=>({id,count}))
     count.textContent=all.length+' / '+limit
     count.classList.toggle('full',all.length>=limit)
@@ -124,8 +178,9 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge){
     if(armory&&slot)list=list.filter(o=>o.gear.slot===slots[slot-1].id)
     if(orderings[sort])list.sort(orderings[sort])
     const visible=list
-    const shelf=el('div','packShelf'), grid=el('div','packGrid'), tools=el('div','packTools')
-    left.append(shelf,tools)
+    const frame=el('div','packFrame'),shelf=el('div','packShelf'),grid=el('div','packGrid'),tools=el('div','packTools')
+    left.append(frame,tools)
+    frame.append(shelf)
     shelf.append(grid)
     function choose(label,options,value,fn){
       const control=el('div','packPicker')
@@ -159,6 +214,8 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge){
       grid.append(cell)
       cells.push(cell)
     }
+    observer=rowControls(shelf,grid,tools,limit/7,scroll,{btn,el})
+    const nearby=visible[Math.min(index,visible.length-1)]||visible[0]
     function focusItem(id){
       selection=id
       for(const cell of cells)cell.setAttribute('aria-pressed',cell.dataset.item===selection)
@@ -203,6 +260,12 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge){
           const ready=canEquip(s,g.id)
           action(s.level<g.level?'Lv. '+g.level:ready?'Equip':'Pack full',()=>{if(equip(game,g.id))draw()},!ready)
         }
+      }else if(raw[id]){
+        const base=raw[id].base
+        if(plants[base])action('Eat',()=>{usePlant(game,id,{...plants[base],name:raw[id].name});draw()})
+        if(base==='shroom')action('Eat shroom',()=>{game.hot(4,false,id);draw()},s.hp>=game.max&&!s.adventure.hunger)
+        action('Recipes',()=>openPanel('craft'))
+        action('Village market',()=>openPanel('village'))
       }else if(plants[id]){
         action('Use',()=>{usePlant(game,id);draw()})
       }else if(id==='potion'||id==='shroom'){
@@ -256,7 +319,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge){
       const note=el('div','salvageNote'),actions=el('div','packActions')
       if(done){
         note.textContent='Added to your backpack.'
-        actions.append(btn('Done',()=>show(remaining||visible[0]),'action primary'))
+        actions.append(btn('Done',()=>show(remaining||nearby),'action primary'))
         if(remaining)actions.append(btn('Salvage again',()=>salvagePanel(remaining)))
       }else{
         const ready=canSalvage(s,g.id)
@@ -273,7 +336,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge){
     }
     if(receipt?.item)return salvagePanel(receipt.item,receipt.previous)
     if(!mode){
-      show(visible.find(o=>o.id===selection)||visible[0])
+      show(visible.find(o=>o.id===selection)||nearby)
       return
     }
     const next=packUpgrades[s.pack.tier]

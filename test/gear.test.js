@@ -260,7 +260,7 @@ test('forging and wielding require the right level, resources and ownership', ()
   const game = setup()
   const s = game.s, a = s.armory
   const item = designs.find(o => o.rarity === 'Legendary' && o.slot === 'gun' && o.realm === 3)
-  s.bag.coin = 500
+  s.bag.coin = 1000
   s.bag.crystal = 50
   a.stock[item.material] = 50
   const before = structuredClone(s)
@@ -273,7 +273,13 @@ test('forging and wielding require the right level, resources and ownership', ()
   assert.equal(s.bag.coin, before.bag.coin)
   a.stock[item.material] = 50
   assert.equal(forge(game, item.id), false)
-  Object.assign(s.drops,{resin:2,pearl:1,starheart:1})
+  Object.assign(s.drops,{resin:5,pearl:3,starheart:3})
+  assert.equal(forge(game,item.id),false)
+  s.level=17
+  assert.equal(forge(game,item.id),false)
+  s.skill.craft=768
+  assert.equal(forge(game,item.id),false)
+  s.professions.smithing=432
   assert.equal(forge(game, item.id), true)
   assert.equal(s.drops.pearl+s.drops.starheart+s.drops.resin,0)
   assert.ok(a.stock[item.material] < 50)
@@ -281,7 +287,7 @@ test('forging and wielding require the right level, resources and ownership', ()
   assert.ok(s.bag.crystal < before.bag.crystal)
   assert.ok(s.skill.craft > before.skill.craft)
   assert.equal(stats(s).gun, 0)
-  s.level--
+  s.level=item.level-1
   assert.equal(equip(game, item.id), false)
   s.level++
   assert.ok(equip(game, item.id))

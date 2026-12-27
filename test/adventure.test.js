@@ -7,6 +7,7 @@ import { bloodMoon,nightState,updateNight,generatorPoint } from '../public/night
 import { steer } from '../public/enemies.js'
 import { windUp } from '../public/bosses.js'
 import { W } from '../public/world.js'
+import { ingredientPlan } from '../public/harvests.js'
 
 function wild(){
   const g=new Game(newGame(10))
@@ -24,6 +25,25 @@ test('legacy saves get supplies and malformed equipment cannot inject stats or p
   const b=new Game(g.s).s.adventure
   assert.deepEqual([b.outfit,b.light,b.edge,b.mana,b.element,b.generator,b.condition.sword],['none','none',20,0,'cycle',null,100])
 })
+test('survival shows missing local ingredients and charges exact available stacks for food, kit and maintenance',()=>{
+  const g=wild(),{s}=g,a=s.adventure
+  g.jump(0,0,0,0,'',1)
+  Object.assign(s.bag,{shroom:0,raw1shroom:2,raw1flower:1,raw1ore:2,raw3tree:1})
+  assert.deepEqual(ingredientPlan(s,{wood:2,ore:3,flower:1}),{raw1tree:1,raw3tree:1,raw1ore:3,raw1flower:1})
+  const before=structuredClone(s.bag)
+  assert.equal(supply(g,'cloak'),false)
+  assert.deepEqual(s.bag,before)
+  a.hunger=50
+  assert.ok(supply(g,'snack'))
+  assert.ok(supply(g,'rations'))
+  assert.ok(supply(g,'torch'))
+  assert.ok(supply(g,'hone'))
+  a.condition.sword=30
+  assert.ok(supply(g,'repair:sword'))
+  assert.equal(a.condition.sword,100)
+  for(const key of ['wood','shroom','flower','ore','raw1shroom','raw1flower','raw1ore','raw3tree'])assert.equal(s.bag[key],0)
+})
+
 test('rations, refill, shelter and rest recover separate needs and obey resource costs',()=>{
   const g=wild(),a=g.s.adventure
   g.walking=true

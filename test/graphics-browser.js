@@ -28,7 +28,7 @@ async function open(mobile,canvas=false){
       const get=HTMLCanvasElement.prototype.getContext
       HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args)}
     }
-    const [{View},{Game,newGame},{layout},{fish},{pointTo,follow},{bridgeHeight,riverDepth}]=await Promise.all([
+    const [{View},{Game,newGame},{layout},{fish},{pointTo,follow},{bridgeHeight,riverDepth,continent,surfacePalette}]=await Promise.all([
       import('./view.js'),import('./game.js'),import('./world.js'),import('./fishing.js'),import('./path.js'),import('./art/continents.js')])
     await document.fonts.load('22px Jersey')
     localStorage.setItem('ember:adaptive','off')
@@ -38,6 +38,25 @@ async function open(mobile,canvas=false){
     const g=out.getContext('2d',{alpha:false})
     g.imageSmoothingEnabled=false
     let game,scene,tree
+    window.checkWarmup=async()=>{
+      const g=new Game(newGame(413)),save=JSON.stringify(g.s),size=g.zones.size
+      const first=new Game(newGame(414))
+      view.warmTitle(first,()=>true)
+      view.warmTitle(g,()=>true) // a new title cancels the pending older save
+      const deadline=performance.now()+10000
+      while(view.tiles.size<3&&performance.now()<deadline)
+        await new Promise(resolve=>setTimeout(resolve,30))
+      // No spawning new encounters while the title is on screen.
+      if(g.zones.size!==size||JSON.stringify(g.s)!==save||view.tiles.size!==3)return false
+      const prepared=new Set(view.tiles.values())
+      return [-1,0,1].every(i=>{
+        const z=g.at(i,0),image=view.tile(z)
+        if(!prepared.has(image)||!surfacePalette(z))return false
+        const read=c=>new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer)
+        const cold=read(continent(z))
+        return read(image).every((pixel,n)=>pixel===cold[n])
+      })
+    }
     window.begin=(id,q)=>{
       scene=id
       const seed=id==='dusk'?1:id==='fish'?21:id==='silver'?2:id==='farm'?335:413
@@ -121,6 +140,7 @@ try{
   }
   for(const fallback of [false,true]){
     const phone=await open(true,fallback)
+    assert.ok(await phone.evaluate(()=>window.checkWarmup()),'Title loads the same terrain as play without advancing the save')
     const mode=await phone.evaluate(()=>window.begin('rain',2))
     if(fallback)assert.equal(mode.renderer,'canvas')
     await shot(phone,'phone-'+mode.renderer,12)

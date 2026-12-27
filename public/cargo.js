@@ -21,7 +21,8 @@ const entries=[
   ['redsteel','Delta steel','ore',8,'#f5745c','ingot'],
   ['ghostwax','Ghost wax','tree',7,'#d079ee','sap'],
   ['saffronsilk','Saffron silk','tree',6,'#ffbf45','fiber'],
-  ['abysspearl','Abyss pearl','ore',10,'#6365e4','pearl']
+  ['abysspearl','Abyss pearl','ore',10,'#6365e4','pearl'],
+  ['phasewire','Phase wire','ore',9,'#ff52be','fiber']
 ].map(([id,name,node,base,color,shape],index)=>{
   const origin=index<4?worlds[index].name:surveys[index-4].type
   const source=(node==='tree'?'Cut trees':'Mine veins')+' on '+origin+' or buy at its market.'
@@ -44,6 +45,10 @@ export function findCargo(s,o){
 }
 
 const shapes={
+  timber:['    #### ','   #hhmc#','  #hmccs#',' ####css#','#ghmg#s# ','#gwsg##  ','#gggg#   ',' ####    '],
+  bloom:['   ## ## ','  #wh#mc#',' ##hmhcs#','#wmggmc# ','#mcggch# ',' ##cs#s# ','#hc##c#  ',' ##sc#   ','   ##    '],
+  cap:['   ###   ','  #hwm#  ',' #hmccm# ','#wmccswm#','#ccssscc#',' ###gg## ','   #wg#  ','   #gg#  ','    ##   '],
+  fruit:['   # ##  ','    #g#  ','  ###g## ',' #hm#msc#','#whcccss#','#mccscs# ',' #csss#  ','  ####   '],
   ore:['    ##   ','   #ww#  ','  #whmc# ',' ##hccs# ','#whc#ss##','#hmc#hcc#','#css#css#',' ####### '],
   gem:['    #    ','   #w#   ','  #whc#  ',' #whmcs# ','#hhhmcss#',' #mmcss# ','  #css#  ','   #s#   ','    #    '],
   fiber:['      ## ','    ##wh#','  ##whmc#',' #whmccs#','#hmggcs# ','#mcsgg#  ','#csss#   ',' ####    '],

@@ -1,3 +1,4 @@
+import {skillLevel} from './progression.js'
 import {capacity,fitsPack,packFull,stacks} from './pack.js'
 import {rares,rareCost,missingRare,consumeRare} from './scarcity.js'
 import { gearArt } from './art/gear.js'
@@ -54,10 +55,10 @@ export const handNotes = {
 
 export const tiers = [
   { name: 'Common', color: '#ffedca', level: 1, cost: 1, coin: 8, crystal: 0 },
-  { name: 'Fine', color: '#9cf3b0', level: 2, cost: 2, coin: 22, crystal: 0 },
-  { name: 'Rare', color: '#86dbff', level: 3, cost: 5, coin: 52, crystal: 2 },
-  { name: 'Epic', color: '#efacff', level: 5, cost: 9, coin: 125, crystal: 4 },
-  { name: 'Legendary', color: '#ffca61', level: 8, cost: 16, coin: 280, crystal: 8 },
+  { name: 'Fine', color: '#9cf3b0', level: 2, cost: 3, coin: 35, crystal: 0 },
+  { name: 'Rare', color: '#86dbff', level: 3, cost: 7, coin: 98, crystal: 3, smith:2, craft:2, courier:5 },
+  { name: 'Epic', color: '#efacff', level: 5, cost: 15, coin: 260, crystal: 7, smith:3, craft:4, courier:10 },
+  { name: 'Legendary', color: '#ffca61', level: 8, cost: 34, coin: 880, crystal: 16, smith:4, craft:5, courier:17 },
 ]
 
 const runes = [
@@ -82,7 +83,7 @@ const weaponStart = bodyStart + bodySlots.length * designsPerSlot
 export const gearCount = weaponStart + newWeapons.length * designsPerSlot
 const validId = id => Number.isInteger(id) && id >= 0 && id < gearCount
 const catalogue = new Map()
-function design(material, slot, tier, rune) {
+export function design(material, slot, tier, rune) {
   // Each released range has a fixed row width. Appending a column to an
   // older range would silently transform pieces in the bank and backpack.
   const group = slot >= originalSlots.length + bodySlots.length ? newWeapons :
@@ -203,8 +204,8 @@ export function dropGear(s, source) {
   const loot = quantity ? [`+${quantity} ${materials[material].name}`] : []
   if (rng() < sources[source]) {
     const roll = rng()
-    const tier = source === 'guardian' ? (roll < .025 ? 4 : roll < .26 ? 3 : 2) :
-      roll < .0008 ? 4 : roll < .008 ? 3 : roll < .10 ? 2 : roll < .37 ? 1 : 0
+    const tier = source === 'guardian' ? (roll < .006 ? 4 : roll < .12 ? 3 : 2) :
+      roll < .0002 ? 4 : roll < .0035 ? 3 : roll < .07 ? 2 : roll < .30 ? 1 : 0
     const slot = harvest ? slots.findIndex(o => o.id === (source === 'tree' ? 'axe' : 'pick')) : Math.floor(rng() * slots.length)
     const id = design(material, slot, tier, Math.floor(rng() * runes.length))
     receive(a, id)
@@ -226,10 +227,16 @@ export function stats(s, tool = weaponStyle(s), technique = s.arts?.[tool]) {
   return result
 }
 
+export function forgeSkills(t){
+  return t.smith?'Courier '+t.courier+' · Crafting '+t.craft+' · Smithing '+t.smith:''
+}
 function forgeBlock(s, item) {
   if (item.nightfire) return 'Only night crawlers carry this weapon'
   if (s.level < item.level) return `Requires level ${item.level}`
   const price = tiers[item.tier]
+  if(s.level<price.courier)return 'Requires Courier Lv. '+price.courier
+  if(skillLevel(s.skill.craft)<price.craft)return 'Requires Crafting Lv. '+price.craft
+  if(skillLevel(s.professions.smithing)<price.smith)return 'Requires Smithing Lv. '+price.smith
   if (s.armory.stock[item.material] < price.cost) return `Need more ${materials[item.material].name}`
   const missing=missingRare(s,rareCost(item.tier))
   if(missing)return 'Need '+rares[missing].name
@@ -299,7 +306,8 @@ export function equip(game, id) {
   return commit(game, (wearing ? 'Removed · ' : 'Equipped · ') + item.name)
 }
 
-export const salvageYield = item => Math.max(1, Math.floor(tiers[item.tier].cost / 2))
+// Recovery is fixed independently of the cost to forge new equipment.
+export const salvageYield = item => [1,1,2,4,8][item.tier]
 export function canSalvage(s, id) {
   const a = s.armory, item = a.owned.find(o => o.id === id)
   if (!item || item.count <= (a.equipped[gearInfo(id).slot] === id ? 1 : 0)) return false
@@ -380,6 +388,7 @@ export function forgePanel(game, body, show, onForged) {
   const source = ['Chop trees', 'Mine ore', 'Defeat monsters'][view.material % 3]
   body.append(fields, card(item))
   const cost = [`${material.name} ${a.stock[view.material]}/${price.cost}`, `Crowns ${s.bag.coin}/${price.coin}`]
+  if(price.smith)cost.unshift(forgeSkills(price))
   if (price.crystal) cost.push(`Aether ${s.bag.crystal}/${price.crystal}`)
   for(const [k,n] of Object.entries(rareCost(item.tier)))cost.push(rares[k].name+' '+s.drops[k]+'/'+n)
   const blocked = forgeBlock(s, item)

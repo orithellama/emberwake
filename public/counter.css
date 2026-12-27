@@ -304,3 +304,55 @@
   .cargoMarket .orderControls{margin-bottom:3px}
   .cargoMarket .orderStatus{font-size:16px;margin-top:2px}
 }
+
+/* A town's shops share the awning. On Sell these tabs filter the pack. */
+#modal[data-panel=trade] #panel .body.hasStores:not(.cargoMarket){
+  grid-template-rows:auto minmax(0,1fr);
+  row-gap:9px
+}
+.shopDirectory{grid-column:1/-1;display:flex;gap:5px}
+.shopDept{
+  flex:1;min-width:0;min-height:42px;gap:7px;border-radius:5px;
+  color:#eacbdf;font-size:22px;background:#301f3e;
+  box-shadow:inset 0 0 0 2px #684463,inset 0 -5px #21152c
+}
+.shopDept canvas{width:25px}
+.shopDept[aria-pressed=true]{color:#ffe3a5;background:#6e3e55;box-shadow:inset 0 0 0 2px #ffbe71,inset 0 -5px #512537}
+.shopDept:disabled{opacity:.48}
+.shopDept:not(:disabled):hover{background-color:#83526a}
+.stockEmpty{color:#dec1d6;text-align:center;padding:8px}
+.hasStores .product{overflow-wrap:anywhere}
+.hasStores .effect{overflow-wrap:anywhere}
+.hasStores .availability{white-space:normal}
+.hasStores .shopLinks{gap:4px}
+.hasStores .order{overflow:hidden}
+.hasStores .productInfo{flex:1;overflow:auto;min-height:0;scrollbar-width:thin;align-content:safe center}
+.hasStores .orderControls,.hasStores .checkout{flex:none}
+.hasStores .orderStatus{flex:none;max-height:3em;overflow:auto}
+.hasStores .orderStatus:empty{display:none}
+@container(max-height:550px) or (max-width:800px){
+  #modal[data-panel=trade] #panel .body.hasStores:not(.cargoMarket){row-gap:5px}
+  .shopDept{font-size:19px;gap:4px;min-height:32px}
+  .shopDept canvas{width:21px}
+  .hasStores .shopLink{font-size:17px}
+  .hasStores .order{padding-block:5px}
+  .hasStores .effect{font-size:17px}
+}
+@container(max-width:610px){
+  .shopDept{font-size:17px;gap:3px}
+  .shopDept canvas{width:17px}
+  .hasStores .shopLink{font-size:15px}
+  .hasStores .productInfo{gap:5px;padding-block:1px 4px}
+  .hasStores .order .spec h3{font-size:21px}
+  .hasStores .effect,.hasStores .availability{font-size:16px}
+  .hasStores .displayItem{width:38px}
+}
+@container(max-height:355px){
+  .hasStores .shopDept{min-height:29px}
+  .hasStores .stepOrder,.hasStores .submitOrder{min-height:31px;height:31px}
+  .hasStores .orderControls{margin:0 0 2px}
+  .hasStores .checkout{padding-top:3px}
+  .hasStores .orderStatus{max-height:2em;font-size:15px}
+  .hasStores .order .spec h3{font-size:19px;line-height:.95;margin-bottom:2px}
+  .hasStores .effect,.hasStores .availability{font-size:15px;line-height:1}
+}

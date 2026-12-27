@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalogue, categories, byId, pageSize, planetPages, searchCatalogue, slots } from '../public/catalogue.js'
+import {townPlans} from '../public/homestead.js'
 import { gearCount, gearInfo, materials, wearable } from '../public/gear.js'
 import { disciplines, tempo } from '../public/disciplines.js'
 import { worlds } from '../public/lore.js'
@@ -8,6 +9,19 @@ import { gravityAt, walkingSpeed, dodgeTime } from '../public/orbit.js'
 import { flightPages } from '../public/dogfight.js'
 import { nightRules } from '../public/night.js'
 import { surveys as worldSurveys } from '../public/starfields.js'
+
+test('ranged practice, item and mastery pages agree on the live reach of each starter weapon',()=>{
+  for(const key of ['bow','gun','staff']){
+    const art=disciplines[key][0],reach=art.range+' px'
+    assert.equal(byId.get('guide-reach').stats[art.name],reach)
+    assert.equal(byId.get('art-'+key).stats.Reach,reach)
+    assert.equal(byId.get(key==='bow'?'recipe-bow':'item-'+key).stats.Range,reach)
+    if(key!=='bow'){
+      assert.equal(byId.get('skill-'+key).stats.Reach,reach)
+      assert.equal(byId.get('skill-'+key).stats.Radius,art.radius+' px')
+    }
+  }
+})
 
 test('the offline index has distinct links, supported art and no missing cross-references', () => {
   assert.equal(byId.size,catalogue.length)
@@ -34,11 +48,11 @@ test('all planets and the moon report the same movement values as the game', () 
   assert.equal(pages.at(-1).name,'Vesper')
 })
 
-test('all 15 survey worlds match their gravity, speed and colony exports',()=>{
+test('all 16 survey worlds match their gravity, speed and colony exports',()=>{
   const surveys=catalogue.filter(v=>v.category==='Planets'&&v.id.startsWith('space-survey-'))
-  assert.equal(surveys.length,15)
+  assert.equal(surveys.length,16)
   assert.equal(new Set(surveys.map(p=>p.stats.Export)).size,4)
-  assert.equal(new Set(surveys.map(p=>p.stats.Gravity)).size,15)
+  assert.equal(new Set(surveys.map(p=>p.stats.Gravity)).size,16)
   for(const p of surveys){
     const spec=worldSurveys[p.art[1]-5]
     assert.equal(p.name,spec.type)
@@ -130,6 +144,23 @@ test('name matches lead, other words match stats and sources, and saved results 
   assert.equal(searchCatalogue({saved,category:'Saved'}).count,2)
   assert.equal(searchCatalogue({saved,category:'Saved',q:'transfer'}).entries[0]?.id,'guide-mobile')
   assert.equal(searchCatalogue({saved,category:'Saved',q:'Hellfire'}).count,0)
+})
+
+test('village and travel guides link to every structure and stable animal',()=>{
+  for(const [kind,plan] of Object.entries(townPlans)){
+    const page=byId.get('town-plot-'+kind)
+    assert.deepEqual([page.stats.Timber,page.stats.Ore,page.stats.Crowns],plan.cost)
+  }
+  const stable=byId.get('guide-stable')
+  assert.equal(stable.related.length,8)
+  for(const key of stable.related){
+    const animal=byId.get(key)
+    assert.ok(animal.stats.Saddlebags||animal.stats.Foraging,key)
+    assert.match(animal.source,/Stable/)
+  }
+  assert.match(byId.get('guide-villagers').stats.Shift,/90 seconds/)
+  assert.match(byId.get('guide-happiness').stats.Walls,/12 defense/)
+  assert.match(byId.get('outdoor-building').description,/Quick camp/)
 })
 
 test('guides include progression, light, healing, housing, co-op and the one-time transfer', () => {

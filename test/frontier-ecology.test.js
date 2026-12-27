@@ -50,7 +50,8 @@ test('ore-rich worlds save partial pick strikes, grant local yields once and pre
     assert.equal(vein.hardness,4)
     assert.equal(saved.s.bag.ore,0)
     saved.gather(vein)
-    assert.equal(saved.s.bag.ore,seam.yield)
+    assert.equal(saved.s.bag.ore,0)
+    assert.equal(saved.s.bag['raw'+(4+saved.s.frontier)+'ore'],seam.yield)
     assert.ok(reload(saved).zone.objects.find(e=>e.id===o.id).gone)
   }
 })

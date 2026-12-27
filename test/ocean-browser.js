@@ -47,6 +47,18 @@ for(const [engine,width,height,frontier] of [[chromium,1366,768,0],[webkit,812,3
       await page.keyboard.up('w')
       await click(page.locator('.underwater .voyageUse'))
       await page.locator('.underwater .voyageMsg:has-text("Restore")').waitFor()
+      if(mode==='Submarine'){
+        await press('Leave sub')
+        await page.getByText('Diver · Air',{exact:false}).waitFor()
+        await shot('hatch')
+        await press('Chart')
+        assert.equal(await scene.locator('.voyageRoute').count(),8)
+        await shot('chart')
+        await click(scene.locator('.voyageRoute:has-text("archive")'))
+        await scene.locator('.voyageMsg:has-text("Archive seal recovered")').waitFor()
+        await press('Return to sub')
+        await scene.locator('.voyageMsg:has-text("Cabin air")').waitFor()
+      }
       await press('Surface')
       await scene.waitFor({state:'detached'})
       await skiff.waitFor()
@@ -55,6 +67,6 @@ for(const [engine,width,height,frontier] of [[chromium,1366,768,0],[webkit,812,3
     await press('Fishing')
     await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).fishing.lines.length===1,slot)
     assert.deepEqual(errors,[])
-    console.log('Skiff, both dives, sonar, city interactions, surfacing and fishing passed',width)
+    console.log('Skiff, both dives, sonar, city, hatch, dive chart, archive, surfacing and fishing passed',width)
   }finally{await browser.close()}
 }

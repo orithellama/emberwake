@@ -108,6 +108,7 @@ function banner() {
 
 const accents = {
   All:['book','#ffd680'], Guides:['compass','#9bedd4'],Planets:['moon','#7cdcdc'],Places:['map','#ffc486'],
+  'Peoples & history':['crown','#ffcf80'],
   Creatures:['skull','#ff9199'],People:['feather','#c7abff'],Quests:['mail','#ffbe7b'],Ships:['warp','#9bd2ff'],
   Gear:['sword','#ffce71'],Supplies:['bag','#a3e98d'],Materials:['gem','#e998eb'],Currency:['coin','#ffcd73'],
   Treasures:['relic','#eea0ee'],Gathering:['axe','#86e1ae'],Crafting:['hammer','#ffab83'],Fishing:['fish','#85d8fb'],Skills:['star','#ffe499'],
@@ -217,7 +218,7 @@ function card(p) {
   const n=link(p,'card')
   n.dataset.id=p.id
   accent(n,p)
-  const label=p.category==='Gear'?p.stats.Rarity+' · Lv. '+p.stats.Level:p.category
+  const label=p.category==='Gear'?p.stats.Rarity+' · Lv. '+p.stats.Level:p.category==='Peoples & history'?p.stats.Home:p.category
   n.append(illustration(p),node('span','label',p.name),node('span','role',label))
   if(saved.has(p.id)){
     const badge=icon('star')
@@ -279,8 +280,15 @@ function detail() {
   const stats=node('dl')
   for(const [key,value] of Object.entries(p.stats)) stats.append(node('dt','',key),node('dd','',value))
   const source=node('section','location')
-  source.append(node('h3','',p.category==='Gear'?'How to obtain':'Field notes'),node('p','',p.source))
+  source.append(node('h3','',p.category==='Gear'?'How to obtain':p.history?'Local custom':'Field notes'),node('p','',p.source))
   article.append(hero,node('small','overline',p.category),title,node('p','',p.description),stats,source)
+  if(p.history){
+    const voices=node('details')
+    voices.append(node('summary','','Word on the street'),node('p','',p.rumor))
+    const historyNote=node('details')
+    historyNote.append(node('summary','','The Bell Network'),node('p','',p.history))
+    article.append(voices,historyNote)
+  }
   if(p.spoiler) {
     const extra=node('details')
     extra.append(node('summary','','Reveal spoilers'),node('p','',p.spoiler))

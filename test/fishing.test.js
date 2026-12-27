@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
 import { initFishing, fish, cook, fishPanel, fishPrompt, fishingTick, paintFishing, fishValue, ditchRod, craftRod } from '../public/fishing.js'
 import { overlayTarget, pointTo, follow } from '../public/path.js'
+import { capacity, stacks } from '../public/pack.js'
 
 import { surfaceAt } from '../public/art/terrain.js'
 
@@ -195,6 +196,43 @@ test('the animation paints the cast, waiting lure, splashes, and catch without g
   paintFishing(canvas,g,300,155)
   g.time+=1;paintFishing(canvas,g,300,155)
   assert.equal(g.landed,null)
+})
+
+test('bait keeps its native species after travel and replacement rods use mixed timber and local ore',()=>{
+  const v=play(),g=v.game,{s}=g
+  v.pool(1)
+  Object.assign(s.bag,{shroom:0,raw1shroom:1,wood:1,raw1tree:1,raw1ore:1})
+  s.fishing.bait='shroom'
+  assert.ok(fish(g))
+  assert.equal(s.bag.raw1shroom,0)
+  assert.equal(s.fishing.bait,'bare')
+  v.pool(2)
+  const next=play(structuredClone(s)),line=next.game.s.fishing.lines[0]
+  assert.equal(line.baitId,'raw1shroom')
+  assert.ok(ditchRod(next.game,line))
+  assert.match(next.dialog.body,/Coalpine/)
+  assert.match(next.dialog.body,/Furnace basalt/)
+  next.choose('Ditch rod')
+  assert.ok(craftRod(next.game))
+  const {bag}=next.game.s
+  assert.deepEqual([bag.wood,bag.raw1tree,bag.raw1ore,bag.ore],[0,0,0,0])
+})
+
+test('a local mushroom frees the slot for stew even when the fish and flowers remain stacked',()=>{
+  const v=play(),g=v.game,{s}=g
+  v.fire()
+  s.fishing.held[0]=s.fishing.caught[0]=2
+  s.fishing.cooking=48
+  Object.assign(s.bag,{shroom:0,raw1shroom:1,raw2flower:2})
+  const free=capacity(s)-stacks(s).length
+  for(let id=0;id<free;id++)s.armory.owned.push({id,count:1})
+  cook(g)
+  v.choose('Pollen minnow')
+  assert.match(v.dialog.body,/Cinder morel/)
+  assert.match(v.dialog.body,/Halo orchid/)
+  v.choose('Glow stew')
+  assert.equal(stacks(s).length,capacity(s))
+  assert.deepEqual([s.bag.raw1shroom,s.bag.raw2flower,s.fishing.held[0],s.fishing.meals[4]],[0,1,1,1])
 })
 
 test('cooking needs a fire, consumes exactly one fish per meal and unlocks herb stew at level two', () => {

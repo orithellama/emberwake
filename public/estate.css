@@ -1,0 +1,54 @@
+#modal[data-panel=estate] #panel .body{
+  display:flex;flex-direction:column;overflow:hidden;min-height:0
+}
+#modal[data-panel=estate] .body>.tabs{flex:none}
+#panel.gamePanel .townTabs{gap:5px;margin:0 0 10px;flex-wrap:nowrap}
+#panel.gamePanel .townTabs .primary{color:#ffdb87;display:flex;align-items:center;gap:5px;justify-content:center;background:#6c3854}
+.townTabs canvas,.townTools canvas{width:1.1em;height:1.1em;object-fit:contain}
+.townContent{overflow:auto;min-height:0;overscroll-behavior:contain;padding:0 5px 10px 0;scrollbar-color:#bc8694 #291932}
+.townBanner,.townBrief{
+  display:flex;gap:14px;align-items:center;padding:10px 14px;
+  background:linear-gradient(115deg,#5a364c,#33223e 46%,#243049);
+  border:2px solid #976075;border-radius:5px;box-shadow:inset 0 0 0 2px #301c36,0 2px #201027
+}
+.townBanner>canvas{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 3px #1d1026)}
+.townSummary{min-width:0;flex:auto;overflow-wrap:anywhere}
+.townSummary b{display:block;color:#ffd88a;font-size:1.22em;line-height:1.06}
+.townBrief small,.townSummary small{display:block;line-height:1.1;color:#e6cfe6;margin:4px 0 0}
+.townStats{display:grid;gap:3px;text-align:right;color:#ffe7a2;white-space:nowrap}
+.townStats b,.townBrief span{color:#89f1d8}
+.townBrief{display:grid;gap:3px;background:#251b30;border-color:#674363}
+.townTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.townTools>span{display:flex;gap:4px;align-items:center;font-size:.92em;color:#ffdc99}
+.townTools input,.townGrid select{
+  font:inherit;color:#fff0c9;padding:5px 8px;border:2px solid #886180;border-radius:4px;
+  background:#21152c;min-width:0;min-height:36px
+}
+.townTools input{flex:1 1 155px;width:155px}
+.townTools input::placeholder{color:#bd9fbc}
+.townTools .action{flex:auto}
+.townError:not(:empty){color:#ffb49e;margin:.4em 0}
+.townGrid .jobIcon{width:1em;height:1em;object-fit:contain;margin-right:5px;vertical-align:middle}
+.townGrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));margin:10px 0}
+#panel .townGrid .row{
+  min-width:0;background:linear-gradient(115deg,#382744,#281b33);padding:10px;gap:10px;
+  margin:0;border:2px solid #6c4964;border-radius:5px;box-shadow:0 2px #190f25
+}
+#panel .townGrid .row.onDuty{border-color:#ecac70}
+#panel .townGrid .price{display:flex;gap:0 9px;flex-wrap:wrap;line-height:1.1;margin-top:6px}
+#panel .townGrid .row>select{max-width:42%;color:#ffda83;font-size:.95em}
+#panel .townGrid .row .info{overflow-wrap:anywhere}
+#panel .townGrid .row>canvas:first-child{height:58px;width:58px}
+@container (max-height:530px) or (max-width:760px){
+  #panel.gamePanel .townTabs{gap:3px;margin-bottom:5px}
+  #panel.gamePanel .townTabs button{font-size:17px;min-height:31px;padding:3px;white-space:nowrap}
+  #panel .townContent{font-size:18px}
+  .townBanner,.townBrief{padding:6px 8px;gap:5px}
+  .townBanner>canvas{width:37px;height:37px}
+  .townTools{gap:5px;margin:6px 0}
+  .townTools input,.townGrid select{min-height:31px;padding:3px 5px}
+  #panel .townContent .action{padding:4px 7px;font-size:18px;min-height:32px}
+  #panel .townGrid .row>canvas:first-child{height:40px;width:40px}
+  #panel .townGrid .row{padding:6px;gap:6px}
+  #panel .townContent .row .desc,.townContent small{font-size:16px}
+}

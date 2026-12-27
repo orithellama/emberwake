@@ -44,7 +44,7 @@ test('a blank tap walks around a solid row, manual cancellation clears its trans
   assert.equal(hasPath(game),false)
 })
 
-test('walking off a road clears a jagged cliff at low and variable frame rates',()=>{
+test('walking off the graded road clears the former cliff pinch at low and variable frame rates',()=>{
   // World 106 has a narrow ledge below the road. A diagonal step of more
   // than one pixel used to wedge the player at (157, -203) indefinitely.
   const goal={x:133,y:-179}
@@ -52,7 +52,7 @@ test('walking off a road clears a jagged cliff at low and variable frame rates',
     const game=new Game(newGame(106))
     game.jump(-1,seam?-2:-1,122,seam?218:-218)
     const cell=game.at(-1,-1)
-    assert.equal(terrainBlock(cell,159,-203),'cliff')
+    assert.equal(terrainBlock(cell,159,-203),'')
     assert.ok(pointTo(game,goal,null,cell))
     for(let frame=0;frame<480&&hasPath(game);frame++){
       const dt=1/fps[frame%fps.length]
@@ -128,7 +128,7 @@ test('moving foes are tracked until dead and a ranged weapon stops at firing dis
   advance(game,200,()=>foe.y-=.8)
   assert.ok(foe.gone)
   assert.equal(distances.length,3)
-  assert.ok(distances.every(d=>d<139&&d>100))
+  assert.ok(distances.every(d=>d<163&&d>139))
   assert.equal(hasPath(game),false)
 })
 
@@ -143,6 +143,18 @@ test('a nearer enemy does not intercept an attack aimed at another sprite',()=>{
   assert.equal(near.hp,30)
   assert.equal(game.s.kills,1)
   assert.equal(hasPath(game),false)
+})
+
+test('tap to cast stops immediately when a moving foe crosses into the outer pixel of spell range',()=>{
+  const game=voyage(),s=game.s
+  s.style='staff'
+  const foe={id:'target',kind:'slime',x:s.x+135,y:s.y,hp:300}
+  game.zone.objects=[foe]
+  pointTo(game,foe,foe)
+  assert.notDeepEqual(follow(game,1/30),[0,0])
+  foe.x=s.x+132.5
+  assert.deepEqual(follow(game,1/30),[0,0])
+  assert.ok(game.fx.some(f=>f.shot?.art.school==='arc'&&f.to===foe))
 })
 
 test('pointing at water casts once at that exact spot, and changing areas cancels stale targets',()=>{

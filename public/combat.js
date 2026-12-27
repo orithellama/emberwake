@@ -2,6 +2,7 @@ import {activeTool,selected,tempo,disciplines,specialMove,preparedSpell} from '.
 import {distance,monsters} from './world.js'
 import {target,spend,colors} from './adventure.js'
 import {ignites} from './gear.js'
+import {clearGallery} from './caverns.js'
 
 const byDistance=origin=>(a,b)=>distance(a,origin)-distance(b,origin)
 const hostile=e=>!e.gone&&monsters.includes(e.kind)
@@ -23,7 +24,8 @@ export function attack(game,preferred,special=false,quickCast=false){
     const material=near.find(o=>!o.story&&(s.slot===1?['tree','log'].includes(o.kind):o.kind==='ore'))
     if(material){game.gather(material);game.cd=Math.max(.31,game.cd);return}
   }
-  const foes=near.filter(hostile)
+  const {cavern}=game.zone
+  const foes=near.filter(o=>hostile(o)&&(!cavern||clearGallery(cavern,s.x,s.y,o.x,o.y)))
   const enemy=special?foes[0]:foes.includes(preferred)?preferred:target(game,foes)
   if((special||quickCast)&&!enemy)return game.emit('toast','No foes in range')
   const {delay,speed}=tempo(s,art)
@@ -32,13 +34,18 @@ export function attack(game,preferred,special=false,quickCast=false){
   const grip=gathering?(s.slot===1?'axe':'pick'):tool
   game.gesture(grip,enemy,special?.4:delay*.92,special)
   game.swing.weapon=gathering?grip:art.id
-  const element=tool==='staff'?(art.element==='cycle'?game.castElement:art.element):''
+  const element=tool==='staff'?(art.element==='cycle'?game.castElement||'frost':art.element):''
   game.swing.element=element
+  if(tool==='staff')game.swing.art=art
   const color=colors[element]||({bow:'#90f8ff',sword:'#ffe078',gun:'#ffb34e',staff:'#83f8ff'})[tool]
   const burn=!gathering&&(art.burn||ignites(s,tool))
-  const cast={tool,art,element,color:burn?'#ff773d':color,speed,special,burn,heal:special?art.specialHeal:art.heal}
+  // Keep a cast's sound with its projectile. The player can change their
+  // weapon or prepared spell while the previous shot is still travelling.
+  const cue={combat:gathering?grip:art.school||art.id,rank:art.rank||1,
+    wand:tool==='staff'&&s.armory?.equipped?.wand!=null,special}
+  const cast={tool,art,element,cue,color:burn&&!art.school?'#ff773d':color,speed,special,burn,heal:special?art.specialHeal:art.heal}
   const damage=game.damageFor(tool,art,gathering)
-  game.sound(tool==='sword'?special?'mine':'swipe':tool)
+  game.sound(cue)
   if(special){
     game.specialCD=s.upgrades.core>=3?2.5:5
     game.fx.push({x:s.x,y:s.y-8,nova:range,color,life:.5,ttl:.5})
@@ -52,7 +59,8 @@ export function attack(game,preferred,special=false,quickCast=false){
     }
   }else{
     const [dx,dy]=game.face
-    launch(game,cast,s,{x:s.x+dx*range*.72,y:s.y+dy*range*.72},0)
+    const reach=speed?range:range*.72
+    launch(game,cast,s,{x:s.x+dx*reach,y:s.y+dy*reach},0)
   }
 }
 
@@ -67,23 +75,30 @@ function launch(game,cast,from,to,damage){
   // hotbar at impact, determines mastery, cost, damage and element.
   const length=distance(from,to)||1
   const ttl=length/cast.speed+1
-  game.fx.push({shot:cast,to,damage,x:from.x,y:from.y,
+  game.fx.push({shot:cast,to,damage,x:from.x,y:from.y,ox:from.x,oy:from.y,bounce:from!==game.s,
     dx:(to.x-from.x)/length,dy:(to.y-from.y)/length,life:ttl,ttl})
 }
 function impact(game,cast,e,damage){
   if(e.gone)return
   const {art,special,tool,element,color}=cast
   if(e.boss&&!game.p.dungeon)return game.hit(e,damage,tool,element)
+  // A volley striking several targets at once needs one impact. Spaced
+  // chain bounces still make their own sound, on the side they land.
+  if(cast.cue&&game.time>=(cast.nextImpact??0)){
+    cast.nextImpact=game.time+.06
+    game.sound({...cast.cue,hit:true,side:Math.sign(e.x-game.s.x)})
+  }
   const stun=special?art.specialStun:art.stun
   if(stun)e.stunned=Math.max(e.stunned||0,stun)
   if(art.chill&&!special)e.chilledUntil=Math.max(e.chilledUntil||0,game.time+art.chill)
+  const restored=cast.heal?Math.min(cast.heal,game.max-game.s.hp):0
   if(cast.heal){
-    if(game.s.hp<game.max)game.heal(Math.min(cast.heal,game.max-game.s.hp))
+    if(restored>0)game.heal(restored)
     cast.heal=0
   }
   if(cast.speed){
-    const ttl=special?.31:.18
-    game.fx.push({x:e.x,y:e.y-9,color,element,weapon:art.id,special,nova:special?22:tool==='staff'?14:7,life:ttl,ttl})
+    const ttl=art.school?(special?.52:.38):(special?.31:.18)
+    game.fx.push({x:e.x,y:e.y-9,color,element,art,weapon:art.id,special,restored,nova:special?22:tool==='staff'?14:7,life:ttl,ttl})
   }
   game.hit(e,damage,tool,element,cast.burn)
   if(cast.chain){
@@ -127,6 +142,15 @@ export function advanceShots(game,dt){
       continue
     }
     const length=distance(f,to),step=dt*shot.speed
+    // A moving foe can slip behind a pillar after launch. Test only the
+    // segment travelled this frame, including the final step and chain arcs.
+    const cavern=game.zone?.cavern
+    const ratio=length<=step?1:step/length
+    const x=f.x+(to.x-f.x)*ratio,y=f.y+(to.y-f.y)*ratio
+    if(cavern&&!clearGallery(cavern,f.x,f.y,x,y)){
+      f.life=0
+      continue
+    }
     if(length<=step){
       f.life=0
       if(damage)impact(game,shot,to,damage)
@@ -134,8 +158,8 @@ export function advanceShots(game,dt){
     }else{
       f.dx=(to.x-f.x)/length
       f.dy=(to.y-f.y)/length
-      f.x+=f.dx*step
-      f.y+=f.dy*step
+      f.x=x
+      f.y=y
     }
   }
 }

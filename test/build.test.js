@@ -9,7 +9,7 @@ import { setReturn } from '../public/homestead.js'
 
 function game(state){
   const g=new Game(state||newGame(21),(type,value)=>{if(type==='dialog')g.prompt=value})
-  if(!state)for(const k of Object.keys(g.s.bag))g.s.bag[k]=24
+  if(!state)for(const k of Object.keys(newGame(21).bag))g.s.bag[k]=24
   return g
 }
 function spot(g,type) {
@@ -115,6 +115,51 @@ test('multiple campfires survive area rebuilds, use existing shelter rules and a
   assert.equal(packCamp(next,fires[0]),'')
   assert.equal(next.s.respawn,null)
   assert.equal(next.s.camps[next.zone.key],undefined)
+})
+
+test('quick camp validates both sites and the combined cost before building, even with mixed timber',()=>{
+  const g=game(),s=g.s
+  const x=s.x+40,y=s.y+48
+  assert.equal(buildIssue(g,'camp',x,y,true),'')
+  s.bag.wood=6
+  assert.match(placeCamp(g,'camp',x,y,true),/Need 1 heartwood/)
+  assert.equal(s.bag.flower,24)
+  assert.equal(s.bag.wood,6)
+  assert.equal(s.outposts.length,0)
+  s.bag.raw1tree=1
+  const npc={kind:'villager',x:x+32,y:y-24}
+  g.zone.objects.push(npc)
+  assert.match(placeCamp(g,'camp',x,y,true),/people/)
+  assert.equal(s.bag.wood,6)
+  assert.equal(s.outposts.length,0)
+  npc.gone=true
+  assert.equal(placeCamp(g,'camp',x,y,true),'')
+  assert.equal(s.bag.wood,0)
+  assert.equal(s.bag.raw1tree,0)
+  assert.equal(s.bag.flower,22)
+  assert.deepEqual(s.outposts.map(p=>p.type),['tent','fire'])
+  assert.ok(s.outposts.every(p=>p.flip))
+  assert.equal(s.respawn.x,x)
+  assert.equal(s.respawn.y,y+6)
+  const loaded=game(structuredClone(s))
+  const structures=loaded.zone.objects.filter(o=>o.camp)
+  assert.equal(structures.length,2)
+  assert.equal(packCamp(loaded,structures.find(o=>o.camp.type==='tent')),'')
+  assert.equal(loaded.s.outposts[0].type,'fire')
+  assert.deepEqual(loaded.s.respawn,s.respawn)
+  assert.equal(loaded.s.bag.wood,2)
+})
+
+test('quick camp reserves two save slots and rejects a virtual plan in a saved outpost',()=>{
+  const s=newGame(21)
+  s.outposts=Array.from({length:255},(_,i)=>({i:i+1,j:0,r:0,x:0,y:0,type:'fire'}))
+  s.outposts.push({i:0,j:0,r:0,x:40,y:6,type:'camp'})
+  const g=game(s)
+  Object.assign(s.bag,{wood:7,flower:2})
+  assert.equal(s.outposts.length,255)
+  assert.match(placeCamp(g,'camp',40,6,true),/room for two/)
+  assert.equal(s.outposts.length,255)
+  assert.equal(s.bag.wood,7)
 })
 
 test('supply chests preserve deposits, refund on packing and reject repeated stale transfers',()=>{

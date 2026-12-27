@@ -20,7 +20,7 @@ function visit(s,index){
 
 test('every world has one native export, a specialty buyer and profitable off-world sales',()=>{
   const {s}=merchant(),items=Object.values(cargo)
-  assert.equal(items.length,19)
+  assert.equal(items.length,20)
   for(const home of items){
     visit(s,home.index)
     assert.equal(localCargo(s),home)

@@ -1,3 +1,5 @@
+import {surfaceStyle} from './surface-style.js'
+
 // Rooms use a fixed floor plan so the player and guests can walk on the
 // same floor in every district. Each trade has its own wall bays and inlay.
 const themes={
@@ -39,13 +41,15 @@ function mix(a,b,t){
   return r<<16|g<<8|((a&255)*(1-t)+(b&255)*t)|0
 }
 
-export function room(kind,realm=0,frame=0){
+export function room(kind,realm=0,frame=0,frontier){
   const [west,east,...colors]=themes[kind]||themes.house
-  const [base,dye,trim]=colors.map(c=>parseInt(c,16))
-  const [deep,blue,light]=glass[realm]||glass[0]
+  const style=surfaceStyle({r:realm,frontier})
+  const [rock,wall,brass,window,spark]=[style.shade,style.wall,style.trim,style.glass,style.glow].map(c=>parseInt(c.slice(1),16))
+  const [base,dye,trim]=colors.map((c,i)=>mix(parseInt(c,16),[rock,window,brass][i],style.id?.64:0))
+  const [deep,blue,light]=style.id?[rock,window,spark]:glass[0]
   const f=frame&3
   const masonry=['forge','tower','chapel','bank'].includes(kind)
-  const [joint,low,high,edge]=floors[kind]||floors.house
+  const [joint,low,high,edge]=(floors[kind]||floors.house).map((c,i)=>mix(c,i<2?rock:wall,style.id?.56:0))
   const enamel=mix(base,dark,.28)
   let seed=7622+kind.length+Object.keys(themes).indexOf(kind)*957
   const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(n*seed/4294967296)}
@@ -806,6 +810,39 @@ export function room(kind,realm=0,frame=0){
     dot(u,v,mix(pixels[v*width+u],light,.54))
   }
 
+  if(style.id){
+    // Twin side lamps bear the seal from the local cave gates.
+    const n=3+style.id%6
+    for(const x of [24,317]){
+      const y=123
+      rect(x-6,y-29,13,59,ink);rect(x-5,y-28,11,57,rock)
+      for(const dir of [-1,1]){
+        for(let j=0;j<3;j++)gem(x,y+dir*(12+6*j),3,(f+j)%4?wall:window)
+      }
+      gem(x,y,10,ink);gem(x,y,9,trim);gem(x,y,8,rock)
+      for(let j=0;j<n;j++)dot(x+Math.round(5*Math.cos(j*6.28/n)),y+Math.round(5*Math.sin(j*6.28/n)),spark)
+      gem(x,y,3,window);gem(x,y,1+f%2,spark)
+      lights.push([x,y,32+f,window>>18,(window>>10)&63,(window>>2)&63])
+    }
+  }
+  if(style.tree==='synth'){
+    for(const side of [-1,1]){
+      const x=171+side*132,tone=side===1?brass:window
+      rect(x-2,90,5,119,ink)
+      rect(x,91,1,116,tone)
+      for(let k=0;k<7;k++)rect(x-1,92+k*16+f*3,3,2,spark)
+      line(x,208,x-side*10,218,tone)
+      line(x-side*10,218,171+side*38,218,tone)
+      lights.push([x,159,39,...(side===1?[45,6,37]:[4,32,42])])
+      const u=171+side*58
+      rect(u-15,14,31,14,ink);rect(u-14,15,29,12,rock)
+      for(let i=0;i<9;i++){
+        const n=1+((i*i+f*2)%9)
+        rect(u-13+i*3,26-n,2,n,tone);rect(u-13+i*3,26-n,2,1,spark)
+      }
+      lights.push([u,23,24,12,27,31])
+    }
+  }
   // Accumulate small pools of warm and cool light on the pixel grid.
   for(const [x,y,r,rr,gg,bb] of lights){
     for(let v=Math.max(0,y-r);v<=Math.min(height-1,y+r);v++){

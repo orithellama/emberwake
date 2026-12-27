@@ -1,3 +1,4 @@
+import {localYield,raw} from './harvests.js'
 import {skillThreshold} from './progression.js'
 
 // The same spot always has the same puzzle, even if the player leaves or
@@ -198,10 +199,10 @@ export function discover(game, o) {
     if (game.s !== s || Object.hasOwn(s.discoveries, id) || (special && !experienced())) return
     const found = stamps(s), fresh = !found.has(kind)
     s.discoveries[id] = { kind, special }
-    const loot = { ...site.loot }
+    const loot = localYield(s,site.loot)
     if (special) loot.coin = (loot.coin || 0) + 10
     for (const [k, n] of Object.entries(loot)) game.gain(k, n)
-    const reward = Object.entries(loot).map(([k, n]) => `+${n} ${labels[k]}`)
+    const reward = Object.entries(loot).map(([k, n]) => `+${n} ${raw[k]?.name||labels[k]}`)
     if (site.rest && s.hp < game.max) {
       game.heal(game.max - s.hp)
       reward.push('Health restored')

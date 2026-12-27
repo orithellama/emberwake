@@ -1,9 +1,14 @@
+import {ingredientPlan} from './harvests.js'
 import {icon} from './art/icons.js'
 import {portrait} from './art/portraits.js'
-import {goods,nearestSite,price,quoteTrade,trade} from './realms.js'
+import {goods,localSupply,nearestSite,price,quoteTrade,trade} from './realms.js'
+import {itemArt} from './pack-art.js'
 import {label} from './professions.js'
 import {cargo,cargoArt,localCargo} from './cargo.js'
 import {quoteCargo,tradeCargo} from './imports.js'
+import {stacks} from './pack.js'
+import {gearInfo,tiers} from './gear.js'
+import {storesAt,storeName,storeIcon,stallStore,specialty,category,details,quoteSpecial,buySpecial,quoteSale,sellStack} from './stores.js'
 
 const descriptions={
   wood:'Two logs light a campfire. Save extra for shelters and tools.',
@@ -27,7 +32,7 @@ export function face(speaker){
 
 function amount(key,n){
   const pair=node('span','tender',n)
-  pair.prepend(icon(key))
+  pair.prepend(itemArt(key))
   pair.title=label(key)
   pair.setAttribute('aria-label',n+' '+label(key))
   return pair
@@ -37,12 +42,15 @@ function amount(key,n){
 // owns the order callbacks (including daily limits, payments and rewards).
 export function counter(game,body,{btn,openPanel,close},service){
   const s=game.s,site=nearestSite(s)
-  const keeper=service?.speaker||{name:site.name,role:'market'}
+  const distance=o=>Math.hypot(o.x-s.x,o.y-s.y)
+  const trader=game.zone?.objects?.filter(o=>o.citizen&&(o.merchant||o.station==='broker'))
+    .sort((a,b)=>distance(a)-distance(b))[0]?.citizen
+  const keeper=service?.speaker||{name:trader?.name||site.name,role:'market',citizen:trader}
   const header=body.previousElementSibling,heading=header.querySelector('h2')
   header.prepend(face(keeper))
   const place=service?.shop.place||site.name+' Market'
   const subtitle=service?keeper.name+' · '+({forge:'Smith',bakery:'Baker',chapel:'Healer',guild:'Guildmaster',inn:'Innkeeper'})[keeper.role]:
-    s.inside==='moon'?'Vesper · Curio merchant':'Town merchant'
+    s.inside==='moon'?'Vesper · Curio merchant':trader?keeper.name+' · Trader':'Town merchant'
   const caption=node('span','shopkeeper',subtitle)
   heading.replaceChildren(document.createTextNode(place),caption)
   const wallet=amount('coin',s.bag.coin)
@@ -57,13 +65,20 @@ export function counter(game,body,{btn,openPanel,close},service){
   shelf.append(bar,list)
   ticket.append(summary,controls,checkout,status)
   body.append(shelf,ticket)
-  let buy=true,index=0,count=1,freight=false
-  const supplies=service?.shop.offers||Object.keys(goods).map(art=>({
-    art,label:label(art),detail:descriptions[art]
-  }))
+  let buy=true,index=0,count=1,freight=false,filter='All',store=stallStore(game,game.trader)
+  const departments=node('nav','shopDirectory')
+  if(!service){
+    body.prepend(departments)
+    body.classList.add('hasStores')
+  }
+  const supplies=service?.shop.offers||Object.keys(goods).map(key=>{
+    const art=localSupply(s,key)
+    return {art,key,label:game.itemName(art),detail:descriptions[key]}
+  })
   let offers=supplies,rows
-  const quote=(id,n)=>(freight?quoteCargo:quoteTrade)(s,id,buy,n)
-  const artFor=id=>freight?cargoArt(id):icon(id)
+  const quote=(id,n)=>freight?quoteCargo(s,id,buy,n):!buy?quoteSale(s,id,n):
+    store==='general'?quoteTrade(s,id,true,n):quoteSpecial(game,store,id,n)
+  const artFor=id=>service?icon(id):itemArt(id)
   const modes=[]
   if(service){
     bar.append(node('span','','Goods & services'),node('small','',offers.length+' offers'))
@@ -72,7 +87,8 @@ export function counter(game,body,{btn,openPanel,close},service){
       const b=btn(mode?'Buy':'Sell',()=>{
         buy=mode
         count=1
-        if(freight)stock(offers[index].art)
+        filter='All'
+        stock(offers[index]?.art)
         refresh()
       },'shopTab')
       b.prepend(icon(mode?'coin':'bag'))
@@ -93,11 +109,36 @@ export function counter(game,body,{btn,openPanel,close},service){
       bar.append(swap)
     }
     const links=node('div','shopLinks')
-    links.append(btn('Currency exchange',()=>openPanel('money'),'shopLink'),btn('Local markets',()=>openPanel('council'),'shopLink'))
+    links.append(btn('Wallet',()=>openPanel('money'),'shopLink'),btn('Imports',()=>openPanel('village'),'shopLink'),
+      btn('Starwire',()=>openPanel('exchange'),'shopLink'),btn('Council',()=>openPanel('council'),'shopLink'))
     shelf.append(links)
   }
-  function stock(selected){
+  function directory(held){
+    const groups={All:'bag',Gear:'sword',Food:'shroom',Goods:'ore'}
+    departments.replaceChildren()
+    departments.hidden=freight
+    if(freight)return
+    caption.textContent=buy?subtitle:'General store · Spare items only'
+    for(const key of buy?storesAt(game):Object.keys(groups)){
+      const amount=buy?0:held.filter(item=>key==='All'||category(item.id)===key).length
+      const b=btn(buy?storeName(key):key+' · '+amount,()=>{
+        if(buy)store=key
+        else filter=key
+        count=1
+        stock()
+        refresh()
+      },'shopDept')
+      b.prepend(icon(buy?storeIcon(key):groups[key]))
+      b.setAttribute('aria-pressed',String(key===(buy?store:filter)))
+      b.dataset.store=key
+      b.disabled=!buy&&!amount
+      departments.append(b)
+    }
+  }
+  function stock(selected,afterSale=false){
     offers=supplies
+    const held=service?[]:stacks(s)
+    if(!service)directory(held)
     if(freight){
       offers=Object.values(cargo).map(({id,name,node,origin})=>{
         const {premium,local}=quoteCargo(s,id,buy)
@@ -105,12 +146,19 @@ export function counter(game,body,{btn,openPanel,close},service){
         const detail=(node==='tree'?'Cut trees':'Mine veins')+' on '+origin+'.'
         return {art:id,label:name,detail,priority}
       }).sort((a,b)=>b.priority-a.priority||a.label.localeCompare(b.label))
-    }
-    index=Math.max(0,offers.findIndex(o=>o.art===selected))
+    }else if(!service&&!buy){
+      offers=held.filter(item=>filter==='All'||category(item.id)===filter).map(({id,count})=>({
+        art:id,label:game.itemName(id),detail:descriptions[id]||details(id),held:count
+      }))
+    }else if(!service&&store!=='general')offers=specialty(game,store)
+    // A second tap after the last copy sells should never sell the next row.
+    index=offers.findIndex(o=>o.art===selected)
+    if(index<0&&!afterSale)index=0
     list.replaceChildren()
     rows=offers.map(listing)
+    if(!rows.length)list.append(node('p','stockEmpty','No spare items in this category. Equipped items stay with you.'))
     list.scrollTop=0
-    if(selected)rows[index].b.scrollIntoView({block:'nearest'})
+    if(selected&&rows[index])rows[index].b.scrollIntoView({block:'nearest'})
   }
   function listing(offer,i){
     const b=btn('',()=>{
@@ -119,6 +167,11 @@ export function counter(game,body,{btn,openPanel,close},service){
       refresh()
     },'listing')
     const tile=node('span','ware'),text=node('span','product',offer.label)
+    if(!service)b.dataset.item=offer.art
+    if(offer.art.startsWith('gear:')){
+      const tier=gearInfo(Number(offer.art.slice(5))).tier
+      text.style.color=tiers[tier].color
+    }
     tile.append(artFor(offer.art))
     if(freight)b.dataset.cargo=offer.art
     const sub=node('span','category'),cost=node('span','amounts')
@@ -146,12 +199,13 @@ export function counter(game,body,{btn,openPanel,close},service){
   const total=node('div','orderTotal')
   const confirm=btn('',submit,'action primary submitOrder')
   checkout.append(total,confirm)
-  let current
+  let current,confirming=false
   function updateOrder(receipt){
+    confirming=false
     const {art,cost,locked,action}=offers[index]
     let reason=locked
     if(service){
-      const parts=Object.entries(cost)
+      const parts=Object.entries(ingredientPlan(s,cost))
       const missing=parts.filter(([k,n])=>s.bag[k]<n).map(([k,n])=>(n-s.bag[k])+' '+label(k).toLowerCase())
       if(!reason&&missing.length)reason='Need '+missing.join(' + ')+'.'
       total.replaceChildren(...parts.map(([k,n])=>amount(k,n)))
@@ -187,12 +241,25 @@ export function counter(game,body,{btn,openPanel,close},service){
         sub.textContent=!q.unit?q.error:buy?q.local?q.stock+' left today':q.origin+' only':
           (s.bag[k]||0)+' in pack · '+(q.premium?'High demand':q.local?'Local':q.demand+' wanted')
         cost.replaceChildren(q.unit?amount('coin',q.unit):'')
+      }else if(!buy){
+        sub.textContent=offer.held+' in pack · '+category(k)
+        cost.replaceChildren(amount('coin',quoteSale(s,k).unit))
+      }else if(store!=='general'){
+        sub.textContent=offer.stock?offer.stock+' left today':'Sold out'
+        cost.replaceChildren(amount('coin',offer.unit))
       }else{
-        sub.textContent=buy?site.stock[k]+' in stock':s.bag[k]+' in pack'
-        cost.replaceChildren(amount('coin',price(s,k,site)[buy?'buy':'sell']))
+        sub.textContent=site.stock[offer.key]+' in stock'
+        cost.replaceChildren(amount('coin',price(s,k,site).buy))
       }
     })
     const item=offers[index]
+    controls.hidden=checkout.hidden=!item
+    if(!item){
+      summary.replaceChildren(node('h3','',offers.length?'Choose an item to sell':'Nothing to sell'))
+      status.textContent=receipt||''
+      confirm.disabled=true
+      return
+    }
     const art=node('div','displayItem')
     art.append(artFor(item.art))
     const info=node('div','spec')
@@ -205,8 +272,12 @@ export function counter(game,body,{btn,openPanel,close},service){
         const quota=buy?q.local?'Stock '+q.stock+'/4 today':'Import':q.demand+' wanted today'
         info.append(node('div','cargoRoute',route),node('div','availability',quota+' · Owned '+(s.bag[item.art]||0)))
       }
+    }else if(!service&&!buy){
+      info.append(node('div','availability',item.held+' available to sell'))
+    }else if(!service&&store!=='general'){
+      info.append(node('div','availability',item.stock+' left · Restocks at midnight'))
     }else if(!service){
-      info.append(node('div','availability','Stock '+site.stock[item.art]+'   ·   Owned '+s.bag[item.art]))
+      info.append(node('div','availability','Stock '+site.stock[item.key]+'   ·   Owned '+s.bag[item.art]))
     }else if(item.art==='stew'&&keeper.role==='bakery'){
       info.append(node('div','availability','In meal pack '+s.fishing.meals[4]))
     }else if(Object.keys(item.cost).some(k=>k!=='coin')){
@@ -225,9 +296,17 @@ export function counter(game,body,{btn,openPanel,close},service){
       return
     }
     const item=offers[index]
-    const result=(freight?tradeCargo:trade)(game,item.art,buy,count,current.total)
+    if(!buy&&item.art.startsWith('gear:')&&gearInfo(Number(item.art.slice(5))).tier>=2&&!confirming){
+      confirming=true
+      confirm.textContent='Confirm sale'
+      status.textContent='Sell '+count+' × '+item.label+' permanently?'
+      return
+    }
+    const result=freight?tradeCargo(game,item.art,buy,count,current.total):!buy?sellStack(game,item.art,count,current.total):
+      store==='general'?trade(game,item.art,true,count,current.total):buySpecial(game,store,item.art,count,current.total)
     const receipt=(buy?'Bought ':'Sold ')+count+' × '+item.label+' · '+current.total+' crowns'
     count=1
+    if(!freight&&(!buy||store!=='general'))stock(item.art,!buy)
     refresh(result?'':receipt)
     if(result){status.textContent=result;status.classList.add('blocked')}
   }

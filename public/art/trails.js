@@ -8,6 +8,9 @@ const camps=new Set(['fair','caravan','graveyard','waystone','oasis','shipwreck'
 const cache=new WeakMap()
 const period=H*2
 const radius=10
+// Index the full slope on either side, including the projection of a ledge
+// above the road. The painted lane itself still has the original width.
+const reach=64
 const smooth=t=>t*t*(3-2*t)
 
 // The trade road follows the watershed divide between successive rivers.
@@ -114,16 +117,16 @@ export function trails(world,z,seed,site,node,course,noise,hash){
       strips=new Map()
       const left=i*128,right=left+128
       function segment(x,y,u,v){
-        if(max(x,u)<left-22||min(x,u)>right+22)return
+        if(max(x,u)<left-reach||min(x,u)>right+reach)return
         const dx=u-x,dy=v-y,len=dx*dx+dy*dy
         if(!len)return
         const line={x,y,dx,dy,len}
-        for(let k=floor((min(y,v)-22)/64);k<=floor((max(y,v)+22)/64);k++){
+        for(let k=floor((min(y,v)-reach)/64);k<=floor((max(y,v)+reach)/64);k++){
           if(!strips.has(k))strips.set(k,[])
           strips.get(k).push(line)
         }
       }
-      for(const s of plan.between(left-248,right+248,band)){
+      for(const s of plan.between(left-224-reach,right+224+reach,band)){
         // A pass across a dry valley is part of the same network as a
         // bridge, but its surface is ordinary trail all the way across.
         if(s.dry)segment(s.x,s.y-span,s.x,s.y+span)
@@ -141,7 +144,7 @@ export function trails(world,z,seed,site,node,course,noise,hash){
           segment(x,y,...points.at(-1))
         }
       }
-      for(let k=Math.ceil((left-144)/W);k*W<right+144;k++){
+      for(let k=Math.ceil((left-108-reach)/W);k*W<right+108+reach;k++){
         const x=k*W
         for(const side of [-1,1]){
           const j=band*2+(side<0?-1:0),place=site(k,j)
@@ -197,8 +200,7 @@ export function trails(world,z,seed,site,node,course,noise,hash){
         if(dx*dx+dy*dy<dist*dist)dist=Math.sqrt(dx*dx+dy*dy)
       }
     }
-    // Clamp the far field before bilinear sampling along sharp bends.
-    return min(21,dist)-radius
+    return min(reach,dist)-radius
   }
   return {path,plan,ridge}
 }

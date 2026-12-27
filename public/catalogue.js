@@ -9,9 +9,11 @@ import {adventurePages} from './adventure.js'
 import {buildPages} from './build.js'
 import {rares,rareCost,rarePages} from './scarcity.js'
 import { worlds } from './lore.js'
+import { culture, relayHistory } from './cultures.js'
+import { cargo } from './cargo.js'
 import { gravityAt, walkingSpeed, dodgeTime } from './orbit.js'
 import { currencyNames } from './currency.js'
-import { gearCount, gearInfo, materials, tiers, wearable, rightHand, handNotes, salvageYield } from './gear.js'
+import { gearCount, gearInfo, materials, tiers, forgeSkills, wearable, rightHand, handNotes, salvageYield } from './gear.js'
 import { itemPages } from './wiki-items.js'
 import { worldPages } from './wiki-world.js'
 import { flightPages } from './dogfight.js'
@@ -73,7 +75,7 @@ function gearPage(id) {
   if(g.slot==='shield')related.unshift('adventure-guard')
   return {
     id:'gear-'+id, name:g.name, category:'Gear', art:['gear',id], description:use?use+' '+mat.lore:mat.lore,
-    stats:{Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,Forge:bill,'Crafting XP':12+g.tier*6},
+    stats:{...(tiers[g.tier].smith?{'Forge levels':forgeSkills(tiers[g.tier])}:{}),Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,Forge:bill,'Crafting XP':12+g.tier*6},
     source:'Choose '+mat.name+' in Menus → Forge. Equipment from '+realm+' can also drop from enemies or chests there.',
     related,
   }
@@ -81,8 +83,25 @@ function gearPage(id) {
 
 export const slots = wearable.map(slot=>slot.id==='pick'?'Pickaxe':slot.label)
 export const rarities = ['Common','Fine','Rare','Epic','Legendary']
-export const categories = ['Guides','Planets','Places','Creatures','People','Quests','Ships','Gear','Supplies','Materials','Currency','Treasures','Gathering','Crafting','Fishing','Skills']
+export const categories = ['Guides','Planets','Peoples & history','Places','Creatures','People','Quests','Ships','Gear','Supplies','Materials','Currency','Treasures','Gathering','Crafting','Fishing','Skills']
 export const pageSize = 12
+
+// Resolve survey cultures by their permanent slot, never the palette or
+// the order in which the player happened to visit these worlds.
+function culturePages() {
+  return Object.values(cargo).map(item=>{
+    const id=item.index, slot=id-worlds.length
+    const c=culture(slot<0?{r:id}:{frontier:slot})
+    const home=slot<0?'planet-'+id:'space-survey-'+slot
+    return {
+      id:'culture-'+id, name:c.species, category:'Peoples & history', art:['entity','culture',id,0],
+      description:c.history, stats:{Home:item.origin,Kingdom:c.kingdom,Rival:c.rival,Faith:c.faith,
+        Technology:c.era,Emblem:c.emblem,Offering:item.name},
+      source:c.custom, rumor:c.rumor, history:relayHistory,
+      related:[home,'space-cargo-'+item.id,'quest-letters']
+    }
+  })
+}
 
 export function guidePages() {
   const pages = []
@@ -118,7 +137,12 @@ export function guidePages() {
     'Open the fighting book with Y. Use Setup → Equipment to change your gear. Magic has ten schools with six ranks each. Choose your main spell, bind a quick spell to 8 and select a special from any unlocked discipline. Follow weapon makes F change with your weapon. Q cycles combat styles and 7 selects a bow or crossbow. Low gravity slows projectiles.',
     {Special:'F · 20 stamina or 24 mana','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Movement:'T · Teleport, Roll or Jump',Teleport:'4 seconds, 2 after Highmere',Roll:'20 stamina · 2.5 seconds',Jump:'24 stamina · 4 seconds · stuns nearby foes on landing'},
     'Each damaging hit earns 3 mastery XP for that style. Reach level 2 with '+skillThreshold(2)+' XP. A guardian trophy stays active after you leave its realm.',
-    ['skill-sword','skill-gun','guide-casting','art-firewave','art-bow','art-crossbow','guide-powers'])
+    ['skill-sword','skill-gun','guide-casting','guide-reach','art-firewave','art-bow','art-crossbow','guide-powers'])
+  add('reach','Training at range',['icon','bow'],
+    'Bows, guns and spells now reach 24 pixels farther, including specials. Choose an attack in the fighting book (Y), then tap a foe to walk into range and keep attacking. Or face a foe and hold Space. In caves, line up a clear shot past pillars.',
+    {'Comet bow':disciplines.bow[0].range+' px','Pulse pistol':disciplines.gun[0].range+' px','Arc staff':disciplines.staff[0].range+' px'},
+    'Each school has a casting symbol. Count the lights around it to read the rank. Try Earth spike to stun a charging foe, then switch to Spark to arc lightning between nearby enemies. Hits earn mastery XP. Misses give none.',
+    ['guide-combat','guide-casting','art-earth','art-spark','art-longbow'])
   add('casting','Staff or wand?',['icon','wand'],
     'At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. If your staff hits for 100, your wand hits for 85. Compare their timing on each spell page.',
     {'Staff interval':'100%','Wand interval':'80%','Staff damage':'100%','Wand damage':'85%',Hand:'Right',Training:'Magic'},
@@ -155,10 +179,25 @@ export function guidePages() {
     'Check the wallet in a backpack, market or ship. Guardians, expedition caches and the Vesper still yield Dark Matter.',
     ['place-still','currency-darkMatter','station-money'])
   add('housing','Housing & town building',['entity','house',1,0],
-    'Find dry wilderness away from landmarks. Stand south of your plot, open Menus → Town or press U and build a house. Your first home registers a waystone and a return point. Move to a fresh plot for each addition.',
-    {House:'6 heartwood · 2 star ore · 10 crowns',Limit:'1 town per realm','Town size':'Up to 10 plots',Income:'Every 3 minutes of active play',Storage:'4 deliveries per business'},
-    'Build a well to open the garden and inn. A market unlocks the forge. Return to town and open Ledger to collect supplies or sleep inside your house.',
-    ['place-homestead','place-garden','guide-respawn'])
+    'Press U outdoors or choose Village in Build mode. In town, Pin wilderness points to a nearby region to explore. In open country, enter a name and build a house. Builders find a dry lot for each addition. Rename your home on the Build tab to update its waystone.',
+    {House:'6 timber · 2 ore · 10 crowns',Limit:'1 town per world','Town size':'Up to 11 plots',Income:'Every 3 minutes of active play',Storage:'4 deliveries per business'},
+    'Build a well for the garden and inn. A market unlocks the forge and Crown Bank. Enter the bank and use the teller to move items. The Ledger collects local income separately. Sleep at home from the Ledger inside your house.',
+    ['place-homestead','town-plot-bank','guide-villagers','guide-respawn','outdoor-building','guide-stable'])
+  add('stable','Stable, foraging & saddlebags',['entity','companion-horse',0,0],
+    'Open Menus → Companions → Stable outdoors in a settlement, including your own. A dog fetches logs and berries. Cats pick flowers and mushrooms. Eagles scout far ahead. Owls double their reach from 21:00 to 05:00. Hares and dragonflies can gather cactus fruit. Bring one partner along and choose Help me or Follow only.',
+    {Horse:'7 stacks',Donkey:'14 stacks',Feeding:'1 workshop ration restores up to 55 energy',Training:'1 ration and 12 energy for up to 14 bond'},
+    'Choose your active horse or donkey in Party and open Saddlebags. Select Backpack to store items or the mount’s name to take them back. Equipped gear stays on you. Each mount keeps its own cargo while at home. A helper needs energy, a safe path and backpack room.',
+    ['companion-horse','companion-donkey','companion-dog','companion-cat','companion-eagle','companion-owl','companion-hare','companion-dragonfly'])
+  add('villagers','Hiring villagers & assigning jobs',['entity','villager',2,0],
+    'Build a house. At home, open Town → People to hire your first miner. Select a job beside a name, or interact with a hired villager in the street. Jobs persist across trips and saves. Each pair or unpaired gatherer delivers one unit of their local material per shift.',
+    {Hiring:'8 crowns once','Crew limit':'2 per plot, up to 20',Shift:'90 seconds of active play',Miner:'Local ore',Woodcutter:'Local timber',Herbalist:'Local flowers',Grower:'2 meals for the pantry',Sentry:'+3 defense against raids'},
+    'Collect in Town → Ledger. Each material stops accumulating at 40. Business income follows a separate three-minute clock. Sleeping advances neither clock.',
+    ['guide-housing','guide-happiness','domain-wall','town-plot-bank'])
+  add('happiness','Happiness, food & defense',['icon','shield'],
+    'Villagers share one meal per three workers each shift, rounded up. Growers cook before everyone eats. Trade two mushrooms for four meals in People. A well, garden and inn each give one extra happiness point after a meal. At less than 30% happiness, only growers and sentries keep working.',
+    {Pantry:'60 meals',Fed:'+2 happiness plus amenities',Hungry:'−9 happiness',Walls:'+12 defense','Low taxes':'0–10% improves morale','High taxes':'Above 20% hurts morale'},
+    'Build City walls from Town or Domain. Wall sections leave gates and paths clear. A raid that breaches your defenses costs ten happiness points and can drain your treasury. Post sentries or hire guards from the barracks.',
+    ['guide-villagers','domain-wall','domain-barracks','civic-civic'])
   add('respawn','Respawn & checkpoints',['entity','shrine',0,0],
     'A fall returns you to a safe point in your current realm with full health and your belongings. Use Town → Respawn to select home, a crafted camp or the ship landing.',
     {Town:'U',Camp:'Quick slot 6',Bunk:'4 hours of rest',Home:'8 hours of rest'},
@@ -196,6 +235,12 @@ const featured = [
 function createCatalogue() {
   const pages = [...planetPages(),...guidePages(),...flightPages(),...worldPages(),...itemPages(),...rarePages(),...realmPages(),...professionPages(),...spacePages(),...adventurePages(),...buildPages(),...sharedPages(),...companionPages(),...Array.from({length:gearCount},(_,i)=>gearPage(i))]
   const lookup = new Map(pages.map(page=>[page.id,page]))
+  for(const p of culturePages()){
+    const home=lookup.get(p.related[0])
+    home.related=[p.id,...(home.related||[])]
+    lookup.set(p.id,p)
+    pages.push(p)
+  }
   const highlights = featured.map(id=>lookup.get(id)).filter(Boolean)
   const first = new Set(highlights)
   return [...highlights,...pages.filter(page=>!first.has(page))]
@@ -205,7 +250,7 @@ export const byId = new Map(catalogue.map(p=>[p.id,p]))
 const normalize = text => String(text).normalize('NFKD').toLowerCase()
   .replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim()
 const index = catalogue.map(p=>({
-  page:p, title:normalize(p.name), body:normalize([p.name,p.category,p.description,p.source,...Object.entries(p.stats).flat()].join(' ')),
+  page:p, title:normalize(p.name), body:normalize([p.name,p.category,p.description,p.source,p.rumor,p.history,...Object.entries(p.stats).flat()].join(' ')),
 }))
 const number = n => Number.isSafeInteger(Number(n)) && +n>0 ? Number(n) : 1
 

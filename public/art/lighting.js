@@ -1,11 +1,13 @@
 import {weather} from '../climate.js'
 import {W,H} from '../world.js'
 import {nightRules} from '../night.js'
+import {treeColors} from './surface-style.js'
 
 const {sin,cos,abs,round,max,min,PI}=Math
 const clamp=x=>max(0,min(1,x))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
+const neonLights=new Set(['house','bank','inn','forge','chapel','library','guild','market','tower','palace','bakery'])
 
 // The sun crosses the northern sky. Shadows swing across the south-facing
 // ground, where they stay visible below the canopies, even near noon.
@@ -17,7 +19,7 @@ export function daylight(s){
   const edge=max(0,1-elevation)
   const golden=sun*(clear?1:.34)*smooth((.78-elevation)/.6)
   const dusk=m<720?1-smooth((m-311)/71):smooth((m-1055)/68)
-  return {m,sky,sun,golden,dusk,clear,inside:!!s.inside,angle:cos(p*PI),
+  return {m,sky,sun,golden,dusk,clear,inside:!!s.inside,neon:s.frontier===15,angle:cos(p*PI),
     strength:sun*(clear?.29:.14),
     dx:cos(p*PI)*(.43+.58*edge),dy:.25+.21*edge}
 }
@@ -30,7 +32,8 @@ export function nightfall(g,game,light,list,w,h,cx,cy,glow){
   const carried=s.adventure?.light==='lantern'?1:s.adventure?.torch>0?.55:0
   const t=reduced?.matches?0:game.time
   g.save()
-  g.fillStyle='rgba(13,14,49,'+(s.inside?.18:.82*phase)+')'
+  const neon=s.frontier===15&&!s.inside
+  g.fillStyle='rgba(13,14,49,'+(s.inside?.18:(neon?.63:.82)*phase)+')'
   g.fillRect(0,0,w,h)
   g.globalCompositeOperation='destination-out'
   glow(cx,cy-10,s.inside?95:56+carried*49,s.inside?'#fff':'#ffffffa3')
@@ -40,6 +43,7 @@ export function nightfall(g,game,light,list,w,h,cx,cy,glow){
     glow(cx+x,cy+y-7,radius-3+flicker,'#ffffffb4')
   }
   for(const {o,x,y} of list){
+    if(neon&&neonLights.has(o.kind))glow(x,y-39,68,'#ffffffc6')
     // Underground areas have a separate ambient mask and no outdoor lights.
     if(o.kind==='fire'&&s.inside)glow(x,y-7,58,'#ffffffbf')
     if(o.nightborn)glow(x,y-12,o.crawler?36:26,'#ffffff6e')
@@ -285,7 +289,7 @@ export function streetLight(g,item,day,time,night,glow,q){
     const sockets=spire?beacons[o.v&3]:fixtures[o.kind]||doorway
     const lx=x+sockets[0][0],ly=y-sockets[0][1]
     const flicker=2*sin(t*4+o.x)+sin(t*7)
-    const cold=spire||o.kind==='chapel'
+    const cold=day.neon||spire||o.kind==='chapel'
     if(image){
       const panes=windowLight(image,sockets)
       g.globalAlpha=on*(spire?.7:.46+.54*night)
@@ -305,12 +309,12 @@ export function streetLight(g,item,day,time,night,glow,q){
     }else if(q>1){
       for(let i=1;i<sockets.length;i++){
         const [u,v]=sockets[i]
-        glow(x+u,y-v,15+flicker*.33,spire?'#74efff85':'#ffb75769')
+        glow(x+u,y-v,15+flicker*.33,day.neon?'#ea5efd57':spire?'#74efff85':'#ffb75769')
       }
     }
     g.globalCompositeOperation='source-over'
   }
-  if(q>1&&smokeSockets[o.kind]){
+  if(q>1&&!day.neon&&smokeSockets[o.kind]){
     const gust=day.sky==='wind'?32:day.sky==='rain'?21:10
     for(const [dx,dy] of smokeSockets[o.kind]){
       for(let k=0;k<6;k++){
@@ -330,17 +334,18 @@ export function streetLight(g,item,day,time,night,glow,q){
 const bentTrees=new WeakMap()
 // Trunk and roots stay still. Cache the stepped crown offsets, including
 // progressively deeper pale axe cuts for partially harvested trees.
-export function movingTree(src,o,time,sky,q){
+export function movingTree(src,o,time,sky,q,cell={}){
   const phase=o.x*.022+o.y*.032
   const kick=clamp((o.shake-time)/.23)||0
   const wind=sky==='wind'||sky==='rain'
-  const swing=kick?sin(kick*PI*2)*3:sin(time*1.4+phase)+sin(time*2.2+phase*.4)*.58
+  const side=o.chopSide||1
+  const swing=kick?-side*sin(kick*PI*2)*3:sin(time*1.4+phase)+sin(time*2.2+phase*.4)*.58
   const lean=reduced?.matches||q===1?0:round(clamp((swing*(wind?1.5:1)+3)/6)*6)-3
   const cuts=o.cuts||0
   if(!lean&&!cuts)return src
   let frames=bentTrees.get(src)
   if(!frames)bentTrees.set(src,frames=new Map())
-  const key=lean+cuts*8
+  const key=lean+side*cuts*8
   if(frames.has(key))return frames.get(key)
   const {width:w,height:h}=src
   const c=Object.assign(document.createElement('canvas'),{width:w,height:h})
@@ -350,12 +355,14 @@ export function movingTree(src,o,time,sky,q){
     g.drawImage(src,0,y,w,3,dx,y,w,3)
   }
   if(cuts){
+    const wood=treeColors(o,cell)
     g.globalCompositeOperation='source-atop'
+    if(side<0){g.translate(w,0);g.scale(-1,1)}
     const x=(w>>1)-6,y=h-10
     g.fillStyle='#291834';g.fillRect(x,y,3+cuts*2,2)
-    g.fillStyle='#ffb269';g.fillRect(x,y-1,2+cuts*2,1)
+    g.fillStyle=wood.trim;g.fillRect(x,y-1,2+cuts*2,1)
     g.fillRect(x+1,y+2,cuts+2,1)
-    g.fillStyle='#ffe1a2';g.fillRect(x+2,y,1+cuts,1)
+    g.fillStyle=wood.glow;g.fillRect(x+2,y,1+cuts,1)
   }
   frames.set(key,c)
   return c
@@ -366,14 +373,48 @@ export function shakingLeaves(g,x,y,item,time){
   const {o,image}=item
   const p=(time-o.shake+.23)/.55
   if(!(p>=0&&p<1))return
+  const wood=treeColors(o,item.cell)
   g.save()
   g.globalAlpha=1-p*p
   for(let i=0;i<7;i++){
     const u=x+sin(i*2.7)*(9+p*17)+cos(p*7+i)*3
     const v=y-image.height*(.5+(i%3)*.09)+p*p*26-7*sin(p*PI)
-    g.fillStyle=i%2?'#89e1b4':'#ffb474'
+    g.fillStyle=i%2?wood.glass:wood.trim
     g.fillRect(round(u),round(v),2,1)
-    g.fillStyle='#fff5b1';g.fillRect(round(u+cos(i+p*9)),round(v+1),1,1)
+    g.fillStyle=wood.glow;g.fillRect(round(u+cos(i+p*9)),round(v+1),1,1)
+  }
+  g.restore()
+}
+
+// Hinge at the axe cut instead of rotating a duplicate set of roots.
+// The crown accelerates, bounces once on impact, then sheds its last leaves.
+export function fallingTree(g,x,y,sprite,o,p,q,behind=false){
+  const {width:w,height:h}=sprite,wood=treeColors(o.tree,o.tree)
+  const reducedMotion=reduced?.matches
+  const fall=clamp((p-.08)/.60),hit=clamp((p-.68)/.32)
+  const theta=reducedMotion?0:o.side*(fall*fall*1.45-.105*sin(hit*PI*2)*(1-hit))
+  const lean=sin(theta),rise=cos(theta)
+  const cut=h-10
+  g.save()
+  const fade=reducedMotion?1-p:1-smooth(hit)
+  g.globalAlpha=fade*(behind?.44+.56*smooth(fall*2):1)
+  g.imageSmoothingEnabled=false
+  g.translate(round(x),round(y)-10)
+  g.rotate(theta)
+  g.drawImage(sprite,0,0,w,cut,-(w>>1),-cut,w,cut)
+  g.restore()
+  if(reducedMotion)return
+  g.save()
+  g.globalAlpha=1-hit*hit
+  for(let k=0;k<(q>1?19:8);k++){
+    const age=clamp((p-k*.029)*2.2)
+    if(!age||age===1)continue
+    const radius=cut*(.55+.09*(k%4))
+    const u=x+lean*radius+cos(k*4.8)*(9+age*13)
+    const v=y-10-rise*radius+sin(k*2.1)*7+age*(age*18-10)
+    g.fillStyle=k%2?wood.glass:wood.trim
+    g.fillRect(round(u),round(v),2,2)
+    g.fillStyle=wood.glow;g.fillRect(round(u+1),round(v-1),1,1)
   }
   g.restore()
 }

@@ -3,7 +3,8 @@ import test from 'node:test'
 import {Game,newGame} from '../public/game.js'
 import {canSail,afloat,Dive,seabed} from '../public/ocean.js'
 import {W,generate,region} from '../public/world.js'
-import {planetSeed} from '../public/frontier.js'
+import {planetSeed,equipment} from '../public/frontier.js'
+import {Expedition} from '../public/space.js'
 import {mapMaterial,riverDepth,terrainBlock,landscape} from '../public/art/continents.js'
 import {hasPath,pointTo,follow} from '../public/path.js'
 import {fish} from '../public/fishing.js'
@@ -92,7 +93,8 @@ test('dive suits fit archives, submarines mine seams, and each city rewards rest
   visit(b,'city')
   assert.equal(b.progress(b.city),7)
   assert.equal(reloaded.s.bag.coin,before.coin+26)
-  assert.equal(reloaded.s.bag.ore,before.ore+2)
+  assert.equal(reloaded.s.bag.ore,before.ore)
+  assert.equal(reloaded.s.bag.raw4ore,before.raw4ore+2)
   assert.equal(reloaded.s.bag.crystal,before.crystal+1)
   b.x+=W
   b.tick(.02,0,0)
@@ -114,4 +116,120 @@ test('sonar stuns eels nearby and obeys a cooldown, oxygen depletion ends explor
   assert.ok(d.sonar())
   d.tick(200,0,0)
   assert.equal(d.air,0)
+})
+
+test('buying a submarine supplies its suit and a legacy sub is never stranded',()=>{
+  const run=new Expedition(new Game(newGame(51)))
+  Object.assign(run.s.bag,{coin:160,ore:12,crystal:4})
+  run.p.glass=1
+  assert.ok(run.buy('fit-sub','kit'))
+  assert.equal(run.s.bag.coin,0)
+  assert.equal(run.p.glass,0)
+  assert.deepEqual(run.p.kit,equipment({sub:true,dive:false}))
+  assert.ok(run.p.kit.dive&&run.p.kit.sub)
+  assert.ok(!run.buy('fit-dive','kit'))
+})
+
+function approach(run,kind){
+  const site=run.city.sites.find(o=>o.kind===kind)
+  run.x=site.x
+  run.y=site.y
+  return site
+}
+test('the parked sub must be reached to reboard and air tanks cannot be reset at the hatch',()=>{
+  const d=new Dive(sailor(0),'sub')
+  d.air=60
+  assert.ok(d.hatch())
+  assert.equal(d.air,100)
+  assert.equal(d.sub,false)
+  d.air=25
+  d.x+=100
+  assert.ok(!d.hatch())
+  d.x=d.parked.x
+  assert.ok(d.hatch())
+  assert.equal(d.air,60)
+  assert.ok(d.hatch())
+  assert.equal(d.air,25)
+  d.hatch()
+  approach(d,'air')
+  d.use()
+  assert.equal(d.air,100)
+  d.hatch()
+  assert.equal(d.air,100)
+})
+
+test('wreck charts only reveal treasure with sonar, vault rewards persist beside old city flags',()=>{
+  for(const index of [0,14]){
+    const g=sailor(index),d=new Dive(g,'sub'),before=structuredClone(g.s.bag)
+    g.s.ocean[d.city.key]=7
+    approach(d,'wreck')
+    d.use()
+    assert.equal(d.progress(d.city),7)
+    d.hatch()
+    approach(d,'wreck')
+    d.use()
+    assert.equal(d.progress(d.city),15)
+    const vault=approach(d,'vault')
+    assert.ok(!d.revealed(vault))
+    d.use()
+    assert.equal(g.s.bag.coin,before.coin)
+    assert.ok(d.sonar())
+    assert.ok(d.revealed(vault))
+    d.use()
+    assert.equal(d.progress(d.city),31)
+    const b=new Dive(new Game(structuredClone(g.s)),'dive')
+    approach(b,'vault')
+    b.sonar()
+    b.use()
+    assert.equal(b.s.bag.coin,before.coin+14)
+    assert.equal(b.s.bag.crystal,before.crystal+1)
+    assert.equal(b.s.bag.ore,before.ore)
+  }
+})
+test('Coral Sea hatchlings follow the diver, Night Reef charges expire, both reward native pearls once',()=>{
+  for(const index of [0,14]){
+    const d=new Dive(sailor(index),'dive')
+    const pearl=index?'abysspearl':'reefpearl',before=d.s.bag[pearl]
+    approach(d,'rescue')
+    d.use()
+    assert.ok(d.job)
+    if(index){
+      d.tick(14.1,0,0)
+      assert.equal(d.job,null)
+      d.use()
+    }
+    approach(d,'home')
+    if(!index){
+      d.use()
+      assert.ok(d.job)
+      for(let i=0;i<18;i++)d.tick(.05,0,0)
+    }
+    d.use()
+    assert.equal(d.job,null)
+    assert.equal(d.progress(d.city),32)
+    d.use()
+    assert.equal(d.s.bag[pearl],before+1)
+  }
+})
+test('predators telegraph their impact and sonar can interrupt the strike',()=>{
+  for(const index of [0,14]){
+    const d=new Dive(sailor(index),'dive')
+    const c=d.city
+    c.stunned=50
+    const p=d.predator(c)
+    d.x=p.x;d.y=p.y
+    d.tick(.01,0,0)
+    assert.ok(c.target)
+    d.sonar()
+    assert.equal(c.target,null)
+    d.tick(1.25,0,0)
+    assert.ok(d.air>96)
+    d.clock=6
+    const again=d.predator(c)
+    d.x=again.x;d.y=again.y
+    d.tick(.01,0,0)
+    assert.ok(c.target)
+    d.tick(1.2,0,0)
+    assert.ok(d.air<82)
+  }
 })

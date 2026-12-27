@@ -5,6 +5,7 @@ import {watershed} from './watershed.js'
 import {areaAt,biomeAt,layout,generate,W,H} from '../world.js'
 import {wards,paving} from '../districts.js'
 import {streets} from './streets.js'
+import {pathStyle} from './planet-paths.js'
 import {deckCode,span,halfDeck} from './bridges.js'
 import {cliffColors,cliffInk} from './cliffs.js'
 
@@ -60,7 +61,8 @@ const soils=[
   '592741 ac4c39 ffab55','554789 9681db e4efff','164044 48994e c8ef7d',
   '205156 69ae5b f4f686','243734 719548 e2fd92','566385 a6adba fff7c5',
   '201934 384161 8fb1b7','6e4145 c5a443 fff697','472337 b64843 ff9360',
-  '251b41 6a3a80 e093ee','74473a d89840 fff29a','142944 1f577a 78e3db'
+  '251b41 6a3a80 e093ee','74473a d89840 fff29a','142944 1f577a 78e3db',
+  '141b41 40366e 8271bc'
 ].map(list=>list.split(' ').map(v=>parseInt(v,16)))
 const tints=[0,6,7,13].map((r,realm)=>colors.flatMap((ramp,row)=>ramp.map((a,i)=>{
   const weight=row<8?[0,.53,.44,.60][realm]:[0,.23,.15,.45][realm]
@@ -91,6 +93,9 @@ const planetary=soils.map(([shadow,mid,light])=>colors.flatMap((ramp,row)=>ramp.
   const accent=i<4?[shadow,mid,i/4]:[mid,light,(i-4)/3]
   const rgb=blend(...accent)
   const tone=(rgb&255)<<16|(rgb&0xff00)|(rgb>>16&255)
+  // Carry the planet's rock color through the wall and its overhanging
+  // rim, keeping the lowest values dark enough to read as a drop.
+  if(row>=18&&row!==26)return blend(value,tone,i<2?.2:row>=27?.62:.44)
   return blend(value,tone,row<8||row>=14&&row<=17?.77:row===10?.46:row===9?.24:0)
 })))
 // Keep the same depth indices for clipping and ripples across all waters.
@@ -112,6 +117,10 @@ const estuaries=depthTints.map(t=>Array.from({length:17},(_,i)=>
   })))
 const ocean=8*8,trail=9*8,sand=10*8,cliff=11*8,planks=12*8,lunar=13*8
 const deep=1<<15,wall=1<<23
+// The same fourteen-step snow line that tints the ground also settles
+// on the trail. Keep the compressed tracks a little darker than the banks.
+const packedSnow='685276 725f84 806f96 9284aa a492b0 bfb2c8 d9d3e6 ece9f1'.split(' ')
+const trailColors=Array.from({length:15},(_,i)=>colors[9].map((color,k)=>blend(color,parseInt(packedSnow[k],16),i/14)))
 
 function hash(seed,x,y){
   let k=Math.imul(x,0x1f123bb5)^Math.imul(y,0x7f4a7c15)^seed
@@ -281,12 +290,42 @@ function field(z){
   const {plan,path,ridge}=archipelago?
     {plan:Object.assign(vacant,{between:vacant}),path:()=>99,ridge:(_,band)=>band*H*2+H/2}:
     trails(goals,z,seed,site,raw,hydro.course,noise,hash)
+  // Level the outskirts from both sides of each town boundary. Include
+  // corners and the southern projection, even on a neighboring map tile.
+  function townMargin(x,y){
+    const i=Math.round(x/W),j=Math.round(y/H),u=x-i*W,v=y-j*H
+    if(wards.includes(site(i,j))||site(i,j)==='harbor')return 0
+    const dx=W/2-Math.abs(u),dy=H/2-Math.abs(v)-(v>0?16:0)
+    const a=i+Math.sign(u),b=j+Math.sign(v)
+    let gap=Infinity
+    if(dx<38&&wards.includes(site(a,j)))gap=dx
+    if(dy<38&&(wards.includes(site(i,b))||v>0&&site(i,b)==='harbor'&&Math.abs(u)<40))gap=Math.min(gap,dy)
+    if(dx<38&&dy<38&&wards.includes(site(a,b)))gap=Math.min(gap,Math.hypot(dx,Math.max(0,dy)))
+    return gap
+  }
   function node(x,y){
     const n=raw(x,y)
-    if(n.path===undefined)n.path=path(x,y)
+    if(n.path===undefined){
+      const gap=path(x,y)
+      // Keep the original clamp for the trail mask at sharp bends.
+      n.path=Math.min(11,gap)
+      if(n.height>-.24){
+        // Grade the shoulder before projecting a wall sixteen pixels south.
+        // A cut through two stacked terraces should form a single pass.
+        const verge=Math.min(gap,gap<54?path(x,y+16):Infinity,townMargin(x,y))
+        if(verge<38){
+          // Blend into natural rock instead of tracing a second straight
+          // road with the rim. Low hills recede farther than high peaks.
+          const shoulder=Math.max(0,(verge-5)/33)
+          const weight=smooth(shoulder)
+          const floor=-.18-.065*n.light
+          if(n.height>floor)n.height=lerp(floor,n.height,weight)
+        }
+      }
+    }
     return n
   }
-  const value={seed,realm,painted:!Number.isInteger(z.frontier),palette:planetary[z.frontier]||tints[realm],X,Y,raw,node,plan,ridge,archipelago}
+  const value={seed,realm,frozen:z.frontier===1,painted:!Number.isInteger(z.frontier),palette:planetary[z.frontier]||tints[realm],X,Y,raw,node,plan,ridge,archipelago}
   fields.set(z,value)
   return value
 }
@@ -323,7 +362,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
     sample(a.shore,b.shore,c.shore,d.shore,u,v)
   const path=(legacy?sample(a.oldPath,b.oldPath,c.oldPath,d.oldPath,u,v):
     sample(a.path,b.path,c.path,d.path,u,v))+rough*1.3+jitter*2.5
-  if(bed>4&&path>=0&&(a.lawn||b.lawn||c.lawn||d.lawn)&&sample(a.lawn,b.lawn,c.lawn,d.lawn,u,v)>.46+rough*.13+jitter*.19){
+  if(band!==7&&bed>4&&path>=0&&(a.lawn||b.lawn||c.lawn||d.lawn)&&sample(a.lawn,b.lawn,c.lawn,d.lawn,u,v)>.46+rough*.13+jitter*.19){
     const tone=shade<-.88?2:shade<-.3?3:shade<.42?4:shade<.96?5:6
     const material=f.realm===1?5:f.realm===3?1:0
     return (material<<8)|(112+f.realm*8+tone)
@@ -373,7 +412,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
   const above=legacy?sample(e.legacyHeight,l.legacyHeight,g.legacyHeight,k.legacyHeight,u,v):
     sample(e.height,l.height,g.height,k.height,u,v)
   if(paint&&(elevation>-.12||above>-.12)){
-    const ink=cliffInk(f.seed,x,y,kind,elevation,above,path,shade,rough,a,b,c,d,u,v,g,k,wall)
+    const ink=cliffInk(f.seed,x,y,f.frozen?7:kind,elevation,above,path,shade,rough,a,b,c,d,u,v,g,k,wall)
     if(ink>=0)return (9<<8)|ink
   }
   if(bank){
@@ -381,16 +420,18 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
     return (2<<8)|sand+(rough>.41?level-1:level)
   }
   if(rightOnRoad){
-    if(above>0&&elevation<0)return (9<<8)|208+((y%5+5)%5===0?2:6)
-    return (7<<8)|trail+(path>-2?2:shade>.35?4:shade<-.55?2:3)
+    if(!paint&&above>0&&elevation<0)return (9<<8)|208+((y%5+5)%5===0?2:6)
+    const stamp=climate.climate
+    const snow=paint&&f.painted&&!f.realm?((stamp&15)===7?14-(stamp>>8):(stamp>>4&15)===7?stamp>>8:0):0
+    return (snow<<16)|(7<<8)|trail+(path>-2?2:shade>.35?4:shade<-.55?2:3)
   }
-  if(above>0&&elevation<=0){
+  if(!paint&&above>0&&elevation<=0){
     const stratum=Math.min(1,-elevation/(above-elevation))
     const facet=(hash(f.seed+41,Math.floor(x/6),Math.floor(y/51))>>>30)
     const tone=stratum<.10?1:stratum<.24?4:stratum<.73?facet+1:stratum<.91?2:0
     return (9<<8)|cliff+(rough>.43&&tone>1?tone-1:tone)
   }
-  if(elevation>0&&elevation<.027)return (9<<8)|cliff+(elevation<.013?3:7)
+  if(!paint&&elevation>0&&elevation<.027)return (9<<8)|cliff+(elevation<.013?3:7)
   const facet=sample(a.feature,b.feature,c.feature,d.feature,u,v)
   // Mineral glints on the two outer worlds are natural veins, never
   // rectangular flagstones. The only brickwork is connected town paving.
@@ -409,9 +450,24 @@ function point(f,x,y,legacy=false,paint=false,underDeck=false){
     n(ax,ay-16),n(ax+8,ay-16),n(ax,ay-8),n(ax+8,ay-8),(x-ax)/8,(y-ay)/8,legacy,paint,underDeck)
 }
 
+// Actors sample the same few pixels every frame. Cache only the immutable
+// terrain code, never dynamic town paving or objects. Slots are direct-mapped
+// and bounded at 2 KiB per active field, even on a long walk.
+function probe(f,x,y,paint=false){
+  x=Math.floor(x);y=Math.floor(y)
+  if(x< -W/2||x>=W/2||y< -H/2||y>=H/2)return point(f,f.X+x,f.Y+y,false,paint)
+  const key=1+x+W/2+(y+H/2)*W+(paint?W*H:0) // zero is an empty slot
+  const slot=(Math.imul(key,2654435761)>>>24)*2
+  const cache=f.probes??=new Int32Array(512)
+  if(cache[slot]===key)return cache[slot+1]
+  const code=point(f,f.X+x,f.Y+y,false,paint)
+  cache[slot]=key
+  cache[slot+1]=code
+  return code
+}
+
 export function landscape(z,x,y){
-  const f=field(z)
-  return materials[point(f,f.X+Math.floor(x),f.Y+Math.floor(y))>>8&15]
+  return materials[probe(field(z),x,y)>>8&15]
 }
 
 export function mapMaterial(z,x,y,distinguish=false,climateCode=false){
@@ -496,14 +552,13 @@ landscape.placement=(z,x,y)=>{
 
 function crossing(z,x,y){
   if(!z?.continent||z.inside)return 0
-  const f=field(z)
-  return point(f,f.X+Math.floor(x),f.Y+Math.floor(y))
+  return probe(field(z),x,y)
 }
 
 export function waterKind(z,x,y,underDeck=false){
   if(!z?.continent||z.inside)return ''
   const f=field(z)
-  const code=point(f,f.X+Math.floor(x),f.Y+Math.floor(y),false,false,underDeck)
+  const code=underDeck?point(f,f.X+Math.floor(x),f.Y+Math.floor(y),false,false,true):probe(f,x,y)
   return (code>>8&15)===6?bodies[code>>16&3]:''
 }
 
@@ -518,7 +573,7 @@ export function terrainBlock(z,x,y){
   if(!z?.continent||z.inside)return ''
   const f=field(z)
   x=Math.floor(x);y=Math.floor(y)
-  const code=point(f,f.X+x,f.Y+y,false,true)
+  const code=probe(f,x,y,true)
   // Only interpret collision flags on their own material. Other terrain
   // data (including colour blends) must never block an open shoulder.
   const material=code>>8&15
@@ -536,7 +591,7 @@ export function bridgeHeight(z,x,y){
 export function onRoute(z,x,y){
   if(!z?.continent||z.inside)return false
   if(z.roads&&paving(z,x,y))return true
-  const f=field(z),code=point(f,f.X+Math.floor(x),f.Y+Math.floor(y),false,true)
+  const code=probe(field(z),x,y,true)
   const ramp=code&248
   return ramp===trail||ramp===planks||ramp===208
 }
@@ -547,12 +602,20 @@ export function onRoute(z,x,y){
 // or generating any extra fields for map and collision queries.
 const surfaces=new Map()
 const surfaceKey=z=>[z.worldSeed,z.r,z.i,z.j,z.estateSize||0,z.frontier].join('/')
-export const surfacePalette=z=>surfaces.get(surfaceKey(z))
+export function surfacePalette(z){
+  const key=surfaceKey(z),surface=surfaces.get(key)
+  // Keep the animated layer resident as long as its tile is being used.
+  if(surface){
+    surfaces.delete(key)
+    surfaces.set(key,surface)
+  }
+  return surface
+}
 export const waterStart=ocean
 
 // Scatter decoration on a global lattice. Include one cell of overscan
 // so the two halves of a flower or ripple match at a streaming boundary.
-function decorate(f,pixels,surface,left,top){
+function decorate(f,pixels,surface,left,top,paths){
   const palette=f.palette
   const light=blend(0xffedb5,0,0)
   const orange=blend(0xffad48,0,0)
@@ -576,7 +639,8 @@ function decorate(f,pixels,surface,left,top){
       const n=hash(f.seed+306,gx,gy),r=n>>>27
       const wx=gx*12+n%12,wy=gy*10+(n>>>8)%10,x=wx-left,y=wy-top
       const code=point(f,wx,wy,false,true),mat=code>>8&15,ramp=code&248
-      const dye=code>>>16&&ramp<64&&!(code&wall)?rampFor(f,code):null
+      if(paths&&ramp===trail)continue
+      const dye=mat===7&&code>>>16?trailColors[code>>>16]:code>>>16&&ramp<64&&!(code&wall)?rampFor(f,code):null
       const dark=dye?.[1]??palette[ramp+1],lit=dye?.[6]??palette[ramp+6],bright=dye?.[7]??palette[ramp+7]
       sourceRamp=ramp
       if(ramp>=144)continue
@@ -611,7 +675,7 @@ function decorate(f,pixels,surface,left,top){
           line(x,y,w,dark);line(x,y-1,w,lit);line(x+1,y-2,w-1,bright)
           dot(x+w+1,y,lit)
         }else{
-          line(x,y,1+(n&3),palette[ramp+2]);dot(x+3,y-1,lit)
+          line(x,y,1+(n&3),dye?.[2]??palette[ramp+2]);dot(x+3,y-1,lit)
           if(r>6)line(x-3,y+1,2,lit)
         }
       }else{
@@ -715,6 +779,7 @@ export function prepareContinent(z){
   const image=ctx.createImageData(W,H),pixels=new Uint32Array(image.data.buffer)
   const surface=new Uint8Array(W*H),decks=[]
   const f=field(z),n=f.node,palette=f.palette
+  const paths=pathStyle(z)
   const left=f.X-W/2,top=f.Y-H/2
   let next=Math.floor(top/8)*8
   function stripe(by){
@@ -731,6 +796,10 @@ export function prepareContinent(z){
             const body=code>>16&3
             const ramp=body<2?estuaries[f.realm][code>>18]:depthTints[f.realm][body]
             pixels[index++]=ramp[code&7]
+          }else if((code&248)===trail&&code>>>16){
+            pixels[index++]=trailColors[code>>>16][code&7]
+          }else if(paths&&(code&248)===trail){
+            pixels[index++]=paths.trail[(x&63)+((y&63)<<6)+((code&7)-2)*4096]
           }else if((code>>>16)&&!(code&wall)&&(code>>8&15)!==8)pixels[index++]=rampFor(f,code)[code&7]
           else pixels[index++]=palette[code&255]
         }
@@ -743,7 +812,7 @@ export function prepareContinent(z){
       next+=8
       if(deadline!==Infinity&&performance.now()>=deadline)return null
     }
-    decorate(f,pixels,surface,left,top)
+    decorate(f,pixels,surface,left,top,paths)
     bridges(f,pixels,surface,decks,left,top)
     if(z.streets)streets(pixels,z,surface)
     ctx.putImageData(image,0,0)

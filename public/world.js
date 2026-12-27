@@ -55,7 +55,8 @@ const belts=[
   'badlands highlands badlands desert','tundra highlands tundra coast','forest forest meadow wetlands',
   'wetlands forest meadow forest','wetlands coast highlands wetlands','highlands tundra highlands coast',
   'forest forest wetlands badlands','desert badlands highlands desert','badlands wetlands highlands coast',
-  'wetlands forest coast wetlands','meadow desert highlands meadow','coast wetlands highlands'
+  'wetlands forest coast wetlands','meadow desert highlands meadow','coast wetlands highlands',
+  'obsidian wetlands highlands forest'
 ].map(row=>row.split(' '))
 // Drainage and saved foundations predate the new vegetation. Keep the
 // original elevation band for the water and cliff simulation.
@@ -108,6 +109,10 @@ export function region(seed,r,i,j,frontier){
   return {r,i,j,frontier,worldSeed:seed,seed:hash(seed,r,i,j,30),key:zoneKey(r,i,j),inside:'',depth:0,
     biome:biomeAt(seed,r,i,j,frontier),type:areaAt(seed,r,i,j,true,frontier),continent:true}
 }
+const neonDistricts={
+  cave:'Line Zero',dungeon:'Switchyard',harbor:'Relay Terminal',quays:'Night Exchange',fort:'Grid Command',
+  arts:'Radio Quarter',ward:'Battery Park',orchards:'Sky Gardens',fields:'Roof Farms',obsidian:'Glass Towers'
+}
 export function areaName(zone){
   const {type,r,i,j,inside}=zone, w=biomes[zone.frontier]??worlds[r]
   if(zone.placeName)return zone.placeName
@@ -115,6 +120,7 @@ export function areaName(zone){
   if(inside==='cabin')return 'Crew deck'
   if(zone.estateName&&!inside)return zone.estateName
   if(roomKind(inside))return titles[roomKind(inside)]
+  if(!inside&&zone.frontier===15&&neonDistricts[type])return neonDistricts[type]
   const districts={quays:'Merchant Row',fort:'Northgate',arts:'Bell Quarter',ward:'Hearth Ward',haven:['Rosegate','Ashgate','Frostgate','Dusk Gate'][r],orchards:'West Orchard',fields:'East Farmlands'}
   if(districts[type]&&!inside)return districts[type]
   if(inside?.startsWith('deep'))return ['Underbloom','Furnace Pit','Cloud Crypt','Moonless Mine'][r]+'  ·  B'+inside.slice(4)

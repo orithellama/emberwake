@@ -24,7 +24,8 @@ export function makeRoom(kind,add,r){
 const portLots=[
   ['guild','inn'],['inn','chapel'],['forge','guild'],['forge','bank'],['bank','forge'],
   ['library','bakery'],['bakery','inn'],['guild','library'],['forge','tower'],['chapel','inn'],
-  ['tower','guild'],['guild','forge'],['inn','chapel'],['forge','inn'],['tower','bank']
+  ['tower','guild'],['guild','forge'],['inn','chapel'],['forge','inn'],['tower','bank'],
+  ['bank','library']
 ]
 export function landing(z,objects,add){
   // Follow the west bank of the fishing pond, then turn below it to

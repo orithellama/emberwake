@@ -1,5 +1,5 @@
 // Wild harvests are keyed by species, so travelling never changes a stack.
-// Flower stays Sunleaf for existing gardens, orders and saved inventories.
+// These are also the reference ingredients used by workshop recipes.
 export const plants={
   roseberry:{name:'Roseberry',icon:'roseberry',source:'Pick a berry bush in Bloomreach.',
     description:'A tart red berry with a scent of roses. Restores 5 HP and eases hunger by 18.',
@@ -47,10 +47,10 @@ export const brews=berries.map((berry,r)=>({
   desc:'Brew 1 tonic for 36 HP. Stacks with your other tonics.',
 }))
 
-export function usePlant(game,id){
+export function usePlant(game,id,fruit=plants[id]){
   const s=game.s
-  if(!Object.hasOwn(plants,id)||!s.bag[id])return false
-  const plant=plants[id],benefits=[]
+  if(!fruit?.effects||!s.bag[id])return false
+  const plant=fruit,benefits=[]
   for(const [stat,change] of Object.entries(plant.effects)){
     const target=stat==='hp'?s:s.adventure
     const before=target[stat]

@@ -98,11 +98,12 @@ function dispatchEntry({s}){
 function localQuests(game){
   const {s,w,p}=game
   const [objective,target]=game.goal()
-  const detail=!p.letter?'Find the survey log outside the house in '+w.village+'.':
-    !p.cave?'Read the inscription at the shrine in Echo Cavern.':
-    !p.dungeon?'Open the second seal at the vault shrine to wake '+w.boss+'.':
+  const neon=s.frontier===15
+  const detail=!p.letter?(neon?'Recover the conductor’s letter outside the house in Low Circuit.':'Find the survey log outside the house in '+w.village+'.'):
+    !p.cave?(neon?'Enter Line Zero and answer the ticket gate at the shrine.':'Read the inscription at the shrine inside the cave.'):
+    !p.dungeon?(neon?'Use the timetable at the Switchyard shrine to reach The Blackout.':'Open the second seal at the vault shrine to wake '+w.boss+'.'):
     !p.boss?trophies[s.r].cue:w.victory
-  const main={id:'main',title:w.town+' seal',type:'Expedition',art:'mail',picture:p.boss?'ship':!p.letter?'letter':!p.dungeon?'shrine':'guardian',
+  const main={id:'main',title:neon?'The last train':w.town+' seal',type:'Expedition',art:'mail',picture:p.boss?'ship':!p.letter?'letter':!p.dungeon?'shrine':'guardian',
     status:p.boss?'Complete':w.name,objective,detail,target,done:!!p.boss,
     steps:[['Find the log in '+w.village,p.letter],['Solve the cave seal',p.cave],['Open the vault seal',p.dungeon],['Defeat '+w.boss,p.boss]],
     rewards:[['relic',w.sigil],['crystal','3 aether'],['coin','35 crowns'],['sword','100 Combat XP']]}
@@ -181,6 +182,10 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
   let mode=id==='journal'&&!local&&s.saga?.active?'saga':id
   for(const [key,name] of modes){
     const tab=btn(name,()=>show(key),'')
+    if(key==='journal'||key==='jobs'){
+      tab.setAttribute('aria-label',name)
+      tab.replaceChildren(node('span','wideTab',name),node('span','shortTab',key==='journal'?'Quests':'Jobs'))
+    }
     if(key==='letters'&&!local){
       tab.setAttribute('aria-label',name)
       tab.replaceChildren('Letters',node('span','letterCount',' · '+letters+'/4'))
@@ -279,10 +284,17 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
         show('jobs',index)
         toast('Field job complete · +'+entry.coin+' crowns')
       },'action primary'))
+      if(entry.alternate){
+        const atCourt=s.i===entry.alternate[0]&&s.j===entry.alternate[1]
+        actions.append(btn(atCourt?'Pin village':'Pin court',()=>{
+          const note=trackQuest(game,{...entry,target:atCourt?entry.target:entry.alternate})
+          close();toast(note)
+        }))
+      }
     }else if(entry.target&&playing){
       const pinned=s.pin?.r===s.r&&(!s.pin.quest||s.pin.quest===entry.id)&&s.pin.i===entry.target[0]&&s.pin.j===entry.target[1]&&
         !!s.pin.dispatch===(entry.id==='dispatch')
-      const track=btn(pinned?'Clear pin':entry.id==='crown'?'Pin capital':entry.site?'Track site':'Track quest',()=>{
+      const track=btn(pinned?'Clear pin':entry.alternate?'Pin village':entry.id==='crown'?'Pin capital':entry.site?'Track site':'Track quest',()=>{
         if(pinned)s.pin=null
         const note=pinned?'Pin cleared':trackQuest(game,entry)
         close();toast(note)
@@ -290,6 +302,10 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
       track.disabled=!!s.inside
       if(track.disabled)track.title='Step outside to track'
       actions.append(track)
+      if(entry.alternate&&!s.inside)actions.append(btn('Pin court',()=>{
+        const note=trackQuest(game,{...entry,target:entry.alternate})
+        close();toast(note)
+      }))
     }
     if(entry.craft&&playing)actions.append(btn('Craft',()=>openPanel('craft')))
     if(local&&playing&&mode!=='jobs')actions.append(btn('Planet survey',()=>openPanel('survey')))

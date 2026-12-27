@@ -1,3 +1,5 @@
+import {available,costPlan,ingredientPlan,raw,localYield} from './harvests.js'
+import {cargoArt} from './cargo.js'
 import { W, H, distance, monsters, solid, zoneKey, fixedBox } from './world.js'
 import { walkable, surfaceAt } from './art/terrain.js'
 import { landscape, onRoute } from './art/continents.js'
@@ -18,8 +20,19 @@ const plans={
   snare:{name:'Briar snare',size:11,cost:{wood:2,ore:1,flower:1},icon:'skull',prompt:'Check snare',help:'Stun a passing monster for four seconds. Reset with a sunleaf. Champions and guardians are immune.'}
 }
 const types=Object.keys(plans)
+// Quick camp is a layout, not a seventh kind of saved structure. Each piece
+// keeps its own interactions, animation, checkpoint and packing rules.
+const catalog={...plans,camp:{
+  name:'Quick camp',help:'Pitch a tent beside a fire, set your checkpoint and return to play.',
+  cost:{wood:plans.fire.cost.wood+plans.tent.cost.wood,flower:plans.tent.cost.flower}
+}}
+const choices=Object.keys(catalog)
+function layout(type,x,y,flip){
+  return type==='camp'?[{type:'tent',x:x+(flip?32:-32),y:y-24},{type:'fire',x,y}]:[{type,x,y}]
+}
 const goods={wood:'Heartwood',ore:'Star ore',flower:'Sunleaf',shroom:'Glowshroom',crystal:'Aether',potion:'Tonic'}
-const costText=cost=>Object.entries(cost).map(([k,n])=>n+' '+goods[k].toLowerCase()).join(' · ')
+const supplyNames={...goods,...Object.fromEntries(Object.entries(raw).map(([k,v])=>[k,v.name]))}
+const costText=cost=>Object.entries(cost).map(([k,n])=>n+' '+supplyNames[k].toLowerCase()).join(' · ')
 const validType=type=>typeof type==='string' && Object.hasOwn(plans,type)
 const integer=(n,max)=>Number.isInteger(n)&&Math.abs(n)<=max
 const clamp=(n,max)=>Math.max(0,Math.min(max,n))
@@ -32,9 +45,9 @@ const saved=new WeakMap()
 
 export function buildPages(){
   return [{id:'outdoor-building',name:'Build mode',category:'Guides',art:['icon','hammer'],
-    description:'Start building outdoors. Choose a plan and move the preview over open ground. A mint outline means the site is clear. Leave paths, water, doorways and nearby people room.',
-    source:'Click to place, or aim by touch and press Place. Use Dismantle on your own structures to recover half the timber and ore, rounded down.',
-    stats:{Move:'WASD or arrows',Plan:'1–6',Turn:'R',Confirm:'Enter',Dismantle:'X',Exit:'Esc'}},
+    description:'Press Z outdoors. Quick camp pitches a tent and lights a fire for 7 timber and 2 flowers. Quick camp sets a checkpoint and exits placement. Pack the pieces separately. Choose Village for permanent buildings and villagers.',
+    source:'Use Find spot or aim on open ground. Mint means ready. Click or tap Place to build. Dismantle a structure to recover half its timber and ore, rounded down.',
+    stats:{Move:'WASD or arrows',Plan:'1–7',Turn:'R','Find spot':'F',Confirm:'Enter or Place',Dismantle:'X',Exit:'Done, Esc or Z'}},
     ...types.map(type=>{
       const p=plans[type]
       return {id:'outpost-'+type,name:p.name+' · Camp',category:'Crafting',art:['icon',p.icon],description:p.help,
@@ -54,7 +67,7 @@ function records(s){
     const entry={r:p.r,i:p.i,j:p.j,x:p.x,y:p.y,type:p.type,flip:p.flip===true}
     if(p.type==='chest'){
       entry.stash={}
-      for(const k of Object.keys(goods))entry.stash[k]=integer(p.stash?.[k],40)?clamp(p.stash[k],40-total(entry)):0
+      for(const k of Object.keys(supplyNames))entry.stash[k]=integer(p.stash?.[k],40)?clamp(p.stash[k],40-total(entry)):0
     }
     if(p.type==='fire'&&Number.isFinite(p.litAt)&&p.litAt>=0&&p.litAt<=s.minutes)entry.litAt=p.litAt
     if(p.type==='rack')entry.ready=Number.isFinite(p.ready)&&p.ready>0&&p.ready<=s.minutes+120?p.ready:0
@@ -175,11 +188,20 @@ export function quickFire(game){
     return {x,y}
   }
 }
-export function buildIssue(game,type,x,y){
-  const reason=site(game,type,x,y)
+function siteIssue(game,type,x,y,flip){
+  if(type!=='camp')return site(game,type,x,y)
+  if(records(game.s).length>254)return 'Pack up old structures to make room for two'
+  for(const part of layout(type,x,y,flip)){
+    const reason=site(game,part.type,part.x,part.y)
+    if(reason)return reason
+  }
+  return ''
+}
+export function buildIssue(game,type,x,y,flip=false){
+  const reason=siteIssue(game,type,x,y,flip)
   if(reason)return reason
-  const missing=Object.entries(plans[type].cost).filter(([k,n])=>!(game.s.bag[k]>=n))
-  return missing.length?'Need '+missing.map(([k,n])=>(n-(game.s.bag[k]||0))+' '+goods[k].toLowerCase()).join(' · '):''
+  const missing=Object.entries(ingredientPlan(game.s,catalog[type].cost)).filter(([k,n])=>!(game.s.bag[k]>=n))
+  return missing.length?'Need '+missing.map(([k,n])=>(n-(game.s.bag[k]||0))+' '+supplyNames[k].toLowerCase()).join(' · '):''
 }
 const checkpoint=p=>({r:p.r,i:p.i,j:p.j,x:p.x,y:p.y+6,inside:''})
 function mirrorFire(s,z){
@@ -193,27 +215,32 @@ function changed(game,message,sound='mine'){
   game.sound(sound);game.emit('save');game.emit('toast',message)
 }
 export function placeCamp(game,type,x,y,flip=false){
-  const reason=buildIssue(game,type,x,y)
+  const reason=buildIssue(game,type,x,y,flip)
   if(reason)return reason
-  const {s,zone:z}=game,plan=plans[type]
-  const p={r:s.r,i:s.i,j:s.j,type,x,y,flip:flip===true}
-  if(type==='fire')p.litAt=s.minutes
-  if(type==='chest')p.stash=Object.fromEntries(Object.keys(goods).map(k=>[k,0]))
-  if(type==='rack')p.ready=0
-  if(type==='snare')p.armed=true
-  for(const [k,n] of Object.entries(plan.cost))game.gain(k,-n)
-  records(s).push(p)
-  z.objects.push({...model(p),built:game.time})
-  if(type==='fire'){
+  const {s,zone:z}=game,plan=catalog[type]
+  const parts=layout(type,x,y,flip).map(part=>({r:s.r,i:s.i,j:s.j,...part,flip:flip===true}))
+  const fire=parts.find(p=>p.type==='fire')
+  for(const [k,n] of Object.entries(costPlan(s,plan.cost)))game.gain(k,-n)
+  for(const p of parts){
+    if(p.type==='fire')p.litAt=s.minutes
+    if(p.type==='chest')p.stash=Object.fromEntries(Object.keys(supplyNames).map(k=>[k,0]))
+    if(p.type==='rack')p.ready=0
+    if(p.type==='snare')p.armed=true
+    records(s).push(p)
+    z.objects.push({...model(p),built:game.time})
+  }
+  if(fire){
     mirrorFire(s,z)
-    s.respawn=checkpoint(p)
+    s.respawn=checkpoint(fire)
     s.hp=game.max
     updateNight(game,0)
   }
-  game.xp(type==='fire'?15:9,type==='fire'?'fire':'craft')
-  game.train?.('construction',type==='fire'?3:10)
-  game.pop(p,plan.name,'#91ffcf')
-  changed(game,plan.name+(type==='fire'?' lit · Checkpoint set':' built'))
+  for(const p of parts){
+    game.xp(p.type==='fire'?15:9,p.type==='fire'?'fire':'craft')
+    game.train?.('construction',p.type==='fire'?3:10)
+    game.pop(p,plans[p.type].name,'#91ffcf')
+  }
+  changed(game,plan.name+(fire?' ready · Checkpoint set':' built'))
   return ''
 }
 function salvage(p){
@@ -222,7 +249,7 @@ function salvage(p){
 export function packCamp(game,o){
   const {s,zone:z}=game, p=o?.camp, list=records(s)
   if(!p||!list.includes(p)||!sameArea(z,p)||!z.objects.includes(o)||distance(s,o)>128)return 'Select a nearby camp structure'
-  const refunds=salvage(p)
+  const refunds=localYield(s,salvage(p))
   if(p.type==='chest')for(const [k,n] of Object.entries(p.stash)){
     if(n)refunds[k]=(refunds[k]||0)+n
   }
@@ -256,7 +283,7 @@ function supplies(game,o,item){
   const p=o.camp, bag=game.s.bag, amount=total(p)
   const show=()=>supplies(game,o)
   if(!item){
-    const choices=Object.entries(goods).filter(([k])=>p.stash[k]||bag[k]).map(([k,name])=>[name+' · '+p.stash[k],()=>supplies(game,o,k)])
+    const choices=Object.entries(supplyNames).filter(([k])=>p.stash[k]||bag[k]).map(([k,name])=>[name+' · '+p.stash[k],()=>supplies(game,o,k)])
     game.dialog('Supply chest · '+amount+'/40','Choose a supply. Numbers show what you left in this chest.',[...choices,['Close',()=>{}]])
     return
   }
@@ -273,14 +300,14 @@ function supplies(game,o,item){
   if(cap>1)choices.push(['Store '+cap,transfer(cap)])
   if(p.stash[item])choices.push(['Take 1',transfer(-1)])
   if(p.stash[item]>1)choices.push(['Take all',transfer(-p.stash[item])])
-  game.dialog(goods[item],bag[item]+' in your pack · '+p.stash[item]+' in this chest',[...choices,['Back',show]])
+  game.dialog(supplyNames[item],bag[item]+' in your pack · '+p.stash[item]+' in this chest',[...choices,['Back',show]])
 }
 export function useCamp(game,o){
   if(!here(game,o))return
   const {s}=game,p=o.camp
   const spend=(k,n)=>{
-    if(!here(game,o)||!(s.bag[k]>=n)){game.emit('toast','Need '+n+' '+goods[k].toLowerCase());return false}
-    game.gain(k,-n)
+    if(!here(game,o)||!(available(s,k)>=n)){game.emit('toast','Need '+n+' '+goods[k].toLowerCase());return false}
+    for(const [id,count] of Object.entries(costPlan(s,{[k]:n})))game.gain(id,-count)
     return true
   }
   if(p.type==='chest')return supplies(game,o)
@@ -491,13 +518,42 @@ function pointAtCursor(mode){
     Math.abs(o.x-mode.x)<plans[o.camp.type].size+8&&mode.y>o.y-(o.camp.type==='tent'?40:26)&&mode.y<o.y+12)
     .sort((a,b)=>distance(a,mode)-distance(b,mode))[0]
 }
-function selectSpot(mode){
-  const {game,type}=mode
-  const {x,y}=game.s
-  for(const d of [38,62,90,116])for(const [dx,dy] of [[1,0],[-1,0],[0,-1],[0,1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]]){
-    const a=Math.round(x+dx*d),b=Math.round(y+dy*d)
-    if(!site(game,type,a,b)){mode.x=a;mode.y=b;return}
+// Search only on demand. Prefer nearby, visible sites, away from the
+// character and the top and bottom controls on short screens.
+const offsets=[]
+function selectSpot(mode,next=false){
+  const {game,type}=mode,s=game.s
+  mode.lastTap=null
+  mode.noSpot=false
+  if(mode.remove){
+    const targets=game.zone.objects.filter(o=>o.camp&&distance(o,s)<=128).sort((a,b)=>distance(a,s)-distance(b,s))
+    if(!targets.length)return
+    const index=next?targets.indexOf(pointAtCursor(mode))+1:0
+    const {x,y}=targets[index%targets.length]
+    Object.assign(mode,{x,y})
+    return
   }
+  if(!offsets.length){
+    for(let dx=-128;dx<=128;dx+=8)for(let dy=-128;dy<=128;dy+=8){
+      const d=Math.hypot(dx,dy)
+      if(d>=24&&d<=128)offsets.push({dx,dy,score:d+Math.abs(dy)*.4+Math.max(0,Math.abs(dy)-48)*3})
+    }
+    offsets.sort((a,b)=>a.score-b.score)
+  }
+  const start=next?(mode.spot??-1)+1:0
+  let fallback
+  for(let n=0;n<offsets.length;n++){
+    const spot=(start+n)%offsets.length,{dx,dy}=offsets[spot]
+    const x=Math.round(s.x+dx),y=Math.round(s.y+dy)
+    for(const flip of type==='camp'?[mode.flip,!mode.flip]:[mode.flip]){
+      if(siteIssue(game,type,x,y,flip))continue
+      if(next&&Math.hypot(x-mode.x,y-mode.y)<24){fallback??={x,y,spot,flip};continue}
+      Object.assign(mode,{x,y,spot,flip})
+      return
+    }
+  }
+  if(fallback)Object.assign(mode,fallback)
+  else mode.noSpot=true
 }
 function begin(game,view){
   finish()
@@ -514,53 +570,72 @@ function begin(game,view){
   current=mode
   game.building=true
   root.setAttribute('aria-label','Camp building')
-  const header=el('div','campHeader frame'), plansBar=el('div','campPlans frame')
+  const header=el('div','campHeader'), plansBar=el('div','campPlans frame')
   const tray=el('div','campTray'),title=el('span','campTitle'),cost=el('span','campCost')
-  const turn=()=>{mode.flip=!mode.flip}
+  const turn=()=>{mode.flip=!mode.flip;mode.lastTap=null;mode.noSpot=false}
   function select(type){
     mode.type=type
     mode.remove=false
     mode.lastTap=null
-    if(site(game,type,mode.x,mode.y))selectSpot(mode)
+    mode.noSpot=false
+    if(siteIssue(game,type,mode.x,mode.y,mode.flip))selectSpot(mode)
     game.sound('ui')
   }
   function toggle(){
     mode.remove=!mode.remove
-    mode.lastTap=null
-    if(mode.remove){
-      const o=game.zone.objects.find(o=>o.camp&&distance(o,game.s)<=128)
-      if(o){mode.x=o.x;mode.y=o.y}
-    }
+    selectSpot(mode)
     game.sound('ui')
   }
   function apply(){
     const err=mode.remove?packCamp(game,pointAtCursor(mode)):placeCamp(game,mode.type,mode.x,mode.y,mode.flip)
     if(err)return game.emit('toast',err)
-    mode.lastTap=null
+    if(!mode.remove&&mode.type==='camp')return finish()
+    selectSpot(mode)
   }
   const options=[]
-  for(const [index,type] of types.entries()){
+  const labels={camp:'Quick camp',fire:'Fire',tent:'Tent',chest:'Chest',rack:'Rack',bench:'Bench',snare:'Snare'}
+  for(const [type,label] of Object.entries(labels)){
+    const number=choices.indexOf(type)+1
     const b=control('',()=>select(type),'campPlan')
-    b.title=plans[type].name+' ('+(index+1)+') · '+plans[type].help
-    b.setAttribute('aria-label',plans[type].name)
-    const mini=campArt({camp:{type,armed:type==='snare',ready:type==='rack'}},1)
-    // Each button gets a copy, keeping the Three.js texture detached.
-    const picture=mini.cloneNode()
-    picture.getContext('2d').drawImage(mini,0,0)
-    b.append(picture,el('small','',index+1))
+    b.title=catalog[type].name+' ('+number+') · '+catalog[type].help
+    b.setAttribute('aria-label',catalog[type].name)
+    b.dataset.plan=type
+    const art=el('span','campMini')
+    for(const part of layout(type,0,0,false)){
+      const mini=campArt({camp:{type:part.type,armed:type==='snare',ready:type==='rack'}},1)
+      // Keep the Three.js texture detached.
+      const picture=mini.cloneNode()
+      picture.getContext('2d').drawImage(mini,0,0)
+      art.append(picture)
+    }
+    b.append(art,el('span','campLabel',label),el('small','',number))
     options.push(b)
     plansBar.append(b)
   }
   const rotate=control('Turn',turn),remove=control('Dismantle',toggle),place=control('Place',apply,'campPlace')
+  const find=control('Find spot',()=>selectSpot(mode,true),'campFind')
+  find.title='Select the next clear site (F)'
+  const village=control('Village',()=>{finish();game.emit('panel','estate')},'campVillage')
+  village.title='Manage permanent buildings and villagers'
   const exit=control('Done',finish,'campDone')
+  const close=el('span','','×')
+  close.setAttribute('aria-hidden','true')
+  exit.prepend(close)
+  exit.title='Exit build mode (Esc or Z)'
   const status=el('div','campStatus')
   status.setAttribute('role','status')
-  mode.ui={title,cost,options,rotate,remove,place,status,touch}
-  header.append(icon('hammer'),title,cost,exit)
-  plansBar.append(rotate,remove,place)
+  mode.ui={title,cost,options,rotate,remove,place,status,touch,find}
+  const materials=el('div','campMaterials frame'),actions=el('div','campActions'),tools=el('div','campTools')
+  materials.append(icon('hammer'),title,cost)
+  actions.append(village,exit)
+  header.append(materials,actions)
+  tools.append(rotate,remove,find)
+  plansBar.append(tools,place)
   tray.append(status,plansBar)
   root.append(header,tray)
   document.getElementById('world').append(root)
+  root.tabIndex=-1
+  root.focus({preventScroll:true})
   selectSpot(mode)
   function point(e){
     const box=root.getBoundingClientRect()
@@ -569,6 +644,7 @@ function begin(game,view){
     const py=spun?(box.right-e.clientX)/box.width:(e.clientY-box.top)/box.height
     mode.x=Math.round(px*view.w-view.ox)
     mode.y=Math.round(py*view.h-view.oy)
+    mode.noSpot=false
   }
   root.onpointermove=e=>{
     if(e.target!==root||e.pointerType==='touch'||mode.lastTap)return
@@ -576,7 +652,7 @@ function begin(game,view){
   }
   root.onpointerdown=e=>{
     if(e.target!==root)return
-    if(e.button===2){turn();return}
+    if(e.button===2){if(!mode.remove)turn();return}
     if(e.button!==0)return
     point(e)
     if(e.pointerType==='touch'||mode.remove){
@@ -595,14 +671,16 @@ function begin(game,view){
     if(Object.hasOwn(keys,k)){
       const [x,y]=keys[k],step=e.shiftKey?1:6
       mode.lastTap=null
+      mode.noSpot=false
       mode.x=Math.round(game.s.x+clamp(mode.x-game.s.x+128+step*x,256)-128)
       mode.y=Math.round(game.s.y+clamp(mode.y-game.s.y+128+step*y,256)-128)
     }else if(!e.repeat){
       if(['enter',' ','e'].includes(k))apply()
-      else if(k==='escape')finish()
-      else if(k==='r')turn()
+      else if(k==='escape'||k==='z')finish()
+      else if(k==='r'&&!mode.remove)turn()
+      else if(k==='f')selectSpot(mode,true)
       else if(k==='x')toggle()
-      else if(/^[1-6]$/.test(k))select(types[Number(k)-1])
+      else if(/^[1-7]$/.test(k))select(choices[Number(k)-1])
     }
   },{capture:true,signal:abort.signal})
   preview(game,view)
@@ -614,33 +692,41 @@ function preview(game,view){
   if(game.s.inside||game.fallen||game.victory||!m.root.isConnected)return finish()
   const {g,ox,oy}=view, time=game.time
   const target=m.remove?pointAtCursor(m):null
-  const issue=m.remove?target?'':'Select a camp structure':buildIssue(game,m.type,m.x,m.y)
+  let issue=m.remove?target?'':'Select a camp structure':buildIssue(game,m.type,m.x,m.y,m.flip)
+  if(m.noSpot&&issue)issue='No clear spot nearby · Move to open ground'
   const type=target?.camp.type||m.type
   const x=(target?.x??m.x)+ox,y=(target?.y??m.y)+oy
   const color=issue?'#ff8b89':m.remove?'#ffd36c':'#80ffd0'
-  const {title,cost,options,rotate,remove,place,status,touch}=m.ui
-  const key=[issue,type,m.remove,!!target,m.flip,...Object.keys(goods).map(k=>game.s.bag[k])].join()
+  const {title,cost,options,rotate,remove,place,status,touch,find}=m.ui
+  const key=[issue,type,m.remove,!!target,m.flip,...['wood','ore','flower'].map(k=>available(game.s,k))].join()
   if(m.last!==key){
     m.last=key
-    for(const [i,b] of options.entries())b.setAttribute('aria-pressed',String(types[i]===type&&!m.remove))
-    title.textContent=m.remove&&!target?'Dismantle':plans[type].name
+    for(const b of options)b.setAttribute('aria-pressed',String(b.dataset.plan===type&&!m.remove))
+    title.textContent=m.remove&&!target?'Dismantle':catalog[type].name
     cost.replaceChildren()
-    const bill=m.remove?target?salvage(target.camp):{}:plans[type].cost
+    const bill=m.remove?target?localYield(game.s,salvage(target.camp)):{}:ingredientPlan(game.s,catalog[type].cost)
+    cost.title=(m.remove?'Recover ':'Cost · ')+costText(bill)
+    cost.classList.toggle('compact',Object.keys(bill).length>=3)
     for(const [k,n] of Object.entries(bill)){
-      const price=el('span',game.s.bag[k]<n&&!m.remove?'short':'',m.remove?'+'+n:game.s.bag[k]+'/'+n)
-      price.prepend(icon(k==='flower'?'feather':k))
-      price.title=goods[k]
-      price.setAttribute('aria-label',goods[k]+' '+price.textContent)
-      if(k==='flower')price.append(el('small','','leaf'))
+      const held=game.s.bag[k]||0,price=el('span',held<n&&!m.remove?'short':'')
+      price.append(raw[k]?cargoArt(k,raw):icon(k),el('small','',supplyNames[k]),m.remove?'+'+n:held+'/'+n)
+      price.title=supplyNames[k]
       cost.append(price)
     }
     rotate.disabled=m.remove
-    rotate.setAttribute('aria-pressed',String(m.flip))
+    rotate.setAttribute('aria-pressed',String(!m.remove&&m.flip))
+    find.textContent=m.remove?'Next target':'Find spot'
+    find.title=m.remove?'Select the next nearby camp structure (F)':'Select the next clear site (F)'
     remove.setAttribute('aria-pressed',String(m.remove))
     place.disabled=!!issue;place.textContent=m.remove?'Pack up':'Place'
     status.style.color=color
-    status.textContent=issue||(m.remove?'Select a structure · Pack up to reclaim supplies':touch?'Tap to aim · Tap again or Place':'Click to build · WASD aim · R turn · X pack · Esc done')
+    status.textContent=issue||(m.remove?'Pack up to reclaim supplies':type==='camp'?'Tent + fire · Place to set your checkpoint and exit':
+      touch?'Tap to aim · Tap again or Place':'Click to build · WASD aim · R turn · F find spot · Esc or Z exit')
   }
+  if(m.remove)marker(g,target?.camp.type||'fire',x,y,color,issue,m,time)
+  else for(const part of layout(type,x,y,m.flip))marker(g,part.type,part.x,part.y,color,issue,m,time)
+}
+function marker(g,type,x,y,color,issue,m,time){
   const a=plans[type].size+3
   g.save()
   g.fillStyle=issue?'#ff485a55':m.remove?'#ffbd4266':'#75ffe377'

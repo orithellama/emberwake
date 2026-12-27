@@ -1,11 +1,13 @@
+import {combatSound} from './combat-audio.js'
+
 // One audio graph for the whole session. Only a pointer or keyboard gesture
 // creates the context, so the first gesture can also unlock audio on iOS.
-let ctx, master, music, tone, noise, song, loading
+let ctx, master, effects, music, tone, noise, song, loading
 let silent = false, paused = false, realm = 0, inside = false
 let lastCrackle = 0, retryAt = 0
 const active = new Set()
 const last = new Map()
-const feet = []
+const sides = []
 
 function updateMusic() {
   const t = ctx.currentTime
@@ -60,12 +62,24 @@ export function unlock() {
     master = ctx.createGain()
     master.gain.value = silent || paused ? 0 : 1
     master.connect(ctx.destination)
+    // Leave headroom when an impact, loot, footsteps and a new shot overlap.
+    // The soundtrack stays on its own bus.
+    effects = master
+    if (ctx.createDynamicsCompressor) {
+      effects=ctx.createDynamicsCompressor()
+      effects.threshold.value=-10
+      effects.knee.value=6
+      effects.ratio.value=12
+      effects.attack.value=.002
+      effects.release.value=.12
+      effects.connect(master)
+    }
     for (const pan of [-.14,.14]) {
-      if (!ctx.createStereoPanner) { feet.push(master); continue }
+      if (!ctx.createStereoPanner) { sides.push(effects); continue }
       const channel = ctx.createStereoPanner()
       channel.pan.value = pan
-      channel.connect(master)
-      feet.push(channel)
+      channel.connect(effects)
+      sides.push(channel)
     }
     music = ctx.createGain()
     music.connect(master)
@@ -84,7 +98,8 @@ export function unlock() {
 
 // Each action shapes a transient in real time. Filtered noise gives impacts
 // and movement texture, while very short pitch sweeps mark interface events.
-function transient(type, start, end, duration, level, delay = 0, attack = .003, bus = master, q = .7) {
+function transient(type, start, end, duration, level, delay = 0, attack = .003, bus = effects, q = .7) {
+  if (active.size >= 72) return
   const t = ctx.currentTime + delay
   const env = ctx.createGain()
   env.gain.setValueAtTime(0, t)
@@ -128,7 +143,7 @@ export function step(surface, foot = 0, speed = 1, water = '') {
   const pitch = (.94 + Math.random()*.12) * (foot & 1 ? 1.03 : .97)
   const time = Math.min(1.25, 1 / Math.sqrt(pace))
   const sound = (type, from, to, length, gain, delay = 0, attack = .003, q) =>
-    transient(type, from*pitch, to*pitch, length*time, gain*volume, delay*time, attack*time, feet[foot&1], q)
+    transient(type, from*pitch, to*pitch, length*time, gain*volume, delay*time, attack*time, sides[foot&1], q)
   const grit = (from, to, ...params) => sound('noise', from, to, ...params)
   const body = (from, to, ...params) => sound('sine', from, to, ...params)
   // Several tiny displaced grains break up the contact so repeated strides
@@ -253,13 +268,40 @@ export function step(surface, foot = 0, speed = 1, water = '') {
 export function play(name) {
   if (!ctx || silent || paused || ctx.state === 'closed') return
   const t = ctx.currentTime
-  if (t - (last.get(name) ?? -1) < (name === 'step' ? .16 : .045)) return
-  last.set(name, t)
+  // A combat cue is a transient snapshot. Store only its small category
+  // key so repeated attacks do not leave cast data in the debounce map.
+  const cue=name?.combat
+  const key=cue?(name.hit?'impact-':'release-')+cue:name
+  if (t - (last.get(key) ?? -1) < (name === 'step' ? .16 : .045)) return
+  last.set(key, t)
+  if(cue){
+    const bus=name.side?sides[name.side>0?1:0]:effects
+    combatSound(name,(type,start,end,length,gain,delay,attack,q)=>
+      transient(type,start,end,length,gain,delay,attack,bus,q))
+    return
+  }
   const v = .91 + .18 * Math.random()
   const fx = transient
   switch (name) {
     case 'step':
       step(inside ? 'stone' : 'dirt')
+      break
+    case 'sonar':
+      fx('sine',872,841,.52,.12)
+      fx('sine',872,833,.46,.057,.205)
+      fx('sine',843,816,.42,.029,.42)
+      break
+    case 'hatch':
+      fx('noise',3400,530,.49,.192,0,.035)
+      fx('triangle',244,86,.199,.138,.135)
+      fx('noise',2470,231,.179,.32,.14)
+      fx('sine',116,46,.35,.159,.147)
+      break
+    case 'reef':
+      fx('sine',460,1520,.196,.072)
+      fx('sine',910,2230,.121,.048,.09)
+      fx('noise',3370,684,.23,.081,.084)
+      fx('sine',1190,1170,.37,.044,.115)
       break
     case 'gun':
       fx('noise', 5100, 480, .1, .31)
@@ -365,10 +407,74 @@ export function mix(muted, stopped, world, interior, nearFire) {
   }
 }
 
-// A continuous filtered wind bed, with a second layer for rain and blowing snow.
-// Both follow the same clock, master gain and mute switch as the world.
-let weatherNodes
-export function ambience(kind, t, water=''){
+// Cutoff, level, and a layer of high-frequency texture. Reuse the two
+// weather loops underground and below the waves, including on mobile.
+const beds={
+  wind:[550,.115,.004],snow:[310,.105,.007],rain:[700,.1,.036],ash:[140,.19,.012],
+  clear:[380,.032,.001],mist:[225,.09,.003],cave:[103,.11,0],off:[240,0,0],
+  roots:[185,.14,.001],kiln:[110,.21,.005],shards:[355,.11,.004],void:[82,.16,0],
+  sand:[265,.135,.007],reef:[221,.11,.002],
+  dive:[213,.205,0],trench:[105,.232,0],sub:[130,.184,0]
+}
+let weatherNodes, acoustic, nextEcho=0, nextWarning=0
+// Sparse, off-centre sounds rather than a looping sample of identifiable
+// events. Deeper shafts have longer reflections and less high end.
+function echo(kind,depth,style){
+  if(ctx.currentTime<nextEcho)return
+  nextEcho=ctx.currentTime+2+Math.random()*3
+  const side=Math.random()<.5?0:1, pitch=(.84+.32*Math.random())*(1-depth*.055)
+  function call(type,hz,end,length,gain,attack=.006){
+    transient(type,hz*pitch,end*pitch,length,gain,0,attack,sides[side])
+    transient(type,hz*pitch,end*pitch,length,gain*.38,.145+.046*depth,attack,sides[1-side])
+  }
+  switch(kind){
+    case 'roots':
+      if(style?.tree==='bell'){
+        call('sine',1468,1456,.68,.027)
+        transient('sine',3351*pitch,3349*pitch,.35,.014)
+        break
+      }
+      call('sine',620,1350,.105,.043)
+      transient('noise',1900,510,.126,.05)
+      break
+    case 'kiln':
+      call('noise',570,100,.71,.19,.075)
+      transient('noise',2990,820,.091,.068,.21)
+      transient('sine',131,42,.58,.041,.035,.047)
+      if(style?.roof==='engine'){
+        transient('triangle',331,144,.32,.038,.53)
+        transient('triangle',331,144,.32,.038,.73)
+      }
+      break
+    case 'shards':
+      call('sine',2080,1750,.65,.02)
+      transient('noise',3700,620,.153,.092)
+      break
+    case 'sand':
+      call('noise',1570,420,.84,.08,.19)
+      break
+    case 'void':
+      call('sine',177,119,.94,.023,.33)
+      transient('sine',182*pitch,116*pitch,.95,.022,.04,.28)
+      break
+    case 'sub':
+      call('sine',235,183,.66,.026,.066)
+      transient('noise',780,145,.38,.086,.053)
+      break
+    case 'trench':
+      call('sine',285,97,.89,.036,.16)
+      break
+    case 'dive':
+    case 'reef':
+      for(let i=0;i<4;i++){
+        const f=270+Math.random()*308
+        transient('sine',f,f*1.73,.09,.029,i*.079+Math.random()*.046)
+      }
+      break
+  }
+}
+
+export function ambience(kind,t,water='',cavern,diving){
   if(!ctx||silent||paused)return
   if(!weatherNodes){
     const sample=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate)
@@ -384,11 +490,21 @@ export function ambience(kind, t, water=''){
       return {gain,filter}
     })
   }
-  const gust=.69+.19*Math.sin(t*.73)+.11*Math.sin(t*1.51)
-  const [cutoff,volume,hiss]=({
-    wind:[550,.115,.004],snow:[310,.105,.007],rain:[700,.1,.036],ash:[140,.19,.012],
-    clear:[380,.032,.001],mist:[225,.09,.003],cave:[103,.11,0],off:[240,0,0]
-  })[kind]||[300,.02,0]
+  let depth=0
+  if(diving&&kind!=='off'){
+    kind=diving.sub?'sub':diving.night?'trench':'dive'
+    water=''
+    t=diving.clock??t
+  }else if(kind==='cave'&&cavern){
+    depth=cavern.vault?2:cavern.depth||0
+    kind=cavern.motif
+  }
+  if(kind!==acoustic){
+    acoustic=kind
+    nextEcho=ctx.currentTime+.65
+  }
+  const gust=(.69+.19*Math.sin(t*.73)+.11*Math.sin(t*1.51))*(diving?.paused ? .45 : 1)
+  const [cutoff,volume,hiss]=beds[kind]||[300,.02,0]
   // Shape the existing noise bed into slow surf or a continuous current,
   // with no additional looping sources on mobile.
   const sea=water==='sea',river=water==='river',stream=water==='stream'
@@ -396,10 +512,16 @@ export function ambience(kind, t, water=''){
   const highpass=sea?1060:river?1780:stream?3050:3600
   for(const [i,{gain,filter}] of weatherNodes.entries()){
     gain.gain.setTargetAtTime(i?hiss+wash:volume*gust,ctx.currentTime,.5)
-    filter.frequency.setTargetAtTime(i?highpass:cutoff*(.68+gust*.45),ctx.currentTime,.65)
+    filter.frequency.setTargetAtTime(i?highpass:cutoff*(.68+gust*.45-depth*.06),ctx.currentTime,.65)
   }
   if(kind==='rain'&&Math.random()<.66)transient('noise',3800,1200,.08,.04)
   if(stream&&Math.random()<.29)transient('noise',1550,3400,.112,.063,0,.016)
   if(water==='lake'&&Math.random()<.13)transient('sine',440,860,.105,.026)
-  if(kind==='cave'&&Math.random()<.022)transient('sine',730,1550,.24,.048)
+  if(!diving?.paused&&(diving||cavern)&&kind!=='off')echo(kind,depth,cavern?.style)
+  // A double pressure thump accelerates as the air gauge approaches empty.
+  if(kind!=='off'&&!diving?.paused&&diving?.air<=20&&ctx.currentTime>=nextWarning){
+    nextWarning=ctx.currentTime+1+diving.air*.12
+    transient('sine',164,59,.19,.077)
+    transient('sine',136,64,.21,.053,.19)
+  }
 }

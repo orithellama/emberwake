@@ -1,6 +1,6 @@
 #panel:has(.frontier){width:min(94vw,132dvh,1024px);max-height:97dvh;padding:14px}
 #panel:has(.frontier) header{display:none}
-#panel .frontier{padding:0 3px 4px;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;overflow:auto;align-items:center}
+#panel .frontier{padding:0 3px 4px;margin:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:6px;min-height:0;overflow:auto;align-items:center}
 .frontier .frontBar,.frontier .frontStage,.frontier .frontNotice{grid-column:span 2}
 .frontBar,.frontStats,.frontBag,.frontBag span{display:flex;align-items:center}
 .frontBar{justify-content:center;gap:6px}

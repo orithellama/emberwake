@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {weather} from '../public/climate.js'
 import {Game,newGame} from '../public/game.js'
 import {Expedition} from '../public/space.js'
 import {biomes,enterPlanet,returnToOrbit,planetSeed,scanSites} from '../public/frontier.js'
@@ -75,9 +76,9 @@ test('each survey world streams its own districts, wilds and resources across a 
     assert.equal(s.pin.title,'Home')
     assert.ok(!s.camps.remote&&!s.changes.native&&!run.game.p.letter)
   }
-  assert.equal(seeds.size,15)
-  assert.equal(goods.size,15)
-  for(let i=14;i>=0;i--){
+  assert.equal(seeds.size,16)
+  assert.equal(goods.size,16)
+  for(let i=surveys.length-1;i>=0;i--){
     const body=planet(run,i)
     assert.ok(enterPlanet(s,body))
     const game=reload(s)
@@ -152,4 +153,43 @@ test('colony construction requires all three field readings and a return to the 
   assert.ok(new Expedition(game).buy('settle0'))
   assert.ok(returnToOrbit(s))
   assert.equal(new Expedition(reload(s)).p.planets[6].level,1)
+})
+
+test('Neon Meridian keeps a fixed address and an independent, fileable survey on old saves',()=>{
+  for(const seed of [413,3112,893]){
+    const route=planet(pilot(seed),15)
+    assert.deepEqual([route.name,route.x,route.y],['Neon Meridian',5500,-10600])
+  }
+  let run=pilot()
+  const s=run.s,prior=planet(run,14)
+  assert.deepEqual([prior.name,prior.x,prior.y],['Astrid Prime',-21490,-687])
+  s.space.planets=s.space.planets.slice(0,15)
+  Object.assign(s.space.planets[14],{survey:7,level:2})
+  run=new Expedition(new Game(s))
+  const body=planet(run,15),hub=run.sectors[body.sector]
+  assert.equal(hub.name,'Relay Zero')
+  assert.equal(s.space.planets[15].survey,0)
+  assert.equal(run.access(body).theme,'Cyberpunk')
+  assert.ok(enterPlanet(s,body))
+  const game=new Game(s)
+  assert.equal(game.w.boss,'The Blackout')
+  assert.equal(game.w.town,'Gridspire')
+  assert.equal(game.w.village,'Low Circuit')
+  assert.equal(areaName(game.at(...game.goals.cave,'cave')),'Line Zero')
+  assert.equal(weather({...s,minutes:10}),'rain')
+  assert.equal(weather({...s,minutes:210}),'mist')
+  const sites=scanSites(game)
+  assert.deepEqual(sites.map(o=>o.name),['Trace the feeder cable','Read the subway archive','Tune the aerial'])
+  for(const {i,j} of sites){
+    game.jump(i,j,0,0)
+    assert.ok(new Expedition(game).buy('survey'))
+  }
+  assert.ok(returnToOrbit(s))
+  Object.assign(s.space,{x:hub.x,y:hub.y})
+  run=new Expedition(reload(s))
+  assert.ok(run.buy('register'))
+  assert.ok(run.buy('report'))
+  assert.equal(run.buy('report'),false)
+  assert.ok(run.p.reports&1<<hub.sector)
+  assert.equal(run.p.planets[14].level,2)
 })

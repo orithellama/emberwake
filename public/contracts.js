@@ -83,7 +83,7 @@ export function contract(game) {
   const progress = game.p
   const job = progress.job
   const title = `${task.name} · ${task.title}`
-  const say = (text, buttons) => game.dialog(title, text, buttons, {speaker:{name:task.name,role:'villager',variant:game.s.r}})
+  const say = (text, buttons) => game.dialog(title, text, buttons, {speaker:{name:task.name,role:'villager',variant:game.s.r,citizen:game.zone?.objects?.find(o=>o.citizen?.name===task.name)?.citizen}})
   const reward = Object.entries(task.reward).map(([id, n]) => `${n} ${names[id]}`).join(' · ') + ' · 24 XP'
   if (job?.done) return say(task.reply + '\n\nQuest complete')
   if (!job) {

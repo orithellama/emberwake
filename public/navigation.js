@@ -1,3 +1,5 @@
+import {courierPortrait} from './art/courier.js'
+import {nextXP} from './progression.js'
 import {icon} from './art/icons.js'
 
 // Menu destinations use the same panel IDs as the HUD and keyboard. Context
@@ -8,7 +10,7 @@ const groups=[
   ['Character',[
     ['skills','Skills','star','K'],['grimoire','Fighting book','grimoire','Y'],['adventure','Survival','heart','X'],['companions','Companions','feather']]],
   ['Journal',[
-    ['journal','Quest log','book','J'],['letters','Letters','mail'],['fieldbook','Fieldbook','compass'],['relics','Relics','relic']]],
+    ['journal','Quest log','book','J'],['milestones','Milestones','crown'],['fieldbook','Fieldbook','compass'],['relics','Relics','relic']]],
   ['Activities',[
     ['professions','Professions','axe'],['fish','Fish','fish'],['forge','Forge','pick'],['build','Build mode','house']]],
   ['Realm',[
@@ -51,4 +53,41 @@ export function menuIndex(current,{el,btn,visit,dismiss}){
   foot.append(...system.map(link))
   root.append(head,grid,foot)
   return root
+}
+
+// Keep navigation in the same position while a page replaces its contents.
+// A destination has exactly one active parent even on a detail page.
+const sections=[
+  ['inventory','Backpack','bag',['money','fish']],
+  ['equipment','Equipment','shield',['armory']],
+  ['grimoire','Fighting book','grimoire',['loadout']],
+  ['craft','Crafting','hammer',[]],
+  ['skills','Skills','star',['professions','adventure','companions']],
+  ['journal','Quests','book',['letters','jobs','localLog','controls','fieldbook','survey']],
+  ['milestones','Milestones','relic',['relics']],
+  ['realm','Realm','crown',['village','exchange','council','domain','estate']]
+]
+export function attachRail(panel,id,s,{el,btn,openPanel}){
+  const active=sections.find(([key,,,others])=>id===key||others.includes(id))
+  if(!active&&!['hangar','upgrades'].includes(id))return
+  const rail=el('nav','playerRail')
+  rail.setAttribute('aria-label','Player menu')
+  const badge=el('div','railBadge')
+  const level=el('div','', 'Lv. '+s.level),xp=el('i')
+  xp.style.setProperty('--progress',Math.min(100,100*s.xp/nextXP(s))+'%')
+  badge.title=s.xp+' / '+nextXP(s)+' XP'
+  level.append(xp)
+  badge.append(courierPortrait(s),level)
+  rail.append(badge)
+  for(const entry of sections){
+    const [key,title,art]=entry
+    const link=btn('',()=>openPanel(key),'railLink')
+    link.setAttribute('aria-label','Go to '+title)
+    link.title=title
+    link.dataset.page=key
+    if(entry===active)link.setAttribute('aria-current','page')
+    link.append(icon(art),el('span','',title))
+    rail.append(link)
+  }
+  panel.append(rail)
 }

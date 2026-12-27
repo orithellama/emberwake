@@ -1,8 +1,10 @@
+import {citizenSprite,livery} from './citizens.js'
+
 // Compose props once per actor frame. The completed sprite goes through the
 // regular depth, picking and batching paths, including on the low preset.
 const composites = new WeakMap()
-const ink = '#24172f', plum = '#633147', oak = '#b15b47', gold = '#ffa53b'
-const cream = '#fff5bd', mint = '#81f5d3', teal = '#298e91', red = '#e54c51'
+const ink = '#24172f', plum = '#633147', oak = '#b15b47'
+const cream = '#fff5bd', red = '#e54c51'
 const chores = {
   'Blowing glass': 'glass', 'Hauling cargo': 'crate', 'Tending beds': 'water',
   'On patrol': 'watch', 'Night watch': 'watch', 'Mending tools': 'hammer',
@@ -31,6 +33,7 @@ function task(o, game, m) {
 }
 
 export function townSprite(image, o, game, f) {
+  if (o.citizen) image=citizenSprite(image,o,f)
   const prop = task(o, game, game.s.minutes % 1440)
   if (!prop) return image
   let frames = composites.get(image)
@@ -48,6 +51,8 @@ export function townSprite(image, o, game, f) {
   const g = out.getContext('2d')
   const reverse = o.facing === 3
   const wave = [0, -1, 0, 1][f & 3]
+  const local=o.citizen?livery(o.citizen):null
+  const teal=local?.glass||'#298e91',mint=local?.glow||'#81f5d3',gold=local?.trim||'#ffa53b'
   const box = (x, y, w, h, color) => {
     g.fillStyle = color
     g.fillRect(dx + (reverse ? image.width - x - w : x), dy + y, w, h)
@@ -154,6 +159,13 @@ export function townSprite(image, o, game, f) {
       for (const x of [12, 15, 18]) dot(x, y+1, cream)
     }
     box(17, y+4, 3, 2, cream)
+  } else if (prop === 'map' && local && [0,8,11,14,19].includes(local.id)) {
+    // Surveyors on worlds with working electronics trace a live route.
+    rim(8, 17+wave, 14, 9, local.ink, teal)
+    box(10, 19+wave, 10, 5, local.shade)
+    for (let i = 0; i < 8; i++) dot(11+i, 22+wave-(i>>1), mint)
+    dot(11+2*f, 22+wave-f, gold)
+    box(19, 23+wave, 2, 1, gold)
   } else if (prop === 'map') {
     rim(8, 16+wave, 14, 10, cream, gold)
     for (const x of [10, 16]) {

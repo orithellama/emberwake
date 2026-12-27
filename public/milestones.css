@@ -1,0 +1,97 @@
+#modal[data-panel=milestones] #panel .body{min-height:0;flex:1;overflow:hidden;padding:0;margin:0}
+.msBook{
+  height:100%;min-height:0;container:milestones / size;
+  display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;
+  font:22px/1.05 var(--font);color:var(--cream)
+}
+.msBook button:focus-visible{outline-offset:-3px}
+.msBook .msTabs,.msBook .msCount,.msBook .msTotal{display:flex;align-items:center;gap:5px}
+.msBook .msTab{
+  flex:1;min-height:37px;padding:3px 7px;
+  background:#231831;color:#c6acca;border-radius:4px;box-shadow:inset 0 -3px #1c1327
+}
+.msBook .msTab:first-child{flex:.48}
+.msBook .msTab[aria-pressed=true]{background:#724553;color:var(--gold);box-shadow:inset 0 -3px #e8a668}
+.msBook .msTotal{flex:none;margin:0 5px 0 9px;color:var(--gold);text-shadow:var(--shadow);white-space:nowrap}
+.msBook .msTotal canvas{width:26px}
+.msBook .msStage{
+  min-height:0;display:grid;gap:12px;grid-template-columns:minmax(0,52fr) minmax(0,48fr)
+}
+.msBook .msList,.msBook .msDetail{
+  border:2px solid #190f26;border-radius:6px;overflow:auto;scrollbar-width:thin;
+  scrollbar-color:#946784 #291b35;overscroll-behavior:contain
+}
+.msBook .msList{
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
+  gap:5px;padding:7px;background:#21152e;box-shadow:inset 0 0 0 2px #593c56
+}
+.msBook .msTile{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto 7px;
+  text-align:left;column-gap:9px;row-gap:5px;padding:9px 12px 11px 8px;
+  border-radius:5px;color:#f9e5d9;background:linear-gradient(#513751,#392944);
+  box-shadow:inset 0 0 0 2px #76536e,inset 0 -5px #291b31,0 2px #130c20
+}
+.msBook .msTile[aria-pressed=true]{
+  background:linear-gradient(#944e41,#703746);color:#fff1ae;
+  box-shadow:inset 0 0 0 2px #ffd674,inset 0 -5px #552637,0 0 0 1px #cc7848
+}
+.msBook .msBadge{
+  grid-row:1/3;display:grid;place-items:center;align-self:center;width:42px;height:42px;
+  background:#2a1d36;border-radius:5px;box-shadow:inset 0 0 0 2px #20132a,0 2px #805372
+}
+.msBook .msBadge canvas{width:34px;filter:drop-shadow(0 2px #171123)}
+.msBook .msTitle{align-self:end;font-size:1em;line-height:1}
+.msBook .msValue{align-self:end;font-size:.84em;color:#f0cfdf}
+.msBook .msTile[aria-pressed=true] .msValue{color:#ffe19c}
+.msBook .msMeter{height:10px;border-radius:2px;background:#20142c;padding:2px}
+.msBook .msMeter i{display:block;height:100%;background:#ffc05f}
+.msBook .msTile .msMeter{grid-column:2/-1;height:7px}
+.msBook [data-earned=true] .msMeter i{background:#58dabb}
+.msBook .msTile[data-earned=true] .msValue{color:var(--mint)}
+.msBook [data-earned=true] .msBadge{box-shadow:inset 0 0 0 2px #5cb9a0,0 2px #28152c}
+.msBook .msDetail{
+  display:flex;flex-direction:column;gap:12px;padding:10px 12px 14px;overflow:hidden;
+  background:linear-gradient(137deg,#522c45,#30203e 75%);
+  box-shadow:inset 0 0 0 2px #a96f79,inset 0 0 0 5px #56344d
+}
+.msBook .msScene{position:relative;flex:none;border:2px solid #21142d;border-radius:4px;overflow:hidden}
+.msBook .msScene canvas{width:100%;height:auto;max-height:35cqh;object-fit:cover}
+.msBook .msTag{
+  position:absolute;bottom:7px;left:7px;color:var(--gold);border-radius:3px;
+  font-size:.9em;background:#23182eed;padding:3px 8px;text-shadow:var(--shadow)
+}
+.msBook [data-earned=true] .msTag{color:var(--mint)}
+.msBook .msCopy{padding:0 4px;overflow:auto;scrollbar-width:thin}
+.msBook .msCopy h3{font:1.38em/1 var(--font);margin:0 0 9px;text-shadow:var(--shadow);color:#ffe29d}
+.msBook .msCopy p{font:1em/1.12 var(--font);margin:10px 0 0}
+.msBook .msCount{justify-content:space-between;font-size:.9em;color:var(--mint);margin-bottom:4px}
+.msBook .msDetail .action{flex:none;align-self:stretch;margin-top:auto;font:1em var(--font)}
+@container milestones (max-width:650px) or (max-height:370px){
+  .msBook .msTabs,.msBook .msStage{font-size:18px;gap:4px}
+  .msBook .msTab{padding:3px 4px;min-height:32px}
+  .msBook .msTotal{margin:0 2px 0 4px}
+  .msBook .msTotal canvas{width:20px}
+  .msBook .msList{padding:5px;gap:4px}
+  .msBook .msTile{column-gap:6px;row-gap:4px;padding:6px 7px 8px 6px}
+  .msBook .msBadge{width:32px;height:32px}
+  .msBook .msBadge canvas{width:27px}
+  .msBook .msDetail{padding:8px;gap:7px}
+  .msBook .msDetail .action{padding:4px;min-height:32px}
+  .msBook .msCopy h3{margin-bottom:5px;font-size:1.18em}
+  .msBook .msCopy p{margin-top:5px;line-height:1.03}
+}
+@container milestones (max-height:300px){
+  .msBook .msScene{display:none}
+}
+@container milestones (max-height:245px){
+  .msBook .msCopy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px}
+  .msBook .msCopy h3,.msBook .msCount{margin:0}
+  .msBook .msCount span:first-child,.msBook .msCopy .msMeter{display:none}
+  .msBook .msCopy p{grid-column:1/-1;margin:0;font-size:17px}
+}
+@container milestones (max-width:435px){
+  .msBook .msTabs,.msBook .msStage{font-size:16px}
+  .msBook .msTile{grid-template-columns:minmax(0,1fr) auto}
+  .msBook .msTile .msMeter{grid-column:1/-1}
+  .msBook .msBadge,.msBook .msTotal canvas{display:none}
+}

@@ -1,4 +1,5 @@
 import {rares} from './scarcity.js'
+import {townPlans} from './homestead.js'
 import {disciplines,tempo,wandPower} from './disciplines.js'
 import {nextXP,skillThreshold} from './progression.js'
 import { worlds } from './lore.js'
@@ -13,8 +14,9 @@ import { items, skills } from './game.js'
 import { nightRules, crawlerHP } from './night.js'
 import { crawlerAttack, moves } from './enemies.js'
 import { bloomEnemies } from './bloomreach-enemies.js'
-import { frontierPacks, seams } from './frontier-ecology.js'
+import { frontierPacks, seams, cavePacks } from './frontier-ecology.js'
 import {wildlife,ranges} from './wildlife.js'
+import {roaming} from './roaming-species.js'
 import {champions,ranks} from './lairs.js'
 import {huntDelay} from './respawn.js'
 import { surveys } from './starfields.js'
@@ -36,6 +38,12 @@ function surveyWildlife(add){
     duskwing:'Dodge the first ray, then change direction. The second volley splits into three rays aimed at your new position.',
     thornling:'Watch for the dotted firing lanes. Stand between the outer darts and close in while it reloads.',
     wraith:'This floating creature slips past cover. Keep your distance so you have room to weave between its bolts.'
+  }
+  for(const [i,e] of cavePacks.entries()){
+    const home=i<4?worlds[i].name:surveys[i-4].type
+    const advice=e.radial?'The bolts spread in a full circle. Back away to open up a gap, then slip between them.':tactics[e.kind]
+    add('creature-cavern-'+i,e.name,'Creatures',sprite('cavern',i),home+' · Sealed vault and deep expeditions',advice,
+      {'Base HP':e.hp,Hit:e.damage,Attack:e.attack,Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s'})
   }
   for(const [i,pack] of frontierPacks.entries()){
     const spec=surveys[i],seam=seams[i]
@@ -64,9 +72,19 @@ function creatures(add){
       {Difficulty:'Lair guardian',HP:e.hp,Hit:e.damage+2*r,Attack:e.attack,Range:e.range+' px',
         Warning:e.delay+' s','Second warning':e.followUp+' s',Recovery:e.rest+' s',Respawn:'None'})
   }
-  for(const [r,pack] of wildlife.entries())for(const [i,e] of pack.entries()){
+  const wildlifePages=wildlife.concat(roaming.slice(4))
+  for(const [r,pack] of wildlifePages.entries())for(const [i,e] of pack.entries()){
     const stats={Difficulty:e.hp>=250?'Elite':'High','Base HP':e.hp,Hit:e.damage,Attack:e.attack,
       Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s',Scaling:'+'+(r*100)+' HP for this world, +9 every four regions (max +72), +45 per expedition floor'}
+    if(e.shape==='roamer'){
+      const floor=e.tier<2?null:ranks[e.tier-2]
+      const palette=r<4?r:surveys[r-4].palette
+      stats.Difficulty=['Scout','Hunter','Veteran I','Veteran II–IV'][e.tier]
+      stats.HP=e.hp+(floor?.hp||0)
+      stats['First encounter hit']=e.damage+(floor?.damage||0)+palette*2
+      stats.Scaling=e.tier===3?'1,550 HP from 18 regions, 2,125 from 26.':'Fixed within this belt'
+      if(e.brace)stats.Guard=Math.round(e.brace*100)+'% physical reduction during windup'
+    }
     if(e.radius)stats.Radius=e.radius+' px'
     if(e.aftershock)stats.Aftershock=e.aftershock+' px'
     if(e.followUp)stats['Second warning']=e.followUp+' s'
@@ -77,7 +95,7 @@ function creatures(add){
       stats['Base speed']=e.bolt+' px/s'
     }
     if(e.element)stats.Weakness={frost:'Spark',fire:'Frost',spark:'Fire'}[e.element]
-    add('creature-'+e.id,e.name,'Creatures',sprite('wild',i,r),worlds[r].name+' · '+ranges(r,e),e.hint,stats)
+    add('creature-'+e.id,e.name,'Creatures',sprite('wild',i,r),(r<4?worlds[r].name:surveys[r-4].type)+' · '+ranges(r,e),e.hint,stats)
   }
   // Base values are before equipment, realm and depth adjustments.
   const species=[
@@ -216,7 +234,9 @@ function buildingsAndFacilities(add){
     if(job)add('person-'+key,job,'People',sprite('villager',1),name,text,{Service:reward})
   }
   const facilities=[
-    ['market','Market','market','Town stalls, fairs and caravans','Buy supplies or sell surplus before heading back into open country.','Crowns'],
+    ['market','General store','market','Town stalls, fairs and caravans','Use Sell to trade any carried stack, including spare weapons. Unequip a worn piece first. Check the local shop list for armor, bows, blades or arcane gear. Specialist stock refreshes at midnight.','Crowns'],
+    ['starwire','Starwire Exchange','market','Realm → Starwire','Place a buy or sell order in a settlement. Local traders check offers every three game hours. Collect here within the same world to receive goods, proceeds and refunds. Unfilled offers expire after one game day.','Six orders per world · Crowns'],
+    ['settlements','Village ledger','house','Realm → Villages','Learn the history of the local kingdom. Check each settlement’s food, trade needs and walls. Protect the villagers from bandits or raid an outlying hamlet.','Local currency and standing'],
     ['palace','Royal palace','palace','North side of the capital','The king holds court at the end of the north road. Look left for the archive and right for Captain Ives.','The Black Post'],
     ['archive','Royal archive','relay','Left of the palace','Bring the captain’s key. Mix a solvent over the ledger to reveal the accounts hidden under its ink.','2 glowshrooms and 1 sunleaf'],
     ['shuttle','Lunar shuttle','shuttle','East of the capital square','Take the public shuttle to Vesper after repairing your ship. A return flight leaves from the southern platform.','Warp drive repaired'],
@@ -228,9 +248,17 @@ function buildingsAndFacilities(add){
     ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to set the landing point for its region. From a safe place outdoors, open the map to teleport to a visited area. Waystones and Recall share the 24 real minute recharge.','28 XP on discovery'],
     ['seal','Shrine seal','shrine','Echo Cavern and the Sealed Vault','Read the village letter before trying the first lock. Each wrong answer reveals a hint.','25 XP per seal'],
     ['chest','Treasure chest','chest','Wilderness, dungeons and landing sites','Inspect a chest to collect supplies and gear. A ship scanner improves each future haul. The three story chests in each realm also hold keepsakes.','7 crowns, 1 tonic, 1 aether and 12 XP before bonuses'],
-    ['homestead','Homestead','house','Open, dry wilderness','Start with a house to set a return point and a waystone. Add shops and facilities until your settlement reaches ten plots.','6 heartwood, 2 star ore and 10 crowns'],
+    ['homestead','Homestead','house','Open, dry wilderness','Press U and name your settlement. A house sets a return point and waystone. Each of the eleven plots supports two hires, up to twenty villagers.','6 heartwood, 2 star ore and 10 crowns'],
     ['garden','Homestead garden','garden','Home plot after building a well','Return to your settlement to gather produce. Each plot accrues one harvest every three minutes of active play and stores up to four.','2 sunleaf and 2 glowshrooms per harvest'],
   ]
+  for(const [kind,plan] of Object.entries(townPlans)){
+    const [timber,ore,crowns]=plan.cost
+    const requires=kind==='house'?'Dry wilderness':townPlans[plan.needs||'house'].name
+    const yieldText=Object.entries(plan.yield||{}).map(([k,n])=>n+' '+({coin:'crowns',flower:'local flowers',shroom:'local mushrooms',ore:'local ore',potion:'tonic',crystal:'aether'})[k]).join(' · ')
+    add('town-plot-'+kind,plan.name+' · Town plot','Places',sprite(kind),'Town → Build · Requires '+requires,
+      plan.help+(yieldText?' Collect up to four deliveries in Town → Ledger.':''),
+      {Timber:timber,Ore:ore,Crowns:crowns,...(yieldText?{'Every 3 minutes':yieldText}:{})})
+  }
   for(const [id,name,kind,where,text,note] of facilities)add('place-'+id,name,'Places',sprite(kind,id==='still'?1:0),where,text,{Details:note})
 }
 
@@ -246,6 +274,21 @@ const discoveries=[
 ]
 
 function geography(add){
+  add('place-buried-record','Buried record','Places',sprite('echo'),'Caves, sealed vaults and expedition floors',
+    'Follow a lower side passage to a floating gem. Read it to uncover local history and collect a trade good. A red ring around a crack warns of an eruption. Use solid walls for cover from projectiles.',
+    {Reward:'One local export, two per deep floor',Limit:'Once per record'})
+  add('place-dive','Sunken districts','Places',sprite('submerged',3),'Coral Sea and Night Reef · Dark blue water',
+    'In orbit, fit a submarine under Ship → Kit. It includes a diving suit. Launch the skiff from shore and dive in deep blue water. Recover a seal from the flooded archive in your suit and a crystal from the seam in your sub. Take both to the city.',
+    {Chart:'M · Pause and choose a site',Hatch:'Q · Leave or board at the hull',Air:'Visit an oxygen garden',Reward:'26 crowns and 1 aether'})
+  add('place-submerged-vault','Sunken vault','Places',sprite('submerged',0),'Coral Sea and Night Reef · Wrecks',
+    'Leave the submarine and enter the wreck in your suit. Read the chart, swim to the hidden vault and use sonar nearby. Open it before surfacing. The chart stays with you between dives.',
+    {Sonar:'Space · Stun predators or reveal the vault',Reward:'14 crowns and 1 aether'})
+  add('place-turtle','Turtle nursery','Places',sprite('submerged',1),'Coral Sea · Turtle rescue',
+    'Cut the net in your diving suit. Swim slowly to the nursery and wait for the hatchling before releasing it. Stay in the water until the escort is complete.',
+    {Reward:'1 reef pearl',Skill:'Fishing'})
+  add('place-beacon','Dark lighthouse','Places',sprite('submerged',2),'Night Reef · Tidal dynamo',
+    'Locate the lighthouse on the dive chart before taking a charge from the tidal dynamo. Carry the light to the tower. If the lamp goes out, return to the dynamo for a fresh charge.',
+    {Timer:'14 seconds',Reward:'1 abyss pearl',Skill:'Engineering'})
   const place=(id,name,kind,where,text,stats,r=0)=>add('place-'+id,name,'Places',sprite(kind,r,r),where,text,stats)
   place('harbor','Landing site','ship','Center of each chart',
     'Moth starts northwest of the crossing. Look northeast for the keepsake chest and south for the inn and bakery. After landing elsewhere, use the Ship marker on your map to find your berth.',{Coordinates:'0, 0',Waystone:'Already lit'})
@@ -336,14 +379,15 @@ function skillsAndMoves(add){
     add('skill-'+id,name,'Skills',icon(image),'Menus → Skills · K',detail,{Training:xp,'Level 2':perk,'XP thresholds':thresholds})
   }
   const styles=[
-    ['sword','Swordsmanship','Whirlwind',39,0.31,69,12,'Face the target before you swing. Sneak up behind an unaware foe for a backstab, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
-    ['gun','Archery','Barrage',139,0.24,158,4,'Bows, crossbows and guns train Archery. They gain one damage per mastery level after the first. The pistol fires quickly. Barrage prioritizes the nearest four targets.'],
-    ['staff','Magic','Starfall',109,0.63,125,12,'Cast with a staff or wand to train Magic. An arc can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
+    ['sword','Swordsmanship','Face the target before you swing. Sneak up behind an unaware foe for a backstab, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
+    ['gun','Archery','Bows, crossbows and guns train Archery. They gain one damage per mastery level after the first. The pistol fires quickly. Barrage prioritizes the nearest four targets.'],
+    ['staff','Magic','Cast with a staff or wand to train Magic. An arc can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
   ]
-  for(const [id,name,special,range,cd,radius,n,detail] of styles){
+  for(const [id,name,detail] of styles){
+    const {special,range,delay,radius,limit,cost,mult}=disciplines[id][0]
     add('skill-'+id,name,'Skills',icon(id),'Starting weapon at 1 g · Fighting book',detail,{
-      Mastery:'3 XP per damaging hit','XP thresholds':thresholds,Cost:id==='staff'?'7 mana':id==='gun'?'2 stamina':'4 stamina',Reach:range+' px',Interval:cd+' s',Special:special,
-      Radius:radius+' px',Targets:n,Damage:id==='gun'?'5× on special':'2.5× on special',Cooldown:'5 seconds, 2.5 with a tier 3 warp core'})
+      Mastery:'3 XP per damaging hit','XP thresholds':thresholds,Cost:cost+(id==='staff'?' mana':' stamina'),Reach:range+' px',Interval:delay+' s',Special:special,
+      Radius:radius+' px',Targets:limit,Damage:mult+'× on special',Cooldown:'5 seconds, 2.5 with a tier 3 warp core'})
   }
   for(const [tool,arts] of Object.entries(disciplines)){
     const skill={sword:'Swordsmanship',staff:'Magic',gun:'Archery',bow:'Archery'}[tool]
@@ -379,7 +423,7 @@ function skillsAndMoves(add){
   const first=nextXP({level:1}),step=nextXP({level:2})-first
   add('skill-level','Courier level','Skills',sprite('hero'),'Character progression',
     'Explore new areas, gather supplies and solve puzzles to gain XP. Each level restores health and raises the damage of your attacks.',
-    {'First level':'50 HP','HP growth':'+5 each level','Next level':first+' XP for level 2, then '+step+' more per level',Medbay:'Up to +45 HP'})
+    {'First level':'50 HP','HP growth':'+5 each level','Next level':first+' XP for level 2, then '+step+' more per level. Above level 8 add 4 × (level − 8)² XP.',Medbay:'Up to +45 HP'})
 }
 
 function ships(add){

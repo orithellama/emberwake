@@ -1,4 +1,5 @@
 import {basesOf,baseDistance} from './obstacles.js'
+import {clearGallery} from './caverns.js'
 import {attackRange} from './combat.js'
 import { W, H, solid, monsters, zoneKey } from './world.js'
 import { props } from './districts.js'
@@ -71,16 +72,18 @@ function range(game,path) {
     return shape?shape.r+shape.span+9:12
   }
   if(path.mode==='fight'){
-    return attackRange(s)+(o.boss?10:0)-1
+    return attackRange(s)+(o.boss?10:0)
   }
   return o.doorway?45:(solid[o.kind]||6)+29
 }
 
-function reached(path,x,y,radius){
-  const c=path.cell,target=path.goal
+function reached(path,x,y,radius,target=path.goal){
+  const c=path.cell
   if(tile(x,W)!==c.i||tile(y,H)!==c.j)return false
   if(path.o?.doorway&&y<target.y-10)return false
-  return (x-target.x)**2+(y-target.y)**2<radius**2
+  if((x-target.x)**2+(y-target.y)**2>=radius**2)return false
+  if(!c.cavern||!path.o)return true
+  return clearGallery(c.cavern,x-c.i*W,y-c.j*H,path.o.x,path.o.y)
 }
 
 // Prepare a sparse, local collision index lazily. Most clicks have a direct
@@ -130,7 +133,10 @@ function geometry(game,path){
         if(block==='cliff')cliff=true
         return false
       }
-    }else if(!walkable(floor(u),floor(v),cell.seed,cell.inside,cell))return false
+    }else if(!walkable(floor(u),floor(v),cell.seed,cell.inside,cell)){
+      if(cell.cavern)barrier=true
+      return false
+    }
     // When retries land on the same jagged bank, leave enough room to
     // take a diagonal stride. Still let a stranded foot move away from it.
     if(!skiff&&path.retry>=2&&cell.continent&&!cell.inside&&hypot(start.x-x,start.y-y)>4&&
@@ -348,7 +354,8 @@ export function follow(game,dt){
     if(!path.cell.objects.includes(o)){cancelPath(game);return stop}
   }
   const origin=pos(s,s),goal=pos(path.cell,o||path.point)
-  if(reached(path,origin.x,origin.y,range(game,path))){
+  // A moving foe may enter or leave firing range before we replan.
+  if(reached(path,origin.x,origin.y,range(game,path),goal)){
     path.nodes=[];path.stuck=0;path.retry=0;path.last=null
     arrive(game,path,goal,origin)
     return stop

@@ -10,25 +10,32 @@ export const biomes=[
   ['Mining','Volcanic heat','Foundry Nine','Crucible','The Bellows','#ac4130','Follow the black shelves for rich deposits. Pack a heat mantle for the vents.'],
   ['Mining','Thin ice','Prism Bay','Glass Hill','The Fracture','#ac96ef','Violet veins cut across the shelf. Bring a pick and warm clothing.'],
   ['Green','Living forest','Verdant Hall','Leafsong','The Root King','#33864b','Listen for the bells under the canopy. Each grove has its own pitch.'],
-  ['Green','Monsoon','Orchard Quay','Pomelo','The Rainmaker','#76ac43','Refill your flask in the rain and pick sunleaf between the fruit terraces.'],
+  ['Green','Monsoon','Orchard Quay','Pomelo','The Rainmaker','#76ac43','Refill your flask in the rain and pick Monsoon lotus between the fruit terraces.'],
   ['Gas','Toxic vapour','Violet Stack','Filter Row','The Undertow','#77af3b','Refineries float over a caustic sea of gas. A sealed mask filters the green mist.'],
   ['Mining','Low gravity','High Quarry','Chalk','The Pale Drill','#bae1e7','The light gravity carries a dodge a long way. Prospect the mineral spires.'],
   ['Dark','Eternal dusk','Hushwall','Hollow Oak','The Mute','#30285c','Carry a lantern. The trees remember every voice that went silent here.'],
   ['Gas','Sulfur clouds','Helio Spire','Sunblind','The Salt Eater','#dfb42b','Sulfur rolls across the high salt platforms. Keep your mask sealed.'],
   ['War','River ambushes','Copper Keep','Sluice','The Red Standard','#af393b','The river patrols are exchanging fire. Watch both banks before crossing.'],
-  ['Dark','Endless night','Wickspire','Last Light','The Lamplighter','#5b317a','Campfires hold back the hunters on the moor. Carry spare heartwood.'],
+  ['Dark','Endless night','Wickspire','Last Light','The Lamplighter','#5b317a','Campfires hold back the hunters on the moor. Carry spare Lantern elm.'],
   ['War','Open warfare','Saffron Wall','Pennant','The Iron Banner','#c88733','Two armies are fighting for the timber road. Their volleys reach beyond the front.'],
-  ['Ocean','Abyssal dark','Nacre','Low Tide','The Black Sail','#124765','Sail the night sea. A submarine can explore deeper than a diver.']
+  ['Ocean','Abyssal dark','Nacre','Low Tide','The Black Sail','#124765','Sail the night sea. A submarine can explore deeper than a diver.'],
+  ['Cyberpunk','Ion rain','Gridspire','Low Circuit','The Blackout','#b643dc','Scan the feeder cable at the harbor. Trace the hidden train line to the cave and tune in from the capital.']
 ].map(([theme,hazard,town,village,boss,tint,tip])=>({theme,hazard,town,village,boss,tint,tip}))
+
+biomes[15].findings=[
+  'This feeder cable still draws power for a station erased from the map.',
+  'The subway recorded a million fares after the last train ran. Every ticket bears a voiceprint.',
+  'Relay Zero hears the missing passengers. File the readings at the relay so their families can answer.'
+]
 
 export const kit=[
   {id:'skiff',name:'Reef skiff',desc:'Standard issue. Walk into the sea on an ocean planet to launch it.',cost:{}},
   {id:'mask',name:'Gas mask',desc:'Seals automatically on Mirror fen and Solar salt. Required for landing.',cost:{coin:32,ore:3}},
   {id:'dive',name:'Diving suit',desc:'Dive from the skiff and explore submerged structures.',cost:{coin:45,ore:4,crystal:1}},
-  {id:'sub',name:'Submarine',desc:'Explore deep water and reach the lower city. Requires a diving suit.',cost:{coin:160,ore:12,crystal:4,glass:1}}
+  {id:'sub',name:'Submarine',desc:'Drill the trench and leave the hatch to swim. Includes a diving suit.',cost:{coin:160,ore:12,crystal:4,glass:1}}
 ]
 export function equipment(data){
-  return {skiff:true,mask:data?.mask===true,dive:data?.dive===true,sub:data?.sub===true&&data?.dive===true}
+  return {skiff:true,mask:data?.mask===true,dive:data?.dive===true||data?.sub===true,sub:data?.sub===true}
 }
 
 export function access(s,o){
@@ -41,7 +48,7 @@ export function access(s,o){
     if(prev&&!s.progress[o.index-1].boss)reason='Defeat '+prev.boss+' for the '+prev.sigil+'.'
   }else if(o.kind==='planet'){
     const info=biomes[o.index]
-    theme=info.theme+' · '+surveys[o.index].type
+    theme=info.theme+(o.name===surveys[o.index].type?'':' · '+surveys[o.index].type)
     hazard=info.hazard
     if(info.theme==='Gas'&&!s.space?.kit?.mask){
       gear='mask'
@@ -104,17 +111,29 @@ export function returnToOrbit(s){
 export function planetStory(s){
   const b=biomes[s.frontier],spec=surveys[s.frontier],w=worlds[s.r]
   const name=s.planetName||spec.type
+  if(s.frontier===15)return {...w,...b,name,subtitle:spec.description,sigil:'Transit key',
+    villager:'My brother still calls from Line Zero. The trains stopped running before he was born.',
+    merchant:'Need a fresh face? The clinics sell one on credit. Keep your own memories. They cost twice as much to buy back.',
+    angel:'Find the letter in Low Circuit. Open the gates in the cave, then silence The Blackout in the vault.',
+    letter:{from:'Vee, last conductor of Line Zero',title:'One last passenger',
+      body:'The ticket gates have started speaking. Each one holds a passenger who could no longer afford a body. I promised everyone a ride home.\n\nThe gate in the cave listens for a voice. The vault listens for silence. Stop The Blackout before it erases the line.'},
+    cave:{prompt:'I answer in your voice, but only after you speak. What am I?',options:['A shadow','An echo','A memory'],answer:1,hint:'Shout into the tunnel. Listen for what comes back.'},
+    dungeon:{prompt:'A train passes every four minutes from midnight. The lights fail every six. When can a second train pass unseen after midnight?',options:['00:08','00:12','00:24'],answer:2,hint:'The first train in darkness after midnight passes at 00:12. Count another twelve minutes.'},
+    victory:'The Blackout falls. The next train arrives with its doors wide open. On every platform, the ticket gates sing.'}
   return {...w,...b,name,subtitle:spec.description,sigil:b.town+' seal',
     villager:b.tip,merchant:spec.description,angel:'Recover the log in '+b.village+'. Read the cave seal, then open the vault.',
-    letter:{from:'The last surveyor of '+b.town,title:'An undelivered survey · '+name,body:spec.description+'\n\n'+b.tip+'\n\nI hid the first coordinate in Echo Cavern. The vault will only listen once the cave answers.'},
+    letter:{from:'The last surveyor of '+b.town,title:'An undelivered survey · '+name,body:spec.description+'\n\n'+b.tip+'\n\nI hid the first coordinate at the cave shrine. The vault will only listen once the cave answers.'},
     victory:'The signal from '+b.boss+' falls silent. '+b.town+' sends an all-clear on the old survey frequency.'}
 }
 
 // A scan uses the same contact IDs, bit flags and payouts as legacy survey
 // stations. Scanning is possible from the actual places shown on the map.
+const standardReadings=['Sample the soil','Read the fossil','Align the telescope']
+const transitReadings=['Trace the feeder cable','Read the subway archive','Tune the aerial']
+export const readings=i=>i===15?transitReadings:standardReadings
 export function scanSites(game){
   const {s,goals}=game
-  return [['soil','Sample the soil',[0,0]],['fossil','Read the fossil',goals.cave],['sky','Align the telescope',goals.city]].map(([id,name,[i,j]],index)=>({
-    id,name,index,i,j,done:!!(s.space.planets[s.frontier].survey&1<<index),here:!s.inside&&s.i===i&&s.j===j
+  return [['soil',[0,0]],['fossil',goals.cave],['sky',goals.city]].map(([id,[i,j]],index)=>({
+    id,name:readings(s.frontier)[index],index,i,j,done:!!(s.space.planets[s.frontier].survey&1<<index),here:!s.inside&&s.i===i&&s.j===j
   }))
 }

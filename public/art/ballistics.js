@@ -1,3 +1,5 @@
+import {spellTrail} from './spellcraft.js'
+
 // Draw at the simulation's actual impact point. Keep the trail short so
 // the moving head of a shot stays readable on the phone-sized canvas.
 export function projectile(rect,glow,f,x,y,t,q=2){
@@ -62,14 +64,7 @@ export function projectile(rect,glow,f,x,y,t,q=2){
     dot(-3+r*Math.cos(a),r*Math.sin(a),3,art.school==='arc'?'#d98dff':color)
     dot(-3+r*Math.cos(a),r*Math.sin(a),1,light)
   }
-  if(art?.school==='lightning'){
-    const flash=Math.floor(t*14)
-    for(let i=0;i<8+rank*2;i++){
-      const z=Math.round(Math.sin(flash+i*.85)*Math.min(3,i))
-      dot(-i,z,3,'#b499ff');dot(-i,z,1,light)
-      if(rank>2&&i>5)dot(-i,-z+3,1,color)
-    }
-  }
+  if(art?.school)spellTrail(rect,f,x,y,t,q,dot)
   if(element==='heaven'||element==='death'||special){
     for(let i=0;i<6;i++)dot(6*Math.cos(pulse/3+i),6*Math.sin(pulse/3+i),2,i%2?color:light)
   }

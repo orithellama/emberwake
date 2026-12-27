@@ -70,7 +70,7 @@ async function play(touch){
   await filter.selectOption('locked')
   assert.equal(await page.locator('.chartEntry').count(),4)
   await filter.selectOption('trade')
-  assert.equal(await page.locator('.chartEntry').count(),19)
+  assert.equal(await page.locator('.chartEntry').count(),20)
   await page.locator('.chartData:has-text("Buys 5 Orchard amber · 8 each")').waitFor()
   assert.match(await page.locator('.chartEntry').first().innerText(),/Cinderdeep/)
   assert.ok(await page.locator('.chartOrder').first().isVisible())

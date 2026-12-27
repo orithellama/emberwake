@@ -1,3 +1,4 @@
+import {available,costPlan,ingredientPlan,raw} from './harvests.js'
 import {rares,missingRare,consumeRare} from './scarcity.js'
 import { icon } from './art/icons.js'
 import { canPay, spend, currencyNames, funds } from './currency.js'
@@ -112,7 +113,7 @@ export function initUpgrades(s) {
 }
 
 function affordable(s,cost) {
-  return !missingRare(s,cost.rare||{}) && canPay(s,cost.money) && Object.entries(cost.parts).every(([id,n])=>s.bag[id]>=n)
+  return !missingRare(s,cost.rare||{}) && canPay(s,cost.money) && Object.entries(cost.parts).every(([id,n])=>available(s,id)>=n)
 }
 
 // The button quotes exactly one tier. A second tap cannot pay for the next one.
@@ -121,7 +122,7 @@ export function installUpgrade(game,key,tier) {
   if(typeof key!=='string' || !Object.hasOwn(upgradePaths,key) || !Number.isInteger(tier) || tier!==s.upgrades?.[key])return false
   const cost=upgradePaths[key].costs[tier]
   if(!cost || !affordable(s,cost) || !spend(s,cost.money))return false
-  for(const [id,n] of Object.entries(cost.parts))game.gain(id,-n)
+  for(const [id,n] of Object.entries(costPlan(s,cost.parts)))game.gain(id,-n)
   consumeRare(s,cost.rare||{})
   game.train?.('engineering',18+12*tier)
   s.upgrades[key]++
@@ -166,8 +167,8 @@ function badge(path,tier) {
 
 function price(s,cost) {
   const line=el('div','price')
-  for(const [id,n] of Object.entries({...cost.money,...cost.parts,...cost.rare})){
-    const part=materials[id],rare=rares[id]
+  for(const [id,n] of Object.entries({...cost.money,...ingredientPlan(s,cost.parts),...cost.rare})){
+    const part=raw[id]?.name||materials[id],rare=rares[id]
     const have=part?s.bag[id]:rare?s.drops?.[id]||0:funds(s,id)
     const label=el('span','',(part||rare?.name||currencyNames[id])+' '+have+'/'+n)
     if(have<n)label.style.color='#ff9f91'

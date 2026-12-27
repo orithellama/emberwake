@@ -8,7 +8,7 @@ const buyers={
   sunamber:'slaglace',slaglace:'reefpearl',reefpearl:'skythread',skythread:'eclipsestone',eclipsestone:'sunamber',
   rimefiber:'bellbrass',bellbrass:'chimebark',chimebark:'abysspearl',abysspearl:'violetopal',violetopal:'saffronsilk',saffronsilk:'rimefiber',
   warmica:'fenopal',fenopal:'floatore',floatore:'rainresin',rainresin:'ghostwax',ghostwax:'hushwood',hushwood:'redsteel',
-  redsteel:'sunsulfur',sunsulfur:'warmica'
+  redsteel:'sunsulfur',sunsulfur:'phasewire',phasewire:'warmica'
 }
 const capacity=1e9
 const day=s=>Math.floor(s.minutes/1440)

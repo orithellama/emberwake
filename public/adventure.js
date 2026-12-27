@@ -5,6 +5,8 @@ import {bloodMoon,fireDistance,generatorPoint,nightRules} from './night.js'
 import {crackArmor} from './bosses.js'
 import {icon} from './art/icons.js'
 import {hasRangedWeapon} from './disciplines.js'
+import {available,costPlan,ingredientPlan,raw} from './harvests.js'
+import {cargoArt} from './cargo.js'
 
 // Persistent bars range from 0 to 100. Hunger, thirst and exhaustion measure
 // need, while temperature measures exposure from freezing (0) to burning (100).
@@ -326,9 +328,9 @@ const crafts={
   air:['Spare oxygen','crystal',{crystal:1},'One canister restores 70 air. Carry up to five.','engineering'],
   rations:['Pack rations','shroom',{shroom:1,flower:1},'One meal restores 55 hunger. Carry up to twelve.','cooking']
 }
-const costs={wood:'wood',flower:'sunleaf',ore:'ore',crystal:'aether',shroom:'glowshroom',coin:'crowns'}
+const costs={wood:'wood',flower:'flower',ore:'ore',crystal:'aether',shroom:'mushroom',coin:'crowns'}
 const price=cost=>Object.entries(cost).map(([k,n])=>n+' '+costs[k]).join(' · ')
-const canBuy=(s,cost)=>Object.entries(cost).every(([k,n])=>s.bag[k]>=n)
+const canBuy=(s,cost)=>Object.entries(cost).every(([k,n])=>available(s,k)>=n)
 const canDeploy=game=>!game.zone.shop&&!game.zone.cabin
 function deploy(game){
   const {r,i,j,x,y,inside}=game.s
@@ -338,7 +340,7 @@ export function supply(game,name){
   const s=game.s,a=A(game)
   const pay=cost=>{
     if(!canBuy(s,cost))return false
-    for(const [k,n] of Object.entries(cost))game.gain(k,-n)
+    for(const [k,n] of Object.entries(costPlan(s,cost)))game.gain(k,-n)
     return true
   }
   if(name==='drink'||name==='ionFizz'){
@@ -409,7 +411,6 @@ export function adventurePanel(game,body,show,close){
     return b
   }
   const part=(cls,text)=>node('div',text,cls)
-  const materials={wood:'Heartwood',ore:'Star ore',shroom:'Glowshroom',flower:'Sunleaf',crystal:'Aether'}
   function draw(tab,selected,scroll=0){
     const nav=part('tabs'),book=part('panelBook survivalBook'),list=part('pageList'),right=node('section','','pageRight')
     right.setAttribute('aria-live','polite')
@@ -429,10 +430,10 @@ export function adventurePanel(game,body,show,close){
     },disabled,primary)
     function table(cost){
       const box=part('ingredients')
-      for(const [id,n] of Object.entries(cost)){
+      for(const [id,n] of Object.entries(ingredientPlan(s,cost))){
         const held=id==='flask'?a.water:s.bag[id]
         const row=part(held<n?'missing':'')
-        row.append(icon(id),node('span',id==='flask'?'Flask drink':materials[id]),node('span',held+' / '+n))
+        row.append(raw[id]?cargoArt(id,raw):icon(id),node('span',id==='flask'?'Flask drink':game.itemName(id)),node('span',held+' / '+n))
         box.append(row)
       }
       return box
@@ -481,10 +482,11 @@ export function adventurePanel(game,body,show,close){
         choice(id,pic,title,status,subtitle,[meter(title,value,warning),description,
           note('A fire, town or powered camp stops hunger and thirst from rising. Pack rations, make oxygen and equip clothing in Kit.')],actions,warning)
       }
+      const caps=available(s,'shroom'),next=Object.keys(ingredientPlan(s,{shroom:1}))[0]
       need('hunger','rations','Hunger',a.rations+' packed · '+(s.workshop?.rations||0)+' workshop rations',
-        'A ration eases hunger by 55. A glowshroom eases it by 24 and heals up to 14 HP. You carry '+s.bag.shroom+'.',
+        'A ration eases hunger by 55. One mushroom eases it by 24 and heals up to 14 HP. Mushrooms in pack · '+caps+'. '+(caps?'Next':'Local')+' · '+game.itemName(next)+'.',
         [use('eat','Eat ration',!(a.rations||s.workshop?.rations)||a.hunger<1),
-          use('snack','Eat shroom',!s.bag.shroom||a.hunger<1,false)],a.hunger>=80)
+          use('snack','Eat shroom',!caps||a.hunger<1,false)],a.hunger>=80)
       const source=waterSource(game)
       const charges=part('flaskCharges')
       for(let i=0;i<3;i++){
@@ -509,7 +511,7 @@ export function adventurePanel(game,body,show,close){
           'Infuse 1 flask drink with 1 aether and drink immediately.',
           table({flask:1,...fizzCost}),
           note(!a.water?'Refill the water flask first.':a.thirst<1?'Fully hydrated. Save your aether until you’re thirsty.':
-            ready?'You have everything you need.':'Mine star ore to find aether.')],
+            ready?'You have everything you need.':'Mine ore veins to find aether.')],
         [use('ionFizz','Mix & drink',!canDrink(a)||!ready),button('Water flask',()=>draw('Needs','thirst'))])
       need('oxygen','air','Oxygen',a.air+' / 5 canisters','Vesper and floors B3–B5 consume oxygen. A canister restores 70 air.',
         [use('breathe','Use air',!a.air||a.oxygen>=99),button('Make oxygen',()=>draw('Kit','air'))],a.oxygen<22)
@@ -523,10 +525,11 @@ export function adventurePanel(game,body,show,close){
         .find(id=>entries.some(entry=>entry.id===id&&entry.warning))
     }else if(tab==='Kit'){
       const bag=part('survivalStock')
-      for(const id of Object.keys(materials)){
-        const stack=node('span',s.bag[id])
-        stack.title=materials[id]
-        stack.prepend(icon(id));bag.append(stack)
+      for(const key of ['wood','ore','shroom','flower','crystal']){
+        const total=available(s,key),id=Object.keys(ingredientPlan(s,{[key]:1}))[0]
+        const stack=node('span',total)
+        stack.title=game.itemName(id)+(total>s.bag[id]?' and other '+costs[key]+' varieties':'')
+        stack.prepend(raw[id]?cargoArt(id,raw):icon(id));bag.append(stack)
       }
       list.append(bag)
       for(const [id,[title,pic,cost,desc,skill]] of Object.entries(crafts)){
@@ -567,13 +570,13 @@ export function adventurePanel(game,body,show,close){
         [button(a.stealth?'Stop sneaking':'Sneak',()=>{sneak(game);close()},false,true)])
       group('Maintenance')
       choice('edge','saber','Sharp edge',a.edge+' hits','+24% blade power',
-        ['Sharpen to power your next 20 blade hits.',table({ore:1})],[use('hone','Sharpen',!s.bag.ore||a.edge>=20)])
+        ['Sharpen to power your next 20 blade hits.',table({ore:1})],[use('hone','Sharpen',!available(s,'ore')||a.edge>=20)])
       for(const k of tools){
         if(k==='bow'&&!hasRangedWeapon(s))continue
         const condition=a.condition[k]
         choice(k,k,names[k],Math.floor(condition)+'%','Weapon condition',
           [meter(names[k],condition,condition<25),'Power falls below 25% condition. One ore restores the weapon to full strength.',table({ore:1})],
-          [use('repair:'+k,'Repair',s.bag.ore<1||condition>=100)],condition<25)
+          [use('repair:'+k,'Repair',!available(s,'ore')||condition>=100)],condition<25)
       }
     }else{
       group('Arc staff · '+spells[a.element])
@@ -716,6 +719,12 @@ export function paintAdventure(g,game,w,h,ox,oy,courier){
     g.globalCompositeOperation='destination-out'
     if(unit&&unit.d<600)pool(g,x+unit.x,y+unit.y,nightRules.reach,'#fff')
     for(const o of z.objects)if(o.kind==='fire'&&!o.gone)pool(g,ox+o.x,oy+o.y-6,146,'#fff')
+    if(z.cavern){
+      for(const o of z.objects)if(!o.gone&&(o.echo||o.deeper||o.puzzle||o.kind==='ore')){
+        pool(g,ox+o.x,oy+o.y-(o.deeper?40:14),o.kind==='ore'?35:53,o.kind==='ore'?'#ffffff69':'#ffffffcf')
+      }
+      for(const v of z.cavern.vents)pool(g,ox+v.x,oy+v.y,42,'#ffffff99')
+    }
     g.globalCompositeOperation='source-over'
   }
   if(unit&&unit.d<650){
@@ -768,7 +777,7 @@ export function adventurePages(){
   function add(id,name,art,description,stats,source,category='Guides'){
     pages.push({id:'adventure-'+id,name,art:['icon',art],description,stats,source,category})
   }
-  add('needs','Hunger and thirst','flask','Aim for 0% thirst. Refill your flask for free in town, aboard your ship, in shallow water, in rain or near a generator. Eat a ration or a glowshroom to ease hunger. Fire shelters you while you rest.',
+  add('needs','Hunger and thirst','flask','Aim for 0% thirst. Refill your flask for free in town, aboard your ship, in shallow water, in rain or near a generator. Eat a ration or a local mushroom to ease hunger. Fire shelters you while you rest.',
     {Flask:'3 drinks',Water:'−55 thirst',Ration:'−55 hunger',Warning:'80%'},'Open Survival with X and choose Needs → Water flask.')
   add('ionFizz','Ion fizz','ionFizz','An aether infusion for thirsty spellcasters. Mix and drink in one action. Supplies stay in your pack when you are fully hydrated.',
     {Water:'1 flask drink',Aether:1,Thirst:'−80',Mana:'+35'},'Open Survival → Needs → Ion fizz. Refill the water flask first if empty.')
@@ -777,14 +786,14 @@ export function adventurePages(){
   add('stamina','Exhaustion and recovery','boots','Long walks cause exhaustion. Stand still to recover or rest at a campfire or bunk. Hunger, thirst and exhaustion slow stamina and mana recovery.',
     {Dodge:'16 stamina',Special:'20 stamina',Spell:'7 mana',Starfall:'24 mana'},'Open Survival → Combat to see your reserves.')
   add('night','Blood moon','moon','From the fourth evening onward, every fourth night draws stronger hunters. They vanish when you reach a campfire, generator or town. A torch improves visibility but hunters can still track you.',
-    {Hunt:'20:00–05:00',Shelter:'72 px',Hunters:'Up to five'},'Carry two heartwood to light a fire, or deploy a generator.')
+    {Hunt:'20:00–05:00',Shelter:'72 px',Hunters:'Up to five'},'Carry two logs to light a fire, or deploy a generator.')
   add('storms','Storm hazards','crystal','Blizzards, gales, cinder storms and thunderstorms mark a patch of ground before they strike. Leave the red circle or return to shelter.',
     {Warning:'1.65 seconds',Radius:'28 px',Weather:'Local'},'Watch the sky in the wilderness. Fire, frost and spark resistance reduce storm damage.')
   add('guard','Blocking and parrying','shield','Face an attacker or incoming bolt. Time a guard to parry the hit and power up your next strike. Hold your ground through a later hit to block most of the force.',
     {Cost:'14 stamina, 10 with shield',Guard:'0.9 seconds',Parry:'First 0.24 seconds',Counter:'Within 2 seconds'},'Tap guard or press R just before a blow lands.')
   add('sneak','Sneaking and backstabs','sword','Moving sets your aim. Enemies notice quiet footsteps at a much shorter range behind them. Approach along a patrol route and strike an unaware foe from behind. Guardians cannot be backstabbed.',
     {Damage:'×2.6',Weapon:'Blade',Speed:'68%'},'Toggle Sneak with V or in Survival → Combat.')
-  add('edge','Repair and sharpening','ore','A worn weapon gradually loses power below 25% condition. Repair any weapon or sharpen a blade with star ore. Your equipment stays usable even at zero condition.',
+  add('edge','Repair and sharpening','ore','A worn weapon gradually loses power below 25% condition. Repair any weapon or sharpen a blade with local ore. Your equipment stays usable even at zero condition.',
     {Cost:'1 ore per action',Sharpen:'+24% damage',Duration:'20 blade hits'},'Open Survival → Combat and scroll to Maintenance.')
   add('spells','Staff reactions','staff','Cast a second element on the same enemy within four seconds. Frost and spark stun, fire and spark deal extra damage, and fire and frost break guardian armor. Demons fear frost, wraiths fear spark and bats fear fire.',
     {Cycle:'Frost → Spark → Fire',Plasma:'+90%',Infusion:'4 seconds'},'Switch to the arc staff with Q. Set a fixed spell or cycle in Survival → Spells.')

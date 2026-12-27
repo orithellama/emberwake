@@ -23,9 +23,9 @@ function play(i){
   else a.jump(0,0,63,58)
   return a
 }
-test('all 19 worlds have unique jobs, with local catches and live native enemies',()=>{
+test('all 20 worlds have unique jobs, with local catches and live native enemies',()=>{
   const titles=new Set()
-  for(let i=-4;i<15;i++){
+  for(let i=-4;i<16;i++){
     let g=play(i)
     const [fishJob,huntJob]=fieldJobs(g)
     for(const job of [fishJob,huntJob]){
@@ -65,7 +65,7 @@ test('all 19 worlds have unique jobs, with local catches and live native enemies
     assert.ok(finishFieldJob(g,huntJob.id),'Report on '+g.w.name)
     assert.equal(finishFieldJob(reload(g),huntJob.id),false)
   }
-  assert.equal(titles.size,38)
+  assert.equal(titles.size,40)
 })
 test('a deployed line cannot be harvested on a different planet sharing the same palette',()=>{
   const g=play(5)

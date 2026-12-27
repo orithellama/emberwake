@@ -66,14 +66,15 @@ test('each world mints its own currency and only its local relic can be made the
     const game=new Game(s)
     names.add(localMint(s))
     Object.assign(s.bag,r.cost)
+    s.skill.craft=432
     const before={...s.bag}
     game.craft(r.id)
     assert.deepEqual(s.bag,before)
     assert.equal(attuned(s),false)
     for(let i=0;i<r.fee;i++)earnMoney(game,'monster')
-    assert.equal(funds(s,r.mint),4)
+    assert.equal(funds(s,r.mint),r.fee)
     const loaded=new Game(structuredClone(s))
-    assert.equal(funds(loaded.s,r.mint),4)
+    assert.equal(funds(loaded.s,r.mint),r.fee)
     loaded.craft(r.id)
     assert.equal(funds(loaded.s,r.mint),0)
     assert.ok(attuned(loaded.s))
@@ -81,9 +82,9 @@ test('each world mints its own currency and only its local relic can be made the
     loaded.s.r=(index+1)%4
     if(index%4===3&&index>=4)loaded.s.r=1
     assert.equal(attuned(loaded.s),false)
-    assert.match(game.blocked(planetRecipes[(index+1)%19]),/Visit/)
+    assert.match(game.blocked(planetRecipes[(index+1)%planetRecipes.length]),/Visit/)
   }
-  assert.equal(names.size,19)
+  assert.equal(names.size,20)
 })
 
 test('five active minutes restore a veteran after a reload, but never a lair boss',()=>{

@@ -1,8 +1,9 @@
 import {footprint,onStreet} from '../public/art/footprints.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {planetSeed} from '../public/frontier.js'
 import {generate,W,H} from '../public/world.js'
-import {continent,landscape,prepareContinent,mapMaterial,riverDepth,bridgeHeight,waterKind} from '../public/art/continents.js'
+import {continent,landscape,prepareContinent,surfacePalette,terrainBlock,mapMaterial,riverDepth,bridgeHeight,waterKind} from '../public/art/continents.js'
 
 // Each finished surface needs one upload, even for towns with thousands
 // of paved pixels. No 2D context operations are needed during prepainting.
@@ -42,15 +43,15 @@ test('preparing the next tile yields between strips and resumes to an identical 
 
 test('bridges, banks and packed streets reproduce the seeded harbors, capitals, villages and wilds',t=>{
   const uploads=canvas(t)
-  // Reviewed native renders include the harbor gate, Cinderdeep's obsidian
-  // capital, the village bank walk, and both dry and flooded stretches
-  // of a distant wetland with a lake spilling into a river.
+  // Reviewed native renders include the harbor gate, Cinderdeep's riveted
+  // capital, Highmere's diamond paving, and the Hush's runic tracks across
+  // dry and flooded stretches of a wetland with a lake spilling into a river.
   const cases=[
-    [0,0,0,-1979658803],
-    [1,6,2,-1735962303],
-    [2,2,-4,-1317744116],
-    [3,13112,-4515,-1634925774],
-    [3,13112,-4508,1027040191]
+    [0,0,0,276266753],
+    [1,6,2,-1732230776],
+    [2,2,-4,1661938613],
+    [3,13112,-4515,-788434182],
+    [3,13112,-4508,-430707274]
   ]
   for(const [r,i,j,expected] of cases){
     const z=generate(413,r,i,j,'',true,landscape)
@@ -60,6 +61,51 @@ test('bridges, banks and packed streets reproduce the seeded harbors, capitals, 
     assert.equal(value,expected,z.type)
   }
   assert.equal(uploads(),cases.length)
+})
+
+test('snow roads and the borough gate leave a walkable verge before the projected cliff',t=>{
+  canvas(t)
+  // Old diagonals erased entire slices of the rock face. Inspect the
+  // painter's actual pixels as well as the independent movement probe.
+  let faces=0,lanes=0
+  for(const [seed,i,j] of [[13,5,-8],[13,-8,-5],[413,-9,-8],[413,-7,-8],[413,-8,-8],[106,-1,-1]]){
+    const z=generate(seed,0,i,j,'',true,landscape)
+    continent(z)
+    const surface=surfacePalette(z)
+    for(let y=3;y<H-3;y++)for(let x=3;x<W-3;x++){
+      const n=x+y*W,ink=surface[n]
+      if(ink>=144&&ink!==255)faces++
+      if((ink&248)!==72&&ink!==255)continue
+      lanes++
+      if(x%5===0&&y%5===0)assert.equal(terrainBlock(z,x-W/2,y-H/2),'')
+      for(const d of [-W,W,-1,1])for(let k=1;k<=3;k++){
+        const adjacent=surface[n+k*d]
+        if(adjacent>=144&&adjacent!==255)assert.fail('Cliff at road edge in '+z.key+' near '+x+','+y)
+      }
+    }
+  }
+  assert.ok(faces>5000&&lanes>5000)
+})
+
+test('Frost plain has ice shelves along its glacier roads, even in highland terrain',t=>{
+  canvas(t)
+  const z=generate(planetSeed(413,1),2,1,-2,'',true,landscape,undefined,1)
+  continent(z)
+  const surface=surfacePalette(z)
+  let snow=0,stone=0,road=0
+  for(let n=0;n<surface.length;n++){
+    const ramp=surface[n]&248
+    if(ramp===232)snow++
+    if(ramp===200)stone++
+    if(ramp>=144&&ramp<248)assert.ok(ramp===232||ramp===200)
+    if(ramp===72){
+      road++
+      if(n%W>0&&n%W<W-1)for(const d of [-1,1,W,-W]){
+        if(n+d>=0&&n+d<surface.length)assert.ok(surface[n+d]<144)
+      }
+    }
+  }
+  assert.ok(snow>1000&&stone>1000&&road>1000)
 })
 
 test('the atlas separates deep and shallow water while preserving the playable bridge footprint',()=>{

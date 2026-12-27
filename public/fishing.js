@@ -8,6 +8,8 @@ import { waterKind } from './art/continents.js'
 import { afloat } from './ocean.js'
 import { nourish } from './adventure.js'
 import { fitsPack, packFull } from './pack.js'
+import { available as inPack, costPlan, ingredientPlan, raw } from './harvests.js'
+import { afford, transfer } from './professions.js'
 import { skillLevel, skillProgress } from './progression.js'
 
 const rarity = ['Common', 'Uncommon', 'Rare', 'Legendary']
@@ -23,7 +25,11 @@ const tabs = new WeakMap()
 const journalPages=new WeakMap()
 const capacity=f=>3-f.lost
 const available=f=>f.lines.length<capacity(f)
-const replacementCost='2 heartwood and 1 star ore'
+const replacementCost={wood:2,ore:1},springCost={wood:3,ore:1},stewCost={shroom:1,flower:1}
+function ingredients(game,cost,counts=false){
+  return Object.entries(ingredientPlan(game.s,cost)).map(([id,n])=>
+    counts?game.itemName(id)+' '+game.s.bag[id]+'/'+n:n+' '+game.itemName(id)).join(' · ')
+}
 
 export function initFishing(s) {
   const saved = s.fishing || {}
@@ -69,6 +75,7 @@ export function initFishing(s) {
       const ground=Number.isInteger(l.ground)&&shoals[l.ground]?l.ground:world>=0?world:r
       const name=l.planet??data.planetName??(data===saved?s.planetName:'')
       const origin=typeof name==='string'&&name?{planet:name.slice(0,60)}:{}
+      if(bait==='shroom'&&typeof l.baitId==='string'&&raw[l.baitId]?.base==='shroom')origin.baitId=l.baitId
       f.lines.push({n,r,i,j,x,y,tx,ty,inside,cast,bait,duration,remaining,ground,...origin,rank:Math.min(99,Math.max(1,Math.floor(l.rank))),rod:l.rod===true})
     }
   }
@@ -99,7 +106,7 @@ const baits={
   shroom:{name:'Glowshroom',boost:.035,pace:.9},
   bait:{name:'Trail bait',boost:.07,pace:.8}
 }
-const stock=(s,key)=>key==='bare'?Infinity:key==='shroom'?s.bag.shroom:s.workshop.bait
+const stock=(s,key)=>key==='bare'?Infinity:key==='shroom'?inPack(s,'shroom'):s.workshop.bait
 const worldKey=l=>shoals[l.ground]?.key?.startsWith('planet')?shoals[l.ground].key:'campaign'
 export const rodWorld=l=>worldKey(l)==='campaign'?'realm'+l.r:worldKey(l)
 const worldName=l=>worldKey(l)==='campaign'?worlds[l.r].name:l.planet||shoals[l.ground].label
@@ -197,7 +204,8 @@ function castLine(game,point){
     return false
   }
   const bait=stock(s,f.bait)>0?f.bait:'bare'
-  if(bait==='shroom')game.gain('shroom',-1)
+  const baitId=bait==='shroom'?Object.keys(costPlan(s,{shroom:1}))[0]:null
+  if(baitId)game.gain(baitId,-1)
   if(bait==='bait')s.workshop.bait--
   if(!stock(s,f.bait))f.bait='bare'
   const cast=++f.casts,n=[1,2,3].find(v=>!f.lines.some(l=>l.n===v))
@@ -214,6 +222,7 @@ function castLine(game,point){
   const duration=Math.round((34+hash(s.seed,r,i,j,cast,183)%44)*baits[bait].pace*(f.rod?.8:1))
   const rank=skillLevel(f.xp)
   const l={n,r,i,j,x,y,tx:spot.x,ty:spot.y,inside,cast,bait,duration,remaining:duration,ground:fishingGround(s,game.zone),rank,rod:f.rod}
+  if(raw[baitId])l.baitId=baitId
   if(Number.isInteger(s.frontier)&&s.planetName)l.planet=s.planetName
   f.lines.push(l)
   game.angling={start:game.time,key:game.zone.key,ttl:.55,reel:false,cast,x:s.x,y:s.y}
@@ -269,7 +278,7 @@ export function ditchRod(game,l){
   const f=game.s.fishing
   if(!f.lines.includes(l))return false
   game.dialog('Ditch rod '+l.n+'?',worldName(l)+' · '+(l.remaining?'Line still fishing':'Fish on the hook')+
-    '\n\nLose this rod, its bait and any catch permanently. Craft a replacement in Lines with '+replacementCost+'.',
+    '\n\nLose this rod, its bait and any catch permanently. Craft a replacement in Lines with '+ingredients(game,replacementCost)+'.',
     choices([['Keep rod',()=>openFishing(game,'Lines')],['Ditch rod',()=>{
       if(game.s.fishing!==f||!clearLine(game.s,l))return
       f.lost=Math.min(3,f.lost+1)
@@ -282,9 +291,7 @@ export function ditchRod(game,l){
 
 export function craftRod(game){
   const {s}=game,f=s.fishing
-  if(!f.lost||s.bag.wood<2||s.bag.ore<1)return false
-  game.gain('wood',-2)
-  game.gain('ore',-1)
+  if(!f.lost||!transfer(s,replacementCost))return false
   f.lost--
   game.sound('mine')
   game.emit('save')
@@ -366,16 +373,13 @@ export function cook(game) {
 
 function recipe(game, id) {
   const s = game.s, f = s.fishing, rank = id % 4
-  const stew = () => skillLevel(f.cooking) >= 2 && s.bag.shroom && s.bag.flower
+  const stew = () => skillLevel(f.cooking) >= 2 && afford(s,stewCost)
   function prepare(dish) {
     if (!hasFire(game) || !f.held[id] || (dish === 4 && !stew())) return
-    const cost = {['fish:'+id]:1}
-    if (dish === 4) Object.assign(cost, {shroom:1,flower:1})
+    const extras = dish===4?costPlan(s,stewCost):{}
+    const cost = {['fish:'+id]:1,...extras}
     if (!fitsPack(s, {['meal:'+dish]:1}, cost)) return game.emit('toast', packFull)
-    if (dish === 4) {
-      game.gain('shroom', -1)
-      game.gain('flower', -1)
-    }
+    for(const [item,n] of Object.entries(extras))game.gain(item,-n)
     f.held[id]--
     f.meals[dish]++
     game.train('cooking', 12 + dish * 3)
@@ -391,14 +395,12 @@ function recipe(game, id) {
   const options = [[`${dishes[rank][0]} · +${dishes[rank][1]} HP`, () => prepare(rank)]]
   if (stew()) options.push(['Glow stew · +48 HP', () => prepare(4)])
   options.push(['Back', () => cook(game)])
-  game.dialog(guide[id][0], 'Roast one fish over the coals. At cooking level 2, add one glowshroom and one sunleaf for glow stew.', choices(options),{scene:{kind:'camp',label:'Campfire',phase:'Recipe'}})
+  game.dialog(guide[id][0], 'Roast one fish over the coals. Glow stew unlocks at Cooking Lv. 2.\n\nExtra ingredients · '+ingredients(game,stewCost), choices(options),{scene:{kind:'camp',label:'Campfire',phase:'Recipe'}})
 }
 
 function makeRod(game) {
   const s = game.s
-  if (s.fishing.rod || s.bag.wood < 3 || s.bag.ore < 1) return
-  game.gain('wood', -3)
-  game.gain('ore', -1)
+  if (s.fishing.rod || !transfer(s,springCost)) return
   s.fishing.rod = true
   game.xp(12, 'craft')
   game.sound('mine')
@@ -452,16 +454,16 @@ export function fishPanel(game, body, show, close=show) {
   }
   if(tab==='Lines'){
     body.append(node('h3','','Rods · '+capacity(f)+'/3 owned · '+f.lines.length+' out'))
-    if(f.lost)body.append(row('hammer','Replacement rod','Heartwood '+s.bag.wood+'/2 · Star ore '+s.bag.ore+'/1',
+    if(f.lost)body.append(row('hammer','Replacement rod',ingredients(game,replacementCost,true),
       button('Craft replacement',()=>{
         if(craftRod(game))show()
-      },s.bag.wood<2||s.bag.ore<1,'action primary')))
+      },!afford(s,replacementCost),'action primary')))
     if(f.lines.length>capacity(f))body.append(node('p','desc','Older lines are still fishing. Retrieve them to free space for new casts.'))
     for(const l of [...f.lines].sort((a,b)=>a.n-b.n)){
       const here=withinReach(s,l),tracking=f.track===l.n
       const status=!l.remaining?(here?'Bite!':'Bite! Return to rod'):wait(l)+' left'
       const place=worldName(l)+' ('+l.i+', '+(-l.j)+')'+(l.inside?' · '+l.inside:'')
-      const detail=place+' · Rod '+l.x+', '+(-l.y)+' · '+baits[l.bait].name
+      const detail=place+' · Rod '+l.x+', '+(-l.y)+' · '+(l.baitId?game.itemName(l.baitId):baits[l.bait].name)
       const label='Line '+l.n+' · '+status
       const acts=node('div','actions')
       if(!l.remaining)acts.append(button('Collect',()=>{
@@ -483,12 +485,15 @@ export function fishPanel(game, body, show, close=show) {
     const bar=node('div','actions')
     for(const [key,b] of Object.entries(baits)){
       const qty=stock(s,key)
-      bar.append(button(b.name+(key==='bare'?'':' × '+qty),()=>{
+      const next=key==='shroom'?Object.keys(ingredientPlan(s,{shroom:1}))[0]:null
+      const name=next?game.itemName(next):b.name
+      const count=next&&qty>s.bag[next]?' next · '+qty+' total':' × '+qty
+      bar.append(button(name+(key==='bare'?'':count),()=>{
         if(!stock(s,key))return
         f.bait=key;game.emit('save');show()
       },!qty,f.bait===key?'action primary':'action'))
     }
-    body.append(bar,node('p','desc','Each cast uses one chosen bait. A glowshroom attracts rarer fish. Mix trail bait in Companions for faster bites and better odds.'))
+    body.append(bar,node('p','desc','Each cast uses one chosen bait. Mushrooms attract rarer fish. Mix trail bait in Companions for faster bites and better odds.'))
   }else if(tab==='Catch'){
     const ground=fishingGround(s,game.zone)
     const here=node('div','fishingLocal')
@@ -497,9 +502,9 @@ export function fishPanel(game, body, show, close=show) {
       tabs.set(game,'Journal');show()
     }))
     body.append(here)
-    const rod = f.rod ? null : button('Craft', () => { makeRod(game); show() }, s.bag.wood < 3 || s.bag.ore < 1)
+    const rod = f.rod ? null : button('Craft', () => { makeRod(game); show() }, !afford(s,springCost))
     body.append(row(f.rod ? 'star' : 'hammer', f.rod ? 'Spring rod equipped' : 'Spring rod',
-      '20% faster bites and better odds of rare fish.' + (f.rod ? '' : ` Wood ${s.bag.wood}/3 · Ore ${s.bag.ore}/1`), rod))
+      '20% faster bites and better odds of rare fish.' + (f.rod ? '' : ' '+ingredients(game,springCost,true)), rod))
     body.append(node('h3', '', `${total(f.held)} fish · ${s.bag.coin} crowns`))
     f.held.forEach((n, id) => {
       if (!n) return

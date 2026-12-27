@@ -28,6 +28,7 @@ export function nearbyWater(game) {
 // The first watch in Bloomreach is calm, even after reloading a new game.
 export function weather(s) {
   if (s.inside) return 'cave'
+  if(s.frontier===15)return s.minutes%270<180?'rain':'mist'
   if(s.frontier===7||s.frontier===10)return 'mist'
   if(s.frontier===6)return 'rain'
   if(s.frontier===1)return 'snow'
@@ -94,14 +95,15 @@ function glint(g, x, y, light, tint) {
 function rain(g, game, w, h, count, t, quality) {
   const { s, zone } = game
   const ox = round(w / 2 - s.x), oy = round(h * .53 - s.y)
-  g.fillStyle = '#2424592b'
+  const neon=s.frontier===15
+  g.fillStyle = neon?'#270b584a':'#2424592b'
   g.fillRect(0, 0, w, h)
 
   // One soft, far-off sheet of lightning. Keep the flash in the upper sky.
   if (!motion?.matches && quality > 1) {
     const pulse = wrap(t + s.seed % 23, 27 + s.seed % 11)
     if (pulse < .85) {
-      g.fillStyle = '#b7dfff'
+      g.fillStyle = neon?'#ff94e9':'#b7dfff'
       for (let i = 0; i < 10; i++) {
         g.globalAlpha = (.17 - i * .017) * sin(pulse / .85 * Math.PI) ** 2
         g.fillRect(0, i * 14, w, 14)
@@ -123,7 +125,7 @@ function rain(g, game, w, h, count, t, quality) {
       const x = round(dx + fall * .32), y = round(dy - fall)
       if (x < -4 || x > w || y < 0 || y > h + 10) continue
       g.globalAlpha = .24 + p.depth * .35
-      g.fillStyle = '#b6e4ff'
+      g.fillStyle = neon?(i%4?'#62faff':'#ff65de'):'#b6e4ff'
       g.fillRect(x + 1, y - 5, 1, 3)
       if (depth > .9) g.fillRect(x + 2, y - 8, 1, 3)
       g.fillStyle = '#dbfaff'
@@ -158,7 +160,7 @@ function rain(g, game, w, h, count, t, quality) {
 // leading edge and detached strands drifting a little faster above them.
 function fog(g, w, h, t, cx, cy, quality, frontier) {
   const gas=frontier===7||frontier===10
-  g.fillStyle = frontier===7?'#8bb72019':frontier===10?'#ffbe2022':'#52338416'
+  g.fillStyle = frontier===15?'#ae1ef32a':frontier===7?'#8bb72019':frontier===10?'#ffbe2022':'#52338416'
   g.fillRect(0, 0, w, h)
   for (let i = 0; i < quality * 3 + 3; i++) {
     const p = grains[i * 9]

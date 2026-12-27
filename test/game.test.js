@@ -4,6 +4,7 @@ import { Game, newGame } from '../public/game.js'
 import { W, H, generate, layout, areaAt } from '../public/world.js'
 import { walkable } from '../public/art/terrain.js'
 import { worlds, relics, ending } from '../public/lore.js'
+import {stacks,moveStack} from '../public/pack.js'
 import {shipNames} from '../public/flight.js'
 
 test('owned spacecraft and active hull survive reload, unknown hulls never become flyable',()=>{
@@ -217,6 +218,13 @@ test('four-world campaign can be completed through interactions and restored aft
     use(g, 'cave', o => o.exit)
     g.jump(0, 0)
     if (r === 0) g.craft('warp')
+    // Each stop now adds its own material stacks. Deposit spare equipment
+    // and foreign harvests before boarding, using the real bank rules.
+    g.jump(...g.goals.city,0,50,'room-bank')
+    for(const item of stacks(g.s)){
+      if(/^(gear:|raw)/.test(item.id))assert.ok(moveStack(g,item.id))
+    }
+    g.jump(0,0)
     assert.ok(g.s.gear.warp)
     use(g, 'ship')
     assert.equal(session.panel,'departure')

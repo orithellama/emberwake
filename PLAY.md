@@ -11,13 +11,15 @@ Click or tap the ground to walk. Select a person, door, chest, tree, ore vein or
 
 ## Find a menu
 
+Press **B** to open the player menu. Switch pages with the left rail. In landscape on a phone, tap the icons. **Milestones** shows your progress and links to the next step.
+
 Press **N** or tap the **Menus** grid on the toolbar. You can open it from a panel, too. Pick a destination or choose **Back** to return to that panel.
 
 | Where to go | What you’ll find |
 | --- | --- |
 | **B** or **Backpack** | Items, Gear, Craft, Fish and Wallet |
 | **K** or **Menus → Skills** | Skill levels, XP and unlocks |
-| **L** or **Menus → Dispatch** | Dispatch, Town, Domain and Council |
+| **L** or **Menus → Dispatch** | Dispatch, Villages, Starwire, Town, Domain and Council |
 | **J** or **Journal** | Quest log, Story, Letters, Fieldbook, Guide and Wiki |
 | **Menus → Relics** | Collected keepsakes and permanent guardian powers |
 | **P** or **Menus → Friends** | Private servers, friends and messages |
@@ -49,13 +51,13 @@ Press **Y** or tap **Fighting book**. The book opens on **Setup**. To try Air da
 
 Press **Q** to cycle your selected melee weapon, firearm and spell. Slot **7** draws your bow or crossbow. Each has a different **F** special. The book shows timing at your current gravity and base damage before enemy resistance, armor and temporary combat effects. Projectiles deal damage when they arrive. Low gravity slows them down. Check **Wiki** to compare worlds.
 
-Open **Menus → Forge** to make equipment. In **G → Equipped**, tap your courier to rotate the preview. Choose a right-hand weapon and a left-hand shield.
+Open **Menus → Forge** to make equipment. Legendary forging requires Courier 17, Crafting 5, Smithing 4, 880 crowns, 34 units of the chosen material, 16 aether and rare drops. In **G → Equipped**, tap your courier to rotate the preview. Choose a right-hand weapon and a left-hand shield.
 
 - A staff hits harder. At equal Magic, a wand has a 20% shorter attack interval and deals 15% less damage per hit. Both use the same spells. Choose your normal spell and quick spell in **Y → Magic**.
 - A crossbow fires heavy bolts. Use **Pinning shot** to hold a foe in place for two seconds.
 - A shield adds defense and reduces the cost of guarding from 14 stamina to 10. Starplate is a permanent upgrade you can wear alongside it.
 
-Your backpack starts with 28 slots. Identical items stack. Open **Backpack → Upgrade** to expand it in seven-slot steps as you level up.
+Your backpack starts with 28 slots. Identical items stack. Open **Backpack → Upgrade** to expand it in seven-slot steps as you level up. Use the mouse wheel, swipe vertically or tap the arrows beside the row numbers to scroll through the slots. Your item details and actions stay in place.
 
 | Pack | Level | Slots | Crowns for this step |
 | --- | ---: | ---: | ---: |
@@ -78,6 +80,18 @@ Tap a reply or press its number. Long conversations scroll above the choices. Pr
 
 At Honeyloaf and other specialty shops, select an item or service to see its cost and effect. At striped stalls, caravans and the lunar broker, choose **Buy** or **Sell**. Adjust quantity with **−**, **+** or **Max**. Watch the total because each unit changes local stock and can change the next price.
 
+The **General store** buys any item you carry, including spare weapons, fish and foreign materials. Unequip worn gear first. Check the price before selling a large stack. A full stockroom pays less. Look for weapon dealers and smiths in cities and archers in villages. Specialist shelves refill at midnight.
+
+### Starwire Exchange
+
+Choose **Starwire** at a market or **L → Starwire** in the player menu. Browse anywhere on the planet and trade in a settlement or landing port. The exchange matches orders with simulated local traders. Friends have separate orders.
+
+1. Choose **Buy** for the local catalog or **Sell** for your backpack. Enter a quantity and the most you’ll pay or the least you’ll accept per item.
+2. Placing an order sets aside the crowns or items. A matching offer can fill immediately up to the quantity shown. Traders refresh every three game hours for one game day.
+3. Return to that world and open **Orders**. Collect a filled order or cancel the outstanding quantity to take the proceeds and the unused balance. If the pack is full, the exchange holds the goods until you make room.
+
+Each world keeps six order slots and the last eight receipts. **L → Villages** shows different local needs, wall repairs and raids. Sell an import there for local currency.
+
 ## Roads, rivers and campfires
 
 - Follow the main trails between river valleys. Tap below a cliff to go around it. You can stand on a flat ledge and use the steps where a trail crosses a steep face.
@@ -92,13 +106,33 @@ Before upgrading an existing world, use **Settings → Export** for a backup. Wh
 ## Explore the world
 
 1. Tap water or press **E** on the bank to set a line. Repeat up to three times. The rods stay behind. A bite waits for you, even across a save. Check **Backpack → Fish → Lines** and click a ready rod to collect it.
-2. Select **Menus → Build mode** or press **Z**. Choose a structure, aim over dry ground and use **Place**. On a phone you can tap the spot twice. Turn or dismantle from the same toolbar.
+2. Press **Z** outdoors. **Quick camp → Find spot → Place** pitches a tent and lights a fire for 7 timber and 2 flowers. It sets your checkpoint and closes the toolbar. For individual structures, use **Done**, **Esc** or **Z** to finish.
 3. Press **L** to pin an event in **Dispatch**. Visit **Town** to set a return point, **Council** for trade and conflict or **Domain** to improve a settlement. Choose **Menus → Professions** for workshops or **Menus → Companions** to tame, recruit, train and ride.
 4. Use **X** for Survival, **R** for a timed guard and **V** to sneak. Choose an element in Spells. Hit with another element within four seconds to trigger a reaction.
 
+### From tent to town
+
+In open wilderness press **U**, or choose **Village** from the building toolbar. If you’re still in town, choose **Pin wilderness** to mark a nearby region. Enter a name and build a house for 6 timber, 2 ore and 10 crowns. Builders choose a clear site and register your waystone. Add a market to unlock **Crown Bank**. Visit its teller to use your shared vault.
+
+In **Town → People**, hire villagers for 8 crowns each. Choose a job beside each name. A grower makes two meals every 90 seconds of play, enough for six hires. Without food, happiness falls. Miners, woodcutters and herbalists stop delivering below 30%. Assign sentries and build walls to help protect the treasury. Open **Ledger** at home to collect materials and business income.
+
+### Travel with a companion
+
+Outdoors in a settlement, open **Menus → Companions → Stable**. Take a dog for berries and fallen wood, a cat for flowers and mushrooms, or an owl for night trips. Use **Follow only** when you want to leave plants alone. Horses carry 7 stacks and donkeys carry 14. Bring the mount with you and use **Saddlebags** to move supplies or spare gear.
+
+### Train at range
+
+Open **Y** to choose a technique. Tap an enemy to approach until you have a clear shot. Bows, guns and spells can reach 24 pixels farther than before. The lights on a spell’s casting circle show its rank. Try stunning a charging enemy with Earth spike, then use Spark to hit a group.
+
+### Read a cave
+
+The cave entrance, local shops and vault share a crest. Watch for hanging roots, furnace grates, ice or coral as you descend. Follow the floor around gaps. Stone walls stop attacks from both sides, so duck behind a bend when a creature winds up. A red circle filling around a fissure warns you to step outside it.
+
+Look for a floating gem in a side chamber. Press **E** to read a buried record and collect one local export, or two on a deep expedition floor. Each record pays once. Open **Wiki → Creatures** before taking on a vault. Each planet has a different specialist, from Bloomreach’s Rootbinder to the Abyssal Sail on Night Reef.
+
 ### Fishing and field jobs
 
-Open **Backpack → Fish → Catch → Local fish** to see which four species live nearby. The **Journal** selector lists 29 fishing grounds, including all 15 survey planets. A line keeps the habitat, bait, rod and skill level from the moment you cast. If you leave the planet, come back to collect the catch.
+Open **Backpack → Fish → Catch → Local fish** to see which four species live nearby. The **Journal** selector lists 30 fishing grounds, including all 16 survey planets. A line keeps the habitat, bait, rod and skill level from the moment you cast. If you leave the planet, come back to collect the catch.
 
 Your three rods travel with you. Open **Fish → Lines** to see every deployed rod, even on other planets. At the rod, reel in a waiting line for free. After a bite, collect the catch when you have room for it.
 
@@ -106,10 +140,13 @@ To abandon a line from anywhere, choose **Ditch rod** and confirm. You permanent
 
 At a fire, **Catch** lets you cook, cut bait or prepare travel rations. Keep raw fish for deliveries.
 
-Each planet offers two jobs. Press **J** and choose **Field jobs**. On survey worlds this button is below the survey tasks. Progress starts as you play. Open the job to check the amount, track a destination and see the rewards.
+Each planet offers four field jobs. Press **J** and choose **Field jobs**. On survey worlds this button is below the survey tasks. Progress starts as you play. Open the job to check the amount, track a destination and see the rewards.
 
 - **Fish delivery** asks for catches from the landing pools at 0, 0 on campaign worlds, or any local water on survey planets. Bring them outdoors to the village, reopen the job and choose **Deliver fish**. The kitchen takes common fish first. Check the list before handing them over.
 - **Local hunt** counts native enemies. Try the cave or its lower floors. Return outdoors to the capital and choose **Report hunt**. Each job pays once per world.
+
+- **Community project** tracks your own harvests and the supplies in your bag. Gather on the requesting planet and deliver the materials outdoors in its village.
+- **Sealed letter** starts with a resident walking outside in the village. Recover the hidden record from a cave or vault. Choose whether to turn it over to the court or share it with the people.
 
 ### Train your skills
 
@@ -130,7 +167,7 @@ Open **Survival → Needs → Water flask** and press **Refill flask**. It fills
 - **Visit the next story world.** Open **Chart** in orbit. **Fly to orbit** approaches a world. Choose **Warp** on Cinderdeep to continue Nell’s story. Each later route needs the previous world’s sigil.
 - **Fight pirates.** Steer with **WASD**, hold **Space** to shoot and press **Shift** to dash. On a phone use the stick, **Fire** and **Dash**. Disable all three pirate ships to board the flagship. Cross both relays and collect the treasure.
 - **Explore deep space.** Use **Chart** for autopilot, **Ship** for crew, repairs and fleet orders, and **E** to dock. Long routes automatically enter cruise. For manual cruise, steer and hold **Shift** or **Boost** for 1.25 seconds. Check the fuel estimate before setting out. One aether refines into 35 fuel. The rescue tug returns you to Copper Ring.
-- **Earn free service.** Register at one of 12 distant outposts. Land on its neighboring planet, sample soil, inspect a fossil and align the telescope. Return to that outpost and file your survey to earn 32 crowns in the inner systems or 58 crowns and one star glass farther out. The station will refuel and repair your ship for free.
+- **Earn free service.** Register at one of 13 distant outposts. Land on its neighboring planet, sample soil, inspect a fossil and align the telescope. Return to that outpost and file your survey to earn 32 crowns in the inner systems or 58 crowns and one star glass farther out. The station will refuel and repair your ship for free.
 - **Come home.** In orbit, choose **Home** to fly back to your current campaign world. Use **Descend** to hover above the terrain and **Land** to continue on foot.
 
 ## Survey worlds
@@ -139,7 +176,23 @@ Use **Chart → Locked** to see why a landing is unavailable. **Orbit only** let
 
 Choose **Land** in orbit to descend over a survey world. Steer to dry ground and press **Land** again. Open **J** or tap your quest tracker. Scan the starting pad, pin the cave entrance and then the capital. Scan outdoors in each region. After all three readings, open the survey at the original pad to found or improve your colony. **Quest log** follows the local surveyor’s story.
 
-On Coral sea and Night reef, walk south from the pad into the water to launch a free skiff. In deep water press **E** or tap the prompt. A diving suit costs 45 crowns, 4 star ore and 1 aether. Recover a seal from a sunken archive. Fit a submarine for another 160 crowns, 12 ore, 4 aether and 1 star glass to mine the trench. Take both finds to a city dome. Visit oxygen gardens for air and use sonar to stun eels. Surfacing or reloading returns you to the skiff.
+### Trace the signal on Neon Meridian
+
+In orbit, open the chart and find **Relay Zero**. Neon Meridian lies just east of the relay. Start at the landing pad, follow the feeder cable to Line Zero and tune the aerial in Gridspire. Harvest Wirewood, Circuit ferrite and Laser orchids. Look for Phase wire in the mines and Pulse credits in the local economy.
+
+### Dive on Coral Sea and Night Reef
+
+In orbit, open **Ship → Kit**. The **submarine includes a diving suit**, including on older saves. It costs 160 crowns, 12 star ore, 4 aether and 1 star glass. For a swimming-only trip, the separate suit costs 45 crowns, 4 star ore and 1 aether.
+
+Walk south from the pad into the sea to launch the free skiff. Sail to dark blue water and press **E** or tap the prompt. Choose **Submarine** to carry both sets of equipment.
+
+- **M** opens the dive chart and pauses the dive. Select a destination to get directions. Visit an oxygen garden before you run out of air.
+- **Q** leaves the sub in your suit. Return to the hatch and press **Q** again to board. The suit and cabin have separate air supplies.
+- **E** interacts with a site. Swim through the flooded archive for a seal, drill the deep seam with the sub, then bring both finds to the city.
+- Search a wreck in your suit for a chart. Use **Space** near the marked vault to reveal it. Sonar also interrupts nearby predators.
+- On **Coral Sea**, swim a trapped turtle back to the nursery for a reef pearl. On **Night Reef**, carry a charge from the dynamo to the lighthouse in 14 seconds for an abyss pearl.
+
+Surfacing or reloading returns you to the skiff. Completed sites stay recorded. Finish active escorts, beacon runs and sonar searches before surfacing.
 
 ## Planetary trade
 

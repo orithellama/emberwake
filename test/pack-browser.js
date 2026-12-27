@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {Game,newGame} from '../public/game.js'
 import {nightWeapons,handNotes} from '../public/gear.js'
-import {packUpgrades} from '../public/pack.js'
+import {capacity,packUpgrades,stacks} from '../public/pack.js'
 
 const url=process.env.GAME_URL||'http://127.0.0.1:4281/'
 const key='emberwake:slot:1'
@@ -188,7 +188,81 @@ async function visit(browser,width,height){
   await page.close()
   console.log('Passed inventory, upgrades, bank, gear and fighting setup',width,height)
 }
+
+async function checkShelf(browser,width,height){
+  const mobile=width<1000
+  let base
+  for(const tier of [0,2,6]){
+    const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
+    page.setDefaultTimeout(7000)
+    const click=node=>mobile?node.tap():node.click()
+    const press=name=>click(page.getByRole('button',{name,exact:true}))
+    const slots=page.locator('.packLeft .packSlot'), shelf=page.locator('.packLeft .packShelf')
+    const read=()=>shelf.evaluate(el=>({
+      y:el.scrollTop,max:el.scrollHeight-el.clientHeight,
+      height:el.querySelector('.packSlot').offsetHeight,
+      overflow:[...document.querySelectorAll('#panel,.packShelf,.packTools,.packFilters,.packDetail')].filter(o=>o.scrollWidth>o.clientWidth+1).map(o=>o.className),
+      fixed:[...document.querySelectorAll('.packTools,.packFilters,.packDetail')].map(o=>[o.offsetTop,o.offsetHeight])
+    }))
+    const s=new Game(newGame(21)).s
+    s.pack.tier=tier
+    s.level=25
+    s.armory.owned=Array.from({length:capacity(s)-stacks(s).length},(_,id)=>({id,count:2}))
+    await page.addInitScript(([k,s])=>localStorage.setItem(k,JSON.stringify(s)),[key,s])
+    await page.goto(url)
+    await click(page.getByText('Continue',{exact:true}))
+    await page.evaluate(()=>document.fonts.ready)
+    await page.keyboard.press('b')
+    await shelf.waitFor()
+    assert.equal(await slots.count(),capacity(s))
+    const initial=await read()
+    base??=initial.height
+    assert.ok(Math.abs(base-initial.height)<=1)
+    assert.deepEqual(initial.overflow,[])
+    if(!tier){await page.close();continue}
+    assert.ok(initial.max>0)
+    await press('Scroll items down')
+    assert.ok((await read()).y>0)
+    await press('Scroll items up')
+    assert.equal((await read()).y,0)
+    if(!mobile){
+      await shelf.hover()
+      await page.mouse.wheel(0,2500)
+    }else{
+      for(let i=0;i<tier;i++)await press('Scroll items down')
+    }
+    await page.waitForFunction(()=>document.querySelector('.packPager button:last-child').disabled)
+    await click(slots.last())
+    const down=await read()
+    assert.ok(Math.abs(down.y-down.max)<=1)
+    assert.deepEqual(down.fixed,initial.fixed)
+    await page.screenshot({path:'test-results/scroll-'+width+'-'+capacity(s)+'.png'})
+    await press('Equip')
+    const after=await read()
+    assert.equal(after.y,down.y)
+    assert.equal(await slots.last().getAttribute('aria-pressed'),'true')
+    await press('Food')
+    assert.equal((await read()).y,0)
+    await press('Gear')
+    assert.deepEqual((await read()).overflow,[])
+    if(mobile&&browser.browserType()===chromium){
+      const cdp=await page.context().newCDPSession(page)
+      const rect=await shelf.boundingBox(),x=rect.x+rect.width/2
+      const swipe=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x,y:rect.y+rect.height*y}]:[]})
+      await swipe('touchStart',.85)
+      for(const y of [.7,.55,.4,.25,.1])await swipe('touchMove',y)
+      await swipe('touchEnd')
+      await page.waitForFunction(()=>document.querySelector('.packShelf').scrollTop>0)
+    }
+    await page.close()
+  }
+  console.log('Passed expanded backpack scrolling',width,height)
+}
+
 for(const [engine,sizes] of [[chromium,[[1440,900],[844,390],[568,320]]],[webkit,[[812,375]]]]){
   const browser=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']}:{executablePath:process.env.WEBKIT||undefined})
-  try{for(const size of sizes)await visit(browser,...size)}finally{await browser.close()}
+  try{
+    for(const size of sizes)await visit(browser,...size)
+    for(const size of engine===chromium?[[1366,768],[568,320]]:[[812,375]])await checkShelf(browser,...size)
+  }finally{await browser.close()}
 }

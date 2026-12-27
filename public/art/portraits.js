@@ -1,3 +1,5 @@
+import {features,headdress,livery} from './citizens.js'
+
 // Character busts use the same dark faces, glowing eyes and cloth colors
 // as the field sprites. Draw at native resolution in whole pixels.
 const size = 42
@@ -14,7 +16,7 @@ const uniforms = {market:jade, bakery:ochre, inn:ochre, library:jade, forge:jade
   chapel:iris, tower:rose, guild:jade, king:rose, angel:linen, guard:steel,
   watch:steel, lunar:steel, navigator:steel}
 
-function bust({name = '', role = 'villager', variant}) {
+function bust({name = '', role = 'villager', variant, citizen}) {
   let seed = 0
   for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0
   const pixels = new Uint32Array(size * size)
@@ -53,7 +55,10 @@ function bust({name = '', role = 'villager', variant}) {
   const guard=role==='guard'||role==='watch', pilot=role==='lunar'||role==='navigator'
   const pet=role==='pet', beast=variant||({Pip:'fox',Juniper:'elk',Soot:'lynx'})[name]
   const n=(Number.isInteger(variant)?variant:seed)&3
-  const coat=hero?steel:pet?beast==='elk'?jade:beast==='lynx'?iris:ochre:uniforms[role]||cloth[n]
+  const local=citizen&&livery(citizen)
+  const pigment=color=>parseInt(color.slice(1),16)
+  const coat=local?[local.ink,local.shade,local.wall,local.fabric,local.sash,local.glow].map(pigment):
+    hero?steel:pet?beast==='elk'?jade:beast==='lynx'?iris:ochre:uniforms[role]||cloth[n]
   const hair=king?steel:[ochre,linen,rose,steel][seed%4]
   const trim=hero?(name && !['Courier','You'].includes(name)?cloth[seed%4]:gold):
     pet?jade:role==='bakery'||role==='inn'||guard?rose:king?linen:coat
@@ -217,6 +222,8 @@ function bust({name = '', role = 'villager', variant}) {
       box(11,9,17,4,linen[4])
       for(const x of [13,17,24,28])box(x,9,1,4,linen[3])
       band(rose)
+    } else if(local) {
+      band(coat)
     } else if(role==='chapel') {
       oval(20,12,12,7,iris[1])
       oval(19,12,11,6,iris[3])
@@ -261,10 +268,17 @@ function bust({name = '', role = 'villager', variant}) {
   stroke(trim[4],11,34,17,36,22,36,29,33)
   stroke(trim[5],12,34,17,35)
   gem(24,38,trim===jade?rose:jade)
+  if(local){
+    const X=x=>Math.round(20+x*1.7),Y=y=>Math.round(2+y*1.55)
+    const draw=(color,x,y,w=1,h=1)=>box(X(x),Y(y),X(x+w)-X(x),Y(y+h)-Y(y),pigment(color))
+    if(!king&&!guard&&!angel&&!pilot&&role!=='bakery'&&role!=='forge')headdress(local,draw)
+    features(local,draw,0,citizen.variant)
+  }
+  const light=local?[ink,coat[1],coat[2],pigment(local.glass),coat[5],white]:
+    hero||angel||pilot||king?jade:guard?rose:gold
   const base=pixels.slice()
   return function frame(blink,talk) {
     pixels.set(base)
-    const light=hero||angel||pilot||king?jade:guard?rose:gold
     for(const d of [-1,1]) {
       const x=(pet?21:22)+d*(pet?6:5)
       const y=pet?21:22
@@ -293,13 +307,13 @@ function bust({name = '', role = 'villager', variant}) {
 
 // A tiny three-frame atlas. The browser owns the animation, so closing the
 // panel drops the portrait without any update loop or retained game state.
-export function portrait(speaker) {
+export function portrait(speaker, animated=true) {
   const root=document.createElement('span')
   root.className='portrait'
   root.setAttribute('aria-hidden','true')
   root.style.cssText='display:block;background:none;box-shadow:none;overflow:hidden'
   const canvas=document.createElement('canvas')
-  const moving=typeof canvas.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  const moving=animated&&typeof canvas.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   canvas.width=size*(moving?3:1)
   canvas.height=size
   canvas.style.cssText='height:100%;width:100%;object-fit:cover;object-position:0 0;image-rendering:pixelated'

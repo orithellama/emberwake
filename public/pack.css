@@ -41,7 +41,7 @@
   position:absolute;bottom:100%;z-index:4;left:0;min-width:100%;display:grid;grid-template-columns:auto auto;gap:4px;
   background:#62425e;border:2px solid #b77d8a;box-shadow:0 3px 10px #160c1e;border-radius:6px;padding:5px
 }
-.packShelf,.packDetail{
+.packFrame,.bankPane .packShelf,.packDetail{
   border-radius:7px;border:2px solid #180e24;background:#251a33;box-shadow:inset 0 0 0 2px #5a3b56,0 2px #755070
 }
 .packShelf{overflow:auto;padding:9px;scrollbar-width:thin}
@@ -49,6 +49,23 @@
   display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;
   height:100%;grid-auto-rows:minmax(44px,1fr)
 }
+/* Expand the scroll content by a row per upgrade. Four rows fill the shelf
+   at every tier, including the three gaps between them. */
+.packLeft .packGrid{
+  --gap:6px;gap:var(--gap);
+  height:calc((100% + var(--gap)) * var(--rows) / 4 - var(--gap))
+}
+.packFrame{display:grid;grid-template-rows:minmax(0,1fr);padding:6px}
+.packFrame .packShelf{overflow-x:hidden;scrollbar-color:#bf8797 #21142f;padding:3px}
+.packLeft .packTools{white-space:nowrap}
+.packPager{display:flex;align-items:center;gap:6px;color:var(--gold);white-space:nowrap}
+.packPager button{
+  width:33px;height:33px;background:#55354e;border:2px solid #a87482;
+  border-radius:5px;box-shadow:inset 0 -3px #39203b
+}
+.packPager button::before{content:'';border:6px solid transparent;border-block-width:0 7px;border-bottom-color:currentColor}
+.packPager button:last-child::before{transform:rotate(180deg)}
+.packPager span{text-align:center;min-width:3.6em}
 .packSlot{
   position:relative;background:linear-gradient(#50334f,#382840);
   border:2px solid #160f21;border-radius:5px;min-width:0;min-height:0;
@@ -140,6 +157,13 @@
   .packCopy{gap:5px;line-height:1.04}
   .packActions button,.packDetail button.action{font-size:19px;min-height:34px;padding:3px}
   .packGrid{gap:3px;grid-auto-rows:minmax(34px,1fr)}
+  .packLeft .packGrid{--gap:3px}
+  .packFrame{padding:3px}
+  .packFrame .packShelf{padding:2px}
+  .packPager{gap:3px}
+  .packPager button{width:27px;height:27px}
+  .packTools:has(.packPager:not([hidden]))>span{display:none}
+  .packTools .packPager{margin-left:auto}
   .packShelf{padding:5px}
   .packQty{bottom:0;right:3px}
   .salvageView{gap:6px}
@@ -154,6 +178,7 @@
   #modal:is([data-panel=inventory],[data-panel=armory],[data-panel=bank]) #panel .body{font-size:17px;gap:4px}
   .packPurse canvas{display:none}
   .packFilters button,.packPicker>button,.packOptions button{font-size:17px;padding:1px 3px}
+  .packTools:has(.packPicker+.packPicker) .packPager span{font-size:14px}
   .packDetail button.action{font-size:17px}
   .packGrid{grid-auto-rows:minmax(31px,1fr)}
   #panel:has(.packStage,.bankShelves) header .close{height:28px}

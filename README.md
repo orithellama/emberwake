@@ -41,9 +41,14 @@ Open the LAN address printed in the terminal. The phone layout is landscape, wit
 
 The download above is the published v2.2.2 release. Run the source checkout to try the updates below.
 
+- **Open your player menu.** Press **B** for your pack. The left rail switches between your pack, equipment, fighting book, crafting, skills, quests, milestones and realm. **N** opens the full directory.
+- **Trade in town.** A general store buys every carried stack, including spare weapons. Specialist stock varies by settlement. **L → Starwire** opens that world’s exchange. Orders match against local NPC traders and stay in your save.
+- **Find Neon Meridian.** After repairing Moth, ascend and look east of Relay Zero on the chart. Trace the lost transmission from Gridspire through the underground rail line.
+- **Choose a side.** Open **L → Villages** to check food, defenses and local trade needs. Defend settlements from bandits or attack outlying hamlets. A sealed letter in each world lets you decide who learns the truth.
+
 - **Find a screen.** Press **N** or tap the **Menus** grid, including from an open panel. Pick a destination such as **Ships**, **Professions** or **Companions**. The backpack keeps five tabs across the top for Items, Gear, Craft, Fish and Wallet.
 - **Follow a quest.** Press **J** to see the next objective, direction, rewards and story chapters. Track a quest or use the Fieldbook to find eight missing letter fragments. Press **H** for the illustrated Field guide and **K** to check XP and unlocks.
-- **Pack for the trip.** Press **B** to inspect items beside a 28-slot grid. Identical items stack. Worn gear takes no backpack space. Six upgrades add seven slots each, up to 70. Preview what you’ll recover before salvaging a spare. You can also drop one item or a stack, then tap the loot or press **E** to recover it. Excess rewards land at your feet.
+- **Pack for the trip.** Press **B** to inspect items beside a 28-slot grid. Upgraded packs scroll in groups of seven while the selected item stays in view. Identical items stack. Worn gear takes no backpack space. Six upgrades add seven slots each, up to 70. Preview what you’ll recover before salvaging a spare. You can also drop one item or a stack, then tap the loot or press **E** to recover it. Excess rewards land at your feet.
 - **Use Crown Bank.** Look for a gold coin on the map. Enter the branch and speak to the teller or open a wall vault to deposit and withdraw items. Branches across all realms share one vault.
 - **Dress your courier.** Choose **G → Equipped** or **Y → Setup → Equipment**. Tap your courier to rotate the preview. Put a weapon in your right hand and a shield in your left. A shield adds defense and cuts the cost of guarding from 14 stamina to 10. You can still wear Starplate.
 - **Choose a staff or wand.** At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. Swapping between the two keeps your normal spell and your quick spell. Choose **Y → Magic** to set them separately.
@@ -97,19 +102,22 @@ Open **Menus** with **N** or tap the grid. Press **L** for the Realm tabs coveri
 
 - **Dispatch** marks a timed encounter on your map. Follow the mint diamond to the marker. An unresolved breach can disrupt markets, and the Orchard Reaver can destroy a settlement.
 - **Council** tracks trade, wars and truces. Watch prices change as local stocks run down. Merchants transport cargo between settlements. Send relief or dispatch your own army.
+- **Build mode** opens with **Z**. Quick camp places a tent and fire together. Choose **Find spot** to get a valid site, then **Place**. **Done**, **Esc** and **Z** close the toolbar.
+- **Town** opens with **U**. Name a settlement and build up to 11 plots per world. Add a market and a branch of Crown Bank. Hire villagers, assign jobs and feed them in **People**. Collect local deliveries and treasury income in **Ledger**. Walls and sentries defend against raids.
 - **Domain** takes a house through village, town, city, kingdom and civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the domain skyline and ledger.
 - **Professions** tracks 24 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
-- **Fish → Journal** lists 116 species across 29 fishing grounds. At a fire, cook a meal, prepare rations or cut bait from the catch.
+- **Fish → Journal** lists 120 species across 30 fishing grounds. At a fire, cook a meal, prepare rations or cut bait from the catch.
 - **Fish → Lines** manages three rods across all planets. Ditching a rod loses its catch. Craft a replacement in the same panel for 2 heartwood and 1 star ore.
-- **Journal → Field jobs** tracks a fish delivery and a local hunt on each of 19 worlds. Return to the village with your catch or report the hunt in the capital to collect crowns and XP.
+- **Journal → Field jobs** tracks a fish delivery and a local hunt on each of 20 worlds. Return to the village with your catch or report the hunt in the capital to collect crowns and XP.
+- **Companions → Stable** offers dogs, cats, eagles, owls, hares, dragonflies, horses and donkeys in towns and at your homestead. The first six gather different resources. Horses and donkeys carry 7 and 14 stacks respectively.
 - **Companions** lets you train a fox, ride a crown elk, hunt with a lynx, call a spirit, hatch a sky drake or assemble a mechanical beetle. Ask residents about their families. They remember favors and theft. Earn their trust to recruit them.
 - **Survival** shows your needs, protection, weapons and spells. Bring light into the depths and watch for blood moons. Time a parry to weaken a guardian. Chain fire and frost to break armor.
 
 Nearby residents follow daily routines. Distant populations, industry, supplies and conflicts update in batches every three game hours across four realms. Rest moves the calendar forward. Business deliveries, payroll and fishing require active play. Time stops when you quit.
 
-Once you repair Moth, fly over the terrain and land in a clearing, or ascend to a continuous 48,000 × 48,000 pixel star chart. Four campaign worlds share the sky with 15 survey planets, six derelicts and 13 ports. Mine asteroids, build colonies, hire crew, hunt pirates or run contraband.
+Once you repair Moth, fly over the terrain and land in a clearing, or ascend to a continuous 48,000 × 48,000 pixel star chart. Four campaign worlds share the sky with 16 survey planets, six derelicts and 14 ports. Mine asteroids, build colonies, hire crew, hunt pirates or run contraband.
 
-All 19 planets stream terrain as you explore. Survey worlds have their own settlements, wildlife, climate, gravity and trade goods. Camps, checkpoints, fishing lines, dropped items and saved places belong to the planet where you left them. Your backpack, skills and bank travel with you.
+All 20 planets stream terrain as you explore. Survey worlds have their own settlements, wildlife, climate, gravity and trade goods. Camps, checkpoints, fishing lines, dropped items and saved places belong to the planet where you left them. Your backpack, skills and bank travel with you.
 
 ## First trip
 
@@ -267,6 +275,8 @@ Run `npm test` for the Node tests. For browser tests, install dev dependencies w
 Install both engines with `npx playwright install chromium webkit` for the desktop and phone layout checks. Run `npm run test:pack` for inventory, banking and loadouts, `npm run test:panels` for the journal, guide and character menus, and `npm run test:places` for saved destinations and teleportation.
 
 Run `npm run test:graphics` for fixed river crossings, lighting, weather, animation, touch layouts and the Canvas fallback. Set `WEBKIT` to a Playwright WebKit executable to repeat in that engine.
+
+Use `npm run test:build-mode`, `npm run test:estate` and `npm run test:companions` to check placement, recruitment, pet storage and save continuity in Playwright.
 
 Run `npm run test:app` for the Home Screen interface and offline launch. Run `npm run test:atlas` for map timing, gestures, pinning and the fallback for browsers without workers. Set `BASELINE_URL` to a second running build to compare opening times.
 

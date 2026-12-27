@@ -26,7 +26,7 @@ export const fieldMaterials=Object.fromEntries(Object.values(regions).map(b=>[b.
 export const regionInfo=z=>regions[z.biome]||regions[z.type]||regions.meadow
 export const province=s=>Number.isInteger(s.frontier)?s.frontier+4:s.r
 export const localMint=s=>Number.isInteger(s.frontier)?'mint'+s.frontier:['bloom','hellfire','halo','darkGold'][s.r]
-export const mints=['Tide scales','Frost pence','Siege marks','Bell rivets','Opal tears','Chimes','Rain beads','Fen seals','Quarry chips','Hush tokens','Sun discs','Red pennants','Lantern oil','Spice rings','Abyss eyes']
+export const mints=['Tide scales','Frost pence','Siege marks','Bell rivets','Opal tears','Chimes','Rain beads','Fen seals','Quarry chips','Hush tokens','Sun discs','Red pennants','Lantern oil','Spice rings','Abyss eyes','Pulse credits']
 export function fieldYield(z,o){
   if(!z.continent||z.inside||!z.biome)return
   const b=regions[o.habitat]||regionInfo(z)
@@ -53,15 +53,15 @@ const work=[
 ]
 export const fieldRecipes=work.map(([biome,title,icon,desc],i)=>{
   const b=regions[biome]
-  return {id:'kit_'+biome,title,icon,desc,biome,group:'Field gear',cost:{[b.key]:2,wood:i%2?3:1,ore:i%2?1:3}}
+  return {id:'kit_'+biome,title,icon,desc,biome,group:'Field gear',cost:{[b.key]:2,wood:i%2?6:3,ore:i%2?3:5}}
 })
-const names=['Orchard clasp','Bellows core','Storm gyre','Voidsilk lens','Reef compass','Glacier prism','Sand standard','Kiln piston','Prism mirror','Resonant bowstring','Cloud siphon','Fume valve','Gravity pin','Mute bell','Salt condenser','Flotilla badge','Ghostwick','Brigade crest','Midnight sextant']
+const names=['Orchard clasp','Bellows core','Storm gyre','Voidsilk lens','Reef compass','Glacier prism','Sand standard','Kiln piston','Prism mirror','Resonant bowstring','Cloud siphon','Fume valve','Gravity pin','Mute bell','Salt condenser','Flotilla badge','Ghostwick','Brigade crest','Midnight sextant','Static halo']
 export const planetRecipes=names.map((title,i)=>{
   const s=i<4?{r:i}:{frontier:i-4},good=localCargo(s)
   const theme=biomes[s.frontier]?.theme
-  const icon=({Ocean:'fish',Green:'flower',Gas:'potion',Ice:'crystal',Dark:'portal',Mining:'pick',War:'sword'})[theme]||['flower','fire','crystal','portal'][i]
-  return {id:'resonator_'+i,title,icon,group:'Planet relics',planet:i,mint:localMint(s),fee:4,
+  const icon=({Cyberpunk:'gear',Ocean:'fish',Green:'flower',Gas:'potion',Ice:'crystal',Dark:'portal',Mining:'pick',War:'sword'})[theme]||['flower','fire','crystal','portal'][i]
+  return {id:'resonator_'+i,title,icon,group:'Planet relics',planet:i,mint:localMint(s),fee:12,craft:4,
     desc:'Attune to '+good.origin+'. Deal 5 more damage and take 2 less on that world.',
-    cost:{[good.id]:3,crystal:2,ore:4}}
+    cost:{[good.id]:6,crystal:6,ore:12}}
 })
 export const attuned=s=>!!s.gear?.['resonator_'+province(s)]

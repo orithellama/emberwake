@@ -1,37 +1,85 @@
 #world:has(.buildMode) #hud{visibility:hidden}
-.buildMode{position:absolute;inset:0;z-index:2;touch-action:none;cursor:crosshair;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:var(--pad);pointer-events:auto}
-.buildMode .frame{display:flex;align-items:center;gap:12px;padding:10px 12px;cursor:default}
-.buildMode button{height:46px;min-width:52px;padding-inline:12px;background:#1e152d;box-shadow:inset 0 0 0 2px #6b526d,0 3px #160e1f;border-radius:4px;font-size:22px}
-.buildMode button[aria-pressed=true],.buildMode .campDone{background:#694656;color:var(--gold);box-shadow:inset 0 0 0 2px #ffbd68,0 3px #160e1f}
-.buildMode .campPlace{background:#225656;color:#9ffbd7;box-shadow:inset 0 0 0 2px #65cbba,0 3px #160e1f}
-.buildMode .campPlace:disabled{background:#372840;color:#b292ac;box-shadow:inset 0 0 0 2px #755475,0 3px #160e1f}
-.buildMode .campPlan{width:56px;position:relative;padding-inline:2px}
-.campPlan canvas{max-height:88%;max-width:90%}
-.campPlan small{position:absolute;left:4px;bottom:2px;font-size:16px;color:var(--gold)}
-.campTitle{color:var(--gold);font-size:28px}
-.campHeader>canvas{width:32px}
-.campCost,.campCost span{display:flex;align-items:center;gap:6px;color:var(--mint)}
-.campCost{gap:12px}
-.campCost .short{color:#ffa299}
-.campCost canvas{width:26px}
-.campCost small{font-size:18px}
-.campTray{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}
-.campStatus{background:#24162ef2;padding:5px 14px;box-shadow:0 2px #140b1e;border-radius:4px;font-size:21px;text-align:center;pointer-events:none}
-@media (max-width:850px),(max-height:490px),(pointer:coarse){
-  .buildMode{padding:9px 5px}
-  .buildMode .frame{gap:5px;padding:7px}
-  .buildMode button{height:35px;font-size:18px;min-width:36px;padding-inline:7px}
-  .buildMode .campPlan{width:40px;padding-inline:2px}
-  .campPlan small{display:none}
-  .campHeader>canvas,.campCost canvas{width:21px}
-  .campTitle{font-size:21px}
-  .campCost{gap:6px}
-  .campCost span,.campCost small{font-size:17px;gap:3px}
-  .campTray{gap:4px}
-  .campStatus{font-size:17px;padding:3px 7px}
+.buildMode{
+  position:absolute;inset:0;z-index:2;touch-action:none;cursor:crosshair;pointer-events:auto;outline:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  --gap:8px;--tile:72px;--height:72px;--key:18px
 }
-@media (max-width:540px) and (pointer:fine),(max-width:540px) and (orientation:landscape),(max-height:540px) and (orientation:portrait) and (pointer:coarse){
-  .buildMode .campPlans{max-width:305px;justify-content:center;flex-wrap:wrap}
-  .buildMode .campHeader{flex-wrap:wrap;justify-content:center}
-  .campHeader>canvas{display:none}
+.buildMode .frame,.campActions,.campHeader,.campCost,.campCost span{display:flex;align-items:center;gap:var(--gap)}
+.buildMode .frame{padding:10px 11px 13px;cursor:default}
+.buildMode button{
+  height:48px;padding-inline:14px;background:#271833;box-shadow:inset 0 0 0 2px #896883,0 3px #160e1f;
+  border-radius:5px;font-size:23px;white-space:nowrap
+}
+.buildMode button[aria-pressed=true]{background:#744453;color:var(--gold);box-shadow:inset 0 0 0 2px #ffbd68,inset 0 5px #ae6362,0 3px #160e1f}
+.campHeader{justify-content:space-between;width:100%;pointer-events:none}
+.campHeader>*{pointer-events:auto}
+.campMaterials{min-width:0}
+.campMaterials>canvas{width:32px}
+.campTitle{color:var(--gold);font-size:27px;white-space:nowrap}
+.campCost{min-width:0;overflow-x:auto;touch-action:pan-x;scrollbar-width:thin;gap:14px;color:var(--mint)}
+.campCost span{white-space:nowrap;gap:5px;font-size:22px}
+.campCost small{font-size:20px;color:var(--cream)}
+.campCost .short{color:#ffa299}
+.campCost canvas{width:25px}
+.campCost.compact small{display:none}
+.campActions button{border:3px solid var(--ink);height:54px;border-radius:7px}
+.buildMode .campDone{gap:7px;background:#87374b;color:#fff3d8;box-shadow:inset 0 0 0 2px #ff9a79,inset 0 5px #c56060,0 3px #160e1f}
+.campDone span{font-size:1.25em}
+.campTray{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%;pointer-events:none}
+.campStatus{background:#24162ef2;padding:5px 14px;box-shadow:0 2px #140b1e;border-radius:4px;font-size:21px;text-align:center}
+.campPlans{pointer-events:auto}
+.buildMode .campPlan{
+  width:var(--tile);height:var(--height);padding:4px;position:relative;flex-direction:column;gap:2px;
+  font-size:var(--key)
+}
+.campPlan .campMini{height:68%;width:90%;display:flex;align-items:center;justify-content:center}
+.campMini canvas{max-height:100%;max-width:100%}
+.campPlan[data-plan=camp]{width:calc(var(--tile)*1.3)}
+.campMini canvas+canvas{margin-left:-12px;align-self:end;max-height:70%}
+.campPlan small{position:absolute;left:5px;top:3px;font-size:16px;color:var(--gold)}
+.campTools{display:grid;gap:6px;grid-template-columns:auto auto;height:var(--height);margin-left:6px}
+.campTools button{height:auto;font-size:20px;padding-inline:11px}
+.campTools .campFind{grid-column:1/-1;color:#9ceedf}
+.buildMode .campPlace{min-width:92px;height:var(--height);background:#225656;color:#aafee5;box-shadow:inset 0 0 0 2px #65cbba,inset 0 5px #337578,0 3px #160e1f}
+.buildMode .campPlace:disabled{background:#372840;color:#b292ac;box-shadow:inset 0 0 0 2px #755475,0 3px #160e1f}
+@container (width < 960px) or (height < 520px){
+  .buildMode{--gap:5px;--tile:55px;--height:64px;--key:16px;padding:max(6px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))}
+  .buildMode .frame{padding:7px 7px 9px}
+  .buildMode button{font-size:19px;padding-inline:9px}
+  .campActions button{height:44px}
+  .campTitle{font-size:22px}
+  .campMaterials>canvas,.campCost canvas{width:22px}
+  .campCost{gap:7px}
+  .campCost span{font-size:18px;gap:3px}
+  .campCost small{font-size:16px}
+  .campTray{gap:5px}
+  .campStatus{font-size:17px;padding:3px 7px}
+  .campPlan small{display:none}
+  .campTools{margin-left:2px}
+  .campTools button{font-size:17px;padding-inline:7px}
+  .buildMode .campPlace{min-width:68px}
+}
+@container (width < 760px){
+  .buildMode{--tile:clamp(33px,6.9cqw,48px);--gap:4px;--height:62px}
+  .campMaterials>canvas,.campCost small{display:none}
+  .campPlan .campMini{height:60%}
+  .campPlan .campMini:has(canvas+canvas) canvas:first-child{max-width:80%}
+  .buildMode .campPlan{padding:3px;font-size:15px}
+  .campPlan[data-plan=camp]{width:calc(var(--tile)*1.5)}
+  .campTools button{padding-inline:5px}
+  .buildMode .campPlace{min-width:60px;padding-inline:6px}
+}
+@container (width < 550px){
+  .campPlans{flex-wrap:wrap;justify-content:center;max-width:100%}
+  .buildMode .campPlan{height:49px}
+  .campPlans .campTools{display:flex;height:34px}
+  .buildMode .campPlace{height:34px}
+  .campActions button{font-size:17px;padding-inline:5px}
+  .campTitle{font-size:18px}
+  .campCost canvas{width:16px}
+  .campCost span{font-size:16px}
+}
+@media (orientation:portrait) and (pointer:coarse){
+  .buildMode{padding:6px max(7px,env(safe-area-inset-bottom)) 8px max(7px,env(safe-area-inset-top))}
 }

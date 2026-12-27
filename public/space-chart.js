@@ -327,7 +327,8 @@ export function planet(o,seed){
     const detail=i%3===1?bands:relief>1.2?1.6:relief*.37
     const rim=q<.09
     const shade=rim?(u+v<0?6:1):round(2.2+z*2.4-2.8*u-2*v+detail)
-    g.fillStyle=palette[clamp(shade,0,7)]
+    const rail=i===15&&!rim&&(round(y+z*3+x*.14)%5===0||round(x-z*4)%6===0)
+    g.fillStyle=rail?((x+y)%4?'#54f7f2':'#ff93ee'):palette[clamp(shade-(i===15?2:0),0,7)]
     g.fillRect(28+x,21+y,1,1)
   }
   ring(true)
@@ -422,7 +423,7 @@ export function spaceChart(run,body,{course,warp,kit}){
     if(o.kind==='realm')return 'Story world'
     if(o.kind==='planet'){
       const colony=p.planets[o.index],data=run.planetInfo(o)
-      return data.type+(colony.level?' · Colony '+colony.level:'')
+      return (o.name===data.type?biomes[o.index].theme:data.type)+(colony.level?' · Colony '+colony.level:'')
     }
     if(o.kind==='port')return p.reports&(1<<o.index)?'Free service':p.visited&(1<<o.index)?'Visited port':'Outpost'
     if(o.kind==='yard')return p.yards[o.index]?'Station':'Build site'

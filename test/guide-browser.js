@@ -79,7 +79,7 @@ try{
     ids.forEach(id=>planets.add(id))
   }
   assert.deepEqual(planets,new Set(worlds.map(o=>o.id)))
-  assert.equal([...planets].filter(id=>id.startsWith('space-survey-')).length,15)
+  assert.equal([...planets].filter(id=>id.startsWith('space-survey-')).length,16)
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   assert.deepEqual(errors,[])
 }finally{

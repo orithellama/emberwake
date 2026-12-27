@@ -1,3 +1,4 @@
+import {raw} from './harvests.js'
 import {fieldMaterials} from './regions.js'
 import {cargo,cargoArt} from './cargo.js'
 import {gearArt,specimen} from './wiki-art.js'
@@ -7,6 +8,7 @@ import {rareArt,rares} from './scarcity.js'
 
 // A stack looks the same in the bag, the bank, and on the ground.
 export function itemArt(id){
+  if(raw[id])return cargoArt(id,raw)
   if(fieldMaterials[id])return cargoArt(id,fieldMaterials)
   if(cargo[id])return cargoArt(id)
   const [kind,index]=id.split(':')

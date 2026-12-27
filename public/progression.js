@@ -1,6 +1,6 @@
 // Courier XP is the remainder in this level. Skill XP is a lifetime total.
 export const xpCurve=2
-export const nextXP=s=>160+50*(s.level-1)
+export const nextXP=s=>160+50*(s.level-1)+4*Math.max(0,s.level-8)**2
 const base=48
 export const skillThreshold=level=>base*(level-1)**2
 export const skillLevel=xp=>Math.min(99,1+Math.floor(Math.sqrt(xp/base)))

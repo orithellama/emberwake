@@ -1,8 +1,12 @@
+import {available as countSupplies} from './harvests.js'
 import {onFrontier,enterPlanet,returnToOrbit,scanSites,biomes} from './frontier.js'
 import {surveyPanel} from './survey-panel.js'
 import {dive} from './ocean.js'
+import {starwirePanel} from './starwire-panel.js'
+import {villagePanel} from './village-panel.js'
 import {realmPanel} from './realm-panel.js'
-import {menuIndex,shortcuts} from './navigation.js'
+import {milestones} from './milestones.js'
+import {menuIndex,shortcuts,attachRail} from './navigation.js'
 import {counter,face} from './counter.js'
 import {grimoire} from './grimoire.js'
 import {activeTool,selected,specialMove,preparedSpell,movementSkills,hasRangedWeapon} from './disciplines.js'
@@ -20,7 +24,7 @@ import {phonePanel,receiveCopy,takeLink} from './mobile.js'
 import {nightState,nightRules} from './night.js'
 import {friends} from './friends.js'
 import {moneyPanel} from './currency.js'
-import {estatePanel} from './homestead.js'
+import {estatePanel,resetTownTab} from './homestead.js'
 import {upgradePanel} from './upgrades.js'
 import {questLog} from './quest-log.js'
 import {Game,newGame,expandWorld,recipes,nextXP,weapons} from './game.js'
@@ -195,8 +199,10 @@ function hud(){
   const warning=night.safe?(night.hunt&&night.fire===1?'Firelight':''):
     game.exposed>=nightRules.grace?'Night hunt · Seek fire':'Demons in '+Math.ceil(nightRules.grace-(game.exposed||0))+'s · Fire costs 2 wood'
   const barrier=game.blockedUntil>game.time?(game.barrier==='cliff'?'Cliff · Find steps or go around':'Deep water · Find a bridge'):''
-  label('#buff',warning||barrier||buff||(s.adventure.stealth?'Sneaking':game.zone.veteran?'Veteran '+game.zone.veteran+' · Hunting grounds':''))
-  $('#buff').classList.toggle('danger',!night.safe)
+  const alarm=game.zone.alarm
+  const fighting=alarm&&game.zone.objects.filter(o=>o.raid&&!o.gone).length
+  label('#buff',fighting?(alarm==='defend'?'Raiders':'Town guard')+' · '+fighting+' left':warning||barrier||buff||(s.adventure.stealth?'Sneaking':game.zone.veteran?'Veteran '+game.zone.veteran+' · Hunting grounds':''))
+  $('#buff').classList.toggle('danger',!!alarm||!night.safe)
   const sun=$('#clock i'),kind=hour>=6&&hour<19?'sun':'moon'
   if(sun.dataset.icon!==kind){sun.dataset.icon=kind;sun.replaceChildren(icon(kind))}
   const pinned=s.pin?.r===s.r&&!s.inside&&(!game.isPinnedHere()||s.pin.dispatch)
@@ -223,7 +229,7 @@ function hud(){
   if($('#hotbar').children.length!==(hasRangedWeapon(s)?7:6)+(s.fighting.spell?1:0))buildBar()
   Array.from($('#hotbar').children).forEach((b,i)=>{
     b.classList.toggle('active',i===s.slot)
-    const n=i===3?s.bag.potion:i===4?s.bag.shroom:i===5?Math.floor(s.bag.wood/2):''
+    const n=i===3?s.bag.potion:i===4?countSupplies(s,'shroom'):i===5?Math.floor(countSupplies(s,'wood')/2):''
     if(b.lastChild.textContent!==String(n))b.lastChild.textContent=n
   })
   const prompt=$('#prompt'),act=game.action
@@ -410,7 +416,7 @@ function showMenus(){
   focus.focus({preventScroll:true})
 }
 function build(){
-  close();startBuild(game,view)
+  resetTownTab(game);close();startBuild(game,view)
 }
 function launch(warpTo){
   if(inFlight)return
@@ -495,18 +501,21 @@ function departure(body,action){
   frame.append(stage,info)
   body.append(frame,buttons)
 }
-const titles={realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'The Lost Letters',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
+const titles={exchange:'Starwire Exchange',milestones:'Milestones',village:'Settlements',realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'The Lost Letters',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
 function openPanel(id){
   if(id==='menus')return showMenus()
   if(onFrontier(game.s)&&id==='journal')id='survey'
-  const forge=id==='forge'
-  if(forge)id='armory'
+  const forge=id==='forge',wearing=id==='equipment'
+  if(forge||wearing)id='armory'
   const s=game.s, w=game.w
   const body=shell(({survey:'Planet survey',localLog:'Expedition journal',departure:shipNames[s.shipIndex],bank:'Crown Bank',loadout:'Equipment',grimoire:'Fighting book',hangar:'Ship hangar',fish:'Fishing & cooking',ship:shipNames[s.shipIndex]+'  ·  Warp deck'})[id]||titles[id],id)
   const action=(label,fn,main=false)=>btn(label,fn,main?'action primary':'action')
   const inventory=[['inventory','Items'],['armory','Gear'],['craft','Craft'],['fish','Fish'],['money','Wallet']]
-  if(inventory.some(([k])=>k===id))tabs(body,inventory)
-  if(['realm','estate','domain','council'].includes(id))tabs(body,[['realm','Dispatch'],['estate','Town'],['domain','Domain'],['council','Council']])
+  if(id!=='craft'&&inventory.some(([k])=>k===id))tabs(body,inventory)
+  if(['realm','village','exchange','estate','domain','council'].includes(id))tabs(body,[['realm','Dispatch'],['village','Villages'],['exchange','Starwire'],['estate','Town'],['domain','Domain'],['council','Council']])
+  if(id==='milestones')milestones(game,body,{el,btn,openPanel,close})
+  if(id==='exchange')starwirePanel(game,body,{el,btn,action,save})
+  if(id==='village')villagePanel(game,body,{el,action,close,openPanel})
   if(id==='survey')surveyPanel(game,body,{el,action,openPanel,close,toast})
   if(id==='jobs')questLog(game,body,'jobs',{btn,openPanel,close,toast,wiki})
   if(id==='localLog')questLog(game,body,'journal',{btn,openPanel,close,toast,wiki})
@@ -517,7 +526,7 @@ function openPanel(id){
   if(['realm','domain','council','professions'].includes(id))realmPanel(id,game,body,{el,row,action,show:openPanel,close,build,launch})
   if(id==='companions')mates.companionPanel(game,body,()=>openPanel('companions'),close)
   if(id==='adventure')adventurePanel(game,body,()=>openPanel('adventure'),close)
-  if(id==='inventory'||id==='armory')packPanel(game,body,{btn,el,openPanel,close},id==='armory',forge)
+  if(id==='inventory'||id==='armory')packPanel(game,body,{btn,el,openPanel,close},id==='armory',forge,wearing)
   if(id==='fish')fishPanel(game,body,()=>openPanel('fish'),close)
   if(id==='hangar'){
     const bar=el('div','actions')
@@ -532,10 +541,7 @@ function openPanel(id){
     upgradePanel(game,body,()=>openPanel('upgrades'))
   }
   if(id==='estate'){
-    const bar=el('div','actions')
-    bar.append(action('Build mode',build,true))
-    body.append(bar)
-    estatePanel(game,body,()=>openPanel('estate'),close)
+    estatePanel(game,body,()=>openPanel('estate'),close,build)
   }
   if(id==='money')moneyPanel(game,body,()=>openPanel('money'))
   if(id==='friends')party.panel(body)
@@ -627,6 +633,7 @@ function openPanel(id){
     panel.append(exit)
   }
   if(landing.hidden){
+    attachRail(panel,id,s,{el,btn,openPanel})
     const button=describe(btn('',showMenus,'openMenus'),'Open menus')
     button.append(icon('menus'),el('span','','Menus'))
     button.setAttribute('aria-keyshortcuts','N')
@@ -668,6 +675,7 @@ function showTitle(){
   $('#titleSound').replaceChildren(icon(game.s.muted?'mute':'sound'))
   $('#titleSound').onclick=mute
   $('#titleFriends').onclick=()=>openPanel('friends')
+  view.warmTitle(game,()=>!landing.hidden&&modal.hidden)
 }
 function downloadSave(data){
   const s=data?.version===1?data:game.s
@@ -732,7 +740,7 @@ function audio(){
     if(o.kind==='fire'&&!o.gone&&distance(s,o)<54)fire=Math.max(fire,firePower(s,o))
   }
   mix(s.muted,document.hidden,s.r,s.inside,fire)
-  ambience(landing.hidden?weather(s):'off',game.time,landing.hidden?nearbyWater(game):'')
+  ambience(landing.hidden?weather(s):'off',game.time,landing.hidden?nearbyWater(game):'',game.zone?.cavern,game.diving)
 }
 window.addEventListener('keydown',e=>{
   if(inFlight||game.building||game.fallen||game.victory)return

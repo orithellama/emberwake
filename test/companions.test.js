@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {region} from '../public/world.js'
-import {care,companionArt,companionPages,createCompanion,flying,hire,mixBait,ride,rideSpeed,
+import {stacks} from '../public/pack.js'
+import {adopt,care,companionArt,companionPages,createCompanion,flying,hire,mixBait,moveSaddle,ride,rideSpeed,
   selectCompanion,tame,tickCompanions,wildlifeNear} from '../public/companions.js'
 
 const play=()=>new Game(newGame(21))
@@ -35,6 +36,19 @@ test('wild companions are rare, stable and never appear in neighboring regions o
   }
   assert.ok(seen.size>30&&seen.size<110)
   assert.deepEqual(species,new Set(['fox','lynx','elk']))
+})
+test('trail bait and companion recipes spend matching native ingredients',()=>{
+  const g=play(),{s}=g
+  Object.assign(s.bag,{shroom:0,raw1shroom:1,raw1flower:2,raw2flower:1,raw3ore:2})
+  Object.assign(s.workshop,{essence:1,parts:3})
+  assert.ok(mixBait(g))
+  assert.equal(s.workshop.bait,1)
+  assert.equal(s.bag.raw1shroom,0)
+  assert.equal(mixBait(g),false)
+  assert.ok(createCompanion(g,'wisp'))
+  assert.ok(createCompanion(g,'beetle'))
+  assert.equal(s.bag.raw1flower+s.bag.raw2flower+s.bag.raw3ore,0)
+  assert.equal(s.bag.ore+s.bag.shroom+s.bag.flower,0)
 })
 test('a fox can be befriended through ordinary interaction, costs bait and collects nearby herbs once',()=>{
   let dialog
@@ -209,13 +223,138 @@ test('roster import validates species, active rider, finite stats and unique mem
   assert.equal(c.active,null);assert.equal(c.riding,false);assert.equal(c.egg,null)
   assert.deepEqual(c.roster.map(o=>[o.kind,o.energy,o.bond]),[['fox',0,100]])
 })
-test('seven wiki portraits have unique labels and independent canvases across animation frames',t=>{
+test('the stable admits each adoption once outdoors in town and retains a full party',()=>{
+  const g=play(),s=g.s
+  assert.equal(adopt(g,'horse'),false)
+  assert.equal(adopt(g,'constructor'),false)
+  assert.equal(adopt(g,'elk'),false)
+  g.jump(2,0,0,0)
+  assert.equal(adopt(g,'dog'),false)
+  g.zone.estateName='Larkspur'
+  assert.ok(adopt(g,'dog'))
+  assert.equal(s.bag.coin,2)
+  g.jump(0,0,0,0)
+  s.bag.coin=2000
+  assert.equal(adopt(g,'dog'),false)
+  assert.equal(s.bag.coin,2000)
+  for(const kind of ['cat','eagle','owl','hare','dragonfly','horse','donkey'])assert.ok(adopt(g,kind))
+  for(let i=0;i<3;i++)assert.ok(hire(g,{id:i,name:'Friend '+i}))
+  assert.equal(s.companions.roster.length,11)
+  assert.deepEqual(reload(g).s.companions,s.companions)
+})
+test('foragers respect orders, pack capacity, cooldowns, native plants and the courier’s animation',()=>{
+  for(const [kind,node,ignored,id] of [
+    ['dog','log','shroom','raw1tree'],['cat','shroom','log','raw1shroom'],
+    ['dragonfly','cactus','shroom','frostaloe'],['eagle','log','flower','raw1tree'],
+    ['hare','bush','flower','emberplum'],['owl','flower','cactus','raw1flower']
+  ]){
+    const g=play(),s=g.s
+    stock(g)
+    assert.ok(adopt(g,kind))
+    s.r=1
+    const o=s.companions.roster[0],swing=g.swing={tool:'sword'}
+    const item=(resource,d=20)=>({kind:resource,id:kind+'-'+d,x:s.x+d,y:s.y})
+    const target=item(node,kind==='eagle'||kind==='owl'?98:20)
+    const story={...item(node,3),story:true},other=item(ignored,2),second=item(node,130)
+    g.zone.objects=[story,other,target,second]
+    const step=()=>{g.time++;tickCompanions(g,.5)}
+    o.order='follow';step()
+    assert.equal(s.bag[id],0)
+    o.order='help'
+    s.minutes=600
+    if(kind==='owl'){step();assert.equal(s.bag[id],0);s.minutes=1400}
+    s.armory.owned=Array.from({length:28},(_,id)=>({id,count:1}))
+    step();assert.equal(s.bag[id],0)
+    s.armory.owned=[]
+    step()
+    assert.ok(s.bag[id]>0,kind)
+    assert.ok(target.gone)
+    assert.ok(!story.gone&&!other.gone)
+    assert.equal(g.swing,swing)
+    assert.ok(o.cooldown>0&&o.energy<100&&o.bond>10)
+    second.x=s.x+5
+    step();assert.ok(!second.gone)
+    o.cooldown=0;o.energy=0
+    step();assert.ok(!second.gone)
+  }
+})
+test('foraging waits out danger and its save includes care costs alongside the harvested item',()=>{
+  let saved
+  const g=new Game(newGame(413),event=>{
+    if(event==='save')saved=structuredClone(g.s)
+  })
+  const s=g.s,log={kind:'log',id:'fallen',x:s.x+12,y:s.y}
+  adopt(g,'dog')
+  g.zone.objects=[log,{kind:'slime',id:'guard',x:s.x+10,y:s.y}]
+  tickCompanions(g,.1)
+  assert.ok(!log.gone)
+  g.zone.objects.pop()
+  g.time++
+  tickCompanions(g,.1)
+  assert.ok(saved.bag.wood>0)
+  assert.equal(saved.companions.roster[0].cooldown,8)
+  assert.equal(saved.companions.roster[0].energy,98.5)
+  assert.equal(saved.changes.fallen,1)
+})
+test('saddlebags preserve stack identity, protect worn gear and belong to the accompanying mount',()=>{
+  const g=play(),s=g.s
+  s.bag.coin=1000
+  assert.equal(moveSaddle(g,'potion'),false)
+  assert.ok(adopt(g,'donkey'))
+  assert.ok(ride(g))
+  assert.equal(rideSpeed(g),1.28)
+  s.armory.owned=[{id:0,count:3}]
+  s.armory.equipped.sword=0
+  s.bag.raw1tree=s.armory.stock[0]=s.fishing.held[0]=s.fishing.meals[0]=s.drops.resin=s.workshop.parts=3
+  const before=stacks(s)
+  for(const {id,count} of before)assert.ok(moveSaddle(g,id,false,count),id)
+  assert.deepEqual(stacks(s),[])
+  assert.equal(s.armory.owned[0].count,1)
+  assert.equal(moveSaddle(g,'gear:0'),false)
+  assert.equal(moveSaddle(g,'coin'),false)
+  assert.equal(moveSaddle(g,'potion',true,-1),false)
+  assert.equal(moveSaddle(g,'potion',true,999),false)
+  assert.ok(adopt(g,'horse'))
+  assert.equal(s.companions.active,'donkey')
+  assert.ok(selectCompanion(g,'horse'))
+  assert.equal(moveSaddle(g,'potion',true),false)
+  assert.ok(ride(g))
+  assert.equal(rideSpeed(g),1.68)
+  const h=reload(g)
+  assert.deepEqual(h.s.companions,s.companions)
+  assert.ok(selectCompanion(h,'donkey'))
+  for(const {id,count} of before)assert.ok(moveSaddle(h,id,true,count),id)
+  assert.deepEqual(stacks(h.s),before)
+  assert.deepEqual(h.s.pack.locker,{})
+})
+test('a full mount or backpack still accepts matching stacks and rejects any excess or invalid entries',()=>{
+  const g=play(),s=g.s
+  s.bag.coin=500
+  assert.ok(adopt(g,'horse'))
+  s.armory.owned=Array.from({length:25},(_,id)=>({id,count:2}))
+  const saddle=s.companions.roster[0].saddle
+  for(let i=0;i<7;i++)assert.ok(moveSaddle(g,'gear:'+i))
+  assert.equal(moveSaddle(g,'potion'),false)
+  assert.ok(moveSaddle(g,'gear:0'))
+  s.bag.wood=1
+  assert.equal(stacks(s).length,28)
+  assert.equal(moveSaddle(g,'gear:0',true),false)
+  assert.equal(saddle['gear:0'],2)
+  assert.ok(moveSaddle(g,'gear:1',true))
+  const expected={...saddle,wood:1}
+  Object.assign(saddle,{coin:4,'gear:999999':1,'fish:-1':2,constructor:2,ore:-5,shroom:NaN,wood:1,parts:1})
+  assert.deepEqual(reload(g).s.companions.roster[0].saddle,expected)
+})
+test('wiki portraits have unique labels and independent canvases across animation frames',t=>{
   const original=globalThis.document
   let draws=0
   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){draws++},drawImage(){draws++}})})}
   t.after(()=>{if(original===undefined)delete globalThis.document;else globalThis.document=original})
   const pages=companionPages()
-  assert.equal(new Set(pages.map(p=>p.name)).size,7)
+  assert.equal(new Set(pages.map(p=>p.name)).size,15)
+  assert.match(pages.find(p=>p.id==='companion-horse').stats.Saddlebags,/7 stacks/)
+  assert.match(pages.find(p=>p.id==='companion-donkey').stats.Saddlebags,/14 stacks/)
+  assert.match(pages.find(p=>p.id==='companion-dragonfly').stats.Foraging,/7 seconds/)
   for(const p of pages){
     const kind=p.art[1].slice(10)
     const portrait=companionArt(kind)

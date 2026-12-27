@@ -707,6 +707,16 @@ export function townscape(kind,realm=0,variant=0,frame=0){
       post(-6,1,33);bar(-9,1,9,stone);pennant(-6,34,14,16)
       break
     case 'fence':
+      if(variant===4){
+        wall(0,1,21,9,stonework)
+        bar(-22,10,45,stonework)
+        for(let x=-18;x<=18;x+=9){
+          b(x-3,11,7,5,ink);b(x-2,11,5,4,stonework[2])
+          b(x-2,14,5,1,stonework[5]);b(x+1,11,2,3,stonework[1])
+        }
+        b(-4,3,9,9,ink);b(-3,4,7,8,flag[2]);b(-1,5,3,6,gold[4]);b(-2,7,5,2,gold[5])
+        break
+      }
       if(v%2)pickets(-19,3,9)
       bar(-21,4,43);bar(-21,9,43)
       for(const i of [-17,0,17]){post(i,1,13);p(i,14,wood[4])}

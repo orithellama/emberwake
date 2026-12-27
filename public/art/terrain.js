@@ -1,3 +1,5 @@
+import {cavernTile} from './caverns.js'
+import {depthAt} from '../caverns.js'
 import {continent,landscape,terrainBlock} from './continents.js'
 import {paving as paved} from '../districts.js'
 
@@ -49,6 +51,7 @@ function profile(seed,interior) {
 
 const angleIndex=(x,y)=>(Math.round(Math.atan2(y,x)*(STEPS/TAU))+STEPS)&(STEPS-1)
 export function walkable(x,y,seed,interior='',z) {
+  if(z?.cavern)return depthAt(z.cavern,x,y)>=3
   if(z?.moon)return Math.abs(x)<269&&Math.abs(y)<204
   if(z?.cabin)return Math.abs(x)<=188&&y>=-87&&y<=110
   if(z?.shop)return Math.abs(x)<=138&&y>=-33&&y<=94
@@ -652,6 +655,7 @@ function ground(seed,realm,interior,pixels) {
 }
 
 export function surfaceAt(x,y,seed,realm=0,interior='',harbor=false,z) {
+  if(z?.cavern)return z.cavern.ground
   if(z?.moon)return 'moonstone'
   if(z?.cabin)return 'stone'
   if(z?.shop)return ['forge','tower','chapel','bank'].includes(z.shop)?'stone':'wood'
@@ -675,6 +679,7 @@ export function surfaceAt(x,y,seed,realm=0,interior='',harbor=false,z) {
 }
 
 export function terrain(seed,realm=0,interior='',harbor=false,z) {
+  if(z?.cavern)return cavernTile(z.cavern)
   if(z?.continent&&!interior)return continent(z)
   const canvas=document.createElement('canvas')
   canvas.width=W;canvas.height=H

@@ -1,3 +1,4 @@
+import {roaming} from './roaming-species.js'
 import {moves} from './enemies.js'
 
 // Species IDs survive new additions and reordering. 'kind' deliberately
@@ -148,6 +149,7 @@ export const wildlife=[
 
 // Small local packs leave room for the old residents. Other
 // habitats can reuse a species without copying or modifying its statistics.
+for(const [r,species] of wildlife.entries())species.push(...roaming[r])
 const [b,c,h,n]=wildlife
 const packs=[
   {forest:[b[0],b[10],b[13]],rainforest:[b[1],b[2],b[18]],elfwood:[b[3],b[4],b[17]],tundra:[b[5],b[6],b[13]],
@@ -171,5 +173,14 @@ export function localPack(z){
 }
 
 export function ranges(r,e){
+  if(e.shape==='roamer')return ['3–5','5–8','8–12','12+'][e.tier]+' regions from landing'
   return Object.keys(packs[r]).filter(k=>packs[r][k].includes(e)).join(', ')
+}
+
+// The shield only closes during the visible attack warning. Counterattacks,
+// attacks during recovery and spells pass it without a permanent damage tax.
+export function braceDamage(enemy,force,style){
+  const guard=enemy.native?.brace
+  if(!guard||enemy.state!=='windup'||enemy.stunned>0||style==='staff')return force
+  return Math.max(1,Math.round(force*(1-guard)))
 }

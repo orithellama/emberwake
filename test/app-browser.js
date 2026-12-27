@@ -70,7 +70,7 @@ try{
     const store=await caches.open((await caches.keys()).find(name=>name.startsWith('emberwake:')))
     return (await store.keys()).map(req=>new URL(req.url).pathname.split('/').pop())
   })
-  for(const asset of ['index.html','wiki.html','map-worker.js','three.core.js'])assert.ok(paths.includes(asset),asset)
+  for(const asset of ['index.html','wiki.html','map-worker.js','three.core.js','spellcraft.js','household.js','estate.css','companions.css','build.css'])assert.ok(paths.includes(asset),asset)
   for(const api of ['party','mobile','sw.js'])assert.ok(!paths.includes(api),api)
   await app.context().setOffline(true)
   await app.reload()
@@ -84,6 +84,10 @@ try{
   const [guide]=await Promise.all([app.context().waitForEvent('page'),app.locator('#links a').tap()])
   assert.equal(await app.locator('#choices button.primary').isVisible(),true)
   await guide.locator('.card').first().waitFor()
+  for(const [q,id] of [['Saddlebags','guide-stable'],['Hiring villagers','guide-villagers'],['Training at range','guide-reach'],['Quick camp','outdoor-building']]){
+    await guide.fill('#query',q)
+    await guide.locator('[data-id="'+id+'"]').waitFor()
+  }
   await guide.fill('#query','Vesper')
   await guide.locator('[data-id="planet-vesper"]').tap()
   await guide.locator('.location').waitFor()

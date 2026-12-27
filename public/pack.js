@@ -1,4 +1,5 @@
 import {fieldMaterials} from './regions.js'
+import {raw} from './harvests.js'
 import {cargo} from './cargo.js'
 import {plants} from './botany.js'
 import {rares} from './scarcity.js'
@@ -14,10 +15,11 @@ export const packUpgrades=[
   {name:'Astral pack',level:25,coin:7200},
 ]
 export const capacity=s=>28+7*(s.pack?.tier||0)
-const staples=['potion','shroom','crystal','wood','ore','flower',...Object.keys(plants),...Object.keys(cargo),...Object.keys(fieldMaterials)]
+const staples=['potion','shroom','crystal','wood','ore','flower',...Object.keys(plants),...Object.keys(cargo),...Object.keys(raw),...Object.keys(fieldMaterials)]
 // Permanent bonuses live on the character. Only expendable supplies take space.
 const fixed=new Set(['lining','rune','sentinel'])
 const previous=new WeakMap()
+const catalogueSize=new WeakMap()
 // Match the existing save validator and the lower cap in initScarcity.
 // A large vault balance can be withdrawn in smaller portions.
 const carryLimit=id=>Object.hasOwn(rares,id)?1e6:1e9
@@ -52,6 +54,7 @@ export function stacks(s){
 }
 
 export function initPack(s,gearCount){
+  catalogueSize.set(s,gearCount)
   const saved=s.pack, tier=saved?.tier
   s.pack={tier:Number.isInteger(tier)&&tier>=0&&tier<=packUpgrades.length?tier:0,locker:{},floor:{}}
   if(saved){
@@ -95,6 +98,26 @@ export function fitsPack(s,gain,cost={}){
   return counts.size<=capacity(s)
 }
 
+export function knownStack(s,id){
+  if(typeof id!=='string')return false
+  if(id.startsWith('gear:'))return /^gear:(0|[1-9]\d*)$/.test(id)&&Number(id.slice(5))<catalogueSize.get(s)
+  return ledgers(s).some(([prefix,data,keys])=>keys?keys.includes(id):
+    id.startsWith(prefix)&&/^(0|[1-9]\d*)$/.test(id.slice(prefix.length))&&Number(id.slice(prefix.length))<data.length)
+}
+
+// Only move exact backpack stacks. Sales and exchange orders must never
+// substitute a different kind of wood or consume the copy being worn.
+export function adjustStack(s,id,delta){
+  if(typeof id!=='string'||!Number.isSafeInteger(delta)||!delta)return false
+  if(delta<0){
+    const held=stacks(s).find(item=>item.id===id)
+    if(!held||held.count< -delta)return false
+  }else{
+    if(!knownStack(s,id)||!fitsPack(s,{[id]:delta}))return false
+  }
+  change(s,id,delta)
+  return true
+}
 function change(s,id,delta){
   if(id.startsWith('gear:')){
     const code=Number(id.slice(5)), entries=s.armory.owned

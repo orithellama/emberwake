@@ -1,5 +1,6 @@
 import {skillProgress,skillLevel,xpCap} from './progression.js'
 import {fitsPack,packFull} from './pack.js'
+import {raw,costPlan,localYield,ingredientPlan} from './harvests.js'
 
 // The original harvesting, fishing and combat records remain the source of
 // truth for their respective disciplines. New trades use a separate XP book.
@@ -13,11 +14,11 @@ const entries=[
   ['Woodcutting','axe','Fell trees. Gain extra timber at levels 6, 11 and 16.','Split timber',{wood:1},{planks:3}],
   ['Mining','pick','Mine veins on foot or in orbit. Gain extra ore at levels 6, 11 and 16.','Pan for aether',{ore:2},{crystal:1}],
   ['Fishing','fish','Cast up to three lines near water. Return to the floats and collect fish for XP.','Set eel traps',{wood:1},{rations:2}],
-  ['Farming','flower','Gather wild sunleaf and cactus fruit, then sow seeds at home. Harvest crops and tend livestock.','Collect seed',{flower:1},{seed:4}],
+  ['Farming','flower','Gather wild flowers and cactus fruit, then sow seeds at home. Harvest crops and tend livestock.','Collect seed',{flower:1},{seed:4}],
   ['Hunting','bow','Defeat monsters, then use bait to tame wild companions.','Lay a snare',{wood:1},{hide:2}],
   ['Herbalism','shroom','Gather wild plants or mushrooms. Collect more at levels 6, 11 and 16.','Spore culture',{flower:1},{shroom:2}],
   ['Smithing','hammer','Forge blades and armor in Crafting. Repair a worn weapon in Survival.','Cast fittings',{ore:2},{parts:2}],
-  ['Alchemy','potion','Gather glowshrooms outdoors, then brew tonics in Crafting.','Distil a tonic',{shroom:2},{potion:1}],
+  ['Alchemy','potion','Gather mushrooms outdoors, then brew tonics in Crafting.','Distil a tonic',{shroom:2},{potion:1}],
   ['Cooking','fire','Cook a catch near fire. Cooking 2 unlocks glow stew.','Bake travel bread',{shroom:1},{rations:3}],
   ['Construction','house','Place structures in Build mode, found a town and complete civic works.','Run the sawmill',{wood:2},{planks:7}],
   ['Tailoring','shield','Strip fibre from berry bushes and cacti. Sew travel clothes in Survival. A lining raises maximum health.','Fit lining',{hide:2},{lining:1}],
@@ -80,11 +81,13 @@ export function train(s,id,n){
 }
 const purse=(s,k)=>Object.hasOwn(materials,k)?s.workshop:s.bag
 export const amount=(s,k)=>clean(purse(s,k)?.[k])
-export const label=k=>materials[k]?.[0]||labels[k]||byId[k]?.name||k
+export const label=k=>raw[k]?.name||materials[k]?.[0]||labels[k]||byId[k]?.name||k
 export const describe=cost=>Object.entries(cost).map(([k,n])=>n+' '+label(k)).join(' · ')
-export const afford=(s,cost)=>Object.entries(cost).every(([k,n])=>Object.hasOwn(materials,k)||Object.hasOwn(labels,k)?clean(n)===n&&amount(s,k)>=n:false)
+export const afford=(s,cost)=>Object.entries(costPlan(s,cost)).every(([k,n])=>
+  (Object.hasOwn(materials,k)||Object.hasOwn(labels,k)||Object.hasOwn(raw,k))&&clean(n)===n&&amount(s,k)>=n)
 export function transfer(s,cost,gain={}){
   if(!afford(s,cost))return false
+  cost=costPlan(s,cost)
   for(const [k,n] of Object.entries(cost))purse(s,k)[k]-=n
   for(const [k,n] of Object.entries(gain))purse(s,k)[k]=Math.min(1e9,amount(s,k)+n)
   return true
@@ -125,9 +128,10 @@ export function practice(game,id,produce){
   const p=progress(s,id)
   if(p.level<2)return 'Requires level 2.'
   if(p.full)return 'Fully improved.'
-  if(!fitsPack(s,t.gain,t.cost))return packFull
-  if(!transfer(s,t.cost,t.gain)){
-    const missing=Object.entries(t.cost).flatMap(([k,n])=>n>amount(s,k)?[[k,n-amount(s,k)]]:[])
+  const gain=localYield(s,t.gain)
+  if(!fitsPack(s,gain,costPlan(s,t.cost)))return packFull
+  if(!transfer(s,t.cost,gain)){
+    const missing=Object.entries(ingredientPlan(s,t.cost)).flatMap(([k,n])=>n>amount(s,k)?[[k,n-amount(s,k)]]:[])
     return 'Gather '+describe(Object.fromEntries(missing))+'.'
   }
   s.minutes+=p.minutes

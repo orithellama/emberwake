@@ -1,3 +1,4 @@
+import {abyss,caveEffects,cavernGate,caveObject} from './art/caverns.js'
 import {fieldMaterials} from './regions.js'
 import {ventArt,veil} from './high-country.js'
 import {afloat,skiffSprite} from './ocean.js'
@@ -7,7 +8,8 @@ import {GraphicsBudget} from './art/budget.js'
 import {projectile} from './art/ballistics.js'
 import {courierFX,enemyFX,impactFX,bladeFX,burnFX} from './art/battle.js'
 import {paintEnvironment} from './art/environment.js'
-import {fireSprite,hearth,daylight,nightfall,castShadows,atmosphere,streetLight,movingTree,shakingLeaves} from './art/lighting.js'
+import {fireSprite,hearth,daylight,nightfall,castShadows,atmosphere,streetLight,movingTree,shakingLeaves,fallingTree} from './art/lighting.js'
+import {treeColors} from './art/surface-style.js'
 import {paintCompanions,ridingSprite} from './companions.js'
 import {paintAdventure,colors} from './adventure.js'
 import {paintFishing} from './fishing.js'
@@ -16,7 +18,7 @@ import {campArt} from './build.js'
 import {itemArt} from './pack-art.js'
 import {cabinStyle,decorateCabin} from './space.js'
 import {nightState} from './night.js'
-import {facades,shops,titles} from './districts.js'
+import {facades,shops,titles,wards} from './districts.js'
 import {townSprite} from './art/town-life.js'
 import {townscape} from './art/townscape.js'
 import {coachSprite} from './art/coach.js'
@@ -32,7 +34,7 @@ import {mountains,peak} from './art/mountains.js'
 import {weatherFX,firePower} from './climate.js'
 import {paintWarning} from './bosses.js'
 import {vessel} from './flight.js'
-import {W,H,monsters,random} from './world.js'
+import {W,H,monsters,random,region} from './world.js'
 import {royal,lunarGround} from './art/royal.js'
 import {cabin} from './art/cabin.js'
 import {heroMotion,monsterMotion,paintDefeat} from './art/motion.js'
@@ -328,23 +330,55 @@ export class View{
   frameTime(ms){
     if(this.budget.observe(ms))this.stage.size(this.w,this.h,this.budget.detail)
   }
-  tile(z,ahead=false){
-    const k=tileKey(z)
-    if(!this.tiles.has(k)){
-      if(ahead&&this.pendingTile?.zone!==z)this.pendingTile={zone:z,paint:prepareContinent(z)}
-      let t
-      if(this.pendingTile?.zone===z){
-        t=this.pendingTile.paint(ahead?performance.now()+1.25:Infinity)
-        if(!t)return
-        this.pendingTile=null
-      }else t=z.moon?moonSector(z):terrain(z.seed,z.r,z.inside,z.type==='harbor',z)
-      if(this.tiles.size>=12){
-        const id=this.tiles.keys().next().value
-        this.stage.release(this.tiles.get(id));this.tiles.delete(id)
-      }
-      this.tiles.set(k,t)
+  // Fill the title's idle time with the exact tiles needed at spawn. Never
+  // call game.at here. Generating neighbours can wake encounters or mutate
+  // a saved hunt. Wilderness only needs a read-only terrain description.
+  warmTitle(game,active){
+    const {s,zone}=game
+    const token=this.warmup={}
+    if(!s.continent||s.inside||s.inOrbit)return
+    const queue=[zone]
+    const ox=round(this.w/2-s.x),oy=round(this.h*.53-s.y)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      if(!i&&!j)continue
+      const x=ox+i*W,y=oy+j*H
+      if(x+W/2<0||x-W/2>this.w||y+H/2<0||y-H/2>this.h)continue
+      const next=region(s.seed,s.r,s.i+i,s.j+j,s.frontier)
+      // Paving for neighbouring towns needs their live building footprints.
+      if(next.type!=='harbor'&&!wards.includes(next.type))queue.push(next)
     }
-    return this.tiles.get(k)
+    const schedule=()=>globalThis.requestIdleCallback?
+      requestIdleCallback(slice):requestAnimationFrame(()=>slice())
+    const slice=idle=>{
+      if(this.warmup!==token||game.zone!==zone||!active()||document.hidden)return
+      const budget=idle?Math.min(8,idle.timeRemaining()):3
+      if(budget>=1&&this.tile(queue[0],true,budget))queue.shift()
+      if(queue.length)schedule()
+    }
+    schedule()
+  }
+  tile(z,ahead=false,budget=1.25){
+    const k=tileKey(z)
+    const hit=this.tiles.get(k)
+    if(hit){
+      // Keep visible tiles resident during repeated walks across a seam.
+      this.tiles.delete(k)
+      this.tiles.set(k,hit)
+      return hit
+    }
+    if(ahead&&this.pendingTile?.key!==k)this.pendingTile={key:k,paint:prepareContinent(z)}
+    let t
+    if(this.pendingTile?.key===k){
+      t=this.pendingTile.paint(ahead?performance.now()+budget:Infinity)
+      if(!t)return
+      this.pendingTile=null
+    }else t=z.moon?moonSector(z):terrain(z.seed,z.r,z.inside,z.type==='harbor',z)
+    if(this.tiles.size>=12){
+      const id=this.tiles.keys().next().value
+      this.stage.release(this.tiles.get(id));this.tiles.delete(id)
+    }
+    this.tiles.set(k,t)
+    return t
   }
   pick(game,e){
     const b=this.layer.getBoundingClientRect()
@@ -394,7 +428,7 @@ export class View{
     this.ox=ox;this.oy=oy
     const skyR=s.inside?4:s.r
     const backdrop=!z.moon&&(!s.continent||s.inside||w>2*W||h>1.85*H)
-    if(!roomView&&backdrop&&this.skyRealm!==skyR){
+    if(!roomView&&!z.cavern&&backdrop&&this.skyRealm!==skyR){
       stage.release(this.sky)
       stage.release(this.ridges)
       this.ridges=mountains(w+36,h+24,skyR)
@@ -404,9 +438,9 @@ export class View{
     const list=[]
     if(roomView){
       const f=Math.floor(t*4)%4
-      const key=z.cabin?['cabin',s.shipIndex,f,cabinStyle(s)].join('/'):['interior',z.shop,s.r,f].join('/')
+      const key=z.cabin?['cabin',s.shipIndex,f,cabinStyle(s)].join('/'):['interior',z.shop,s.r,s.frontier,f].join('/')
       if(!cache.has(key)){
-        const art=z.cabin?cabin(s.shipIndex,f):room(z.shop,s.r,f)
+        const art=z.cabin?cabin(s.shipIndex,f):room(z.shop,s.r,f,s.frontier)
         if(z.cabin)decorateCabin(art.getContext('2d'),s,art.width/2,art.height/2,f)
         cache.set(key,art)
       }
@@ -426,6 +460,12 @@ export class View{
       }
       stage.draw(cache.get(bgKey),w/2-512,h/2-420)
       stage.draw(deck,ox-deck.width/2,oy-deck.height/2)
+    }else if(z.cavern){
+      if(!cache.has(abyss)){
+        const bg=makeCanvas(1024,840),ctx=bg.getContext('2d')
+        ctx.fillStyle=abyss;ctx.fillRect(0,0,bg.width,bg.height);cache.set(abyss,bg)
+      }
+      stage.draw(cache.get(abyss),w/2-512,h/2-420)
     }else if(backdrop){
       stage.draw(this.sky,-5-4*Math.sin((s.i*W+s.x)/270),-5-4*Math.sin((s.j*H+s.y)/260))
       stage.draw(this.ridges,-18-17*Math.sin((s.i*W+s.x)/230),-12-10*Math.sin((s.j*H+s.y)/180))
@@ -469,6 +509,7 @@ export class View{
     for(const item of list){
       const {x,y,o}=item,hero=o.kind==='hero',enemy=monsters.includes(o.kind)
       let f=o.kind==='peer'?o.phase:(frame+Math.floor(o.phase||0))%4
+      if(o.citizen)f=(f+(o.citizen.variant&3))%4
       let dir=hero?s.dir:monsters.includes(o.kind)?o.facing||(x>w/2?3:1):o.facing||0
       let pose=o.pose||(o.warning?'windup':o.walking?'walk':'')
       if(hero){
@@ -491,18 +532,21 @@ export class View{
         if(!cache.has(key))cache.set(key,peak(0,o.v,true))
         item.image=cache.get(key)
       }
+      else if(o.echo||item.cell?.continent&&(o.kind==='cave'||o.kind==='dungeon'))item.image=cavernGate(o,item.cell,f)
       else if(o.native)item.image=frontierSprite(o.native,f,dir,pose)
       else if(o.kind==='pickup'){
         item.image=floorIcon(o.item)
         item.pulse=Math.sin(t*3+o.x*.11+o.y*.17)
       }else item.image=o.camp?campArt(o,f,t):art(o.crawler?'crawler':o.kind,o.kind==='ship'&&!o.encounter?s.shipIndex:o.v||0,f,dir,s.inside?4:s.r,pose)
+      if(item.cell?.cavern&&!o.native&&['ore','rock','shroom','guardian','shrine','chest'].includes(o.kind))
+        item.image=caveObject(item.image,item.cell.cavern,o.kind)
       if(o.kind==='fire'){
         item.heat=firePower(s,o,item.cell)
         item.image=fireSprite(item.image,item.heat)
       }
-      if(o.kind==='villager'||o.kind==='market')item.image=townSprite(item.image,o,game,f)
-      if(o.kind==='tree'||o.kind==='rock'||o.kind==='peak'||o.doorway)item.image=biomeSprite(item.image,o,item.cell)
-      if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q)
+      if(o.kind==='villager'||o.kind==='market'||o.citizen)item.image=townSprite(item.image,o,game,f)
+      if(item.cell&&!item.cell.inside&&!o.camp&&!o.native)item.image=biomeSprite(item.image,o,item.cell,f)
+      if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q,item.cell)
       if(!aerial&&(o.doorway||overhead.includes(o.kind))&&Math.abs(x-ox-s.x)<item.image.width*.46&&y>=oy+s.y&&y<oy+s.y+item.image.height-10){
         const original=item.image
         if(!cache.has(original)){
@@ -517,7 +561,15 @@ export class View{
     const ground=this.groundLayer
     ground.clearRect(0,0,w,h)
     if(!s.inside)paintEnvironment(ground,game,w,h,ox,oy,list,q)
+    if(z.cavern)caveEffects(ground,z.cavern,ox,oy,t,q)
     castShadows(ground,this.shadowMask,list,day,w,h,t,q)
+    // Fallen crowns belong underneath characters and the night/weather pass.
+    for(const fx of game.fx)if(fx.fall){
+      const tree=fx.tree
+      const sprite=biomeSprite(art('tree',tree.v,0,0,tree.r),tree,tree)
+      const behind=Math.abs(fx.x-s.x)<sprite.width*.46&&fx.y>=s.y&&fx.y<s.y+sprite.height-10
+      fallingTree(ground,fx.x+ox,fx.y+oy,sprite,fx,1-fx.life/fx.ttl,q,behind)
+    }
     for(const item of list)if(item.o.kind==='pickup')lootPool(ground,item)
     stage.ground(ground.canvas,day.golden)
     for(const item of list){
@@ -541,9 +593,16 @@ export class View{
     const cx=ox+s.x,cy=oy+s.y
     const light=nightState(game),night=light.phase
     if(!roomView&&!z.moon)nightfall(g,game,light,list,w,h,cx,cy,glow)
+
     atmosphere(g,game,day,w,h,q)
     if(aerial)return
     paintAdventure(g,game,w,h,ox,oy,courier)
+    if(z.cavern){
+      for(const {o,x,y} of list)if(o.echo||o.kind==='shrine'||o.deeper||o.kind==='ore'){
+        const ore=o.kind==='ore'
+        glow(x,y-(o.deeper?42:15),(ore?18:31)+Math.sin(t*3+x)*3,z.cavern.style.glass+(ore?'42':'64'))
+      }
+    }
     const nearest=game.nearby
     if(z.shop){
       this.text('▼  Exit',ox,oy+105,'#ffe7a4',13)
@@ -684,32 +743,23 @@ export class View{
       if(o.defeat){
         const sprite=o.native?frontierSprite(o.native,1,o.dir):art(o.defeat,o.v,1,o.dir,s.r)
         paintDefeat(g,sprite,o,x,y,f)
-      }else if(o.fall){
-        const sprite=art('tree',o.v,0,0,s.r)
-        g.save();g.translate(x,y-2)
-        g.rotate(o.side*Math.min(1,f*f*2.7)*1.5)
-        g.globalAlpha=Math.min(1,(1-f)*3.1)
-        g.drawImage(sprite,-Math.floor(sprite.width/2),-sprite.height);g.restore()
-        for(let k=0;k<22;k++){
-          const dx=Math.cos(k*4.8)*f*40+o.side*f*30
-          const dy=Math.sin(k*2.1)*f*23+f*32-43
-          rect(x+dx,y+dy,3,2,k%2?'#88efd8':'#ffe387')
-        }
       }else if(o.shot){
         projectile(rect,glow,o,x,y-10,t,q)
       }else if(o.bolt){
         for(let k=5;k>=0;k--)rect(x-k*o.dx*2,y-k*o.dy*2,k<2?4:2,k<2?4:2,k===0?'#fff5ff':o.color||'#b77cff')
         glow(x,y,13,o.color?o.color+'b0':'#c246ffb0')
       }else if(o.dust||o.chips){
+        const wood=o.tree&&treeColors(o.tree,o.tree)
         g.globalAlpha=1-f*f
         for(let i=0;i<8;i++){
           const dx=Math.cos(i*2.4)*f*(11+i*2),dy=o.chips?f*(f*45-24-i*3):Math.sin(i*2.4)*f*9
-          rect(x+dx,y+dy,i%3+1,2,i%2?'#f8bc73':'#ffedb9')
+          rect(x+dx,y+dy,i%3+1,2,i%2?wood?.trim||'#f8bc73':wood?.glow||'#ffedb9')
         }
         g.globalAlpha=1
       }else if(o.nova&&o.weapon){
         g.globalAlpha=1-f*f
-        impactFX(rect,o,x,y,f,q)
+        if(o.art?.school&&q>1)glow(x,y,(o.special?31:21)+o.art.rank,o.color+'85')
+        impactFX(rect,o,x,y,f,q,cx,cy)
         g.globalAlpha=1
       }else if(o.nova){
         g.globalAlpha=1-f

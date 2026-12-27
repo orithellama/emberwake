@@ -1,3 +1,5 @@
+import {ingredientPlan,raw,localIngredient} from './harvests.js'
+import {culture,speakerFor,customs} from './cultures.js'
 import { titles, shops } from './districts.js'
 import { fieldbook } from './wilds.js'
 import { fitsPack, packFull } from './pack.js'
@@ -42,7 +44,7 @@ const riddles = [
   ['I have hands and a face. I can strike twelve times without making a fist.', ['A drummer','A knight','A clock'], 2, 'Come back at noon.'],
 ]
 const supplies = {coin:'crowns', wood:'heartwood', ore:'star ore', flower:'sunleaf', shroom:'glowshrooms', crystal:'aether'}
-const price = cost => Object.entries(cost).map(([k,n]) => n+' '+supplies[k]).join(' + ')
+const price = cost => Object.entries(cost).map(([k,n]) => n+' '+(raw[k]?.name||supplies[k])).join(' + ')
 const leave = ['Leave', () => {}]
 // A listing and its transaction share the same cost object. Conversations
 // reached through the listing (orders, patrols, gossip) keep their speaker.
@@ -64,8 +66,9 @@ export function service(game, kind) {
     .filter(o => o.kind === 'house').findIndex(o => o.x === door.x && o.y+21 === door.y) : 0
   const names = keepers[kind] || []
   const resident = (Math.abs(r+5*s.i+7*s.j)+Math.max(0,lot)) % (names.length || 1)
-  const name = names[resident]
-  const speaker = name && {name,role:kind,variant:shops.indexOf(kind)%4}
+  const host=game.zone?.objects?.find(o=>o.service===kind&&o.citizen)
+  const name = host?.citizen.name || names[resident]
+  const speaker = name && {...speakerFor(host,kind,shops.indexOf(kind)%4),name}
   const back = ['Back', () => service(game, kind)]
   const wallet = s.bag.coin+' crowns in your purse.'
   const active = s.blessing?.until > s.minutes ? s.blessing.name : ''
@@ -93,6 +96,7 @@ export function service(game, kind) {
     reply(text)
   }
   function pay(cost, gain) {
+    cost=ingredientPlan(s,cost)
     const short = Object.keys(cost).filter(k => s.bag[k] < cost[k])
     if (short.length) {
       reply('Still needed · '+price(Object.fromEntries(short.map(k => [k,cost[k]-s.bag[k]]))))
@@ -133,7 +137,7 @@ export function service(game, kind) {
           heal()
           finish('A soft knock. Your boots are clean, your scarf neatly folded.\n\n6 am · Day '+(Math.floor(s.minutes/1440)+1)+' · Full health')
         }, {coin:8}),
-        offer('mail','Local gossip','Rumours',greeting,'Talk',() => reply(day%2 ? w.merchant : rumors[r])))
+        offer('mail','Local gossip','Rumours',greeting,'Talk',() => reply(day%2 ? w.merchant : host ? culture(s).rumor : rumors[r])))
       break
     }
     case 'forge':
@@ -162,14 +166,15 @@ export function service(game, kind) {
       break
     }
     case 'chapel':
-      menu('I keep a candle for every traveler still on the road. Our ward softens incoming blows by 10%. '+duration,
+      menu(culture(s).faith+' · Our ward softens incoming blows by 10%. '+duration,
         boon('shield','Bell ward',{crystal:1},{defense:.1},'Reduce incoming damage by 10%.','A tiny bell fastens to your scarf. +10% defense.'),
         offer('heart','Heal fully','Healing','Restore all missing health with a sunleaf.','Heal',cost => {
           if (s.hp >= game.max) return reply('Keep your sunleaf. Your heart is steady.')
           if (!pay(cost)) return
           heal()
           finish('Cool leaves on a warm brow. Full health.')
-        }, {flower:1},full))
+        }, {flower:1},full),
+        offer('book','Local rites',culture(s).faith,culture(s).custom,'Listen',()=>customs(game,speaker,()=>service(game,kind))))
       break
     case 'bakery': {
       const stew = {'meal:4':1}
@@ -219,7 +224,8 @@ export function service(game, kind) {
       break
     }
     case 'house': {
-      const [request,cost,story] = requests[resident]
+      const [request,cost,tale] = requests[resident]
+      const story=tale.replace(names[resident],name)
       const address = [s.i,s.j,door?.x,door?.y].join(',')
       const helped = log.households ??= {}
       if (helped[address]) return menu(story+'\n\nYou’re always welcome here.')
@@ -259,10 +265,10 @@ export function service(game, kind) {
         }],
         ['Wish · 1 crown',() => {
           if (log.wish === day) return reply('One wish a day, says the tiny sign.')
-          if (!pay({coin:1},{flower:1})) return
+          if (!pay({coin:1},{[localIngredient(s,'flower')]:1})) return
           log.wish = day
-          game.gain('flower',1)
-          finish('A leaf floats up from between the stones. +1 sunleaf.')
+          game.gain(localIngredient(s,'flower'),1)
+          finish('A leaf floats up from between the stones. +1 '+game.itemName(localIngredient(s,'flower'))+'.')
         }])
       break
     case 'well':
@@ -272,9 +278,9 @@ export function service(game, kind) {
           if (i !== day%2) return reply('The bucket stops halfway. Listen again.')
           if (log.bucket === day) return
           log.bucket = day
-          game.gain('ore',1)
+          game.gain(localIngredient(s,'ore'),1)
           game.sound('loot')
-          finish('A tiny miner climbs out, pays you a fare and vanishes into a drain. +1 star ore.')
+          finish('A tiny miner climbs out, pays you a fare and vanishes into a drain. +1 '+game.itemName(localIngredient(s,'ore'))+'.')
         }]))
       break
     case 'statue':
