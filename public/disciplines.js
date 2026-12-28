@@ -1,5 +1,5 @@
 import {mythicFor} from './mythics.js'
-import {capMana,drawnStyle,drawStyle,wieldingWand} from './gear.js'
+import {capMana,drawnStyle,drawStyle,equippedWeapon,attackInterval} from './gear.js'
 import {gravityAt} from './orbit.js'
 import {rank} from './professions.js'
 
@@ -277,6 +277,7 @@ export const wandPower=.85
 export const wandWindup=.8
 export function tempo(s,entry){
   const gravity=gravityAt(s)??1
-  const windup=entry.school&&wieldingWand(s)?wandWindup:1
+  const tool=origins.get(entry.id)
+  const windup=tool&&drawnStyle(s)===tool?attackInterval(equippedWeapon(s,tool)):1
   return {delay:Math.round(1000*entry.delay*windup/gravity**.08)/1000,speed:Math.round(entry.speed*gravity**.2)}
 }

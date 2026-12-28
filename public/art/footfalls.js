@@ -6,6 +6,7 @@ const palettes={
   snow:['#456891','#91b7d0','#fffefa'],
   ash:['#431e3c','#844957','#ee8459'],
   sand:['#a9553e','#c67648','#ffe692'],
+  mud:['#623b42','#925345','#efb775'],
   wet:['#302648','#424268','#91ddf3']
 }
 const dust={
@@ -73,7 +74,7 @@ export function footfalls(g,fx,ox,oy,w,h,q){
       ripple(g,step,x,y,f,q)
       continue
     }
-    const colors=palettes[step.wet?'wet':step.surface]
+    const colors=palettes[step.mud?'mud':step.wet?'wet':step.surface]
     if(colors){
       g.globalAlpha=(1-f*f)*.82
       print(g,step,x,y,...colors)

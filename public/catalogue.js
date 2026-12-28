@@ -1,3 +1,4 @@
+import {rarityOrder} from './heirlooms.js'
 import {regalia} from './regalia.js'
 import {campaignGuide} from './campaign-guide.js'
 import {campaign,firstVisit,placeName} from './kingdoms.js'
@@ -67,7 +68,7 @@ export function planetPages() {
   return pages
 }
 
-const stats = {attack:'Melee',magic:'Magic',gun:'Gun damage',bow:'Bow damage',defense:'Defense',wood:'Heartwood',ore:'Star ore'}
+const stats = {attack:'Melee',magic:'Magic',gun:'Gun damage',bow:'Bow damage',defense:'Defense',wood:'Woodcutting points',ore:'Mining points'}
 const handGuides = {staff:'guide-casting',wand:'guide-casting',shield:'recipe-shield',crossbow:'art-crossbow'}
 function gearPage(id) {
   const g = gearInfo(id), mat = materials[g.material], realm = worlds[g.realm].name
@@ -79,6 +80,13 @@ function gearPage(id) {
   if(g.mythic||g.guild){
     const unique={Slot:g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines}
     return g.mythic?mythicPage(g,unique):guildGearPage(g,unique)
+  }
+  if(g.heirloom)return {
+    id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],description:g.passive,tint:g.color,
+    stats:{Slot:g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,
+      [g.skill+' level']:g.need,Source:'Drop only'},
+    source:g.source+' Each design has equal odds. Take the glowing drop to record it in your Collection.',
+    related:['guide-combat','guide-gear','guide-loot']
   }
   if(g.nightfire)return {
     id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],
@@ -104,6 +112,7 @@ function gearPage(id) {
   const use=handNotes[g.slot]
   const related=['material-'+g.material,'planet-'+g.realm,'place-forge']
   if(handGuides[g.slot])related.unshift(handGuides[g.slot])
+  if(g.bonus.wood||g.bonus.ore)related.push('guide-harvesting')
   if(g.slot==='shield')related.unshift('adventure-guard')
   return {
     id:'gear-'+id, name:g.name, category:'Gear', art:['gear',id], description:use?use+' '+mat.lore:mat.lore,
@@ -124,7 +133,7 @@ export const gearGroups = [
   {name:'Tools',icon:'pick',types:{Axe:'Axes',Pickaxe:'Pickaxes'}},
 ]
 export const gearLabels = Object.assign({},...gearGroups.map(group=>group.types))
-export const rarities = ['Common','Fine','Rare','Epic','Legendary','Mythic']
+export const rarities = rarityOrder
 export const categories = ['Guides','Quests','Minigames','Planets','Peoples & history','Places','Creatures','People','Ships','Gear','Supplies','Materials','Currency','Treasures','Gathering','Crafting','Fishing','Skills']
 export const questSeries = {Guild:'Guild quests',Thrones:'Twelve Thrones',Story:'Story chapters',Orders:'Orders',Other:'Other quests'}
 export const pageSize = 12
@@ -156,8 +165,64 @@ export function guidePages() {
   add('start','Getting started & controls',['entity','hero',0,0],
     'Follow the gold arrow to the child at Moth’s wreck. Press J to read your orders. For supplies, walk north to town. Interact with a shop door, speak to the keeper at the back and leave through the south door.',
     {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or attack button',Menus:'N or grid',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
-    'Press H for the field guide. Hold the action button by a tree to keep chopping. Gather two heartwood before nightfall.',
-    ['guide-kingdoms','guide-menus','guide-skills','guide-night','guide-combat','quest-letters'])
+    'Press H for the field guide. Hold the action button by a tree to keep chopping. Gather two pieces of wood before nightfall.',
+    ['guide-kingdoms','guide-menus','guide-skills','guide-harvesting','guide-night','guide-combat','quest-letters'])
+  add('courier','My courier',['icon','helmet'],
+    'Tap your portrait or choose K → Courier. Turn your character, change your name and colors, inspect your active weapon and kingdom standing, or open Collection to track your gear and lifetime harvests.',
+    {'Combat level':'Average Combat twice, Defense once and the highest weapon skill once. Round down.',Paths:'At combat level 10, switch while safe. Only the drawn weapon activates its path.',
+      Necromancer:'Magic restores 4% of direct damage as HP.',Paladin:'Sword grants 6% resistance.',Assassin:'Sword grants 5% critical and 3% dodge.',Gunslinger:'Gun grants 6% accuracy and 4 damage.',Hawkeye:'Bow grants 4% accuracy and 5% critical.',
+      'Matching helmet, torso and legs':'Mage +6 damage · Knight +5% resistance · Ranger +5% accuracy and +2% dodge · Gunner +5% critical · Astronaut +3% resistance and +3% dodge'},
+    'Wear a title under Awards. Each of the 27 skills grants a cape at level 99. Your cape and colors stay with you across worlds.',
+    ['guide-skills','guide-gear','guide-combat','guide-harvesting'])
+  add('harvesting','Wood, ore & the harvest log',['icon','axe'],
+    'Check the name above the action button. Each tree, fallen log or ore vein gives one piece of that material. Look for Ironbark in the Deep forest, Rainvine in the Orchid jungle and Frostpine in Whitepine Reach. Pick up loose logs for quick campfire fuel.',
+    {'Tree or vein':'8 base XP on the last strike. Guild copper and iron start at 12 XP.',Log:'8 Woodcutting XP',
+      'Skill bonus':'+1 XP at each of levels 6, 11 and 16 in Woodcutting or Mining.',
+      Equipment:'+1 XP per matching tool point, up to 3 XP. Bark splitter adds 1 XP for trees and Ember bearing adds 1 XP for veins.',
+      Plants:'Herbalism adds an extra item at each of levels 6, 11 and 16.'},
+    'Use My courier → Collection → Harvests. Choose Wood or Ore and select an entry to see where to find it and how many times you have harvested it. Buying, selling and refining leave your count unchanged. Bonuses apply when you finish a tree or vein. Strike timing stays the same.',
+    ['guide-refining','guide-nature','guide-courier','node-tree','node-log','node-ore','field-ironbark','field-rainvine','field-frostsap','skill-wood','skill-ore'])
+  add('nature','Nature · Growing & processing crops',['icon','flower'],
+    'Open Craft → Nature on a crop’s home planet. For a first bed, take one Sunleaf to open ground off the road on Bloomreach. Stand outdoors on foot, away from combat. Select Sunleaf and choose Plant here. This spends one specimen and waters the bed. Keep your seeds for Cropland. Check the habitat before planting trees. Beds cannot grow on Vesper.',
+    {Beds:'2 per planet. Gain another at Farming levels 5, 10, 15 and 20. Cropland adds 2 more, up to 8.',
+      Water:'1 flask drink per cycle, or 2 on arid worlds. In rain choose Collect rain for free water.',
+      'Flowers, mushrooms & cacti':'6 game hours · 2 pieces · 12 Farming XP',
+      'Fruit bushes':'8 game hours · 2 fruit · 12 Farming XP',
+      Trees:'12 game hours · 1 piece of timber · 24 Farming XP',
+      Processing:'Crafting levels 2–5 · 12 Crafting XP per batch'},
+    'Select a distant bed in Nature and choose Pin bed to mark it on the map. Press E beside it to harvest. Water it again to regrow the crop. Clear bed frees the space and destroys the cutting. To process a harvest, choose its species in Craft → Nature. At Crafting 2, one Ironbark makes four planks. At 3, two Rainvine make a quiver. Check each species page for the exact recipe.',
+    ['guide-harvesting','guide-processing','profession-farming','domain-farm','item-flower','field-ironbark','field-rainvine'])
+  add('processing','Nature recipes by species',['icon','hammer'],
+    'Choose a local species in Craft → Nature to turn it into workshop supplies. Gather it in the wild or grow it in a bed. Each recipe uses the exact species you select. The grain of a tree determines what you can make.',
+    {'Structural timber':'Crafting 2 · 1 wood → 4 planks',
+      'Springy grain':'Crafting 3 · 2 wood → 1 quiver',
+      'Mineral fibre':'Crafting 4 · 1 wood → 1 part',
+      'Living sap':'Crafting 5 · 2 wood → 1 essence',
+      Flowers:'Crafting 2 · 1 flower → 4 seeds',
+      Mushrooms:'Crafting 2 · 1 mushroom → 3 rations',
+      Fruit:'Crafting 2 · 1 fruit → 2 bait',
+      Succulents:'Crafting 2 · 1 succulent → 2 rations'},
+    'Each batch grants 12 Crafting XP. Visit the species’ home planet for processing. If you need forge stock, use Backpack → Refine instead.',
+    ['guide-nature','skill-craft','guide-refining','field-ironbark','field-rainvine','native-raw1tree','field-frostsap'])
+  add('refining','Refining timber & ore',['icon','hammer'],
+    'Select a stack of timber or ordinary ore in Backpack. Choose Refine to preview the output, then Refine one to spend a single piece. The material’s home world determines the forge stock, even if you refine it on another planet.',
+    {Timber:'1 forge material · 1.8% chance of an axe · 7% chance of Amberheart resin',
+      Ore:'1 forge material · 2.6% chance of a pickaxe · 4% chance of a Starheart',
+      Aether:'25% chance when refining ore. Finding aether this way grants 12 Enchanting XP.',
+      'Trade cargo':'27% when the planet exports that resource type, or 66% for Clinker, Opal slate and Chalk crystal.'},
+    'Keep copper and iron for the Guild workshop and specialty ores for field kits. Save any timber needed for named orders before refining it. Make room for the forge material first. Extra finds fall to the ground if the pack fills up.',
+    ['guide-harvesting','guide-processing','guide-gear','guide-guilds','guide-pack','item-crystal','rare-resin','rare-starheart','material-0','material-1'])
+  add('expeditions','Wild expeditions',['icon','compass'],
+    'Open J → Fieldbook → Wild expeditions to track each landmark. Every world has its own chart and rewards. Follow the pin and look for a golden glint.',
+    {'The hollow keep':'Descend into the cistern. Read the carving on the left to choose the vault key on the right. Earn 65 crowns and 4 aether.',
+      'The Copper Gull':'Search the wreck for a chart. Dig at the red pennant for 75 crowns and a Starheart.',
+      'Temple of the tide':'Read the arch and activate the three standing stones in its order. A mistake extinguishes all the lamps. Earn 45 crowns and an Eclipse pearl.',
+      'Lost couriers':'Give one tonic or three local mushrooms for 15 crowns and 2 standing.',
+      Stormglass:'Mine in bad weather, then wait 90 game minutes. The lantern broker trades between 18:00 and 06:00. One crystal buys 22 crowns, two buy resin and three buy a pearl.',
+      'Red frontier':'Dangerous elite hunters. Defeat three and return to the standard for 120 crowns and a Starheart. Bounty resets at midnight.',
+      'Highway ambush':'Catch a travelling merchant on open ground. Choose Caravan in their shop. Fight the attackers for 42 crowns and 4 standing, or the escorts for 85 crowns and −9 standing. One contract per day.'},
+    'Keep an eye out for extra lost couriers in the wilderness. The coach moves while you travel. Reopen the Fieldbook for its latest position.',
+    ['guide-night','rare-resin','rare-pearl','rare-starheart'])
   add('menus','Menus & shortcuts',['icon','menus'],
     'Press N or tap the grid to open Menus. You can jump from one panel to another or choose Back to return. Press Esc to close a panel.',
     {Inventory:'B Items · G Gear · C Craft · Wallet',Character:'K Skills · Y Fighting book · X Survival · Companions',
@@ -172,10 +237,10 @@ export function guidePages() {
   refs.Artisan.push(['Crafting','skill-craft'],['Firemaking','skill-fire'])
   pages.push({
     id:'guide-skills',name:'Skills and training',category:'Guides',art:['icon','book'],
-    description:'Press K or tap your portrait. Open a skill to see levels 1–99, XP thresholds and rewards. Select Unlocks only to skip levels without a new reward. Expand a group below and choose a skill for training tips. Mining ore also trains Engineering. Aether finds train Enchanting.',
+    description:'Press K or tap your health bar. Open a skill to see levels 1–99, XP thresholds and rewards. Select Unlocks only to skip levels without a new reward. Expand a group below and choose a skill for training tips. Mining ore also trains Engineering. Aether finds train Enchanting.',
     stats:{Skills:Object.values(refs).flat().length,Levels:'1–99','Level 2':skillThreshold(2)+' XP','Courier level':'Advances separately'},
     refs,source:'At level 2 each of the '+trades.length+' professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. At levels 10, 25, 50, 75 and 99, most professions unlock batches of 2, 3, 5, 10 and 25. Tailoring and Enchanting raise the lining and rune limits. Combat increases damage, Crafting yields more tonics and Firemaking shortens camp rests.',
-    related:['skill-level','guide-guilds','guide-trials','guide-combat','guide-menus']
+    related:['guide-courier','skill-level','guide-guilds','guide-trials','guide-combat','guide-menus']
   })
   add('night','Day and night',['icon','moon'],
     'Watch the clock under the region name. After sunset, keep a fire close or head for the lights of a settlement. The first light of dawn banishes the night hunters.',
@@ -184,18 +249,18 @@ export function guidePages() {
     ['guide-shelter','place-inn','station-bunk'])
   add('shelter','Campfires & night demons',['entity','fire',0,0],
     'Press 6 or tap the fire slot to light a campfire. Return to its shelter to banish night demons and crawlers and reset exposure. A nearby fire across a region boundary still counts.',
-    {Fuel:'2 heartwood',Protection:n.shelter+' px','Maximum glow':n.campGlow+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
+    {Fuel:'2 pieces of any wood',Protection:n.shelter+' px','Maximum glow':n.campGlow+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
     'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.',
     ['recipe-fire','creature-night-demon','creature-night-crawler','guide-respawn'])
   add('combat','Weapons & special powers',['icon','sword'],
     'Open the fighting book with Y. Use Setup → Equipment to change your gear. Magic has ten schools with six ranks each. Choose your main spell, bind a quick spell to 8 and select a special from any unlocked discipline. Follow weapon makes F change with your weapon. Q cycles your saved Melee, Gun, Magic and Ranged weapons. Slot 7 draws a bow or crossbow directly. Low gravity slows projectiles.',
     {Special:'F · 20 stamina or 24 mana','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Movement:'T · Teleport, Roll or Jump',Teleport:'4 seconds, 2 after Highmere',Roll:'20 stamina · 2.5 seconds',Jump:'24 stamina · 4 seconds · stuns nearby foes on landing'},
-    'Each damaging hit earns 3 mastery XP for that style. Reach level 2 with '+skillThreshold(2)+' XP. A guardian trophy stays active after you leave its realm.',
+    'Direct hits earn 3 mastery XP plus 1 XP per 4 damage to elites, 5 to veterans and bosses or 12 to other native creatures with at least 100 HP. Overkill and wounds earn no bonus. Reach level 2 with '+skillThreshold(2)+' XP. Critical strikes deal 1.5× base damage. Sword criticals cause bleeding for three seconds. Specials ignore evasion. Check your character for accuracy, critical and dodge chances.',
     ['skill-sword','skill-gun','guide-casting','guide-reach','art-firewave','art-bow','art-crossbow','guide-powers'])
   add('reach','Training at range',['icon','bow'],
     'Bows, guns and spells now reach 24 pixels farther, including specials. Choose an attack in the fighting book (Y), then tap a foe to walk into range and keep attacking. Or face a foe and hold Space. In caves, line up a clear shot past pillars.',
     {'Comet bow':disciplines.bow[0].range+' px','Pulse pistol':disciplines.gun[0].range+' px','Arc staff':disciplines.staff[0].range+' px'},
-    'Each school has a casting symbol. Count the lights around it to read the rank. Try Earth spike to stun a charging foe, then switch to Spark to arc lightning between nearby enemies. Hits earn mastery XP. Direct hits on veterans and bosses award 1 extra XP per 5 damage dealt.',
+    'Each school has a casting symbol. Count the lights around it to read the rank. Try Earth spike to stun a charging foe, then switch to Spark to arc lightning between nearby enemies. A red ! warns of enemies eight or more combat levels above you. Draw a staff or wand and get close to reveal elemental weaknesses. A matching spell deals 40% more damage. Striking with the same element as your enemy deals 28% less.',
     ['guide-combat','guide-casting','art-earth','art-spark','art-longbow'])
   add('casting','Staff or wand?',['icon','wand'],
     'At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. If your staff hits for 100, your wand hits for 85. Compare their timing on each spell page.',
@@ -221,14 +286,14 @@ export function guidePages() {
     {Start:'28 slots',...Object.fromEntries(packUpgrades.map(({level,coin,name},i)=>
       ['Level '+level,name+' · '+(35+7*i)+' slots · '+coin+' crowns']))},
     'Deposit and withdraw inside a bank. Enemy drops land on the ground. Press E nearby or tap a drop to pick it up. Right-click or touch and hold to inspect it.',
-    ['guide-loot','guide-gear','guide-combat'])
+    ['guide-loot','guide-gear','guide-combat','guide-refining'])
   add('gear','Gear, forging & drops',['gear',1999],
     'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. Switch to Outfits for 15 sets across Mage, Ranger, Knight, Gunner and Astronaut. The preview compares the selected piece to your current loadout. Green values show gains, red values show losses. Check the Courier and skill requirements before you forge. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
     {Designs:gearCount,'Gear types':slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
-    'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Save one sword, one gun, a wand or staff and a bow or crossbow. The mint diamond marks your active weapon. Only the active weapon contributes stats and max mana. Excess mana is lost if the cap falls. Switching back does not restore it. Your shield stays on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
-    ['gear-7237','guide-thrones','guide-guilds','guide-loot','place-forge','guide-money','guide-combat'])
+    'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Save one sword, one gun, a wand or staff and a bow or crossbow. The mint diamond marks your active weapon. Only the active weapon contributes stats and max mana. Excess mana is lost if the cap falls. Open Collection to track your finds. Elites wear a glowing diamond. Ironhide absorbs damage during windup, Bloodfang steals health, Fleetfoot dodges attacks and Wardens rally allies. Hunt them for Ancient and Celestial gear. Your shield stays on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
+    ['gear-7288','gear-7292','gear-7237','guide-thrones','guide-guilds','guide-refining','guide-loot','place-forge','guide-money','guide-combat'])
   add('money','Wallet & exchange',['specimen','currency','bloom'],
-    'Every fourth timber or ore harvest and every fourth kill earns local currency. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
+    'Earn local currency every fourth time you fell a tree or mine a vein outside the guild. Every fourth kill pays too. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
     {Mints:5,'Lot sizes':'1, 5 or 10','Trader seal':'Better selling rates','Crate bonus':'+50% with a seal'},
     'Check the wallet in a backpack, market or ship. Guardians, expedition caches and the Vesper still yield Dark Matter.',
     ['place-still','currency-darkMatter','station-money'])
@@ -264,9 +329,9 @@ export function guidePages() {
     ['place-waystone','planet-vesper','quest-drive','ship-launch','ship-orbits','space-cruise','flight-pirate'])
   add('coop','Friends & co-op',['icon','portal'],
     'Have the host start a friends server with npm run friends. Open the host’s address, enter a pilot name and the private invitation, then send another player a friend request.',
-    {Menu:'P or Menus → Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Online friends only'},
+    {Menu:'P or Menus → Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Online friends only','Lantern Quay':'In the shared frontier, each tree gives one Quay oak and each vein one Tide iron.'},
     'The host can read chat. Messages clear on disconnect. You follow the same story as in solo play. Your chapters, decisions and gear stay in your own Friends save. Leave the session to return to solo play.',
-    ['guide-trials','skill-heal','guide-saves'])
+    ['shared-frontier','guide-trials','skill-heal','guide-saves'])
   add('saves','Settings & local saves',['icon','gear'],
     'Open the cog or press Esc to change sound, zoom or graphics. Progress saves locally in the current browser. Different devices, browsers, hosts and ports keep separate voyages.',
     {Low:'30 FPS cap',High:'2× with sun shadows',Ultra:'3× with bloom',Auto:'Adjusts to frame rate',Fixed:'Hold your selected quality',Zoom:'85%, 100% or 120%'},

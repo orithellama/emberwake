@@ -5,7 +5,7 @@ import {raw,rawId} from '../harvests.js'
 export function harvest(g,kind,z,style,rand,phase){
   const tint=raw[rawId(z,kind)]?.color
   if(kind==='ore')vein(g,style,tint,rand,phase)
-  else if(kind==='log')timber(g,style,tint||style.wall,rand)
+  else if(kind==='log')timber(g,style,style.accent||tint||style.wall,rand)
   else succulent(g,style,tint||['','#61dfe6','#99ede8','#ec89ef'][style.id],rand,phase)
 }
 

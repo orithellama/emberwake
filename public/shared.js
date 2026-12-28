@@ -4,8 +4,14 @@ import { scenery } from './art/scenery.js'
 import { icon } from './art/icons.js'
 import { play } from './sound.js'
 
-const labels={coin:'Crowns',wood:'Timber',ore:'Ore',tonic:'Tonics',shard:'Shards'}
+const labels={coin:'Crowns',wood:'Quay oak',ore:'Tide iron',tonic:'Tonics',shard:'Shards'}
 const icons={coin:'coin',wood:'wood',ore:'ore',tonic:'potion',shard:'crystal'}
+const sectorColors=[
+  ['#76343d','#964444','#572f3f','#ffac49'],
+  ['#87c4cc','#b7d8dd','#63a8ba','#e1ffff'],
+  ['#1b515c','#266b69','#194253','#89f5cb'],
+  ['#302c54','#413864','#24203e','#ce9dff']
+]
 const areas={village:'Lantern Quay',raid:'Briar Hollow',arena:'Beacon Hill'}
 export function sharedPages(){
   return [
@@ -13,6 +19,8 @@ export function sharedPages(){
       {Movement:'Tap ground or use WASD',Gather:'Tap a resource or use E',Healing:'Q or Tonic'},'Use Friends to return to your personal campaign. Keep using the same browser identity on the same host to recover your frontier pilot.'],
     ['raid','Briar Hollow raids','sword','Choose Raid. Fight beside the other pilots in real time. Toggle Attack and stay within range. A red circle marks a coming blast. Tap outside it before it fills.',
       {Reach:'96 px',Tonic:'40 HP','New wave':'18 seconds after a clear'},'Hit a foe in its last 30 seconds to earn XP. Every ten minutes, three guardian and six minion kills pay bounties. Only guardians pay shards. Highest damage earns one extra. Return to Lantern Quay to heal.'],
+    ['expedition','Beyond the Quay','compass','Choose Expedition in the shared frontier. Defeat every sentry to expose the guardian. Ashfall strikes twice, Rime Shelf freezes a wide area, Sunken Vault drains life and Starless Spire targets every pilot.',
+      {Reach:'96 px','Next sector':'12 seconds','Guardian bounty':'22 crowns and 1–2 shards'},'Strike the guardian within 30 seconds of victory to record a clear. Each circuit increases the challenge. Bounty limits are shared with Briar Hollow. Open ? for the server records.'],
     ['projects','Collaborative building','hammer','Choose Build in the village. Each donation pays for one bundle. All pilots on this host share the same construction sites.',
       {Well:'+20 max HP',Forge:'5 weapon upgrades',Market:'Player shops',Inn:'20 HP restored on each raid kill'},'Walk to a village resource and gather. Every pilot can use finished projects.'],
     ['market','Player shops & trading','coin','Choose Trade and send an offer to a pilot in the frontier. After building the market, list goods in your public shop for crowns. The host reserves the goods until they sell or return.',
@@ -37,7 +45,7 @@ const button=(text,fn,primary=false)=>{
   return e
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-const amount=(what,qty)=>qty+' '+labels[what].toLowerCase()
+const amount=(what,qty)=>qty+' '+labels[what]
 const bill=cost=>Object.entries(cost).map(([k,v])=>amount(k,v)).join(' · ')
 const complete=p=>p.count>=p.need
 const canAfford=(p,cost)=>Object.entries(cost).every(([k,v])=>p.bag[k]>=v)
@@ -57,7 +65,7 @@ function scene(canvas) {
     const key=[kind,v,frame,dir,pose].join(':')
     if(!sprites.has(key))sprites.set(key,
       ['tree','ore','shroom','bush','rock','log','flower','market'].includes(kind)?scenery(kind,v,0,frame):
-      ['hero','guardian','slime','demon','shrine'].includes(kind)?actor(kind,v,frame,dir,pose):townscape(kind,0,v,frame))
+      ['hero','guardian','slime','demon','shrine','bat','wraith','crawler'].includes(kind)?actor(kind,v,frame,dir,pose):townscape(kind,0,v,frame))
     return sprites.get(key)
   }
   function dot(ctx,x,y,color,w=1,h=1) {
@@ -70,13 +78,14 @@ function scene(canvas) {
     ctx.drawImage(image,xx,yy)
   }
   function backdrop(s) {
-    const key=s.zone+s.projects.map(p=>+complete(p)).join('')
+    const sector=s.zone==='expedition'?s.raid.number%4:-1
+    const key=s.zone+sector+s.projects.map(p=>+complete(p)).join('')
     if(key===painted)return
     painted=key
     base=surface()
     const ctx=base.getContext('2d')
     const village=s.zone==='village',arena=s.zone==='arena'
-    const colors=village?['#db5f6e','#ed7477','#bd485f','#ffd69b']:arena?['#685389','#8872a1','#533f75','#ffbc82']:['#336875','#42828a','#255267','#89f4c8']
+    const colors=sector>=0?sectorColors[sector]:village?['#db5f6e','#ed7477','#bd485f','#ffd69b']:arena?['#685389','#8872a1','#533f75','#ffbc82']:['#336875','#42828a','#255267','#89f4c8']
     dot(ctx,0,0,colors[0],500,280)
     let seed=33974
     const roll=m=>((seed=Math.imul(seed,1664525)+1013904223>>>0)%m)
@@ -108,6 +117,14 @@ function scene(canvas) {
       for(const o of s.resources)sprite(ctx,picture(o.kind),o.x,o.y)
       sprite(ctx,picture('wagon'),368,236)
       sprite(ctx,picture('garden'),85,256)
+    }else if(sector>=0){
+      const plant=['ore','tree','bush','rock'][sector]
+      for(let i=0;i<26;i++)sprite(ctx,picture(plant,[1,4,0,3][sector]),roll(500),i%2?32+roll(10):298+roll(14))
+      for(let i=0;i<32;i++){
+        const a=i*Math.PI/16
+        dot(ctx,380+Math.cos(a)*66,135+Math.sin(a)*44,colors[3],4,2)
+        if(i%8===0)sprite(ctx,picture('shrine',sector),380+Math.cos(a)*66,140+Math.sin(a)*44)
+      }
     }else{
       for(let k=0;k<8;k++)sprite(ctx,picture(k%2?'tree':'rock',k%3),28+64*k,30+roll(10))
       for(const x of [18,480])for(const y of [81,220])sprite(ctx,picture(arena?'banner':'lantern'),x,y)
@@ -155,11 +172,24 @@ function scene(canvas) {
         label(x,y-radius,title,color)
       }
     }
-    const foes=s.zone==='raid'?s.raid.foes.filter(o=>o.hp):[]
+    const deep=s.zone==='expedition'
+    const foes=deep||s.zone==='raid'?s.raid.foes.filter(o=>o.hp):[]
     for(const o of foes)if(o.warning) {
       const w=o.warning
-      circle(w.x,w.y,w.radius,'#fff1c8','#f6325255')
-      circle(w.x,w.y,w.radius*Math.max(0,Math.min(1,1-(w.until-t)/(o.id?720:1250))),'#ff5555','#db253566')
+      for(const point of [w,...(w.extra||[])]){
+        const drain=deep&&s.raid.number%4===2&&!o.id
+        const charge=1-(w.until-t)/(w.duration||(o.id?720:1250))
+        circle(point.x,point.y,w.radius,'#fff1c8',drain?'#80ff8255':'#f6325255')
+        circle(point.x,point.y,w.radius*Math.max(0,Math.min(1,charge)),drain?'#b0ff8e':'#ff5555',drain?'#67ff9b66':'#db253566')
+      }
+    }
+    if(deep){
+      const boss=s.raid.foes[0],sector=s.raid.number%4
+      if(s.expedition.ward)circle(boss.x,boss.y-23,37,'#bdf9ff','#6bdff238')
+      for(let k=0;k<33;k++){
+        const f=(k*791+time/32)%280
+        dot(g,(k*59+Math.sin(k+f/44)*9)%500,sector===1?f:280-f,sectorColors[sector][3],2,sector===0?3:1)
+      }
     }
     if(cursor)circle(cursor.x,cursor.y,5,'#fff6ac','#33204266')
     const pilots=s.players.filter(p=>p.zone===s.zone)
@@ -189,10 +219,12 @@ function scene(canvas) {
       life(x,y-art.height-6,p,me||p.ally)
       if(player)label(x,y+12,p.name.slice(0,14),me?'#ffde68':s.zone==='arena'&&!p.ally?'#ff9697':'#afffef',13)
     }
-    if(s.zone==='raid') {
+    if(deep||s.zone==='raid') {
       const boss=s.raid.foes[0]
-      label(250,16,s.raid.until?'Cleared · Next raid in '+Math.ceil((s.raid.until-t)/1000)+'s':
-        'Raid '+(s.raid.number+1)+' · Guardian '+boss.hp+'/'+boss.max+' · '+foes.length+' alive','#ffe287',15)
+      const stage=deep?'Depth ':'Raid '
+      const health=deep&&s.expedition.ward?'Shielded · Defeat '+(foes.length-1)+' sentries':'Guardian '+boss.hp+'/'+boss.max+' · '+foes.length+' alive'
+      label(250,16,s.raid.until?'Cleared · Next '+(deep?'sector':'raid')+' in '+Math.max(0,Math.ceil((s.raid.until-t)/1000))+'s':
+        stage+(s.raid.number+1)+' · '+health,'#ffe287',15)
     }
   }
 }
@@ -324,6 +356,7 @@ export function enterFrontier(root,rpc,back) {
   const returnBtn=button('‹ Friends',leave)
   const village=button('Village',()=>go('village'))
   const raid=button('Raid',()=>go('raid'))
+  const trip=button('Expedition',()=>go('expedition'))
   const pvp=button('PvP',()=>sheet('arena'))
   const help=button('?',()=>sheet('help'))
   help.title='Frontier help'
@@ -335,7 +368,7 @@ export function enterFrontier(root,rpc,back) {
   const done=button('×',()=>sheet(''))
   done.setAttribute('aria-label','Close frontier menu')
   info.append(hp,title)
-  toolbar.append(returnBtn,village,raid,pvp,help)
+  toolbar.append(returnBtn,village,raid,trip,pvp,help)
   stage.append(board,panel)
   footer.append(action,heal,build,offers,guild)
   root.append(toolbar,info,bag,stage,status,footer)
@@ -367,7 +400,7 @@ export function enterFrontier(root,rpc,back) {
     panel.hidden=!view
     if(!view||!s)return
     const peers=s.players.map(o=>[o.id,o.name,o.guild])
-    const stamp=JSON.stringify([view,peers,view==='guild'?s.guilds:null,view==='build'?[s.projects,s.me.bag,s.me.power]:null,
+    const stamp=JSON.stringify([view,peers,view==='help'?s.expedition.leaders:null,view==='guild'?s.guilds:null,view==='build'?[s.projects,s.me.bag,s.me.power]:null,
       view==='arena'?s.territories.map(p=>[p.owner,p.allied]):null])
     if(stamp!==renderKey) {
       renderKey=stamp
@@ -384,6 +417,8 @@ export function enterFrontier(root,rpc,back) {
           n('div',s.me.exp+' XP · '+s.me.wins+' PvP wins · '+s.me.defeats+' defeats','desc'))
         const payouts=s.me.payouts
         if(payouts && payouts.until>s.t)host.append(n('div',payouts.boss+' guardian and '+payouts.minion+' minion bounties left · refresh in '+Math.ceil((payouts.until-s.t)/60000)+' min','desc'))
+        host.append(n('h3','Expedition records'),n('div','My clears · '+(s.me.expeditions||0)+' · Deepest sector '+(s.me.deepest||0),'desc'))
+        for(const [i,p] of s.expedition.leaders.entries())host.append(row((i+1)+'. '+p.name,p.clears+' clears · Depth '+p.best))
         for(const entry of sharedPages())host.append(n('h3',entry.name),n('p',entry.description+' '+entry.source))
       }
       if(view==='arena'){
@@ -439,7 +474,7 @@ export function enterFrontier(root,rpc,back) {
     if(previous&&previous.me.hp>s.me.hp)play('hurt')
     if(me.slash?.at && me.slash.at!==previous?.players.find(o=>o.id===s.id)?.slash?.at)play('gun')
     const peaceful=s.zone==='village'
-    for(const [b,z] of [[raid,'raid'],[village,'village'],[pvp,'arena']]){
+    for(const [b,z] of [[raid,'raid'],[trip,'expedition'],[village,'village'],[pvp,'arena']]){
       b.classList.toggle('primary',s.zone===z)
       b.disabled=s.zone===z
     }
@@ -451,12 +486,12 @@ export function enterFrontier(root,rpc,back) {
     action.setAttribute('aria-pressed',String(auto))
     for(const k of Object.keys(labels))wallet[k].textContent=s.me.bag[k]
     hp.textContent=s.me.hp+'/'+s.me.max+' HP · Lv. '+s.me.level
-    title.textContent=areas[s.zone]+' · '+s.players.filter(o=>o.zone===s.zone).length+' here'
+    title.textContent=(s.zone==='expedition'?s.expedition.name:areas[s.zone])+' · '+s.players.filter(o=>o.zone===s.zone).length+' here'
     if(aim && distance(me,aim)<5){aim=null;stop=true}
     if(sweep && distance(me,sweep)<=42 && !pending) {
       aim=null;stop=true;order('gather',{item:sweep.item});sweep=null
     }
-    if(received>noticeUntil)status.textContent=peaceful?'Tap a resource to gather · Tap ground to walk':s.zone==='arena'?
+    if(received>noticeUntil)status.textContent=peaceful?'Tap a resource to gather · Tap ground to walk':s.zone==='expedition'?s.expedition.hint:s.zone==='arena'?
       'PvP active · Hold a ring with your guild for 8s':'Attack within 96 px · Move out of red circles'
     updatePanel()
   }

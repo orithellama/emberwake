@@ -1,4 +1,4 @@
-import {guildQuests,guildRecipes,guildSupplies,guildSkill,guildLabel,guildWorld} from './guild-data.js'
+import {guildQuests,guildRecipes,guildSupplies,guildSkill,guildLabel,guildWorld,ingredientName} from './guild-data.js'
 import {workshopItems} from './professions.js'
 
 const quest=id=>'guild-quest-'+id
@@ -14,7 +14,10 @@ const questRef=id=>[byQuest.get(id).title,quest(id)]
 const recipeRef=r=>[r.title,recipe(r.id)]
 const item=id=>id==='coin'?'currency-coin':id.startsWith('gear:')?gear(id.slice(5)):Object.hasOwn(workshopItems,id)?workshop(id):
   id.startsWith('raw')?'native-'+id:'item-'+id
-const list=items=>Object.entries(items).map(([id,n])=>[n+' × '+guildLabel(id),item(id)])
+const list=(items,ingredients=false)=>Object.entries(items).map(([id,n])=>[
+  n+' × '+(ingredients?ingredientName(null,id,n):guildLabel(id)),
+  ingredients&&id==='wood'?'guide-harvesting':item(id)
+])
 const rewards=items=>Object.entries(items).map(([id,n])=>[n+' '+guildSkill(id)+' XP',skill(id)])
 const recipesOf=q=>q.steps.filter(step=>step.event==='make').map(step=>byRecipe.get(step.key))
 const workshopPath='J → Guild quests → Workshop'
@@ -37,7 +40,7 @@ function shoppingList(q){
     for(const [id,n] of Object.entries(r.gain))stock[id]=(stock[id]||0)+n*step.count
   }
   spend(q.delivery,1)
-  return list(needed)
+  return list(needed,true)
 }
 
 function questPage(q){
@@ -82,7 +85,7 @@ function recipePage(r){
     caption:'Guild · '+guildSkill(r.skill)+' '+r.level,
     description:r.note,
     stats:{Station:'Guild workshop','Batch XP':r.xp+' '+guildSkill(r.skill)},
-    refs:{Level:requirements({[r.skill]:r.level}),Quest:r.requires?[questRef(r.requires)]:[['None']],Ingredients:list(r.cost),Output:list(r.gain)},
+    refs:{Level:requirements({[r.skill]:r.level}),Quest:r.requires?[questRef(r.requires)]:[['None']],Ingredients:list(r.cost,true),Output:list(r.gain)},
     sourceTitle:'How to craft',source:'Open '+workshopPath+'. Choose '+r.title+'. If a guild quest requires this recipe, wait for its crafting step before making it.',
     related:['guide-guilds',...guildQuests.filter(q=>recipesOf(q).includes(r)).map(q=>quest(q.id))]
   }
@@ -96,7 +99,7 @@ export function guildGearPage(g,stats){
   return {
     id:gear(g.id),name:g.name,category:'Gear',art:['gear',g.id],
     description:g.lore,stats,
-    refs:{Recipe:[recipeRef(r)],Skill:requirements({[r.skill]:r.level}),Quest:r.requires?[questRef(r.requires)]:[['None']],Ingredients:list(r.cost),Reward:ref?[ref]:[]},
+    refs:{Recipe:[recipeRef(r)],Skill:requirements({[r.skill]:r.level}),Quest:r.requires?[questRef(r.requires)]:[['None']],Ingredients:list(r.cost,true),Reward:ref?[ref]:[]},
     source:(reward?'Complete “'+reward.title+'” for a copy and the pattern. ':'')+'Craft in '+workshopPath+'. Equip at courier level '+g.level+' from Gear (G).',
     related:['guide-guilds','guide-gear',...guildQuests.filter(q=>recipesOf(q).includes(r)).map(q=>quest(q.id))]
   }
@@ -110,7 +113,7 @@ export function guildPages(){
     stats:{Start:'J → Guild quests',Quests:guildQuests.length,'Quest points':guildQuests.reduce((n,q)=>n+q.points,0),Recipes:guildRecipes.length},
     refs:{'Ranged armor':[questRef('hide'),questRef('uniform')],'Copper & iron':[questRef('ore'),questRef('blade')],Herblore:[questRef('oil'),questRef('salve')],Fishing:[questRef('net')],Finale:[questRef('register')]},
     browse:{category:'Quests',series:'Guild',label:'Browse all guild quests'},
-    sourceTitle:'First route',source:'Start at Moth’s landing on Bloomreach (0, 0). Go east for cows, west for copper or south for iron. Hold on to Sunleaf for tanning and Heartwood for smelting.',
+    sourceTitle:'First route',source:'Start at Moth’s landing on Bloomreach (0, 0). Go east for cows, west for copper or south for iron. Keep Sunleaf for tanning and a piece of any wood per bar for smelting.',
     steps:[
       {text:'Accept a quest',guide:'Check the levels, earlier quests and planet before setting out. Only actions taken during the current step advance it.'},
       {text:'Gather and craft',guide:'Pick up drops with E. Open '+workshopPath+' and choose the recipe for the current task.'},
@@ -122,7 +125,8 @@ export function guildPages(){
     const quests=guildQuests.filter(q=>q.delivery[key]||q.steps.some(s=>s.event==='cow'&&key==='cowhide'||s.event==='mine'&&key===s.key+'Ore'))
     pages.push({
       id:workshop(key),name,category:'Materials',art:['entity','pack-item',key],description:description+'.',
-      stats:{Storage:'Backpack',Source:made.length?'Guild workshop':'Bloomreach'},
+      stats:{Storage:'Backpack',Source:made.length?'Guild workshop':'Bloomreach',
+        ...(['copperOre','ironOre'].includes(key)?{Harvest:'1 per vein',Experience:'12 Mining XP plus completion bonuses',Use:'Smelt at the Guild workshop'}:{})},
       refs:{Recipe:made.map(recipeRef),Uses:used.map(recipeRef)},
       sourceTitle:'How to obtain',source,
       related:['guide-guilds',...(key==='cowhide'?['creature-cow']:[]),...quests.map(q=>quest(q.id))]

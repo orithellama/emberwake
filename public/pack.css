@@ -398,3 +398,72 @@
   .outfitParts canvas{width:20px}
   .outfitRanks .outfitChoice{font-size:15px}
 }
+
+.eliteGuide{margin-top:18px;border-top:2px solid #704d70;padding-top:12px;font-size:.86em}
+.eliteGuide strong{color:var(--gold)}
+.eliteGuide p,.collectionDetail p{margin:10px 0}
+.collectionDetail small+small{margin-top:10px}
+.collectionBook{display:flex;flex-direction:column;height:100%;min-height:0;gap:9px}
+.collectionHeading,.collectionIdentity{display:flex;align-items:center;gap:10px;color:var(--gold);font-size:25px}
+.collectionHeading span{margin-left:auto;color:var(--mint);font-size:.85em}
+.collectionStage{min-height:0;flex:auto;display:grid;grid-template-columns:44fr 56fr;gap:10px}
+.collectionShelf,.collectionDetail{min-width:0;overflow:auto;padding:13px;border-radius:6px;border:2px solid #704d70;background:#281c36;line-height:1.1;scrollbar-width:thin}
+.collectionShelf small,.collectionDetail small{color:#d4c1db;display:block;font-size:.88em}
+.collectionGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(69px,1fr));gap:7px;margin-top:9px}
+.collectionTile{position:relative;aspect-ratio:1;margin:0;padding:7px;background:#49334b;border:2px solid #875d80;border-radius:5px}
+.collectionTile canvas{width:100%;display:block}
+.collectionTile span{position:absolute;bottom:0;right:5px;color:var(--mint);text-shadow:var(--shadow)}
+.collectionTile[data-found=false] canvas{filter:grayscale(.7);opacity:.55}
+.collectionTile[data-found=false] span{color:#d4c1db}
+.collectionTile[aria-pressed=true]{background:#6d3f4e;border-color:var(--gold)}
+.collectionIdentity canvas{width:20%;background:#422841;border-radius:5px}
+.collectionStats{border-block:2px solid #704d70;margin:10px 0;padding:8px 0;color:var(--mint)}
+.collectionBook>.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.collectionBook>.tabs button{padding-inline:4px}
+.collectionStage.harvesting{grid-template-columns:47fr 53fr;grid-template-rows:minmax(0,1fr)}
+.harvesting .collectionShelf{display:flex;flex-direction:column;overflow:hidden;gap:9px}
+.harvestTypes{display:flex;gap:6px}
+.harvestTypes button{flex:1;min-width:0;gap:6px;padding:4px;background:#1c1228;color:#d9bfdc}
+.harvestTypes button[aria-pressed=true]{background:#764357;color:var(--gold);box-shadow:inset 0 -3px #e4a55a}
+.harvestTypes canvas{width:1.2em;height:1.2em}
+.harvestList{display:flex;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:5px;padding-right:3px}
+.harvestEntry{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:10px;flex:none;padding:5px 10px 5px 5px;border:2px solid #513657;border-radius:5px;background:#35223f;color:#e7d5ed;font-size:21px;line-height:1}
+.harvestEntry canvas{padding:4px;width:39px;flex:none;background:#21162d;border-radius:3px}
+.harvestEntry span{overflow-wrap:anywhere}
+.harvestEntry small{margin-left:auto}
+.harvestEntry[data-found=true] small,.harvestTypes button[aria-pressed=true] small{color:var(--mint)}
+.harvestEntry[data-found=false] canvas{filter:grayscale(.65);opacity:.68}
+.harvestEntry[aria-pressed=true]{background:#663c50;border-color:var(--gold);color:var(--gold)}
+.harvestCount{display:flex;align-items:center;gap:7px;justify-content:space-between}
+.harvestCount strong{font-size:1.25em;color:var(--gold)}
+.harvestOrigin{display:flex;position:relative;isolation:isolate;align-items:center;gap:14px;border:2px solid #5b4066;border-radius:5px;overflow:hidden;padding:8px 13px;color:var(--gold);text-shadow:var(--shadow);font-size:26px}
+.harvestSky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.harvestGlobe{width:24%;max-width:94px}
+.harvestOrigin small{font-size:.72em}
+.harvesting .collectionIdentity canvas{background:radial-gradient(#805477,#3b273f 68%);padding:7px;border:2px solid #805475}
+.harvesting .collectionDetail p{line-height:1.16}
+.harvesting .harvestNote{border-top:2px solid #583957;padding-top:10px;line-height:1.14}
+@container(max-height:520px) or (max-width:760px){
+  .collectionBook{gap:4px}
+  .collectionShelf,.collectionDetail{padding:7px}
+  .collectionGrid{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px}
+  .collectionHeading,.collectionIdentity{font-size:19px}
+  .collectionTile{padding:3px}
+  .collectionDetail{font-size:18px}
+  .collectionStats{margin:6px 0;padding:5px 0}
+  #panel .collectionBook>.tabs{margin:1px 0 4px;gap:3px}
+  #panel .collectionBook>.tabs button{padding:3px 0;min-height:32px;font-size:17px}
+  .collectionStage.harvesting{gap:5px}
+  .harvesting .collectionShelf,.harvestTypes,.harvestEntry{gap:4px}
+  .harvestTypes .action,.harvestEntry{font-size:17px;padding:3px;gap:4px;min-height:30px}
+  .harvestTypes canvas{width:1em;height:1em}
+  .harvestEntry canvas{width:29px;padding:2px}
+  .harvestEntry small{font-size:15px}
+  .harvesting .collectionIdentity canvas{width:clamp(36px,11cqh,54px);padding:2px}
+  .harvestOrigin{padding:3px 5px;font-size:19px;gap:6px}
+  .harvestGlobe{width:clamp(32px,10cqh,48px)}
+  #panel .harvesting .collectionDetail p{font-size:17px;margin:5px 0}
+  .collectionStats.harvestCount{margin:3px 0;padding:2px 0}
+  .harvestCount strong{font-size:19px}
+  .harvesting .harvestNote{font-size:15px;padding-top:5px}
+}

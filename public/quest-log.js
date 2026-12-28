@@ -10,9 +10,11 @@ import {icon} from './art/icons.js'
 import {trophies,surveyBosses} from './bosses.js'
 import {contractEntry} from './contracts.js'
 import {crownNote} from './crown.js'
+import {expeditionEntries} from './expeditions.js'
 import {fieldEntries,guideEntries} from './field-guide.js'
 import {realm,incident,incidentPrize} from './realms.js'
 import {label} from './professions.js'
+import {ingredientPlan} from './harvests.js'
 import {recipes,skills} from './game.js'
 import {fieldJobs,finishFieldJob} from './field-jobs.js'
 
@@ -35,7 +37,7 @@ export function questEntries(game){
   let detail=chapterObjective(game)
   if(craft){
     const recipe=recipes.find(o=>o.id==='warp')
-    detail+='\n'+Object.entries(recipe.cost).map(([id,n])=>label(id)+' '+Math.min(n,s.bag[id])+'/'+n).join(' · ')
+    detail+='\n'+Object.entries(ingredientPlan(s,recipe.cost)).map(([id,n])=>label(id)+' '+Math.min(n,s.bag[id])+'/'+n).join(' · ')
   }
   const act=e?.act??acts.length-1
   const steps=campaign.flatMap((row,i)=>row.act===act?[[i<=s.journey.step?row.name:null,i<s.journey.step]]:[])
@@ -210,7 +212,7 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
       return
     }
     stage.replaceChildren(list,page)
-    const entries=mode==='jobs'?fieldJobs(game):mode==='controls'?guideEntries():mode==='fieldbook'?fieldEntries(game):reading?storyEntries(game,mode==='letters'):questEntries(game)
+    const entries=mode==='jobs'?fieldJobs(game):mode==='controls'?guideEntries():mode==='fieldbook'?[...fieldEntries(game),...expeditionEntries(game)]:reading?storyEntries(game,mode==='letters'):questEntries(game)
     const tracked=s.pin?.r===s.r&&s.pin.quest?entries.findIndex(o=>o.id===s.pin.quest):-1
     const first=focus??(mode==='letters'&&!local?(s.progress[s.r].letter?s.r:Math.max(0,s.progress.findLastIndex(p=>p.letter))):Math.max(0,tracked))
     list.replaceChildren()
@@ -243,6 +245,7 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
     hero.append(picture,copy)
     scroll.append(hero,node('p',entry.steps||entry.facts?'logHint':'logStory',entry.detail))
     if(entry.stamps){
+      if(s.continent)scroll.append(btn('Wild expeditions',()=>show('fieldbook',entry.stamps.length+1),'action primary'))
       const stamps=node('div','logStamps')
       entry.stamps.forEach((site,i)=>{
         const b=btn(site.name,()=>show('fieldbook',i+1),site.fragment?'stamped':'')

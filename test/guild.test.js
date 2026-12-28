@@ -67,9 +67,9 @@ test('ore seams save partial cuts, respawn once, and the guild takes both bars a
     const [a,b]=seams(g,key)
     assert.deepEqual([a.x,a.y,a.cuts],[first.x,first.y,1])
     hit(a);hit(a);hit(a)
-    assert.equal(g.s.workshop[key+'Ore'],2)
+    assert.equal(g.s.workshop[key+'Ore'],1)
     hit(b);hit(b);hit(b)
-    assert.equal(g.s.workshop[key+'Ore'],4)
+    assert.equal(g.s.workshop[key+'Ore'],2)
     g.s.x=0;g.s.y=0
     for(const o of [a,b])assert.equal(g.s.changes[o.id].returnAt,g.s.huntTime+900)
     refreshHunt(g,899)
@@ -89,7 +89,7 @@ test('ore seams save partial cuts, respawn once, and the guild takes both bars a
   g.s.workshop.copperBar=1
   assert.ok(finishGuild(g,'ore'))
   assert.equal(g.s.workshop.copperBar+g.s.workshop.ironBar,0)
-  assert.equal(g.s.workshop.copperOre+g.s.workshop.ironOre,4)
+  assert.equal(g.s.workshop.copperOre+g.s.workshop.ironOre,0)
   assert.ok(acceptGuild(g,'blade'))
 })
 

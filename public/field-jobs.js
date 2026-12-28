@@ -1,3 +1,4 @@
+import {contactAction} from './first-contact.js'
 import {guildAction} from './guild.js'
 import {charge} from './campaign.js'
 import {fieldStudy} from './professions.js'
@@ -73,6 +74,7 @@ export function fieldAction(game,kind,value){
   charge(game,kind,value)
   fieldStudy(game,kind,value)
   guildAction(game,kind,value)
+  if(onFrontier(game.s))contactAction(game,kind,value)
   const {s}=game,fish=kind==='catch'
   if(kind==='arrive'){
     if(!s.inside||s.inside!==archive(s))return

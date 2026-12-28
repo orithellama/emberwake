@@ -1,4 +1,4 @@
-import {guildQuests,guildRecipes,guildLabel,guildSkill,guildWorld} from './guild-data.js'
+import {guildQuests,guildRecipes,guildLabel,guildSkill,guildWorld,guildIngredients,ingredientName} from './guild-data.js'
 import {amount,rank} from './professions.js'
 import {adjustStack,fitsPack,packFull} from './pack.js'
 import {planetIndex} from './harvests.js'
@@ -76,9 +76,9 @@ export function solveGuild(game,id,answer){
   return true
 }
 
-function inventoryIssue(s,cost,gain){
+function inventoryIssue(s,cost,gain,workshop=false){
   const missing=Object.entries(cost).filter(([id,n])=>amount(s,id)<n)
-  if(missing.length)return 'Need '+missing.map(([id,n])=>n-amount(s,id)+' '+guildLabel(id)).join(' · ')
+  if(missing.length)return 'Need '+missing.map(([id,n])=>n-amount(s,id)+' '+(workshop?ingredientName(s,id,n):guildLabel(id))).join(' · ')
   return fitsPack(s,gain,cost)?'':packFull
 }
 function exchange(s,cost,gain){
@@ -94,17 +94,18 @@ function award(game,id,n){
   if(id==='craft'||id==='combat')game.xp(n,id)
   else game.train(id,n)
 }
-export function recipeIssue(game,r){
+export function recipeIssue(game,r,cost=guildIngredients(game.s,r)){
   const {s}=game
   if(r.requires&&!s.guild[r.requires]?.done)return 'First finish '+guildById[r.requires].title
   if(guildLevel(s,r.skill)<r.level)return guildSkill(r.skill)+' level '+r.level+' required'
   if(s.inOrbit||!game.canRest())return 'Find a safe place to work'
-  return inventoryIssue(s,r.cost,r.gain)
+  return inventoryIssue(s,cost,r.gain,true)
 }
 export function makeGuild(game,id){
-  const r=recipeById[id]
-  if(!Object.hasOwn(recipeById,id)||recipeIssue(game,r))return false
-  exchange(game.s,r.cost,r.gain)
+  if(!Object.hasOwn(recipeById,id))return false
+  const r=recipeById[id],cost=guildIngredients(game.s,r)
+  if(recipeIssue(game,r,cost))return false
+  exchange(game.s,cost,r.gain)
   award(game,r.skill,r.xp)
   guildAction(game,'make',id)
   game.sound('loot')

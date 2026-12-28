@@ -130,9 +130,32 @@ export function graze(game,e,dt){
   move(game,e,e.x+dx*step,e.y+dy*step)
 }
 
-export function steer(game,e,dt){
+// A pack spreads across both flanks on approach. Never enlist civilians,
+// scripted encounters, or creatures currently facing a different rival.
+function rally(game,e,radius){
+  let side=1
+  for(const o of game.zone.objects){
+    if(o.gone||o===e||o.rival||o.kind==='cow'||o.profile||o.boss||o.champion||o.story||o.native?.lair)continue
+    if(!monsters.includes(o.kind)||distance(e,o)>radius||e.native?.faction&&o.native?.faction!==e.native.faction)continue
+    o.alert=Math.max(o.alert||0,game.time+2.6)
+    o.flankUntil=game.time+1.6
+    o.flankSide=side
+    side*=-1
+  }
+}
+
+export function steer(game,e,dt,playerDistance){
   if(e.crawler)return crawl(game,e,dt)
-  const s=game.s,p=e.native||moves[e.kind],target=e.rival||s,d=distance(e,target),t=game.time
+  const s=game.s,p=e.native||moves[e.kind],target=e.rival||s,t=game.time
+  const d=e.rival?distance(e,target):playerDistance??distance(e,s)
+  // A distant idle patrol walks about one pixel per update. Keep full
+  // simulation for windups, chases and faction fights, even off screen.
+  if(d>Math.max(240,(p.sight||0)+32)&&!e.rival&&!e.state&&!(e.alert>t)&&!(e.retreatUntil>t)){
+    e.idleTime=(e.idleTime||0)+dt
+    if(e.idleTime<.08)return false
+    dt=e.idleTime
+  }
+  e.idleTime=0
   const toX=target.x-e.x,toY=target.y-e.y
   const ux=toX/(d||1),uy=toY/(d||1)
   const harbor=game.zone.type==='harbor',anger=e.alert>t
@@ -204,27 +227,43 @@ export function steer(game,e,dt){
   if(active&&!anger&&!e.rival){
     e.alert=t+3.1
     e.ready=t+.15+e.phase*.06
-    if(!harbor)for(const o of game.zone.objects){
-      if(o.gone||o===e||!monsters.includes(o.kind)||distance(e,o)>68||e.native?.faction&&o.native?.faction!==e.native.faction)continue
-      o.alert=t+2.6
+    if(!harbor)rally(game,e,68)
+  }
+  if(active&&!harbor&&!e.rival&&e.hp<e.max){
+    if(e.elite?.name==='Warden'&&!e.called){
+      e.called=true
+      rally(game,e,176)
+      game.pop(e,'Rally!','#ffc564')
+    }
+    if((e.elite||e.native)&&!p.lair&&!e.story&&!e.champion&&!e.incident&&!e.fled&&e.hp<.3*e.max){
+      e.fled=true
+      e.retreatUntil=t+1.15
+      rally(game,e,96)
     }
   }
-  if(active&&e.state!=='wait'&&d<=p.range&&t>=(e.ready??0)&&(d>1||p.damage)){
+  const retreat=e.retreatUntil>t&&!e.rival
+  if(active&&!retreat&&e.state!=='wait'&&d<=p.range&&t>=(e.ready??0)&&(d>1||p.damage)){
     windup(e,p,t,ux,uy,d)
     return false
   }
-  const pace=dt*(active?(p.pace??34)+s.r*2.7:11)*(e.blood?1.18:1)*(e.chilledUntil>t?.52:1)
+  const pace=dt*(active?(p.pace??34)+s.r*2.7:11)*(e.blood?1.18:1)*(e.chilledUntil>t?.52:1)*(e.elite?.name==='Fleetfoot'?1.35:1)
   let dx=ux,dy=uy
   if(!active){
     const a=t*.66+e.phase
     dx=e.homeX-e.x+Math.cos(a)*21;dy=e.homeY-e.y+Math.sin(a*1.35)*13
     const n=Math.max(Math.hypot(dx,dy),1);dx/=n;dy/=n
     e.lookX=dx;e.lookY=dy;e.facing=dx<0?3:1
+  }else if(retreat){
+    dx=-ux;dy=-uy
+    e.lookX=dx;e.lookY=dy;e.facing=dx<0?3:1
   }else if(e.state==='wait'){
     if(!e.rival&&(e.kind==='bat'||p.bolt)){
       const side=e.phase<3?-1:1,back=d<(e.kind==='bat'?48:69)?-.83:.14
       dx=ux*back-uy*side;dy=uy*back+ux*side
     }else{dx=dy=0}
+  }else if(e.flankUntil>t&&!e.rival&&d>p.range){
+    dx=ux*.8-uy*.6*e.flankSide
+    dy=uy*.8+ux*.6*e.flankSide
   }
   if(dx||dy){
     if(!move(game,e,e.x+dx*pace,e.y+dy*pace))move(game,e,e.x-dy*pace,e.y+dx*pace)

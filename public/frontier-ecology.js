@@ -101,14 +101,14 @@ for(const [i,pack] of frontierPacks.entries())for(const [j,species] of pack.entr
   species.damage=Math.round(species.damage*1.12)
 }
 
-function seam(frontier,color,shade,amount){
+function seam(frontier,color,shade){
   const mineral=raw[rawId({frontier},'ore')].name
-  return {name:mineral+' vein',mineral,color,shade,yield:amount}
+  return {name:mineral+' vein',mineral,color,shade,yield:1}
 }
 export const seams={
-  3:seam(3,'#ffbb58','#bc492c',4),
-  4:seam(4,'#ecb2ff','#9347ba',5),
-  8:seam(8,'#bafdff','#2e88d1',6)
+  3:seam(3,'#ffbb58','#bc492c'),
+  4:seam(4,'#ecb2ff','#9347ba'),
+  8:seam(8,'#bafdff','#2e88d1')
 }
 
 // Resolve rich rocks before applying saved harvests so they reload as ore.

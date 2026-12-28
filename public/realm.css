@@ -120,7 +120,11 @@
 #modal[data-panel=realm] .dispatch{margin:18px 0 3px}
 .dispatch .actions{display:grid;flex:none;margin:0 0 0 auto}
 .dispatch .actions .action{width:100%}
-#panel .realmTabs button{flex:1;white-space:nowrap}
+#panel .realmTabs button{flex:1;white-space:nowrap;min-width:0}
+@container(max-width:665px){
+  #panel .realmTabs button{padding:4px;font-size:17px}
+  .realms .row .actions{flex-wrap:wrap}
+}
 .growthNext,.deedSteps{padding:14px;margin-top:12px}
 .growthNext strong{display:block;margin-bottom:7px;font-size:25px}
 .growthNext .actions,.deedSteps .actions{margin-bottom:0}

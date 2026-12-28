@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generate,W,H} from '../public/world.js'
-import {weather} from '../public/climate.js'
+import {weather,forecastMinutes} from '../public/climate.js'
 import {paintEnvironment,puddleAt} from '../public/art/environment.js'
 import {continent,landscape,surfacePalette,waterKind,waterStart} from '../public/art/continents.js'
 
@@ -62,7 +62,7 @@ test('the complete swaying plant stamp stays on dry ground near banks, cliffs an
   }
   // Fill all potential pools and push the same stalk first left, then right.
   for(let i=0;i<80;i++){
-    s.minutes=600+i*90
+    s.minutes=600+i*forecastMinutes
     if(weather(s)==='rain')break
   }
   assert.equal(weather(s),'rain')
@@ -120,10 +120,10 @@ for(const [kind,i,j,localX,localY,tint] of waters){
 test('on land, pools fill and dry, reflect a nearby sprite, and share their footprint with footsteps',t=>{
   const game=scene(t,0,0),{zone,s}=game
   let first
-  for(let start=540;start<9000;start+=90){
+  for(let start=540;start<540+100*forecastMinutes;start+=forecastMinutes){
     s.minutes=start
     if(weather(s)==='rain'&&weather({...s,minutes:start-1})!=='rain'&&
-        weather({...s,minutes:start+90})!=='rain'){first=start;break}
+        weather({...s,minutes:start+forecastMinutes})!=='rain'){first=start;break}
   }
   assert.ok(first)
   s.minutes=first+2
@@ -144,11 +144,11 @@ test('on land, pools fill and dry, reflect a nearby sprite, and share their foot
   assert.ok(mirror.some(([a,b,w])=>a<=x&&a+w>x&&b===y))
   for(const [a,b,w] of mirror)for(let u=a;u<a+w;u++)
     assert.ok(wet(u,b)||waterKind(zone,u-W/2,b-H/2))
-  s.minutes=first+103
+  s.minutes=first+forecastMinutes+13
   const after=paint(game)
   assert.ok(after.deposits.length>0&&after.deposits.length<full.deposits.length)
   assert.ok(!after.strokes.some(([color])=>color==='#d5faff'))
-  s.minutes=first+120
+  s.minutes=first+forecastMinutes+30
   assert.equal(paint(game).deposits.length,0)
   assert.equal(wet(x,y),false)
 })

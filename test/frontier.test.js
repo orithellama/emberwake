@@ -56,8 +56,8 @@ test('the host owns position, resources and skill levels even if a client suppli
   step(200,()=>a.send(move))
   assert.ok(a.send().players[0].x>220)
   step(2100,()=>a.send(move))
-  assert.equal(a.act('gather',{item:'wood'}).me.bag.wood,2)
-  assert.equal(a.act('gather',{item:'wood'}).me.bag.wood,2)
+  assert.equal(a.act('gather',{item:'wood'}).me.bag.wood,1)
+  assert.equal(a.act('gather',{item:'wood'}).me.bag.wood,1)
   assert.throws(()=>a.send({move:{x:Infinity,y:null}}),/waypoint/)
   assert.equal(a.act('upgrade').me.power,0)
 })
@@ -99,9 +99,9 @@ test('escrow prevents duplicates, keeps private trades private and refunds decli
   assert.deepEqual(c.send().orders,[])
   assert.equal(c.act('take',{order:offer}).me.bag.ore,2)
   assert.equal(a.act('list',{...price,sequence:create.me.sequence}).me.bag.ore,1)
-  assert.equal(b.act('take',{order:offer}).me.bag.wood,2)
+  assert.equal(b.act('take',{order:offer}).me.bag.wood,0)
   assert.equal(b.act('take',{order:offer}).me.bag.ore,3)
-  assert.equal(a.send().me.bag.wood,6)
+  assert.equal(a.send().me.bag.wood,4)
   const second=a.act('list',price).orders[0].id
   b.act('cancel',{order:second})
   assert.equal(a.send().me.bag.ore,1)
@@ -120,8 +120,11 @@ test('one town, offline shop and sealed orders survive a host restart for the sa
   raid(a,b,c)
   gather('wood',a,b,c)
   gather('ore',a,b,c)
-  advance(14000)
-  gather('wood',a,b,c)
+  // Three logs for the market bundle and one to trade.
+  for(let i=0;i<3;i++){
+    advance(14000)
+    gather('wood',a,b,c)
+  }
   const coins=[a,b,c].map(p=>p.send().me.bag.coin)
   for(const p of [a,b,c])p.act('build',{project:'market'})
   const goods=a.act('list',{item:'wood',qty:1,want:'coin',price:10,buyer:null})
@@ -241,6 +244,27 @@ test('raid payouts are limited per pilot and repeated waves cannot farm crowns',
   assert.ok(a.send().me.bag.coin>54)
 })
 
+test('Quay oak and Tide iron give one distinct material per pilot and respawn on the host clock',()=>{
+  for(const [item,name,delay] of [['wood','Quay oak',14000],['ore','Tide iron',24000]]){
+    const {a,b,step,advance}=simulation()
+    const resource=a.send().resources.find(node=>node.item===item)
+    assert.equal(resource.amount,1)
+    assert.equal(resource.delay,delay)
+    step(3000,()=>a.send({move:resource}),()=>b.send({move:resource}))
+    const before={...a.send().me.bag}
+    const result=a.act('gather',{item,amount:12})
+    assert.equal(result.notice,'+1 '+name)
+    assert.deepEqual(result.me.bag,{...before,[item]:1})
+    assert.equal(b.act('gather',{item}).me.bag[item],1)
+    // Keep both pilots online. Waiting while disconnected moves the pilot back to spawn.
+    step(delay-1,a.send,b.send)
+    assert.equal(a.act('gather',{item}).me.bag[item],1)
+    advance(1)
+    assert.equal(a.act('gather',{item}).me.bag[item],2)
+    assert.equal(b.send().me.bag[item],1)
+  }
+})
+
 test('resources grow on the host clock and stay spent through reconnects',()=>{
   const {a,gather,advance}=simulation()
   gather('tonic',a)
@@ -250,4 +274,74 @@ test('resources grow on the host clock and stay spent through reconnects',()=>{
   advance(60000)
   gather('tonic',a)
   assert.equal(a.send().me.bag.tonic,2)
+})
+
+test('Expedition wards, server bounties and clear records are shared and survive restarts',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ember-expedition-'))
+  try{
+    const {a,b,c,step,restart}=simulation(dir)
+    const pilots=[a,b,c]
+    for(const p of pilots)p.visit('expedition')
+    let s=a.send({zone:'arena',power:1000,expeditions:90})
+    assert.equal(s.expedition.name,'Ashfall')
+    assert.equal(s.expedition.ward,true)
+    assert.equal(s.me.expeditions,undefined)
+    const first=s.raid.foes[0].max
+    const fire=(ms,x,y)=>step(ms,...pilots.map((p,i)=>()=>p.send({move:{x,y:y+14*i},attack:true})))
+    fire(1150,203,118)
+    assert.equal(a.send().raid.foes[0].hp,first)
+    fire(2700,210,129)
+    assert.equal(a.send().expedition.ward,false)
+    fire(9000,320,130)
+    s=b.send()
+    assert.ok(s.raid.until)
+    assert.equal(s.me.expeditions,1)
+    assert.equal(s.expedition.leaders.length,3)
+    assert.ok(s.me.bag.shard>0)
+    const coins=s.me.bag.coin
+    restart()
+    s=b.send()
+    assert.equal(s.zone,'village')
+    assert.equal(s.me.expeditions,1)
+    assert.equal(s.me.bag.coin,coins)
+    assert.equal(s.raid.foes[0].hp,s.raid.foes[0].max)
+    b.user.blocked.push(a.id)
+    assert.equal(b.send().expedition.leaders.some(p=>p.name===a.user.name),false)
+    b.visit('expedition')
+    step(13000,b.send)
+    s=b.send()
+    assert.equal(s.expedition.name,'Rime Shelf')
+    assert.equal(s.raid.number,1)
+    assert.equal(s.expedition.ward,true)
+    assert.equal(s.me.bag.coin,coins)
+  }finally{rmSync(dir,{recursive:true,force:true})}
+})
+
+test('Four sectors have distinct attacks, add a sentry and then begin a harder circuit',()=>{
+  const {a,b,c,step}=simulation()
+  const party=[a,b,c]
+  const cast=[]
+  for(const [index,name] of ['Ashfall','Rime Shelf','Sunken Vault','Starless Spire'].entries()){
+    for(const pilot of party)pilot.visit('expedition')
+    const start=a.send()
+    assert.equal(start.expedition.name,name)
+    assert.equal(start.raid.foes.length,index===3?4:3)
+    const attack=(pilot,i)=>()=>{
+      const state=pilot.send({attack:true,move:{x:statePoint,y:125+i*20}})
+      const w=state.raid.foes[0].warning
+      if(w)cast[index]=[w.radius,w.extra?.length||0]
+    }
+    let statePoint=208
+    step(4000,...party.map(attack))
+    statePoint=335
+    step(11000,...party.map(attack))
+    assert.ok(a.send().raid.until,name)
+    for(const pilot of party)pilot.visit('village')
+    step(12500,a.send,b.send,c.send)
+  }
+  assert.deepEqual(cast,[[43,1],[77,0],[56,0],[48,2]])
+  const result=a.visit('expedition')
+  assert.equal(result.expedition.name,'Ashfall')
+  assert.ok(result.raid.foes[0].max>420)
+  assert.equal(result.me.expeditions,4)
 })

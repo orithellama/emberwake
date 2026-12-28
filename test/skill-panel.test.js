@@ -33,7 +33,7 @@ test('skill milestones reflect weapon ranks, workshop speed, recipes and gatheri
   assert.match(at('magic',7),/Firewave/)
   assert.match(at('archery',6),/crossbow.*bow required.*Scattergun/i)
   assert.match(at('mining',8),/28 min/)
-  assert.match(at('mining',16),/\+3 per harvest/)
+  assert.match(at('mining',16),/\+3 XP per vein/)
   assert.match(at('cooking',2),/Glow stew/)
   for(const t of rows){
     assert.ok(unlocks(t).every(m=>m.level>=2&&m.level<=99&&m.title&&m.art))

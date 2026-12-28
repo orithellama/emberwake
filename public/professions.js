@@ -12,10 +12,10 @@ const old={
 }
 export const groups=['Gathering','Artisan','Combat','Advanced']
 const entries=[
-  ['Woodcutting','axe','Fell trees. Gain extra timber at levels 6, 11 and 16.','Split timber',{wood:1},{planks:3}],
-  ['Mining','pick','Mine veins on foot or in orbit. Gain extra ore at levels 6, 11 and 16.','Pan for aether',{ore:2},{crystal:1}],
+  ['Woodcutting','axe','Fell trees. Earn extra XP at levels 6, 11 and 16.','Split timber',{wood:1},{planks:3}],
+  ['Mining','pick','Mine on foot or in orbit. Earn extra mining XP at levels 6, 11 and 16.','Pan for aether',{ore:2},{crystal:1}],
   ['Fishing','fish','Cast up to three lines near water. Return to the floats and collect fish for XP.','Set eel traps',{wood:1},{rations:2}],
-  ['Farming','flower','Gather wild flowers and cactus fruit, then sow seeds at home. Harvest crops and tend livestock.','Collect seed',{flower:1},{seed:4}],
+  ['Farming','flower','Plant native crops in Craft → Nature. Gather flowers, harvest beds and tend livestock at home.','Collect seed',{flower:1},{seed:4}],
   ['Hunting','bow','Defeat monsters, then use bait to tame wild companions.','Lay a snare',{wood:1},{hide:2}],
   ['Herbalism','shroom','Gather wild plants or mushrooms. Collect more at levels 6, 11 and 16.','Spore culture',{flower:1},{shroom:2}],
   ['Smithing','hammer','Forge blades and armor in Crafting. Repair a worn weapon in Survival.','Cast fittings',{ore:2},{parts:2}],
@@ -23,7 +23,7 @@ const entries=[
   ['Cooking','fire','Cook a catch near fire. Cooking 2 unlocks glow stew.','Bake travel bread',{shroom:1},{rations:3}],
   ['Construction','house','Place structures and complete civic works. In the campaign, fell trees, mine ore and repair districts in War & aid → Public works.','Run the sawmill',{wood:2},{planks:7}],
   ['Tailoring','shield','Strip fibre from berry bushes and cacti. Sew travel clothes in Survival. A lining raises maximum health.','Fit lining',{hide:2},{lining:1}],
-  ['Enchanting','relic','Recover aether from ore veins and defeat night creatures. Bound runes raise damage on every weapon.','Inlay a rune',{crystal:2,ore:1},{rune:1}],
+  ['Enchanting','relic','Refine ore for aether and defeat night creatures. Bound runes raise damage on every weapon.','Inlay a rune',{crystal:2,ore:1},{rune:1}],
   ['Swordsmanship','sword','Strike with the blade. Mastery raises melee damage.','Counter drill',{coin:4},{focus:1}],
   ['Archery','bow','Land hits with a bow, crossbow or gun. Hit an enemy to gain mastery.','Fletch a quiver',{wood:2},{quiver:1}],
   ['Magic','staff','Land spells with a wand or staff. Each Magic level adds '+manaGrowth.magic+' max mana. Each point of gear Magic adds '+manaGrowth.gear+' more. Only the active weapon counts toward mana.','Prepare a spell',{crystal:1},{focus:2}],
@@ -111,13 +111,12 @@ export function fieldStudy(game,event,source){
     const mate=party?.roster.find(o=>o.id===party.active&&o.energy>0)
     if(mate)game.train(mate.kind==='beetle'?'robotics':mate.kind==='recruit'?'diplomacy':'summoning',6)
   }else if(event==='harvest'){
-    const {type,aether}=source
+    const {type}=source
     if(type==='tree'||type==='ore')game.train('construction',6*rank(game.s,'construction'))
     if(type==='flower'||type==='cactus')game.train('farming',6)
     if(type==='bush'||type==='cactus')game.train('tailoring',8)
     if(type==='shroom')game.train('alchemy',4)
     if(type==='ore')game.train('engineering',6)
-    if(aether)game.train('enchanting',12)
   }else if(event==='defeat'&&(source.nightborn||source.crawler)){
     game.train('summoning',12)
     game.train('enchanting',8)

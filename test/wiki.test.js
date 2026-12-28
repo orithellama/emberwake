@@ -10,14 +10,19 @@ import { gravityAt, walkingSpeed, dodgeTime } from '../public/orbit.js'
 import { flightPages } from '../public/dogfight.js'
 import { nightRules } from '../public/night.js'
 import { surveys as worldSurveys } from '../public/starfields.js'
-import {guildRecipes,guildQuests,guildSupplies,guildLabel,guildSkill} from '../public/guild-data.js'
+import {guildRecipes,guildQuests,guildSupplies,guildLabel,guildSkill,ingredientName} from '../public/guild-data.js'
 import {guildGear} from '../public/guild-gear.js'
+import {heirlooms} from '../public/heirlooms.js'
 import {mythicGear,thrones} from '../public/mythics.js'
 import {trialGuides,trialLayers,hitGoal} from '../public/trials.js'
 import {Game,newGame} from '../public/game.js'
 import {skillRows} from '../public/skill-panel.js'
 import {campaign,firstVisit} from '../public/kingdoms.js'
 import {branches} from '../public/orders.js'
+import {harvestCatalogue} from '../public/harvests.js'
+import {refinement} from '../public/refining.js'
+import {growingZones,nativeCrops,cropRecipe} from '../public/nursery.js'
+import {workshopItems} from '../public/professions.js'
 
 test('the wiki follows a single campaign and the same landing gates as the chart',()=>{
   assert.equal(byId.get('guide-kingdoms').stats.Chapters,campaign.length)
@@ -46,6 +51,34 @@ test('the training guide links every skill in character sheet order',()=>{
   assert.deepEqual(Object.entries(guide.refs).flatMap(([group,links])=>
     links.map(([name,id])=>[group,name,id])),rows.map(t=>
       [t.group,t.name,(t.action?'profession-':'skill-')+t.id]))
+})
+
+test('the wiki covers each harvest log species once with exact refining outputs and field kits',()=>{
+  const items=catalogue.filter(p=>p.category==='Materials'||p.category==='Supplies')
+  for(const h of harvestCatalogue){
+    const matches=items.filter(p=>p.name===h.name)
+    assert.equal(matches.length,1,h.name)
+    const p=matches[0],plan=refinement(h.id)
+    assert.equal(p.stats['Refine one'],plan?'1 '+plan.name:undefined,h.name)
+    assert.equal(p.stats['Trade cargo'],plan?.cargo?plan.chance+'% · '+plan.cargo.name:undefined,h.name)
+    if(plan)assert.ok(p.related.includes('guide-refining'))
+  }
+  for(const id of ['ironbark','rainvine','frostsap'])assert.ok(byId.get('field-'+id).stats.Recipe)
+  for(const id of ['rare-resin','rare-starheart'])assert.match(byId.get(id).source,/Refine one/)
+})
+
+test('every native crop shows its habitat, growth time and species recipe',()=>{
+  const items=new Map(catalogue.filter(p=>p.category==='Materials'||p.category==='Supplies').map(p=>[p.name,p]))
+  for(const [index] of growingZones.entries()){
+    for(const crop of nativeCrops(index<4?{r:index}:{frontier:index-4}).values()){
+      const p=items.get(crop.name),r=cropRecipe(crop)
+      assert.ok(p?.related?.includes('guide-nature'),crop.name)
+      assert.equal(p.stats['Craft → Nature'],crop.zone+' · '+r.property,crop.name)
+      assert.equal(p.stats['Growing time'],crop.minutes/60+' game hours')
+      assert.equal(p.stats[r.name],'Crafting '+r.level+' · '+r.amount+' × '+crop.name+' → '+r.quantity+' × '+workshopItems[r.output][0])
+    }
+  }
+  assert.equal(byId.get('native-raw20tree').stats['Craft → Nature'],undefined)
 })
 
 test('ranged practice, item and mastery pages agree on the live reach of each starter weapon',()=>{
@@ -138,7 +171,7 @@ test('gear facets include every wearable slot and the four drop-only weapons', (
   for (const slot of slots) {
     const category='Gear'
     const forgeable=slot!=='Bow', crawler=['Sword','Gun','Staff','Bow'].includes(slot)
-    const unique=[...mythicGear,...guildGear,...regaliaGear].filter(g=>(g.type==='Pick'?'Pickaxe':g.type)===slot)
+    const unique=[...mythicGear,...guildGear,...regaliaGear,...heirlooms].filter(g=>(g.type==='Pick'?'Pickaxe':g.type)===slot)
     assert.equal(searchCatalogue({category,slot}).count,(forgeable?480:0)+(crawler?1:0)+unique.length)
     for (const {name:material} of materials) {
       const match = searchCatalogue({category,slot,rarity:'Legendary',material})
@@ -154,7 +187,7 @@ test('gear facets include every wearable slot and the four drop-only weapons', (
 })
 
 test('staffs and wands have separate listings, shields explain guarding and crossbows show both unlock routes',()=>{
-  assert.equal(gearCount,7204+mythicGear.length+guildGear.length+regaliaGear.length)
+  assert.equal(gearCount,7204+mythicGear.length+guildGear.length+regaliaGear.length+heirlooms.length)
   assert.equal(byId.get('gear-3360').name,'Fire of the Night Staff')
   assert.equal(byId.get('gear-6244').stats.Slot,'Wand')
   assert.equal(byId.get('gear-6284').stats.Slot,'Crossbow')
@@ -247,14 +280,14 @@ test('guild walkthroughs cover the ordered objectives, level gates, rewards and 
   }
   const hide=byId.get('guild-quest-hide')
   assert.deepEqual(hide.refs.Supplies.map(([text])=>text),['2 × Cowhide','2 × Sunleaf'])
-  assert.deepEqual(byId.get('guild-quest-ore').refs.Supplies.map(([text])=>text),['2 × Copper ore','2 × Heartwood','2 × Iron ore'])
+  assert.deepEqual(byId.get('guild-quest-ore').refs.Supplies.map(([text])=>text),['2 × Copper ore','2 × wood (any type)','2 × Iron ore'])
   assert.ok(searchCatalogue({category,series,tier:'Novice',q:'cowhides'}).entries.includes(hide))
   assert.deepEqual(searchCatalogue({category,series,tier:'Master'}).entries.map(p=>p.id),['guild-quest-register'])
   for(const id of Object.keys(guildSupplies))assert.equal(byId.get('workshop-'+id).source,guildSupplies[id][3])
   for(const r of guildRecipes){
     const p=byId.get('guild-recipe-'+r.id)
     assert.equal(p.stats['Batch XP'],r.xp+' '+guildSkill(r.skill))
-    assert.deepEqual(p.refs.Ingredients.map(([text])=>text),Object.entries(r.cost).map(([id,n])=>n+' × '+guildLabel(id)))
+    assert.deepEqual(p.refs.Ingredients.map(([text])=>text),Object.entries(r.cost).map(([id,n])=>n+' × '+ingredientName(null,id,n)))
   }
   for(const g of guildGear) {
     const p=byId.get('gear-'+g.id)

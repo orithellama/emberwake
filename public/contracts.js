@@ -30,7 +30,7 @@ const jobs = [
     name: 'Kit', title: 'A hearth on each stair',
     objective: 'Light both campfires', target: g => hasFire(g.s,'cave') ? g.goals.dungeon : g.goals.cave,
     request: 'Nell left a blanket on the long stairs for the next courier. Now there’s a whole flock of us. Can you light two campfires in Highmere, one inside the cave and one inside the dungeon?',
-    hint: 'Craft a campfire in each place. Bring four heartwood in all. Fires you’ve already built count.',
+    hint: 'Craft a campfire in each place. Bring four pieces of any wood in all. Fires you’ve already built count.',
     progress: s => [`Cave ${hasFire(s, 'cave') ? 'lit' : 'unlit'}`, `Dungeon ${hasFire(s, 'dungeon') ? 'lit' : 'unlit'}`],
     ready: s => hasFire(s, 'cave') && hasFire(s, 'dungeon'),
     action: 'Report both fires',

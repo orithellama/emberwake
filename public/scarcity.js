@@ -1,7 +1,7 @@
 import {hash} from './world.js'
 export const rares={
-  resin:{name:'Amberheart resin',source:'Fell trees. Every 16th dry tree guarantees a drop.',chance:7,limit:16,art:'wood'},
-  starheart:{name:'Starheart',source:'Break ore veins. Guaranteed within 24 deposits or in a fifth-floor vault.',chance:4,limit:24,art:'crystal'},
+  resin:{name:'Amberheart resin',source:'Select timber in Backpack → Refine → Refine one. You get resin within 16 pieces of timber refined.',chance:7,limit:16,art:'wood'},
+  starheart:{name:'Starheart',source:'Select ordinary ore in Backpack → Refine → Refine one. You get a Starheart within 24 pieces of ore refined or in a fifth-floor vault.',chance:4,limit:24,art:'crystal'},
   pearl:{name:'Eclipse pearl',source:'Defeat night demons. Guaranteed within 12 kills or from a story guardian.',chance:10,limit:12,art:'moon'}
 }
 const integer=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,1e6):0
@@ -36,7 +36,7 @@ export function consumeRare(s,cost){
 }
 export const rarePages=()=>Object.entries(rares).map(([id,t])=>({id:'rare-'+id,name:t.name,category:'Materials',art:['entity','rare-'+id],
   description:'A scarce component kept in the backpack. '+(id==='resin'?'Required for Epic or Legendary forging and a fully upgraded salvage scanner.':id==='pearl'?'Required for Legendary forging and the third warp core tier.':'Required for Legendary forging, the last engine tier and a spaceport.'),
-  source:t.source,stats:{Chance:t.chance+'%','Guaranteed by':t.limit+' attempts',Trade:'Cannot be purchased'}}))
+  source:t.source,stats:{Chance:t.chance+'%','Guaranteed by':t.limit+' attempts',Trade:id==='starheart'?'Cannot be purchased':(id==='resin'?2:3)+' stormglass at the lantern broker after dusk'}}))
 
 export function rareArt(id){
   const image=document.createElement('canvas')

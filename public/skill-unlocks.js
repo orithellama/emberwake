@@ -1,7 +1,8 @@
 import {ingredientPlan,localYield} from './harvests.js'
 import {workshopMinutes} from './professions.js'
 import {disciplines} from './disciplines.js'
-import {guildQuests,guildRecipes,guildLabel} from './guild-data.js'
+import {guildQuests,guildRecipes,guildLabel,guildIngredients,ingredientName} from './guild-data.js'
+import {heirlooms} from './heirlooms.js'
 import {mythicGear} from './mythics.js'
 import {regalia,regaliaGear} from './regalia.js'
 import {tiers,forgeSkills} from './gear.js'
@@ -23,7 +24,8 @@ export function skillUnlocks(t,s){
   const levels=[]
   const ingredients=cost=>bill(s?ingredientPlan(s,cost):cost)
   const add=(level,title,art=t.art,detail='',gear)=>levels.push({level,title,art,detail,gear})
-  add(1,t.name+' basics',t.art,t.desc+(techniques[t.id]?' Against veterans and bosses, direct hits earn 1 extra XP per 5 damage dealt.':''))
+  add(1,t.name+' basics',t.art,t.desc+(techniques[t.id]?' Direct damage earns 1 extra XP per 4 against elites, 5 against veterans and bosses, or 12 against ordinary foes with at least 100 HP.':''))
+  add(99,t.name+' mastery cape','star','Courier → Awards · Wear this woven cape.')
   if(t.action){
     add(2,t.action,t.art,'Professions · '+ingredients(t.cost)+' → '+bill(s?localYield(s,t.gain):t.gain))
   }else add(2,t.reward,'compass')
@@ -44,6 +46,8 @@ export function skillUnlocks(t,s){
       (suit?'Also '+set.pieces[0]+' and '+set.pieces[2]+'. ':'')+
       'Courier '+item.level+' · Forge → Outfits → '+set.label+' → '+set.name,item)
   }
+  for(const g of heirlooms)if(g.skill===t.name)add(g.need,g.name,t.art,
+    g.rarity+' '+g.type+' · Courier '+g.level+' · '+g.source+' '+g.passive,g)
   for(const g of mythicGear)if(g.skill===t.name)add(g.need,g.name+' · '+g.special,t.art,
     'Mythic '+g.type+' · Courier '+g.level+' · '+g.source+'. '+g.passive,g)
   if(t.id==='craft'||t.id==='smithing'){
@@ -64,14 +68,17 @@ export function skillUnlocks(t,s){
   }
   for(const r of guildRecipes)if(r.skill===t.id){
     const prerequisite=guildQuests.find(q=>q.id===r.requires)
-    add(r.level,r.title,r.icon,'Guild workshop · '+bill(r.cost)+(prerequisite?' · Finish '+prerequisite.title:''))
+    const parts=Object.entries(guildIngredients(s,r)).map(([id,n])=>n+' '+ingredientName(s,id,n))
+    add(r.level,r.title,r.icon,'Guild workshop · '+parts.join(' · ')+(prerequisite?' · Finish '+prerequisite.title:''))
   }
   for(const q of guildQuests)if(q.levels[t.id])add(q.levels[t.id],q.title,'mail',
     q.tier+' guild quest · '+q.patron+'. See Guild quests for all requirements.')
   if(['woodcutting','mining','herbalism'].includes(t.id)){
-    for(const n of [1,2,3])add(1+5*n,'+'+n+' per harvest')
+    for(const n of [1,2,3])add(1+5*n,t.id==='herbalism'?'+'+n+' per harvest':'+'+n+' XP per '+(t.id==='mining'?'vein':'tree'))
   }
   if(t.id==='farming'){
+    add(1,'Two growing beds per planet','flower','Craft → Nature')
+    for(const n of [5,10,15,20])add(n,'One more growing bed per planet','flower','Craft → Nature')
     for(let n=3;n<=99;n+=3)add(n,'Harvest '+(4+n/3)+' rations and '+(4+n/3)+' sunleaf','seed')
   }
   if(t.id==='cooking')add(2,'Glow stew','stew')

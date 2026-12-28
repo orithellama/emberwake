@@ -586,6 +586,7 @@ export function spaceChart(run,body,{course,warp,kit}){
         const site=run.planetInfo(o),survey=p.planets[o.index].survey
         const scanned=(survey&1)+((survey>>1)&1)+((survey>>2)&1)
         detail.textContent+=' · '+site.gravity+' g · '+scanned+'/3'
+        if(gate.open)notes.textContent+=' · '+site.signal
         notes.title=site.description
       }
       const label=gate.open?'Fly to orbit':'Orbit only'

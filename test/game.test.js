@@ -192,8 +192,9 @@ test('reloading preserves harvests, opened chests, equipment and placed camp wit
   const session = play()
   let g = session.game
   const tree = use(g, 'tree')
-  use(g, 'tree')
+  for(let n=1;n<6;n++)use(g,'tree')
   const ore = use(g, 'ore')
+  use(g,'ore')
   const chest = use(g, 'chest')
   g.craft('bow')
   g.craft('fire')
@@ -223,6 +224,7 @@ test('reloading preserves harvests, opened chests, equipment and placed camp wit
 test('camp checkpoint revives the player after lethal damage with the inventory intact', () => {
   const session = play()
   const g = session.game
+  use(g, 'tree')
   use(g, 'tree')
   g.jump(...g.goals.city)
   g.craft('fire')

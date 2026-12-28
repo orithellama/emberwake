@@ -5,7 +5,7 @@ import {refreshHunt} from '../public/respawn.js'
 import {clearObstacle,CLEARED} from '../public/build.js'
 import {capacity,stacks} from '../public/pack.js'
 import {skillThreshold} from '../public/progression.js'
-import {rawId} from '../public/harvests.js'
+import {rawId,harvestStack} from '../public/harvests.js'
 
 const fresh=(r=0)=>new Game({...newGame(413),r})
 const reload=g=>new Game(JSON.parse(JSON.stringify(g.s)))
@@ -36,13 +36,13 @@ const sameSpot=(g,{id,x,y,kind})=>{
 }
 
 test('ordinary resources return in place once, after 10–15 active minutes, ready for another harvest',()=>{
-  for(const [kind,key,minutes,r] of [
+  for(const [kind,staple,minutes,r] of [
     ['tree','wood',15],['log','wood',12],['ore','ore',15],['shroom','shroom',10],['flower','flower',10],
     ['bush','roseberry',11],['cactus','dewpear',12],['tree','raw1tree',15,1],['ore','raw1ore',15,1]
   ]){
     const g=fresh(r),{s}=g
     if(kind==='cactus')g.jump(0,4)
-    const o=node(g,kind),spot={...o},before=s.bag[key],amount=kind==='tree'?3:kind==='ore'?2:1
+    const o=node(g,kind),spot={...o},key=kind==='tree'||kind==='log'?harvestStack(s,o):staple,before=s.bag[key],amount=1
     refreshHunt(g,47)
     gather(g,o)
     const due=deadline(g,o.id)
@@ -67,7 +67,7 @@ test('ordinary resources return in place once, after 10–15 active minutes, rea
   }
 })
 
-test('a labeled node pays its full yield in the advertised material, including tool, skill and field kit bonuses',()=>{
+test('a labeled tree or vein pays exactly one despite tool, skill and field kit bonuses',()=>{
   for(const [r,i,j,kind,key] of [
     [0,1,-1,'tree','ironbark'],[0,3,0,'tree','rainvine'],[0,-2,-3,'ore','skyflint'],
     [1,0,0,'ore','coalheart'],[0,-4,-1,'shroom','nightlace'],[0,0,0,'bush','rosehoney']
@@ -81,7 +81,7 @@ test('a labeled node pays its full yield in the advertised material, including t
     s.armory.owned=[200,240].map(id=>({id,count:1}))
     s.armory.equipped={axe:240,pick:200}
     gather(g,o)
-    assert.equal(s.bag[key],kind==='tree'?6:kind==='ore'?5:2,key)
+    assert.equal(s.bag[key],kind==='tree'||kind==='ore'?1:2,key)
     assert.equal(s.bag[local],before,'Unexpected '+local+' from '+key)
     deadline(g,o.id)
   }
@@ -99,7 +99,7 @@ test('specialty capacity checks use the exact stack, even with no free backpack 
   s.bag.wood=0
   s.bag.ironbark=1
   gather(g,o)
-  assert.equal(s.bag.ironbark,4)
+  assert.equal(s.bag.ironbark,2)
   assert.equal(s.bag.wood,0)
   assert.equal(stacks(s).length,capacity(s))
 })
@@ -131,7 +131,7 @@ test('partial chops survive reload, and leaving a cached or evicted zone never r
     assert.equal(next.specialty,'ironbark')
     Object.assign(game.s,{x:next.x,y:next.y+14})
     gather(game,next)
-    assert.equal(game.s.bag.ironbark,6)
+    assert.equal(game.s.bag.ironbark,2)
   }
 })
 

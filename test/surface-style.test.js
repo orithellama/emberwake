@@ -5,8 +5,10 @@ import {surveys} from '../public/starfields.js'
 import {spriteSize} from '../public/art/footprints.js'
 import {biomeSprite} from '../public/art/biome-sprites.js'
 import {pathStyle} from '../public/art/planet-paths.js'
-import {surfaceStyle} from '../public/art/surface-style.js'
+import {surfaceStyle,treeColors} from '../public/art/surface-style.js'
+import {harvestFX} from '../public/art/harvest-motion.js'
 import {movingTree,fallingTree} from '../public/art/lighting.js'
+import {companionTrees,timberVariant} from '../public/timber.js'
 
 const worlds=[0,1,2,3].map(r=>({r})).concat(surveys.map(({palette:r},frontier)=>({r,frontier})))
 
@@ -53,6 +55,49 @@ test('each realm and permanent survey slot has its own cached architecture, tree
   assert.equal(roofs.size,worlds.length)
   assert.equal(leaves.size,worlds.length)
   assert.equal(roads.size,worlds.length)
+})
+
+test('companion trees have distinct crowns, aligned roots and matching cut wood on every world',t=>{
+  canvases(t)
+  const sources={tree:{width:60,height:68},stump:{width:22,height:16},log:{width:26,height:16}}
+  for(const [id,z] of worlds.entries()){
+    if(!companionTrees[id])continue
+    const contours=new Set()
+    for(const v of [0,2,3]){
+      const tree={kind:'tree',v}
+      const frame=biomeSprite(sources.tree,tree,z)
+      contours.add(frame.pixels.map(([x,y])=>x+60*y).join())
+      const variant=timberVariant(id,'',v)
+      if(!variant)continue
+      const [name,accent]=companionTrees[id][variant-1]
+      const [width,height]=spriteSize('tree',v)
+      const src={width,height},standing=biomeSprite(src,tree,z)
+      const snapshot={...tree,...z}
+      assert.equal(standing,biomeSprite(src,snapshot,snapshot),name)
+      assert.ok(standing.pixels.some(([x,y])=>x===(width>>1)&&y===height-10),name)
+      assert.ok(standing.pixels.every(([x,y])=>x>0&&x<width-1&&y>0),name)
+      assert.equal(treeColors(tree,z).trim,accent,name)
+      for(const kind of ['tree','stump','log']){
+        const sprite=biomeSprite(sources[kind],{kind,v},z)
+        assert.ok(sprite.pixels.some(p=>p[4]===accent),name+' '+kind)
+      }
+      const chips=document.createElement('canvas')
+      const ctx={...chips.getContext('2d'),save(){},restore(){}}
+      harvestFX(ctx,0,0,{tree:snapshot,breaking:true},.24,3)
+      assert.ok(chips.pixels.some(p=>p[4]===accent),name)
+    }
+    assert.equal(contours.size,3,'tree silhouettes on world '+id)
+  }
+})
+
+test('Highmere fir and cloud fir cut wood stay distinct in the same sprite cache',t=>{
+  canvases(t)
+  const src={width:22,height:16},z={r:2,biome:'highlands'}
+  const stump={kind:'stump',v:2},alpine={...stump,habitat:'tundra'}
+  const low=biomeSprite(src,stump,z),high=biomeSprite(src,alpine,z)
+  assert.notDeepEqual(low.pixels,high.pixels)
+  assert.equal(high,biomeSprite(src,stump,{...z,biome:'tundra'}))
+  assert.equal(low,biomeSprite(src,stump,z))
 })
 
 test('Neon Meridian storefronts have animated signs, visible doorways and opaque circuit paving',t=>{

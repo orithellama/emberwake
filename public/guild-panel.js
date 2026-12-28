@@ -1,4 +1,4 @@
-import {guildQuests,guildRecipes,guildLabel,guildSkill,guildWorld,guildSupplies} from './guild-data.js'
+import {guildQuests,guildRecipes,guildLabel,guildSkill,guildWorld,guildSupplies,guildIngredients,ingredientName} from './guild-data.js'
 import {guildSites,guildPoints,guildLevel,guildLock,acceptGuild,deliveryIssue,finishGuild,
   solveGuild,guildById,makeGuild,recipeIssue} from './guild.js'
 import {amount} from './professions.js'
@@ -13,7 +13,7 @@ const memory=new WeakMap()
 const pictures=['cow','villager','angel','ship','letter','portal']
 const arcs=[...new Set(guildQuests.map(q=>q.arc))]
 const supplies={
-  flower:'Pick yellow Sunleaf in Bloomreach.',wood:'Chop a Bloomreach tree, or pick up a fallen log.',
+  flower:'Pick yellow Sunleaf in Bloomreach.',wood:'Chop any tree or pick up fallen logs. You can mix wood types.',
   shroom:'Pick Glowshrooms on Bloomreach.',roseberry:'Pick a berry bush on Bloomreach.',
   crystal:'Mine ordinary veins or open chests for Aether.',potion:'Brew a tonic in Craft or make rose cordial.'
 }
@@ -106,7 +106,8 @@ export function guildPanel(game,body,{el,btn,openPanel,close,toast}){
     const row=el('div','logRewards')
     for(const [id,n] of Object.entries(goods)){
       const held=compare?amount(s,id):0
-      const item=el('span',compare?(held<n?'guildShort':'guildEnough'):'',(compare?held+'/':'')+n+' '+guildLabel(id))
+      const name=crafting&&compare?ingredientName(s,id,n):guildLabel(id)
+      const item=el('span',compare?(held<n?'guildShort':'guildEnough'):'',(compare?held+'/':'')+n+' '+name)
       item.prepend(itemArt(id));row.append(item)
     }
     for(const [id,n] of Object.entries(xp)){
@@ -121,9 +122,10 @@ export function guildPanel(game,body,{el,btn,openPanel,close,toast}){
     title.append(itemArt(gain),copy)
     scroll.append(title,el('p','',r.note))
     if(gain.startsWith('gear:'))scroll.append(el('div','guildEnough',bonuses(gearInfo(Number(gain.slice(5))).bonus)))
-    loot(scroll,'Ingredients · carried / needed',r.cost,{},true)
+    const cost=guildIngredients(s,r)
+    loot(scroll,'Ingredients · carried / needed',cost,{},true)
     loot(scroll,'You make',r.gain,{[r.skill]:r.xp})
-    const issue=recipeIssue(game,r)
+    const issue=recipeIssue(game,r,cost)
     if(issue)scroll.append(el('p','guildShort',issue))
     const make=btn('Make one',()=>{
       if(!makeGuild(game,r.id))return toast(recipeIssue(game,r))
@@ -134,7 +136,7 @@ export function guildPanel(game,body,{el,btn,openPanel,close,toast}){
     if(r.requires&&!s.guild[r.requires]?.done)buttons.append(btn('View quest',()=>choose(false,r.requires)))
     buttons.append(make)
     scroll.append(el('h4','','Where to find ingredients'))
-    for(const id of Object.keys(r.cost)){
+    for(const id of Object.keys(cost)){
       const note=guildSupplies[id]?.[3]||raw[id]?.source||supplies[id]
       if(note)scroll.append(el('p','desc',note))
       const sub=guildRecipes.find(x=>x.gain[id])

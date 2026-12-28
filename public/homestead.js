@@ -4,12 +4,14 @@ import { W, H, hash, region, zoneKey, monsters, distance, fixedBox } from './wor
 import { shops } from './districts.js'
 import { townscape } from './art/townscape.js'
 import { scenery } from './art/scenery.js'
-import { landscape, terrainBlock, onRoute } from './art/continents.js'
+import { landscape, terrainBlock, onRoute, tradeRoad } from './art/continents.js'
+import { roadGate } from './caravan.js'
 import { icon } from './art/icons.js'
 import { actor } from './art/actors.js'
 import { occupiedBase } from './obstacles.js'
 import { fitsPack,packFull } from './pack.js'
-import { directive,realm,works } from './realms.js'
+import { directive,realm,works,refreshSite } from './realms.js'
+import { seats,civicIssue } from './provinces.js'
 import { jobs,employee,hireLimit,mealsNeeded,countJob } from './household.js'
 import { dressCitizens } from './cultures.js'
 import { registerLand,construction,nextCharter,ratify,plotLock,settlementStage,wilderness } from './charters.js'
@@ -101,7 +103,8 @@ function cover(o){
   o.gone=true
 }
 function stripEstate(z){
-  z.objects=z.objects.filter(o=>!o.estate)
+  z.objects=z.objects.filter(o=>!o.estate&&!o.homeSiege)
+  if(z.estateSize)z.alarm=''
   for(const o of z.objects)if(hiddenByEstate.delete(o))delete o.gone
   for(const key of ['estateName','estateSize','roads','plaza','streets','rural'])delete z[key]
 }
@@ -132,6 +135,12 @@ export function populateEstate(s,z) {
   z.estateSize = t.plots.map(p=>[p.kind,p.x,p.y].join(',')).join('|')
   z.streets = z.rural = true
   Object.assign(z,streetsFor(t.plots))
+  if(s.realms[z.r].sites.some(p=>p.v.road)){
+    const {x,y,lane}=roadGate(t)
+    const end=tradeRoad(z).ridge(z.i*W+lane,Math.floor(z.j/2))-z.j*H
+    z.roads.push([x,y,lane,y,18],[lane,y,lane,Math.round(end),18])
+    z.estateSize+='|road'
+  }
   function add(kind,x,y,v,id,fields={}) {
     z.objects.push({kind,x,y,v,id:z.key+'@estate-'+id,estate:true,...fields})
   }
@@ -201,7 +210,10 @@ export function refreshEstate(game){
   if(!original)return
   const next = {...original}
   if(original.estateSize)stripEstate(next)
-  if(t)populateEstate(s,next)
+  if(t){
+    populateEstate(s,next)
+    refreshSite(game,next)
+  }
   game.zones.set(key,next)
   if(game.current===original){
     game.current=next
@@ -407,6 +419,7 @@ export function removalIssue(game,kind){
     if(!plot)return 'Select a village building'
     const child=t.plots.find(p=>p.kind!=='house'&&(plans[p.kind].needs||'house')===kind)
     if(child)return 'Dismantle the '+plans[child.kind].name+' first'
+    if(kind==='house'&&realm(s).d.civic.siege.mode)return 'Defend your home first'
     if(kind==='house'&&realm(s).d.wall)return 'Dismantle the city walls first'
     if(plans[kind].yield&&now(s)-plot.last>=cycle)return 'Collect business income in the town ledger first'
     if(t.plots.length>2&&crossesCamp(game.zone,t.plots.filter(p=>p!==plot)))return 'Clear the new village lane first'
@@ -549,6 +562,20 @@ function staffPanel(game,body,local,run){
       d.pantry+supply<demand?'Food is running low. Assign a grower or stock the pantry.':
       d.morale<30?'Keep everyone fed. Gathering resumes at 30% happiness.':'Well, garden and inn improve happiness after meals. High taxes and raids lower it.'))
   body.append(status)
+  const c=d.civic,home=s.estates[s.r],policy=el('div','townTools')
+  const households=el('div','townBrief')
+  households.append(el('b','',c.settlers+' / '+seats(home)+' residents · Prosperity '+c.prosperity+'% · '+(civicIssue(c)||'Healthy')),
+    el('span','',c.arrivals+' arrivals · '+c.births+' births · '+c.progress+'/4 good shifts'),
+    el('small','','Residents pay rent and share meals with hires. For growth, build a well, hire workers, keep spare food, reach 65% happiness and tax at 15% or less. An inn adds 8 beds.'))
+  policy.append(button(c.welcoming?'Pause immigration':'Welcome settlers',()=>run('welcome')))
+  if(c.fever){
+    households.append(el('small','','Fever stops gathering. Use two tonics here or let an infirmary draw two stored flowers.'))
+    const treat=button('Treat fever · 2 tonics',()=>run('treat'),true)
+    treat.disabled=!local||s.bag.potion<2
+    policy.append(treat)
+  }
+  households.append(policy)
+  body.append(households)
   const list=el('div','townGrid')
   const focus=focusHire.get(game)
   focusHire.delete(game)

@@ -6,9 +6,10 @@ import {terrainBlock,landscape} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
 import {fitsPack,packFull} from './pack.js'
 import {payShop,purseBalance,shortPurse} from './shop-purse.js'
-import {shipment,liveShipment,driveCoach} from './caravan.js'
+import {shipment,roadShipment,liveShipment,driveCoach} from './caravan.js'
+import {civicState,civicOrders,civicOrder,civicPayroll,warFront,siegeTick,outposts,roadOpen,syncWatch} from './provinces.js'
 import {jobs,workShift,defense,hireLimit} from './household.js'
-import {raw,rawId,localIngredient,localYield} from './harvests.js'
+import {raw,rawId,localIngredient,localYield,ingredientPlan} from './harvests.js'
 import {charterLevel,construction,governments,recognitionIssue,registerLand,repairDistrict} from './charters.js'
 
 export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
@@ -34,6 +35,7 @@ export const stages=['Camp','Homestead','Village','Town','City','Kingdom','Civil
 export const works=[
   {id:'farm',name:'Cropland',art:'flower',cost:{wood:3,flower:1},requires:1,detail:'Plant crops and raise livestock.'},
   {id:'barn',name:'Cattle barn',art:'house',cost:{wood:6,ore:2},requires:1,detail:'Raise cattle for hides and rations. Requires cropland.'},
+  {id:'infirmary',name:'Infirmary',art:'potion',cost:{wood:10,ore:3,flower:6,coin:40},requires:1,detail:'Automatically treat fever with 2 flowers from local stores.'},
   {id:'depot',name:'Caravan depot',art:'bag',cost:{planks:3,coin:14},requires:2,detail:'Start trade routes and ship timber.'},
   {id:'barracks',name:'Barracks',art:'sword',cost:{ore:6,coin:18},requires:2,detail:'Recruit guards to defend the settlement.'},
   {id:'wall',name:'City walls',art:'shield',cost:{wood:8,ore:4},requires:1,detail:'Raise defense by 12 and unlock the citadel.'},
@@ -63,10 +65,10 @@ function settlementSites(seed,r,w,court){
   }
   return list
 }
-function domain(raw){
+function domain(raw,beat){
   const d={
     sheared:val(raw?.sheared,-1,1e9,-1),workers:val(raw?.workers,0,20),guard:val(raw?.guard,0,30),army:val(raw?.army,0,40),
-    tax:val(raw?.tax,10,30),treasury:val(raw?.treasury),crop:val(raw?.crop,0,1e10),
+    civic:civicState(raw?.civic,beat),tax:val(raw?.tax,10,30),treasury:val(raw?.treasury),crop:val(raw?.crop,0,1e10),
     cattle:val(raw?.cattle,0,10),morale:val(raw?.morale,72,100),fleet:val(raw?.fleet,0,12),
     routes:Array.isArray(raw?.routes)?[...new Set(raw.routes.filter(v=>Number.isInteger(v)&&v>=0&&v<7))]:[],
     storage:Object.fromEntries(resources.map(k=>[k,val(raw?.storage?.[k])])),
@@ -104,11 +106,19 @@ export function initRealms(s){
       memory[id]={trust:val(p?.trust,0,8,-8),last:val(p?.last,-1,1e9,-1),act:val(p?.act,0,5),hired:p?.hired===true}
     }
     const news=Array.isArray(a?.news)?a.news.slice(0,20).filter(v=>Number.isSafeInteger(v?.at)&&typeof v.line==='string').map(v=>({at:v.at,line:v.line.slice(0,160)})):[]
-    const realm={sites,news,memory,d:domain(a?.d),name:court.kingdom,rival:court.rival,
+    const realm={sites,news,memory,d:domain(a?.d,beat),name:court.kingdom,rival:court.rival,
       rep:val(a?.rep,0,100,-100),war:!!a?.war,pact:val(a?.pact,0,1e9),balance:val(a?.balance,0,80,-80),
       beat:val(a?.beat,beat,beat,Math.max(0,beat-112)),last:val(a?.last,-1,1e9,-1),
       helped:val(a?.helped),reign:val(a?.reign),taken:val(a?.taken),cleared:val(a?.cleared,0,7),
       tone:val(a?.tone,0,2),arrival:val(a?.arrival,-1,1e9,-1)}
+    let availableGuards=realm.d.guard
+    for(const {v} of sites){
+      if(v.patrol){
+        if(availableGuards)availableGuards--
+        else v.patrol=false
+      }
+      if(v.rule==='crown'&&!(realm.d.charter>=6))v.rule='realm'
+    }
     if(!news.length){
       const planet=local?s:{r},ore=raw[rawId(planet,'ore')]?.name||'Star ore'
       announce(realm,beat,w.village+' miners are selling '+ore+'. '+w.town+' needs supplies for '+industry(planet)[0].toLowerCase()+'.')
@@ -145,7 +155,7 @@ const protection=(s,d)=>defense(s,d)+(d.government==='marshal'?12:0)
 export function domainInfo(s){
   const a=realm(s),d=a.d,e=incident(s)
   return {tier:tier(s,s.r,d),spaceport:d.port,fleet:d.fleet,blockade:e.kind===3&&!e.done,
-    defense:protection(s,d)}
+    defense:protection(s,d)-3*outposts(a)}
 }
 function advanceRealm(s,r,a,beat){
   const d=a.d,n=Math.floor(beat/4),event=incidentAt(s,r,n)
@@ -175,10 +185,11 @@ function advanceRealm(s,r,a,beat){
   if(a.war){
     a.balance=clamp(a.balance+(roll%15)-8+Math.floor(d.army/3),-80,80)
     if(Math.abs(a.balance)>=42||beat%14===0&&roll%3===0){
+      warFront(a,beat,roll,a.balance>=0,announce)
       announce(a,beat,(a.balance>=0?a.name:a.rival)+' won the border war. A truce has been signed.')
       d.treasury=clamp(d.treasury+(a.balance>=0?35:-25),0,1e6)
       a.war=false;a.pact=beat+5;a.balance=0
-    }
+    }else if(beat%4===0&&Math.abs(a.balance)>=12)warFront(a,beat,roll,a.balance>0,announce)
   }else if(a.pact<=beat&&roll%33===0){
     a.war=true
     announce(a,beat,a.rival+' declared war over a customs dispute.')
@@ -188,9 +199,10 @@ function advanceRealm(s,r,a,beat){
     const attack=(a.war&&local%4===0)||local%31===0
     const prev=p.health
     villageTick(p,a,k,beat,local,blockade,announce)
-    if(p.health||k<3)p.health=clamp(p.health+(attack?-22:2),k<3?15:0,100)
+    const damage=Math.max(0,22-3*p.v.wall-(p.v.patrol?12:0))
+    if(p.health||k<3)p.health=clamp(p.health+(attack?-damage:2),k<3?15:0,100)
     if(prev>0&&!p.health)announce(a,beat,p.name+' fell to raiders. Its market is closed.')
-    p.pop=clamp(p.pop+(p.health>75?2:p.health>=45?0:-4),p.health?20:0,k?320:850)
+    p.pop=clamp(p.pop+(!p.v.food||p.v.rule==='rival'?-3:p.health>75?2:p.health>=45?0:-4),p.health?20:0,k?320:850)
     for(const id of resources){
       const produced=p.health>0?Math.floor((id===p.focus?8:3)*p.health/90):0
       const demand=1+hash(local,id.charCodeAt(0),id.length)%4+(a.war&&['ore','potion'].includes(id)?1:0)
@@ -206,14 +218,7 @@ function advanceRealm(s,r,a,beat){
     }
   }
   if(!s.estates?.[r])return
-  const strength=protection(s,d)
-  const raid=a.war&&roll%3===0
-  if(raid&&strength<10+roll%18){
-    const loss=Math.min(d.treasury,12+roll%21)
-    d.treasury-=loss;d.losses+=loss
-    d.morale=Math.max(0,d.morale-10)
-    announce(a,beat,'Raiders took '+loss+' crowns from your treasury. Reinforce the walls.')
-  }
+  siegeTick(s,r,a,beat,roll,protection(s,d)-3*outposts(a),announce)
   d.morale=clamp(d.morale+(d.tax<=10?3:d.tax>20?-5:0),0,100)
 }
 // At most one payroll crossing in a simulation frame. Inventory deliveries
@@ -233,9 +238,14 @@ function payroll(s,r,a,beat){
   if(!blockade&&d.depot){
     for(const k of d.routes){
       const dest=a.sites[k]
-      if(!dest?.health||!d.stock)continue
+      if(!dest?.health||!d.stock||dest.v.rule==='rival'||dest.v.mode)continue
       const price=Math.ceil(3+8/(1+dest.stock.wood/8))
       d.stock--;dest.stock.wood=Math.min(stockLimit,dest.stock.wood+1);trade+=price
+      if(dest.v.road)trade+=2
+      if(dest.v.agreement){
+        trade+=3
+        if(dest.v.food>=8&&d.pantry<=58){dest.v.food-=2;d.pantry+=2}
+      }
       d.exports=Math.min(1e6,d.exports+1)
     }
   }
@@ -245,8 +255,9 @@ function payroll(s,r,a,beat){
   }
   if(d.government==='guild')trade=Math.floor(trade*1.5)
   if(d.government==='assembly'&&d.workers)d.pantry=Math.min(60,d.pantry+2)
+  const rent=civicPayroll(s,r,a,announce,blockade)
   workShift(s.estates[r],d)
-  d.treasury=clamp(d.treasury+trade+earn+d.fleet*2-Math.floor((d.army+d.guard)/3),0,1e6)
+  d.treasury=clamp(d.treasury+trade+earn+rent+d.fleet*2-Math.floor((d.army+d.guard)/3),0,1e6)
 }
 export function advanceWorld(g){
   const {s}=g,beat=Math.floor(s.minutes/180)
@@ -268,7 +279,8 @@ function marketRates(s,key,site){
   const a=realm(s)
   const [,output,need]=industry(s),resource=key==='wood'?'tree':key
   const demand=need===resource?1.32:output===resource?.8:1
-  const local=demand*(1+(90-site.health)/165)*(a.war?1.18:1)*(domainInfo(s).blockade?1.28:1)
+  const scarcity=site.v?.rule==='rival'?1.25:site.v?.agreement&&roadOpen(a,site)?0.92:1
+  const local=demand*scarcity*(1+(90-site.health)/165)*(a.war?1.18:1)*(domainInfo(s).blockade?1.28:1)
   return (stock,level)=>{
     const favor=clamp(a.rep/600+(level-1)*.003,-.12,.18)
     const base=goods[key]*local*clamp(1.7-stock*.03,.62,1.7)
@@ -344,7 +356,7 @@ export function refreshSite(game,z){
   if(z.inside||!z.continent||s.r!==z.r)return
   const p=realm(s).sites.find(o=>o.i===z.i&&o.j===z.j)
   const e=incident(s)
-  if(!p&&z.eventSeason===e.n&&!e.done)return
+  if(!p&&!z.estateSize&&z.eventSeason===e.n&&!e.done)return
   z.eventSeason=e.n
   z.objects=z.objects.filter(o=>!o.incident||o.raid)
   if(p){
@@ -364,6 +376,8 @@ export function refreshSite(game,z){
     syncRaid(s,z,p,spot)
     dressCitizens(z)
   }
+  if(z.estateSize)syncRaid(s,z,{v:realm(s).d.civic.siege,health:100,home:true},spot)
+  if(p||z.estateSize)syncWatch(s,z,p,spot)
   if(e.done||e.i!==z.i||e.j!==z.j)return
   function spot(x,y,marker=false){
     // A marker or raider could otherwise spawn in an unapproachable
@@ -438,8 +452,17 @@ export function siteAction(game,o){
 function schedule(s){
   const a=realm(s),n=a.sites.length,b=a.beat+1
   const from=a.sites[b%n],to=a.sites[(b+1)%n]
-  if(!from.health||!to.health||domainInfo(s).blockade)return null
+  if(domainInfo(s).blockade)return null
   const t=clamp(s.minutes/180-a.beat,0,1)
+  const home=s.estates?.[s.r]
+  if(home&&b%2&&a.d.routes.length){
+    const site=a.sites[a.d.routes[Math.floor(b/2)%a.d.routes.length]]
+    if(site&&roadOpen(a,site)){
+      const wagon=roadShipment(s,home,site,t)
+      if(wagon)return wagon
+    }
+  }
+  if(!from.health||!to.health)return null
   return shipment(s,from,to,t)
 }
 export function caravan(s){
@@ -452,6 +475,7 @@ export function caravan(s){
 export function tickWorld(g){
   const s=g.s
   if(realm(s).beat!==Math.floor(s.minutes/180))advanceWorld(g)
+  if(g.zone?.estateSize&&g.zone.civicCount!==realm(s).d.civic.settlers)refreshSite(g,g.zone)
   driveCoach(g,s.inside||!s.continent?null:schedule(s))
 }
 export function directive(g,action,index=0){
@@ -462,7 +486,14 @@ export function directive(g,action,index=0){
   let log=''
   if(!g.canRest())return 'Leave combat first.'
   if(action==='repairs')return repairDistrict(g,index)
-  if(action==='govern'){
+  if(civicOrders.has(action)){
+    const issue=civicOrder(g,action,index)
+    if(issue)return issue
+    if(action==='claim')log=p.v.mode?'Drive the occupiers out of '+p.name+' before the deadline.':p.name+' pledged loyalty to '+t.name+'.'
+    if(action==='road')log='The toll road from '+t.name+' to '+p.name+' opened.'
+    if(action==='agreement')log=p.name+' signed a food and timber agreement.'
+    for(const z of g.zones.values())if(z.estateSize||z.i===p?.i&&z.j===p?.j)refreshSite(g,z)
+  }else if(action==='govern'){
     if(!atHome||s.inside||tierNow<3)return 'Return outdoors to your chartered town.'
     if(d.government||typeof index!=='string'||!Object.hasOwn(governments,index))return 'Government already chosen or unknown.'
     d.government=index
@@ -476,7 +507,7 @@ export function directive(g,action,index=0){
     if(!atHome||s.inside)return 'Return to your settlement outdoors.'
     if(tierNow<project.requires||d[action]||action==='barn'&&!d.farm)return 'Check settlement requirements.'
     if(action==='port'&&!s.drops.starheart)return 'Find a Starheart in a vault or by mining.'
-    if(!transfer(s,project.cost))return 'Need '+describe(project.cost)
+    if(!transfer(s,project.cost))return 'Need '+describe(ingredientPlan(s,project.cost))
     registerLand(s)
     if(action==='port')s.drops.starheart--
     d[action]=true;g.train('construction',45*construction(s))
@@ -495,7 +526,7 @@ export function directive(g,action,index=0){
   }else if(action==='relief'){
     if(!p||p.health>=100)return 'Already thriving.'
     const cost=activeSite?{wood:3,ore:1}:{wood:4,ore:2,coin:8}
-    if(!transfer(s,cost))return 'Need '+describe(cost)
+    if(!transfer(s,cost))return 'Need '+describe(ingredientPlan(s,cost))
     p.health=Math.min(100,p.health+48);p.pop+=25;p.stock.ore=Math.min(stockLimit,p.stock.ore+18)
     a.rep=clamp(a.rep+6,-100,100)
     for(const z of g.zones.values())if(z.i===p.i&&z.j===p.j)refreshSite(g,z)
@@ -504,6 +535,10 @@ export function directive(g,action,index=0){
     if(!a.war&&a.pact>a.beat)return 'The treaty still holds.'
     if(!transfer(s,{coin:d.keep?10:25}))return 'Insufficient crowns.'
     a.war=false;a.pact=a.beat+12;a.balance=0;a.rep=clamp(a.rep+8,-100,100)
+    if(t&&d.civic.siege.mode){
+      siegeTick(s,s.r,a,a.beat,0,0,announce)
+      for(const z of g.zones.values())if(z.estateSize)refreshSite(g,z)
+    }
     log=a.rival+' signed a 36-hour truce.'
   }else if(action==='war'){
     if(tierNow<5)return 'Ratify the kingdom charter before declaring war.'
@@ -563,13 +598,13 @@ export function directive(g,action,index=0){
     if(!Object.hasOwn(options,action))return 'Unknown order.'
     const [stage,limit,cost]=options[action]
     if(stage>tierNow||d[action]>=limit||action==='cattle'&&!d.barn||action==='guard'&&!d.barracks||action==='army'&&!d.keep||action==='fleet'&&!d.port)return 'Check requirements and capacity.'
-    if(!transfer(s,cost))return 'Need '+describe(cost)
+    if(!transfer(s,cost))return 'Need '+describe(ingredientPlan(s,cost))
     d[action]++
     if(action==='workers')d.jobs.push('miner')
   }
-  if(['wall','workers','assign'].includes(action))g.refreshEstate?.()
+  if(['wall','workers','assign','guard','army','road'].includes(action))g.refreshEstate?.()
   if(log)announce(a,a.beat,log)
-  if(!['wait','deposit','withdraw','ledger','tax','route','assign','feed'].includes(action))g.train('diplomacy',8)
+  if(!civicOrders.has(action)&&!['wait','deposit','withdraw','ledger','tax','route','assign','feed'].includes(action))g.train('diplomacy',8)
   advanceWorld(g)
   g.sound('ui');g.emit('save')
   return ''

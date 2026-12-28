@@ -160,3 +160,17 @@ canvas.silhouette{filter:brightness(.32) grayscale(.6)}
   .ingredients canvas,.panelChoice canvas{width:28px}
   .pageRight .action{font-size:18px;min-height:32px;padding:3px}
 }
+.natureActions{display:flex;gap:6px}
+.natureActions button{flex:1;min-width:0;line-height:1.1}
+@container(max-width:590px){
+  .craftGroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .natureActions button{font-size:16px;padding:3px}
+}
+
+.recipeMaterial{display:block;width:100%;min-width:0;background:#271a32;color:#ffe5ab;font:inherit;padding:5px 9px;border:2px solid #856082;border-radius:5px}
+.recipeMaterial:focus{border-color:#ffdc82}
+
+.pageTitle canvas.cropPortrait{background:radial-gradient(ellipse at 50% 75%,#604361,#221730 75%);image-rendering:pixelated}
+@container(min-height:545px) and (min-width:780px){
+  .pageTitle canvas.cropPortrait{width:116px}
+}

@@ -1,3 +1,4 @@
+import {contactSignal,envoys,readContact} from './first-contact.js'
 import {cargo} from './cargo.js'
 import {bestBuyer} from './imports.js'
 import {walkingSpeed} from './orbit.js'
@@ -163,7 +164,10 @@ function progress(s,bodies,maxHull){
   const owned=int(a.owned,0,7)
   const planets=worldTypes.map((_,i)=>{
     const p=a.planets?.[i]||{}
-    return {survey:int(p.survey,0,7),level:p.survey===7?int(p.level,0,3):0,last:number(p.last,0,now,now)}
+    const world={survey:int(p.survey,0,7),level:p.survey===7?int(p.level,0,3):0,last:number(p.last,0,now,now)}
+    const contact=readContact(i,p,Math.floor(s.minutes/1440))
+    if(contact)world.contact=contact
+    return world
   })
   const rocks={}
   for(const rock of bodies.filter(o=>o.kind==='rock')){
@@ -240,7 +244,7 @@ export class Expedition{
   planetInfo(o){
     if(o?.kind!=='planet')return null
     const spec=surveys[o.index]
-    return {...spec,resource:names[spec.resource]}
+    return {...spec,resource:names[spec.resource],signal:contactSignal(this.s,o.index)}
   }
   get here(){return this.area?line(this.p.u,this.p.v):this.p}
   get activeCrew(){return crew.filter((_,i)=>this.p.crew&1<<i)}
@@ -456,11 +460,8 @@ export class Expedition{
       const c=this.survey
       if(['soil','fossil','sky'].includes(o.id)){
         const reward=[{ore:2},{coin:8},{glass:1}][o.index]
-        const site=this.area,spec=surveys[site.index],port=this.sectors[site.sector]
-        const lore=biomes[site.index].findings??(site.index<3?
-          ['Silver veins branch beneath the roots.','The fossils bear the imprint of a tiny bell.','Three suns form the outline of a bird.']:
-          [spec.description,'Fossil records show how life adapted to '+spec.gravity+' g. The colony can export '+names[spec.resource]+'.',
-            'Line up the signal from '+port.name+'. Register there and file all three readings for a permanent service contract.'])
+        const site=this.area,port=this.sectors[site.sector]
+        const lore=biomes[site.index].findings
         const bit=1<<o.index
         offer('survey',o.name,lore[o.index],{},()=>{
           c.survey|=bit
@@ -479,7 +480,7 @@ export class Expedition{
           },c.survey===7?'':'Survey the three marked sites')
         if(n){
           const periods=min(2,floor((now-c.last)/hours)),k=this.area.index
-          const goods={[resources[k]]:n*periods}
+          const goods={[resources[k]]:(n+(c.contact?.pact==='supply'?1:0))*periods}
           offer('harvest','Collect exports',periods?price(goods):'Production every 180 seconds in flight. Storage holds two deliveries.',{},()=>{
             c.last=now-(now-c.last)%hours
             this.grant('Colony exports',goods,'diplomacy',12)
@@ -1044,9 +1045,14 @@ export function spacePages(){
   add('kit','Surface equipment','Guides',['icon','warp'],
     'Buy a gas mask to land on Mirror fen or Solar salt. On the ocean planets sail south from the pad and dive in deep blue water. A submarine comes with a suit. Press Q to leave the hatch, swim to an archive or wreck, then return to board and drill the seam.',
     {Skiff:'Standard',Mask:'32 crowns and 3 ore',Suit:'45 crowns, 4 ore, 1 aether',Submarine:'160 crowns, 12 ore, 4 aether, 1 star glass',Chart:'M · Pick a dive site',Sonar:'Space · Stun predators and reveal vaults'},'In orbit → Ship → Kit')
+  add('first-contact','First contact','Guides',['icon','compass'],
+    'Land on an unlocked survey world. Scan the landing pad, then open Planet survey → First contact and answer the signal. Bring the named local material or complete both field tasks in order. Return to the pad out of combat.',
+    {Worlds:envoys.length,'Supply pact':'One extra local export per colony production cycle','Service pact':'Free fuel and engine repairs on the first landing of each new day',
+      'Daily pay':'4 local coins, 24 Diplomacy XP and 2 standing. After three deliveries earn 6 local coins per day.'},
+    'Your first delivery decides the permanent pact. Further requests change at each handover. Progress survives takeoff. One handover per world each day.')
   worldTypes.forEach((type,i)=>add('survey-'+i,type,'Planets',['planet',i+5],
     surveys[i].description+' '+biomes[i].tip+' Open the journal to scan the harbor, cave entrance and capital. '+(i===15?'Find Neon Meridian east of Relay Zero in every system.':'Each seed gives the planet its own name.'),
-    {Gravity:gravities[i]+' g','Walking speed':round(walkingSpeed(gravities[i]))+' px/s',Capital:biomes[i].town,Hazard:biomes[i].hazard,Trade:Object.values(cargo)[i+4].name,Export:names[resources[i]],Tasks:readings(i).join(' · ')},
+    {Gravity:gravities[i]+' g','Walking speed':round(walkingSpeed(gravities[i]))+' px/s',Capital:biomes[i].town,Hazard:biomes[i].hazard,Envoy:envoys[i].name,Request:envoys[i].title,Trade:Object.values(cargo)[i+4].name,Export:names[resources[i]],Tasks:readings(i).join(' · ')},
     i===15?'Ascend → Chart → Relay Zero → Neon Meridian':
     'Ascend → Chart → '+hubs[max(0,i-2)][0]+' · Select the '+type.toLowerCase()+' survey and land at the marked site.'))
   add('settle','Uncharted colonies','Places',['entity','house',0,2],
@@ -1528,7 +1534,7 @@ function mountSpace(run,done,warpTo){
     const msg=run.until>p.clock?run.notice:run.wreck&&run.hulk===3?'Tape · '+run.combination.map(k=>codewords[k]).join(' › '):''
     text(message,msg);message.hidden=!msg
     const tips=run.area?'WASD  ·  Walk     E  ·  Use     Esc  ·  Launch':'WASD  ·  Fly    Shift  ·  Cruise    Space  ·  Fire    E  ·  Use    M  ·  Chart'
-    text(hints,tips)
+    text(hints,spot?.kind==='planet'&&run.access(spot).open?'Signal · '+contactSignal(run.s,spot.index)+' · Planet survey':tips)
   }
   function key(e){
     if(e.ctrlKey||e.altKey||e.metaKey)return

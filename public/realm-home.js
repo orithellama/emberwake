@@ -4,13 +4,14 @@ import {campLock,charters,charterLevel,construction,settlementStage,survival} fr
 import {realm} from './realms.js'
 import {connected} from './starwire.js'
 import {resetTownTab} from './homestead.js'
+import {civicIssue} from './provinces.js'
 
 export function visitSettlement(game,page='Build'){
   resetTownTab(game,page)
   game.emit('panel','estate')
 }
 
-export function realmHome(game,body,{el,action,show,build},event){
+export function realmHome(game,body,{el,action,show,build,close},event){
   const {s}=game,t=s.estates[s.r],a=realm(s),d=a.d
   const deed=charters[1],ownsLand=charterLevel(s)>0
   const section=(name,info)=>{
@@ -36,13 +37,25 @@ export function realmHome(game,body,{el,action,show,build},event){
     campLock(s,'tent')?'Build a fire for 2 timber and rest to set a checkpoint. Tents need Survival 5.':
       'Pack up and move anytime. Quick camp places a tent and fire for 7 timber and 2 flowers.'
   choice('camp','Camp','Survival '+survival(s),campTip,camp,action('Set respawn',()=>visitSettlement(game,'Respawn')))
-  const settlementTip=t?t.name+' · '+t.plots.length+(t.plots.length===1?' plot':' plots')+' · '+d.workers+' hired · '+d.morale+'% happy':
+  const settlementTip=t?t.name+' · '+(d.workers+d.civic.settlers)+' people · '+(civicIssue(d.civic)||d.morale+'% happy'):
     ownsLand?'Deed owned. Name your settlement and place your first house in the wilderness.':
       'Build a permanent home and grow it into a city. A deed costs '+deed.fee+' crowns at Construction '+deed.level+'.'
   choice('settlement',t?settlementStage(s):'Settlement','Construction '+construction(s),settlementTip,
     action(t?'Manage settlement':ownsLand?'Plan first house':'Start settlement',()=>visitSettlement(game),true),
     action('Growth',()=>show('domain')))
   body.append(plans)
+  if(t&&d.civic.siege.mode){
+    const defense=action('Pin home',()=>{
+      s.pin={r:s.r,i:t.i,j:t.j,title:t.name}
+      close()
+      game.emit('save')
+      game.emit('toast','Home marked on the map.')
+    })
+    const warning=el('div','growthNext')
+    warning.append(el('strong','',t.name+' under siege · '+Math.ceil((d.civic.siege.until*180-s.minutes)/60)+'h left'),
+      el('p','',a.rival+' is at the gates. Return to defeat the raiders or negotiate a truce.'),defense)
+    body.append(warning)
+  }
   section('Across the realm',a.name+' · '+(a.war?'At war':'At peace'))
   const links=el('nav','realmDestinations')
   function link(id,key,name,detail){

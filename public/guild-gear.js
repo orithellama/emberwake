@@ -15,5 +15,5 @@ const designs=[
 ]
 export const guildGear=designs.map(([name,slot,type,level,tier,material,rune,bonus,lore],n)=>Object.freeze({
   id:7217+n,guild:true,name,slot,type,level,tier,material,rune,bonus:Object.freeze(bonus),lore,
-  realm:0,icon:slot,rarity:['Common','Fine','Rare','Epic'][tier]
+  realm:0,icon:slot,rarity:['Common','Uncommon','Rare','Epic'][tier]
 }))

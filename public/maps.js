@@ -9,6 +9,8 @@ import {cargo,cargoArt} from './cargo.js'
 import {deepSky,planet,seal} from './space-chart.js'
 import {drawPlanet,surveyOffset} from './art/planet.js'
 import {atlasRelief} from './art/atlas.js'
+import {roadShipment} from './caravan.js'
+import {roadOpen} from './provinces.js'
 import {regionInfo} from './regions.js'
 import {habitat,lairs,speciesHP,trainingGrounds} from './frontier-ecology.js'
 import {activeTool,selected} from './disciplines.js'
@@ -1097,6 +1099,24 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     b.imageSmoothingEnabled=false
     b.fillStyle='#160f272a';b.fillRect(0,0,c.width,c.height)
     atlasRelief(b,land,left,top,right-left,bottom-top)
+    const home=s.estates?.[s.r],court=s.realms?.[s.r]
+    if(layers.towns&&home&&court){
+      b.save()
+      b.lineJoin='round';b.lineCap='round'
+      for(const p of court.sites){
+        if(!p.v.road)continue
+        const road=roadShipment(s,home,p,0)
+        if(!road)continue
+        b.beginPath()
+        for(const n of road.route.nodes)b.lineTo(...coord(n.x/W,n.y/H))
+        b.strokeStyle='#241732b0';b.lineWidth=4;b.stroke()
+        b.strokeStyle=roadOpen(court,p)?'#ffcb72':'#b9868f';b.lineWidth=2;b.stroke()
+        const [x,y]=coord(p.i,p.j)
+        diamond(b,x,y,5,ink)
+        diamond(b,x,y,3,p.v.rule==='rival'?'#ff8359':p.v.rule==='crown'?mint:gold)
+      }
+      b.restore()
+    }
     markers.length=0;captions.length=0
     for(const z of land.zones){
       const {i,j}=z

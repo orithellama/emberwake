@@ -1,8 +1,9 @@
+import {naturePanel} from './nature-panel.js'
 import {items,recipes,weapons,recipeFor} from './game.js'
 import {currencyLabel,moneyIcon,funds} from './currency.js'
 import {itemArt} from './pack-art.js'
 import {regions,province} from './regions.js'
-import {ingredientPlan} from './harvests.js'
+import {ingredientPlan,ingredientsFor} from './harvests.js'
 import {cargo} from './cargo.js'
 import {trail} from './trail.js'
 import {icon} from './art/icons.js'
@@ -11,7 +12,7 @@ import {relics,worlds} from './lore.js'
 import {trophies} from './bosses.js'
 
 export const panelEmblems={
-  departure:'warp',milestones:'relic',village:'house',exchange:'coin',
+  hero:'helmet',collection:'chest',departure:'warp',milestones:'relic',village:'house',exchange:'coin',
   craft:'hammer',relics:'relic',realm:'crown',dispatch:'mail',domain:'hammer',council:'sword',professions:'book',adventure:'heart',
   companions:'feather',fish:'fish',hangar:'warp',money:'coin',estate:'house',loadout:'shield',upgrades:'gear',
   settings:'gear',mobile:'compass',friends:'portal',dialog:'book',encounter:'compass'
@@ -30,9 +31,9 @@ export function craftPanel(game,body,{el,btn}){
   const cards=new Map(),filters=el('div','craftGroups')
   list.before(filters)
   const category=r=>r.group||(r.output||r.id==='fire'?'Camp':'Equipment')
-  const groups=['Camp','Equipment','Field gear','Planet relics','Ready']
+  const groups=['Camp','Nature','Equipment','Field gear','Planet relics','Ready']
   let current=groups[0]
-  function inspect(rec){
+  function inspect(rec,choice={}){
     for(const [recipe,card] of cards){
       const issue=game.blocked(recipe),done=issue==='Equipped'||issue==='Fully upgraded'
       card.setAttribute('aria-pressed',recipe===rec)
@@ -41,13 +42,25 @@ export function craftPanel(game,body,{el,btn}){
       const status=!issue?'Ready':done?'Done':issue.startsWith('Visit ')?'Away':issue.startsWith('Requires Crafting')?issue.slice(-5):'Need'
       card.replaceChildren(icon(recipe.icon),label,el('small',issue&&!done?'craftLock':'',status))
     }
-    const lock=game.blocked(rec)
+    const lock=game.blocked(rec,null,choice)
     const plan=recipeFor(s,rec)
     const heading=el('div','pageTitle'),copy=el('div','pageText'),needs=el('div','ingredients')
     const summary=el('div','',title(rec))
     summary.append(el('small','',rec.id==='fire'?'Firemaking · 15 XP':'Crafting'+(plan.craft?' Lv. '+plan.craft:'')+' · 15 XP'))
     heading.append(icon(rec.icon),summary)
-    for(const [id,n] of Object.entries(ingredientPlan(s,plan.cost))){
+    for(const [base,name] of [['wood','timber'],['ore','ore']]){
+      if(!plan.cost[base])continue
+      const select=el('select','recipeMaterial')
+      select.setAttribute('aria-label','Choose '+name)
+      select.append(new Option('Any '+name+' · Mix stacks',''))
+      const ids=ingredientsFor(s,base)
+      if(choice[base]&&!ids.includes(choice[base]))ids.push(choice[base])
+      for(const id of ids)select.append(new Option(game.itemName(id)+' × '+(s.bag[id]||0),id))
+      select.value=choice[base]||''
+      select.onchange=()=>inspect(rec,{...choice,[base]:select.value})
+      copy.append(select)
+    }
+    for(const [id,n] of Object.entries(ingredientPlan(s,plan.cost,choice))){
       const part=el('div',s.bag[id]<n?'missing':'')
       part.append(itemArt(id),el('span','',game.itemName(id)),el('span','',s.bag[id]+' / '+n))
       needs.append(part)
@@ -66,7 +79,7 @@ export function craftPanel(game,body,{el,btn}){
     }
     if(rec.mint)copy.append(el('small','craftHint',cargo[Object.keys(rec.cost)[0]].source+' Earn local money from hunts and treasure.'))
     if(current==='Equipment')copy.append(btn('Forge weapons & armor',()=>game.emit('panel','forge')))
-    const make=btn(lock||'Craft item',()=>{game.craft(rec.id);current==='Ready'?draw(current):inspect(rec)},'action primary')
+    const make=btn(lock||'Craft item',()=>{game.craft(rec.id,choice);current==='Ready'?draw(current):inspect(rec,choice)},'action primary')
     make.disabled=!!lock
     right.replaceChildren(heading,copy,make)
   }
@@ -76,6 +89,7 @@ export function craftPanel(game,body,{el,btn}){
     list.replaceChildren()
     list.scrollTop=0
     cards.clear()
+    if(group==='Nature')return naturePanel(game,list,right,{el,btn})
     const available=recipes.filter(r=>group==='Ready'?!game.blocked(r):category(r)===group)
     if(group==='Planet relics')available.sort((a,b)=>Number(b.planet===province(s))-Number(a.planet===province(s)))
     if(group==='Field gear')available.sort((a,b)=>Number(b.biome===game.zone.biome)-Number(a.biome===game.zone.biome))

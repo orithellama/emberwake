@@ -1,11 +1,11 @@
 // Private server simulation. Every mutation runs synchronously on the host.
 // Motion is transient. Inventories, escrow, guilds, territory and raid progress
 // are written together so an interrupted exchange cannot credit just one side.
-import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { worldStore } from './world-store.js'
 
 const resources = [
-  {kind:'tree',x:65,y:159,item:'wood',amount:2,delay:14000},
+  // A Quay oak gives a single log and keeps its original per-player cooldown.
+  {kind:'tree',x:65,y:159,item:'wood',amount:1,delay:14000},
   {kind:'ore',x:448,y:157,item:'ore',amount:1,delay:24000},
   {kind:'shroom',x:142,y:238,item:'tonic',amount:1,delay:60000},
 ]
@@ -15,7 +15,7 @@ const projects = [
   {kind:'forge',name:'Forge',x:324,y:83,cost:{ore:2,shard:1,coin:6},need:4,help:'Upgrade your weapon with raid shards.'},
   {kind:'inn',name:'Inn',x:426,y:87,cost:{wood:5,coin:9},need:4,help:'Each raid victory restores 20 health.'},
 ]
-const labels = {coin:'crowns',wood:'timber',ore:'ore',tonic:'tonics',shard:'shards'}
+const labels = {coin:'crowns',wood:'Quay oak',ore:'Tide iron',tonic:'tonics',shard:'shards'}
 const territories = [
   {id:'spring',name:'Tidewell',x:93,y:155,radius:46,perk:'+15 HP per tonic'},
   {id:'beacon',name:'Beacon',x:250,y:119,radius:52,perk:'+2 crowns per bounty'},
@@ -36,6 +36,23 @@ function wave(number){
     id:i,kind,x,y,hp,max:hp,ready:0,warning:null,damage:{},
   }))}
 }
+// One continuous, host-owned expedition. Each circuit raises enemy health
+// and damage up to a cap so late arrivals can still join a veteran group.
+const sectors=[
+  {name:'Ashfall',guards:['demon','crawler'],hint:'Break both sentries, then dodge the double blast.',radius:43,delay:1100},
+  {name:'Rime Shelf',guards:['wraith','bat'],hint:'The frost ring spreads wide. Keep moving.',radius:77,delay:1400},
+  {name:'Sunken Vault',guards:['crawler','slime'],hint:'Leave the green pool before it drains your life.',radius:56,delay:1000},
+  {name:'Starless Spire',guards:['bat','demon','wraith'],hint:'Each hunter draws a star strike. Spread out.',radius:48,delay:1050},
+]
+const sector=run=>sectors[run.number%sectors.length]
+const tier=run=>Math.min(12,Math.floor(run.number/4))
+const shielded=run=>run.foes.some(e=>e.id!==0&&e.hp>0)
+function expedition(number){
+  const run=wave(number),site=sector(run),depth=tier(run)
+  run.foes=[run.foes[0],...site.guards.map((kind,i)=>({...run.foes[1],damage:{},id:i+1,kind,x:i===2?325:215,y:[77,210,139][i]}))]
+  for(const e of run.foes)e.hp=e.max=e.id?70+depth*9:420+number%4*40+depth*75
+  return run
+}
 function approach(actor,destination,step) {
   const d=distance(actor,destination)
   if(d<.1)return false
@@ -45,20 +62,81 @@ function approach(actor,destination,step) {
   return true
 }
 
-export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
-  const file=dir&&join(dir,'frontier-'+seed+'.json')
-  const live=new Map()
-  let world={version:1,next:1,people:{},plots:[0,0,0,0],guilds:[],orders:[],owners:{},raid:wave(0)}
-  if(file) {
-    mkdirSync(dir,{mode:0o700,recursive:true})
-    try {
-      world=JSON.parse(readFileSync(file,'utf8'))
-      if(world.version!==1)throw Error('Unsupported frontier save')
-    } catch(err) {if(err.code!=='ENOENT')throw err}
+// Validate the entire snapshot before exposing inventories or escrow. An
+// order with a missing owner is unsafe even if the JSON parses perfectly.
+const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+const count=n=>Number.isSafeInteger(n)&&n>=0
+const point=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)
+function validWave(run,known){
+  return count(run?.number)&&Number.isFinite(run.until)&&Array.isArray(run.foes)&&run.foes.length>0&&
+    run.foes.every((e,i)=>{
+      if(!point(e)||e.id!==i||typeof e.kind!=='string'||!count(e.hp)||!count(e.max)||!e.max||e.hp>e.max||
+        !Number.isFinite(e.ready)||!record(e.damage))return false
+      const w=e.warning
+      if(w!=null&&(!point(w)||!Number.isFinite(w.until)||!Number.isFinite(w.radius)||
+        w.extra!=null&&(!Array.isArray(w.extra)||!w.extra.every(point))))return false
+      return Object.entries(e.damage).every(([id,d])=>known(id)&&count(d?.n)&&Number.isFinite(d.at))
+    })
+}
+function validWorld(world){
+  if(world?.version!==1||!count(world.next)||!world.next||!record(world.people)||
+    !Array.isArray(world.plots)||world.plots.length!==projects.length||
+    !world.plots.every((n,i)=>count(n)&&n<=projects[i].need)||
+    !Array.isArray(world.guilds)||!Array.isArray(world.orders))return false
+  const known=id=>typeof id==='string'&&Object.hasOwn(world.people,id)
+  const groups=new Map()
+  const unique=(list,test)=>Array.isArray(list)&&new Set(list).size===list.length&&list.every(test)
+  const identifier=id=>count(id)&&id>0&&id<world.next
+  for(const g of world.guilds){
+    if(!identifier(g?.id)||groups.has(g.id)||typeof g.name!=='string'||!unique(g.members,known)||
+      !g.members.includes(g.leader)||!unique(g.invites,known))return false
+    groups.set(g.id,g)
   }
+  const group=id=>groups.has(id)
+  for(const g of groups.values()){
+    if(!unique(g.allies,group)||!unique(g.requests,group)||
+      !g.members.every(id=>world.people[id]?.guild===g.id))return false
+  }
+  for(const [id,p] of Object.entries(world.people)){
+    if(!record(p?.bag)||!Object.keys(labels).every(k=>count(p.bag[k]))||
+      ![p.hp,p.power,p.level,p.wins,p.defeats,p.exp,p.sequence].every(count)||p.level<1||p.level>12||p.power>5||
+      !record(p.ready)||!Object.values(p.ready).every(Number.isFinite)||
+      p.guild!=null&&!groups.get(p.guild)?.members.includes(id))return false
+    if(p.payouts!=null&&![p.payouts.boss,p.payouts.minion,p.payouts.until].every(count))return false
+    if(p.expeditions!=null&&(!count(p.expeditions)||!count(p.deepest)))return false
+  }
+  if(world.owners!=null&&(!record(world.owners)||!Object.values(world.owners).every(id=>id==null||group(id))))return false
+  if(world.owner!=null&&!group(world.owner))return false
+  const orders=new Set()
+  for(const o of world.orders){
+    if(!identifier(o?.id)||group(o.id)||orders.has(o.id)||!known(o.owner)||o.buyer!==null&&!known(o.buyer)||
+      typeof o.item!=='string'||typeof o.want!=='string'||!Object.hasOwn(labels,o.item)||!Object.hasOwn(labels,o.want)||o.item===o.want||
+      !validQty(o.qty)||!validQty(o.price)||!Number.isFinite(o.until))return false
+    orders.add(o.id)
+  }
+  return validWave(world.raid,known)&&(world.expedition===undefined||validWave(world.expedition,known))
+}
+
+export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
+  const store=worldStore(dir,seed,'frontier',validWorld,1)
+  const live=new Map()
+  const world=store.value??{version:1,next:1,people:{},plots:[0,0,0,0],guilds:[],orders:[],owners:{},raid:wave(0)}
   // Keep the original single-beacon claim when the host upgrades.
   world.owners??={beacon:world.owner}
   delete world.owner
+  world.expedition??=expedition(0)
+  // Rank on a clear, then filter for the requesting pilot at snapshot time.
+  let standings
+  function leaderboard(id){
+    standings??=Object.keys(world.people).filter(key=>pilot(key).expeditions)
+      .sort((a,b)=>pilot(b).expeditions-pilot(a).expeditions||pilot(b).deepest-pilot(a).deepest)
+    const top=[]
+    for(const key of standings){
+      if(seen(id,key))top.push({name:name(key),clears:pilot(key).expeditions,best:pilot(key).deepest})
+      if(top.length===5)break
+    }
+    return top
+  }
   const claims=new Map()
   let dirty=false, halted=false, last=now(), lastSave=last
   const seen = (a,b) => records.has(b) && (a===b || !hidden(records.get(a),records.get(b)))
@@ -74,9 +152,8 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
   const active = id => (live.get(id)?.last ?? -Infinity)>now()-4000
   function save() {
     if(!dirty)return
-    if(file)try {
-      writeFileSync(file+'.tmp',JSON.stringify(world),{mode:0o600})
-      renameSync(file+'.tmp',file)
+    if(dir)try {
+      store.save(world)
     } catch {
       halted=true
       fail(503,'The frontier is paused. The host could not save progress.')
@@ -89,7 +166,8 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
     if(a){a.notice=message;a.serial++}
   }
   function travel(a,zone) {
-    const x=zone==='raid'?64:249,y=zone==='raid'?145:zone==='arena'?238:186
+    const hunt=zone==='raid'||zone==='expedition'
+    const x=hunt?64:249,y=hunt?145:zone==='arena'?238:186
     Object.assign(a,{zone,x,y,dest:null,walking:false,firing:false,slash:null,pvpAt:0})
     if(zone==='village')pilot(a.id).hp=maximum(pilot(a.id))
     dirty=true
@@ -109,8 +187,8 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
     p.recover=now()+4500
     report(a.id,'Back at the well · Rest for a moment. You kept your supplies.')
   }
-  function loot(e,t) {
-    const boss=e.id===0
+  function loot(e,t,run) {
+    const boss=e.id===0,deep=run===world.expedition
     const eligible=Object.keys(e.damage).filter(id=>e.damage[id].at>=t-30000)
     const top=Math.max(...eligible.map(id=>e.damage[id].n))
     for(const id of eligible) {
@@ -119,17 +197,22 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
       const key=boss?'boss':'minion'
       const paid=p.payouts[key]>0
       if(paid)p.payouts[key]--
-      const reward=paid?(boss?14:2)+(holds(p,'beacon')?2:0):0
+      if(deep&&boss){
+        p.expeditions=(p.expeditions||0)+1
+        p.deepest=run.number+1
+        standings=null
+      }
+      const reward=paid?(boss?(deep?22:14):2)+(holds(p,'beacon')?2:0):0
       const shards=boss&&paid?(e.damage[id].n===top?2:1):0
       p.bag.coin+=reward
       p.bag.shard+=shards
-      p.exp+=boss?36:8
+      p.exp+=boss?(deep?60:36):8
       if(p.exp>=p.level*32&&p.level<12){p.exp-=p.level*32;p.level++}
       if(ready(3))p.hp=Math.min(maximum(p),p.hp+20)
       report(id,(boss?'Guardian down':'Foe down')+(paid?' · +'+reward+' crowns'+(shards?' · +'+shards+' shards':''):' · XP only. Bounties return soon.'))
     }
     e.damage={}
-    if(world.raid.foes.every(o=>!o.hp))world.raid.until=t+18000
+    if(run.foes.every(o=>!o.hp))run.until=t+(deep?12000:18000)
     dirty=true
     save()
   }
@@ -145,13 +228,46 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
       target.damage[a.id]={n:(target.damage[a.id]?.n||0)+attack(p),at:t}
       target.hit=t
       dirty=true
-      if(!target.hp)loot(target,t)
+      if(!target.hp)loot(target,t,world[a.zone])
+    }
+  }
+  function hunt(zone,actors,t,dt) {
+    const run=world[zone],deep=zone==='expedition',site=deep&&sector(run)
+    for(const enemy of run.foes) {
+      if(!enemy.hp)continue
+      const hunters=actors.filter(a=>a.zone===zone)
+      if(!hunters.length){enemy.warning=null;continue}
+      const boss=enemy.id===0,warden=deep&&boss
+      if(warden&&shielded(run))continue
+      const target=hunters.sort((a,b)=>distance(enemy,a)-distance(enemy,b))[0]
+      const d=distance(enemy,target)
+      if(enemy.warning) {
+        const w=enemy.warning
+        if(t>=w.until) {
+          for(const a of hunters)if([w,...(w.extra||[])].some(point=>distance(a,point)<=w.radius)){
+            const amount=(boss?24:9)+(deep?tier(run)+3:0)
+            damage(a,amount)
+            if(warden&&site===sectors[2])enemy.hp=Math.min(enemy.max,enemy.hp+Math.ceil(amount/2))
+          }
+          enemy.warning=null;enemy.ready=t+(boss?1700:1150)
+        }
+      } else if(d>(boss?73:30)) {
+        approach(enemy,target,Math.min(dt*(boss?31:40),d))
+      } else if(enemy.ready<=t) {
+        const duration=warden?site.delay:boss?1250:720
+        const w=enemy.warning={x:target.x,y:target.y,duration,until:t+duration,radius:warden?site.radius:boss?52:33}
+        if(warden&&site===sectors[0])w.extra=[{x:target.x+(target.x<250?68:-68),y:target.y}]
+        if(warden&&site===sectors[3])w.extra=hunters.slice(1).map(({x,y})=>({x,y}))
+      }
     }
   }
   function battle(t,dt) {
-    if(world.raid.until && world.raid.until<=t) {
-      world.raid=wave(world.raid.number+1)
-      dirty=true
+    for(const zone of ['raid','expedition']){
+      const run=world[zone]
+      if(run.until && run.until<=t) {
+        world[zone]=(zone==='raid'?wave:expedition)(run.number+1)
+        dirty=true
+      }
     }
     const actors=[...live.values()]
     const arena=actors.filter(a=>a.zone==='arena')
@@ -159,29 +275,15 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
       const moving=a.dest && a.input>t-3000
       a.walking=!!moving&&approach(a,a.dest,dt*102)
       if(!a.firing||a.input<t-750||a.cool>t||a.zone==='village')continue
-      const targets=a.zone==='raid'?world.raid.foes.filter(o=>o.hp>0):
+      const run=world[a.zone]
+      const ward=a.zone==='expedition'&&shielded(run)
+      const targets=a.zone!=='arena'?run.foes.filter(o=>o.hp>0&&(!ward||o.id)):
         arena.filter(b=>b.zone==='arena'&&b!==a&&seen(a.id,b.id)&&!allies(pilot(a.id).guild,pilot(b.id).guild))
       const target=targets.sort((x,y)=>distance(a,x)-distance(a,y))[0]
       if(target&&distance(a,target)<=96)fight(a,target,t)
     }
-    for(const enemy of world.raid.foes) {
-      if(!enemy.hp)continue
-      const hunters=actors.filter(a=>a.zone==='raid')
-      if(!hunters.length){enemy.warning=null;continue}
-      const target=hunters.sort((a,b)=>distance(enemy,a)-distance(enemy,b))[0]
-      const d=distance(enemy,target), boss=enemy.id===0
-      if(enemy.warning) {
-        const w=enemy.warning
-        if(t>=w.until) {
-          for(const a of hunters)if(distance(a,w)<=w.radius)damage(a,boss?24:9)
-          enemy.warning=null;enemy.ready=t+(boss?1700:1150)
-        }
-      } else if(d>(boss?73:30)) {
-        approach(enemy,target,Math.min(dt*(boss?31:40),d))
-      } else if(enemy.ready<=t) {
-        enemy.warning={x:target.x,y:target.y,until:t+(boss?1250:720),radius:boss?52:33}
-      }
-    }
+    hunt('raid',actors,t,dt)
+    hunt('expedition',actors,t,dt)
     for(const point of territories) {
       const ring=arena.filter(a=>a.zone==='arena'&&distance(a,point)<=point.radius)
       const holding=ring.map(a=>pilot(a.id).guild)
@@ -305,11 +407,12 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
   function command(a,c,t) {
     const id=a.id,p=pilot(id)
     if(c.kind==='travel') {
-      if(!['village','raid','arena'].includes(c.zone))return 'Unknown destination.'
+      if(!['village','raid','expedition','arena'].includes(c.zone))return 'Unknown destination.'
       if(c.zone==='arena'&&c.optIn!==true)return 'Confirm PvP before crossing.'
       if(c.zone===a.zone)return 'Already here.'
       if(c.zone!=='village'&&p.recover>t)return 'Recover in the village for a few seconds.'
       travel(a,c.zone)
+      if(c.zone==='expedition')return sector(world.expedition).hint
       return c.zone==='arena'?'PvP enabled here only. Return to the village to leave.':c.zone==='raid'?'Fight together. Move out of red circles.':'Welcome to Lantern Quay.'
     }
     if(c.kind==='tonic') {
@@ -364,10 +467,13 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
       return {...point,owner:guild(world.owners[point.id])?.name,allied:holds(p,point.id),
         claim:claim&&{seconds:claim.seconds,name:guild(claim.guild)?.name}}
     })
+    const run=me.zone==='expedition'?world.expedition:world.raid
+    const site=sector(world.expedition)
     return {id,t,players,me:{...p,max:maximum(p),attack:attack(p,me.zone==='arena'),tonic:tonic(p),upgradeCost:forgeBill(p.power)},notice:me.notice,serial:me.serial,
       zone:me.zone,resources,projects:projects.map((o,i)=>({...o,count:world.plots[i]})),guilds,orders,
       territories:areas,owner:areas[1].owner,claim:areas[1].claim,
-      raid:{number:world.raid.number,until:world.raid.until,foes:world.raid.foes.map(({damage,...o})=>o)}}
+      expedition:{name:site.name,hint:site.hint,ward:shielded(world.expedition),leaders:leaderboard(id)},
+      raid:{number:run.number,until:run.until,foes:run.foes.map(({damage,...o})=>o)}}
   }
   function leave(id){live.delete(id);save()}
   function handle(user,body) {

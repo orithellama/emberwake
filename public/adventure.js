@@ -1,6 +1,6 @@
 import {courtEvent} from './delves.js'
-import {hash,monsters} from './world.js'
-import {weather,localBiome} from './climate.js'
+import {monsters} from './world.js'
+import {weather,localBiome,forecastRoll,forecastLabel} from './climate.js'
 import {wards} from './districts.js'
 import {bloodMoon,fireDistance,generatorPoint,nightRules} from './night.js'
 import {crackArmor} from './bosses.js'
@@ -105,8 +105,7 @@ export function storm(game){
   if(s.inside||town(z)||s.minutes<540)return ''
   const sky=weather(s)
   if(sky==='clear'||sky==='mist')return ''
-  const watch=Math.floor(s.minutes/90)
-  if(hash(s.seed,watch,s.i,s.j,s.r,825)%3!==0)return ''
+  if(forecastRoll(s,825)%3!==0)return ''
   return sky==='ash'?'Cinder storm':sky==='snow'?'Blizzard':sky==='wind'?'Gale':'Thunderstorm'
 }
 
@@ -279,6 +278,8 @@ function elementOf(g,e){
   if(e.kind==='guardian')return ['','fire','frost','spark'][g.s.r]
   return {demon:'fire',wraith:'frost',bat:'spark',slime:''}[e.kind]||''
 }
+const weakAgainst={fire:'frost',frost:'spark',spark:'fire'}
+export const weaknessOf=(game,e)=>weakAgainst[elementOf(game,e)]
 export function incoming(game,base,source){
   const a=A(game)
   if(source?.exposure)return base
@@ -332,7 +333,7 @@ export function outgoing(game,e,damage,tool,castElement){
   if(tool==='staff'){
     const element=affinityOf(castElement||game.castElement||(a.element==='cycle'?'frost':a.element))
     const affinity=elementOf(game,e)
-    const weak={fire:'frost',frost:'spark',spark:'fire'}[affinity]
+    const weak=weakAgainst[affinity]
     force*=element===affinity?.72:element===weak?1.4:1
     const pair=e.infusion&&e.infusion.until>game.time?[e.infusion.type,element].sort().join('/'):''
     const reaction={'fire/frost':'Steam break','frost/spark':'Flash freeze','fire/spark':'Plasma'}[pair]
@@ -511,6 +512,7 @@ export function adventurePanel(game,body,show,close){
       const trend=Math.round(climate(game,sheltered,forecast))
       const danger=crisis(a)
       group(danger||(sheltered?'Sheltered':forecast||'Field supplies'))
+      if(!s.inside)list.append(note(forecastLabel(s)))
       if(s.hp>0&&s.hp<game.max){
         const wait=Math.ceil(a.recoveryIn),amount=Math.min(game.max-s.hp,recoveryAmount(game.max))
         list.append(note('Next +'+amount+' HP after '+Math.floor(wait/60)+':'+String(wait%60).padStart(2,'0')+' out of combat'))

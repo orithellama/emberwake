@@ -1,3 +1,4 @@
+import {recordDesign} from './heirlooms.js'
 import {fieldMaterials} from './regions.js'
 import {raw} from './harvests.js'
 import {cargo} from './cargo.js'
@@ -15,7 +16,7 @@ export const packUpgrades=[
   {name:'Astral pack',level:25,coin:7200},
 ]
 export const capacity=s=>28+7*(s.pack?.tier||0)
-const staples=['potion','shroom','crystal','wood','ore','flower',...Object.keys(plants),...Object.keys(cargo),...Object.keys(raw),...Object.keys(fieldMaterials)]
+const staples=['potion','shroom','crystal','wood','ore','flower',...Object.keys(plants),...Object.keys(cargo),...Object.keys(raw),...Object.keys(fieldMaterials).filter(id=>!raw[id])]
 // Permanent bonuses live on the character. Only expendable supplies take space.
 const fixed=new Set(['lining','rune','sentinel'])
 const previous=new WeakMap()
@@ -65,7 +66,10 @@ export function initPack(s,gearCount){
     const valid=(id,n)=>typeof id==='string'&&Number.isSafeInteger(n)&&n>0&&(
       allowed.has(id)||/^gear:(0|[1-9]\d*)$/.test(id)&&Number(id.slice(5))<gearCount)
     for(const [id,n] of Object.entries(saved.locker||{})){
-      if(valid(id,n))s.pack.locker[id]=n
+      if(valid(id,n)){
+        s.pack.locker[id]=n
+        if(id.startsWith('gear:'))recordDesign(s.armory,Number(id.slice(5)))
+      }
     }
     for(const [key,list] of Object.entries(saved.floor||{})){
       if(!/^[0-3]:-?\d+:-?\d+:[a-z0-9-]*$/.test(key)||!Array.isArray(list))continue
@@ -121,6 +125,7 @@ export function adjustStack(s,id,delta){
 function change(s,id,delta){
   if(id.startsWith('gear:')){
     const code=Number(id.slice(5)), entries=s.armory.owned
+    if(delta>0)recordDesign(s.armory,code)
     const item=entries.find(entry=>entry.id===code)
     if(!item)entries.unshift({id:code,count:delta})
     else if(!(item.count+=delta))entries.splice(entries.indexOf(item),1)

@@ -25,17 +25,31 @@ export function nearbyWater(game) {
     waterKind(z,x,y+18)||waterKind(z,x,y-18)
 }
 
-// Each 90-minute stretch of the world clock has a repeatable local forecast.
-// The first watch in Bloomreach is calm, even after reloading a new game.
+// All regions of a planet share a weather system. The local climate decides
+// how it feels. Changes fall at 03:00, 09:00, 15:00 and 21:00 on the world clock.
+export const forecastMinutes=360
+export const forecastWatch=s=>Math.floor((s.minutes+180)/forecastMinutes)
+export const forecastAge=s=>s.minutes+180-forecastWatch(s)*forecastMinutes
+export function forecastRoll(s,salt){
+  return hash(s.seed,forecastWatch(s),Number.isInteger(s.frontier)?s.frontier+4:s.r,salt)
+}
+export function forecastLabel(s){
+  const sky=weather(s)
+  const label=sky[0].toUpperCase()+sky.slice(1)
+  if(s.inside)return label
+  const biome=localBiome(s)
+  if([1,6,7,10].includes(s.frontier)||(!s.r&&['tundra','desert','highlands'].includes(biome)))return label+' · Local climate'
+  const hour=((forecastWatch(s)+1)*forecastMinutes-180)%1440/60
+  return label+' · Next forecast '+String(hour).padStart(2,'0')+':00'
+}
 export function weather(s) {
   if (s.inside) return 'cave'
-  if(s.frontier===15)return s.minutes%270<180?'rain':'mist'
+  if(s.frontier===15)return forecastWatch(s)%3===2?'mist':'rain'
   if(s.frontier===7||s.frontier===10)return 'mist'
   if(s.frontier===6)return 'rain'
   if(s.frontier===1)return 'snow'
-  if(s.frontier===0)return s.minutes%360<80?'rain':'wind'
-  const watch = Math.floor(s.minutes / 90)
-  const roll = hash(s.seed, watch, s.i, s.j, s.r, 811) % 100
+  if(s.frontier===0)return forecastWatch(s)%4===0?'rain':'wind'
+  const roll = forecastRoll(s,811) % 100
   if(s.continent&&!s.r&&!Number.isInteger(s.frontier)){
     const zone=localBiome(s)
     if(zone==='rainforest')return roll<68?'rain':roll<89?'mist':'clear'
@@ -43,7 +57,7 @@ export function weather(s) {
     if(zone==='elfwood')return roll<30?'rain':'mist'
     if(zone==='desert'||zone==='highlands')return 'wind'
   }
-  if (!s.r && !s.i && !s.j && s.minutes < 540) return 'clear'
+  if (!s.r && !Number.isInteger(s.frontier) && s.minutes < 540) return 'clear'
   if (s.r === 1) return roll < 75 ? 'ash' : roll < 90 ? 'wind' : 'clear'
   if (s.r === 2) return roll < 72 ? 'snow' : roll < 90 ? 'wind' : 'clear'
   if (s.r === 3) return roll < 81 ? 'mist' : 'clear'
@@ -56,15 +70,15 @@ export function weather(s) {
 export function firePower(s,o,z=s){
   if(z.inside||z.r!==0)return 1
   const {i,j}=z
-  const local={seed:s.seed,r:z.r,i,j,minutes:s.minutes}
-  const elapsed=s.minutes%90
+  const local={seed:s.seed,r:z.r,i,j,x:o.x,y:o.y,continent:s.continent,frontier:s.frontier,minutes:s.minutes}
+  const elapsed=forecastAge(s)
   const stamp=o.camp?.litAt??o.litAt
   const age=Number.isFinite(stamp)&&stamp<=s.minutes?s.minutes-stamp:Infinity
   const wet=weather(local)==='rain'
   if(!wet&&elapsed>=24)return 1
   local.minutes-=elapsed+1
   const before=weather(local)==='rain'
-  const amount=wet?Math.min(1,Math.min(age,before?90:elapsed)/36):
+  const amount=wet?Math.min(1,Math.min(age,before?forecastMinutes:elapsed)/36):
     before?Math.min(1,Math.max(0,age-elapsed)/36)*(1-elapsed/24):0
   return 1-.68*amount*amount*(3-2*amount)
 }
@@ -93,9 +107,8 @@ function glint(g, x, y, light, tint) {
   g.fillRect(x, y, 1, 1)
 }
 
-function rain(g, game, w, h, count, t, quality) {
+function rain(g, game, w, h, count, t, quality, ox, oy) {
   const { s, zone } = game
-  const ox = round(w / 2 - s.x), oy = round(h * .53 - s.y)
   const neon=s.frontier===15
   g.fillStyle = neon?'#270b584a':'#2424592b'
   g.fillRect(0, 0, w, h)
@@ -178,15 +191,15 @@ function breeze(g, p, x, y, a, wind, palette) {
 }
 
 const density = { clear: 16, wind: 43, rain: 174, snow: 124, ash: 58, mist: 23, cave: 26 }
-export function weatherFX(g, game, w, h, quality = 2, night = 0, kind = weather(game.s)) {
+export function weatherFX(g, game, w, h, quality = 2, night = 0, kind = weather(game.s), ox = round(w / 2 - game.s.x), oy = round(h * .53 - game.s.y)) {
   const { s } = game
   const t = game.time * (motion?.matches ? .42 : 1)
   const scale = motion?.matches ? .35 : quality === 1 ? .57 : quality === 3 ? 1.24 : 1
   const count = Math.min(grains.length, Math.ceil(density[kind] * scale * w * h / (520 * 320)))
-  const cx = s.x + s.i * W, cy = s.y + s.j * H
+  const cx = w/2 - ox + s.i * W, cy = h*.53 - oy + s.j * H
   g.save()
   if (kind === 'rain') {
-    rain(g, game, w, h, count, t, quality)
+    rain(g, game, w, h, count, t, quality, ox, oy)
     g.restore()
     return
   }

@@ -1,5 +1,5 @@
 import {W,H,hash,random} from '../world.js'
-import {weather} from '../climate.js'
+import {weather,forecastAge} from '../climate.js'
 import {bloodMoon} from '../night.js'
 import {surfacePalette,waterStart,waterKind} from './continents.js'
 import {surfaceStyle} from './surface-style.js'
@@ -160,7 +160,7 @@ function ridges(g,v,data,l,b){
 function mirrors(g,v,data,l,b,pools){
   const {w,h,list,q,t,night}=v
   for(const {image,o,x,y,heat=1} of list){
-    if(!image||image.height<10||o.gone)continue
+    if(!image||image.height<10||o.gone||y>=h||x+image.width/2< -6||x-image.width/2>w+6)continue
     const warm=o.kind==='fire'||night&&(o.kind==='lamp'||o.kind==='torch'||o.kind==='lantern')
     const height=min(round(image.height*.68),q===1?21:47)
     const left=x-floor(image.width/2)-l
@@ -422,6 +422,13 @@ function plants(g,v,data,l,b){
     const dx=x-heroX,dy=y-heroY,d=dx*dx+dy*dy
     if(q===1&&p.n%2&&d>625)continue
     let push=d<625?(dx<0?-1:1)*(1-d/625)*4:0
+    // Bent blades stay down for a fraction of a stride, then spring back.
+    if(d<6400)for(const foot of v.tracks){
+      const u=x-foot.x,r=y-foot.y,len=u*u+r*r
+      if(len>169)continue
+      const bend=(u<0?-1:1)*(1-len/169)*foot.push
+      if(abs(bend)>abs(push))push=bend
+    }
     for(const wave of v.pressure){
       const dx=x-wave.x,dy=y-wave.y,r=wave.radius
       if(abs(dx)>r+12||abs(dy)>r+12)continue
@@ -437,9 +444,9 @@ function plants(g,v,data,l,b){
 // The previous watch supplies melt and evaporation, so reloading a save
 // does not restart the weather or reset the amount of settled snow.
 function deposits(s,kind){
-  const elapsed=s.minutes%90
+  const elapsed=forecastAge(s)
   // Keep the biome and survey forecast. A permanent blizzard must not
-  // suddenly thaw every 90 minutes because a different realm had clear skies.
+  // suddenly thaw because a different realm had clear skies.
   const {seed,r,i,j,x,y,continent,frontier}=s
   const previous=weather({seed,r,i,j,x,y,continent,frontier,minutes:s.minutes-elapsed-1})
   const amount=k=>kind===k?previous===k?1:min(1,.12+elapsed/48):previous===k?max(0,1-elapsed/27):0
@@ -594,20 +601,32 @@ function clouds(g,v){
 
 // Called on the native ground pass, below shadows, sprites and the night mask.
 // Read only already painted regions. No terrain generation happens per frame.
-export function paintEnvironment(g,game,w,h,ox,oy,list,q=2,kind=weather(game.s),lightCache){
+export function paintEnvironment(g,game,w,h,ox,oy,list,q=2,kind=weather(game.s),lightCache,visible){
   const {s}=game
   if(s.inside||!s.continent)return
   const m=s.minutes%1440
   const wading=!(game.dash>0)&&list.some(item=>item.o.kind==='hero')&&game.ground==='water'
   const v={w,h,q,list,s,kind,night:m<360||m>=1080,...deposits(s,kind),
-    pressure:q>1&&!reduced?.matches&&game.fx?pressureWaves(game.fx,ox,oy):[],
+    tracks:[],pressure:q>1&&!reduced?.matches&&game.fx?pressureWaves(game.fx,ox,oy):[],
     wading,boat:wading&&canSail(game,'water'),face:game.walking&&!reduced?.matches&&game.face,
     heroX:ox+s.x,heroY:oy+s.y,cx:s.i*W-ox,cy:s.j*H-oy,
     t:reduced?.matches?0:floor(game.time*(q===1?8:18))/(q===1?8:18)}
+  if(q>1&&!reduced?.matches&&game.fx)for(const o of game.fx){
+    if(o.surface!=='grass'&&o.surface!=='moss')continue
+    const age=(o.ttl-o.life)/.5
+    if(age<1)v.tracks.push({x:o.x+ox,y:o.y+oy,push:4*(1-age)*cos(2.9*age)})
+  }
   g.save()
   g.imageSmoothingEnabled=false
   const tiles=[]
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+  if(visible){
+    for(const tile of visible){
+      const ink=surfacePalette(tile.z)
+      if(!ink)continue
+      tile.data=habitat(ink,tile.z)
+      tiles.push(tile)
+    }
+  }else for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
     const l=ox+i*W-W/2,b=oy+j*H-H/2
     if(l>=w||l+W<=0||b>=h||b+H<=0)continue
     const z=i||j?game.at(s.i+i,s.j+j):game.zone

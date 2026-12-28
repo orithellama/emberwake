@@ -5,7 +5,7 @@ import {continent,landscape,prepareContinent,surfacePalette,waterKind,waterStart
 import {paintEnvironment,puddleAt} from '../public/art/environment.js'
 import {surfaceAt} from '../public/art/terrain.js'
 import {streets} from '../public/art/streets.js'
-import {weather} from '../public/climate.js'
+import {weather,forecastMinutes} from '../public/climate.js'
 
 function fixture(t,r=0,i=0,j=0){
   const before=globalThis.document
@@ -84,8 +84,8 @@ test('puddles and snow build during a watch and survive save restoration',t=>{
     const game=fixture(t,realm)
     continent(game.zone)
     for(let i=0;i<80;i++){
-      game.s.minutes=541+90*i
-      if(weather(game.s)===kind&&weather({...game.s,minutes:game.s.minutes-90})!==kind)break
+      game.s.minutes=541+forecastMinutes*i
+      if(weather(game.s)===kind&&weather({...game.s,minutes:game.s.minutes-forecastMinutes})!==kind)break
     }
     assert.equal(weather(game.s),kind)
     const count=()=>trace(game).filter(c=>c[0]==='deposit').length
@@ -107,9 +107,9 @@ test('survey weather persists through watch changes and wet streetside ground pr
       assert.equal(weather(game.s),kind)
       return trace(game).filter(c=>c[0]==='deposit')
     }
-    const first=deposits(89)
+    const first=deposits(179)
     assert.ok(first.length)
-    assert.deepEqual(deposits(91),first)
+    assert.deepEqual(deposits(181),first)
     if(kind==='rain'){
       const [x,y]=first[0].slice(-4)
       assert.ok(puddleAt(game.zone,x+14-W/2,y+3-H/2,game))
@@ -123,7 +123,7 @@ test('rain pools, splashes and snowdrifts stay clear of paths, bridges, steps an
     continent(zone)
     const ink=surfacePalette(zone)
     s.minutes=603
-    while(weather(s)!==kind&&s.minutes<9000)s.minutes+=90
+    while(weather(s)!==kind&&s.minutes<9000)s.minutes+=forecastMinutes
     assert.equal(weather(s),kind)
     for(const q of [1,2,3]){
       const deposits=trace(game,[],q).filter(c=>c[0]==='deposit')

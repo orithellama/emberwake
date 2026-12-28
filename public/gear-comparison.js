@@ -1,4 +1,6 @@
-import {conflict,drawnStyle,gearInfo,gearMana,gearRequirement,guardStamina,maxMana,previewGear,statNames,stats} from './gear.js'
+import {combatPerks} from './hero.js'
+import {combatOdds} from './bloodsteel.js'
+import {attackInterval,conflict,drawnStyle,gearInfo,gearMana,gearRequirement,guardStamina,maxMana,previewGear,statNames,stats} from './gear.js'
 import {wandPower,wandWindup} from './disciplines.js'
 import {oxygenDrain} from './adventure.js'
 
@@ -33,6 +35,21 @@ export function gearChanges(s,item){
   const wandFactor=(state,n)=>state.armory.equipped.wand!=null?Math.round(n*100):100
   add('Spell power',wandFactor(s,wandPower),wandFactor(next,wandPower),'%')
   add('Cast time',wandFactor(s,wandWindup),wandFactor(next,wandWindup),'%',true)
+  // Keep the style fixed to avoid treating Q's current selection as an
+  // equipment upgrade. Apply both sides of passive accessories to it.
+  if(current&&['sword','gun','bow','crossbow'].includes(item.slot)){
+    add('Attack time',Math.round(attackInterval(current)*100),Math.round(attackInterval(item)*100),'%',true)
+  }
+  if(['ring','boots','helmet','legs','armor'].includes(item.slot)){
+    const preview={...s,armory:next.armory}
+    const oldPerks=combatPerks(s),newPerks=combatPerks(preview)
+    add('Set damage',oldPerks.power,newPerks.power)
+    add('Set resistance',oldPerks.resist,newPerks.resist,'%')
+    const oldOdds=combatOdds(s),newOdds=combatOdds(preview)
+    for(const [key,name] of [['accuracy','Accuracy'],['dodge','Dodge'],['critical','Critical']]){
+      add(name,oldOdds[key],newOdds[key],'%')
+    }
+  }
   const gains=changes.some(c=>c.better),losses=changes.some(c=>!c.better)
   const kind=gains?(losses?'mixed':'gain'):(losses?'loss':'same')
   const verdict={gain:'Upgrade',mixed:'Trade-off',loss:'Downgrade',same:'Same stats'}[kind]

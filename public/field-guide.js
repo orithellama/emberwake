@@ -50,14 +50,18 @@ const guides=[
   ['Survival','heart','fire','Stay fed, hydrated and warm','Open Survival with X. Use Needs to drink water or prepare a restorative drink.',[
     ['Recovery','After five minutes out of combat, recover 1% of max HP every 10 seconds, at least 1 HP. Enemy pursuit, attacks and damage restart the wait. Gathering is safe.'],
     ['Drink','Choose Survival → Needs → Water flask → Refill flask in town, aboard ship, in shallow water, in rain or near a generator. Water lowers thirst by 55. Ion fizz uses one drink and one aether to lower thirst by 80 and restore 35 mana.'],
-    ['Night','Hunters appear after 12 seconds outside firelight from 20:00 to 05:00. Use slot 6 and two heartwood to light a fire.'],
+    ['Night','Hunters appear after 12 seconds outside firelight from 20:00 to 05:00. Use slot 6 to light a fire with any two pieces of wood.'],
     ['Shelter','Stay near a fire or return to town to banish hunters. Rain dims campfires. Rest at one to heal and save a checkpoint.']
   ]],
   ['Tools & fishing','fish','villager','Gather and cook supplies','Use quick slots 1–7 to change tools, heal or make camp.',[
-    ['Harvest','Hold E or the action button for four or five chops to fell a tree. Check the name first. An Ironbark tree gives Ironbark, including extra pieces from your axe and skill.'],
+    ['Harvest','Hold E or the action button for four or five chops to fell a tree. Each tree, log or vein gives one piece of the named material. Skill levels, tools and kits add XP when you finish a tree or vein.'],
+    ['Refine','Select timber or ordinary ore in Backpack → Refine → Refine one. You spend one piece to make forge stock. Refined ore has a 25% chance to give aether.'],
+    ['Harvest log','Open My courier → Collection → Harvests for wood and ore counts and where to find each material.'],
+    ['Grow','Stand on open ground off the road. Choose a native specimen in Craft → Nature → Plant here. Use Pin bed to find it again. Water after harvesting. Plants take 6–8 game hours and trees take 12.'],
+    ['Process','In Craft → Nature, use the exact species to make workshop supplies for 12 Crafting XP. Check the recipe before using your last cutting.'],
     ['Regrowth','Wild resources return to the same spot after 10–15 minutes of play. Step aside to let them grow. Paying to clear the land removes them permanently.'],
     ['Fish','Tap water or press E repeatedly by the shore to set up to three lines. You can walk away while they fish.'],
-    ['Collect','Tap a rod or float to reel in early. Backpack → Fish → Lines shows ready catches. Ditch rod sacrifices the rod and its catch. Rebuild it for 2 heartwood and 1 star ore. After a bite, press E nearby and cook the catch by a campfire.']
+    ['Collect','Tap a rod or float to reel in early. Backpack → Fish → Lines shows ready catches. Ditch rod sacrifices the rod and its catch. Rebuild it for 2 wood and 1 ore. After a bite, press E nearby and cook the catch by a campfire.']
   ]],
   ['Gear & skills','bag','chest','Manage your backpack','B opens Items, Gear, Craft, Fish and Wallet. C opens crafting directly.',[
     ['Pack','Identical items stack. Worn gear takes no space. Use Upgrade to expand from 28 to 70 slots in six steps. The first costs 260 crowns at level 3.'],
@@ -73,7 +77,7 @@ const guides=[
     ['Building','Press L to build a camp or start a permanent settlement. Growth shows the path to a city. Press U to manage your land or choose where to respawn.'],
     ['Expeditions','Look for quarries and ruins outside the city. Defeat every foe on each of five floors. Collect the Scroll of Escape for a 100% clear and use it in J → Dungeons to return to the entrance.']
   ]],
-  ['Spaceflight','warp','ship','Repair Moth and take off','Complete Act I and recover the Seed Sigil from the Briar Stag. Craft a warp drive with 3 heartwood, 2 star ore and 1 aether. Press E near Moth and choose Board for the cabin or Take off for flight.',[
+  ['Spaceflight','warp','ship','Repair Moth and take off','Complete Act I and recover the Seed Sigil from the Briar Stag. Craft a warp drive with 3 wood, 2 ore and 1 aether. Press E near Moth and choose Board for the cabin or Take off for flight.',[
     ['Take off','Use Menus → Take off near your repaired ship. A warp core lets you launch remotely from safe ground. The Ship marker on your map shows where you parked.'],
     ['Hover','Fly over the terrain with WASD or the stick. Press E to land on open, dry ground away from enemies. Press Space or tap Ascend to enter orbit.'],
     ['Chart','Plot a flight to any orbit. Choose Warp to travel to an unlocked story world. Follow the star to your next story mission. Check Locked for the required chapter or kit.'],

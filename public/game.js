@@ -1,7 +1,9 @@
+import {initNurseries,populateNursery,inspectBed,treeHabitat} from './nursery.js'
 import {guildGrounds,harvestSeam,harvestCow} from './guild-grounds.js'
 import {initGuild} from './guild.js'
 import {allowStrike,applyDamage,courtEvent,initDelves,enterDelve,finishDelve,runOf,throneKill,takeScroll} from './delves.js'
 import {storePrompt} from './stores.js'
+import {weather} from './climate.js'
 import {climateSample,terrains} from './geography.js'
 import {initJourney,chapter,chapterTarget,readChapter,stageChapter,chapterGoal,guardianFall,tickChapter,paintChapter} from './campaign.js'
 import {driveLock} from './kingdoms.js'
@@ -14,9 +16,11 @@ import * as sea from './ocean.js'
 import {populateEcology,tickEcology,richVein} from './frontier-ecology.js'
 import {braceDamage} from './wildlife.js'
 import {raidKill} from './villages.js'
-import {raw,harvestStack,initHarvests,costPlan} from './harvests.js'
+import {raw,harvestStack,recordHarvest,initHarvests,costPlan} from './harvests.js'
 import {dressCitizens,localVoice} from './cultures.js'
-import {initCargo,findCargo,cargo} from './cargo.js'
+import {initCargo,cargo} from './cargo.js'
+import {evade,markElites,eliteDamage} from './bloodsteel.js'
+import {rollHeirloom} from './heirlooms.js'
 import {attack,advanceShots,advanceBurns} from './combat.js'
 import {plants,initPlants,harvestId,brews} from './botany.js'
 import {initDisciplines,selected,wandPower,hasRangedWeapon} from './disciplines.js'
@@ -47,6 +51,7 @@ import {W,H,layout,areaName,generate,zoneKey,distance,monsters,isThreat,resource
 import {footprint} from './art/footprints.js'
 import {walkable,surfaceAt} from './art/terrain.js'
 import {contract} from './contracts.js'
+import {combatPerks,normalizeHero} from './hero.js'
 import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon} from './gear.js'
 import {initPack,settlePack,packFull,fitsPack,populateLoot,placeLoot,takeLoot} from './pack.js'
 import {talk,roam} from './town.js'
@@ -55,8 +60,10 @@ import {tickGuardian,releaseGuard} from './guardian-ai.js'
 import {initFishing,fish,cook,fishPrompt,fishingTick,nearestLine,fishGuide,dishes} from './fishing.js'
 import {discover} from './wilds.js'
 import {landscape,riverDepth,terrainBlock,waterKind} from './art/continents.js'
+import {populateExpedition,useLandmark,expeditionKill,tickTrail} from './expeditions.js'
 import {puddleAt} from './art/environment.js'
 
+const hostileTypes=new Set(monsters)
 export const skills={combat:'Combat',wood:'Woodcutting',ore:'Mining',fire:'Firemaking',craft:'Crafting',gather:'Herbalism'}
 export const items={wood:'Heartwood',ore:'Star ore',crystal:'Aether',shroom:'Glowshroom',flower:'Sunleaf',potion:'Tonic',coin:'Crowns',
   ...Object.fromEntries(Object.entries(plants).map(([id,plant])=>[id,plant.name]))}
@@ -179,6 +186,7 @@ export class Game{
     state.huntTime=Number.isFinite(state.huntTime)&&state.huntTime>0?state.huntTime:0
     initCargo(state)
     initHarvests(state)
+    initNurseries(state)
     for(const k of Object.keys(fieldMaterials))if(!Number.isSafeInteger(state.bag[k])||state.bag[k]<0)state.bag[k]=0
     initCrown(state);initMoney(state);initUpgrades(state)
     initDelves(state)
@@ -193,6 +201,7 @@ export class Game{
     state.mastery=Object.fromEntries(['sword','staff','gun'].map(id=>[id,Math.min(1e6,Math.max(0,Number(state.mastery?.[id])||0))]))
     migrateProgression(state)
     initGear(state)
+    state.hero=normalizeHero(state)
     adv.initAdventure(state)
     initDisciplines(state)
     this.specialCD=0;this.blinkCD=0
@@ -251,6 +260,10 @@ export class Game{
   get blessing(){return this.s.blessing?.until>this.s.minutes?this.s.blessing:null}
   get max(){return maxHP(this.s)}
   get maxMana(){return maxMana(this.s)}
+  get damageTakenFactor(){
+    const s=this.s
+    return (s.gear.shield?.7:1)*Math.max(.15,1-stats(s).defense-combatPerks(s).resist/100-(this.blessing?.defense||0))
+  }
   refreshEstate(){refreshEstate(this)}
   get zone(){return this.current}
   get player(){return this.s}
@@ -278,6 +291,7 @@ export class Game{
         if(!inside&&s.continent&&!onFrontier(s)&&(resources.includes(o.kind)||o.kind==='peak')){
           o.habitat=terrains[climateSample(s.seed,s.r,i+o.x/W,j+o.y/H)&15]
         }
+        if(!inside&&(o.kind==='tree'||o.kind==='log'))o.habitat=treeHabitat(z,o.x,o.y,o.habitat||z.biome)
         if(o.kind==='rock'||o.kind==='ore')richVein(s,z,o)
         if(!inside&&!o.native&&resources.includes(o.kind))o.specialty=fieldYield(z,o)?.id
         if(o.kind==='tree'||o.kind==='ore'&&!o.native){
@@ -303,6 +317,9 @@ export class Game{
       if(s.parking)placeShip(s,z)
       populateEcology(this,z)
       guildGrounds(s,z)
+      populateExpedition(this,z)
+      populateNursery(s,z)
+      markElites(s,z)
       prepareHunt(this,z)
       this.zones.set(key,z)
     }
@@ -437,7 +454,7 @@ export class Game{
   }
   get nearby(){
     const s=this.s
-    const nearby=this.zone.objects.filter(o=>!o.gone&&!monsters.includes(o.kind)&&(!props.includes(o.kind)||o.caravan)&&!['stump','rock','peak'].includes(o.kind)&&
+    const nearby=this.zone.objects.filter(o=>!o.gone&&!hostileTypes.has(o.kind)&&(!props.includes(o.kind)||o.caravan)&&!['stump','rock','peak'].includes(o.kind)&&
       (!o.doorway||s.y>=o.y-10)&&distance(s,o)<(o.doorway?45:(solid[o.kind]||6)+29)&&
       (!this.zone.cavern||clearGallery(this.zone.cavern,s.x,s.y,o.x,o.y)))
       .sort((a,b)=>(distance(s,a)-(solid[a.kind]||6)*.6)-(distance(s,b)-(solid[b.kind]||6)*.6))[0]
@@ -462,7 +479,8 @@ export class Game{
     if(o.prompt)return o.prompt
     if(resources.includes(o.kind)){
       const verb={tree:'Chop',ore:'Mine',log:'Take'}[o.kind]||'Pick'
-      return verb+' '+this.itemName(harvestStack(this.s,o))+(o.hardness?' · '+o.cuts+' / '+o.hardness:'')
+      const yieldText=o.hardness?' ×1 · '+o.cuts+'/'+o.hardness+' hits':o.kind==='log'?' ×1':''
+      return verb+' '+this.itemName(harvestStack(this.s,o))+yieldText
     }
     if(o.doorway)return 'Enter '+titles[o.kind]
     if(o.exhibit)return 'Look closer'
@@ -486,12 +504,19 @@ export class Game{
     this.swing={tool,start:this.time,ttl,dir,combo,special,hitTime:Math.min(.06,ttl*.22),
       dx:d?x/d:this.face[0],dy:d?y/d:this.face[1]}
   }
+  harvestBonus(skill){
+    const s=this.s
+    const training=Math.min(3,Math.floor((skillLevel(s.skill[skill])-1)/5))
+    const tool=Math.min(3,stats(s)[skill]||0)
+    const kit=skill==='wood'?s.gear.kit_forest:s.gear.kit_badlands
+    return training+tool+(kit?1:0)
+  }
   gather(o,pet=false){
     const type=o.kind, s=this.s
     if(o.gone||!resources.includes(type)||this.zone.cavern&&!clearGallery(this.zone.cavern,s.x,s.y,o.x,o.y))return
     if(o.story)return
     const base=harvestId(type,s.r),id=harvestStack(s,o)
-    if(!fitsPack(s,{[id]:o.guildOre?2:1}))return this.emit('toast',packFull)
+    if(!fitsPack(s,{[id]:1}))return this.emit('toast',packFull)
     if(type==='tree'||type==='ore'){
       if(this.cd>0)return
       this.cd=.39
@@ -509,7 +534,7 @@ export class Game{
         this.sound(type==='tree'?'chop':'mine');this.emit('save');return
       }
       delete s.chops[o.id]
-      if(o.guildOre)return harvestSeam(this,o)
+      if(o.guildOre)return harvestSeam(this,o,this.harvestBonus('ore'))
       if(tree)this.fx.push({x:o.x,y:o.y,fall:true,tree,v:o.v,side,life:.96,ttl:.96})
       if(type==='tree')this.sound('timber')
     }
@@ -518,28 +543,19 @@ export class Game{
       this.fx.push({x:o.x,y:o.y-5,nova:12,color:'#adffc8',life:.32,ttl:.32})
     }
     const skill=base==='wood'?'wood':base==='ore'?'ore':'gather'
-    const extra=type==='tree'&&s.gear.kit_forest||type==='ore'&&s.gear.kit_badlands?1:0
-    const amount=extra+(type==='tree'?3:type==='ore'?(o.native?.yield??2):1)+Math.min(3,Math.floor((skillLevel(s.skill[skill])-1)/5))+Math.min(3,stats(s)[base]||0)
     const mineral=type==='ore'||type==='tree'
+    const amount=mineral||type==='log'?1:1+Math.min(3,Math.floor((skillLevel(s.skill[skill])-1)/5))
     if(mineral)s.drops.harvest++
-    const aether=type==='ore'&&((o.x^o.y^this.zone.seed)&3)===0
     this.gain(id,amount)
-    if(aether)this.gain('crystal',1)
+    recordHarvest(s,id)
     if(type==='shroom'&&s.gear.kit_wetlands&&s.hp<this.max)this.heal(Math.min(2,this.max-s.hp))
-    const exportItem=findCargo(s,o)
-    if(exportItem){
-      this.gain(exportItem.id,1)
-      this.pop({...o,y:o.y-16},'+1 '+exportItem.name,exportItem.color)
-    }
     retire(this,o)
     if(type==='tree')o.kind='stump'
     else o.gone=true
-    this.pop(o,'+'+amount+' '+this.itemName(id)+(aether?'  +1 Aether':'')+' '+(mineral&&s.drops.harvest%4===0?earnMoney(this,type):''));this.xp(8,skill)
-    fieldAction(this,'harvest',{type,aether,id})
+    this.pop(o,'+'+amount+' '+this.itemName(id)+' '+(mineral&&s.drops.harvest%4===0?earnMoney(this,type):''));this.xp(8+(mineral?this.harvestBonus(skill):0),skill)
+    fieldAction(this,'harvest',{type,id})
     this.sound(skill==='wood'?'chop':skill==='ore'?'mine':'loot')
     if(!pet)this.strike(o.x,o.y)
-    const drop=[findRare(this,type),dropGear(s,type)].filter(Boolean).join(" · ")
-    if(drop)this.emit('toast',drop)
     this.emit('save')
   }
   dialog(title,body,buttons,{speaker,shop,scene}={}){this.emit('dialog',{title,body,buttons,speaker,shop,scene})}
@@ -550,10 +566,12 @@ export class Game{
     if(!o&&!nearestLine(this)&&mates.companionPrompt(this))return mates.meetCompanion(this)
     if(!o&&sea.afloat(this))return sea.skiffMenu(this,()=>fish(this))
     if(!preferred&&(!o||this.ground==='water'&&resources.includes(o.kind))&&fishPrompt(this))return fish(this)
+    if(o?.bed)return inspectBed(this,o)
     if(o?.camp&&o.kind!=='fire')return useCamp(this,o)
     if(o?.caravan){this.trader=o;return this.emit('panel','trade')}
     if(!o){this.emit('toast','Move closer to an object');return}
     const k=o.kind
+    if(o.trail)return useLandmark(this,o)
     if(o.echo)return readEcho(this,o)
     if(o.saga||o.cacheId)return readChapter(this,o)
     if(!onFrontier(s)&&k==='shrine'&&['cave','dungeon'].includes(s.inside))return this.emit('panel','journal')
@@ -602,7 +620,7 @@ export class Game{
       return
     }
     if(o.deeper||o.vault){
-      const foes=this.zone.objects.filter(e=>!e.gone&&monsters.includes(e.kind))
+      const foes=this.zone.objects.filter(e=>!e.gone&&hostileTypes.has(e.kind))
       if(foes.length)return this.emit('toast',foes.length+' enemies guard the seal')
     }
     if(o.expedition){
@@ -698,15 +716,15 @@ export class Game{
   }
 
   recordCatch(id,size){fieldAction(this,'catch',{id,size})}
-  craft(id){
+  craft(id,choice){
     const s=this.s, recipe=recipes.find(a=>a.id===id)
     if(!recipe)return
     const camp=id==='fire'?{litAt:s.minutes}:null
-    const issue=this.blocked(recipe,camp)
+    const issue=this.blocked(recipe,camp,choice)
     if(issue)return this.emit('toast',issue)
     if(recipe.fee&&!spend(s,{[recipe.mint]:recipe.fee}))return
     const plan=recipeFor(s,recipe)
-    for(const [k,n] of Object.entries(costPlan(s,plan.cost)))this.gain(k,-n)
+    for(const [k,n] of Object.entries(costPlan(s,plan.cost,choice)))this.gain(k,-n)
     if(id==='fire'){
       s.camps[this.zone.key]=camp
       this.zone.objects=this.zone.objects.filter(o=>!o.placed)
@@ -721,7 +739,7 @@ export class Game{
     this.emit('toast',id==='fire'?'Camp lit  ·  Checkpoint saved':id==='blade'?weapons[s.gear.blade]+' equipped':plan.title+'  ·  Complete')
     this.emit('save')
   }
-  blocked(recipe,camp){
+  blocked(recipe,camp,choice){
     const s=this.s
     const {id,output,planet,mint,fee,craft,cost:bill,quantity=1}=recipeFor(s,recipe)
     if(id==='fire'&&(this.zone.shop||this.zone.cabin))return 'Make camp outdoors'
@@ -735,7 +753,7 @@ export class Game{
     if(planet!=null&&province(s)!==planet)return 'Visit '+cargo[Object.keys(bill)[0]].origin
     if(fee&&funds(s,mint)<fee)return 'Need '+fee+' '+currencyLabel(mint)
     if(craft&&skillLevel(s.skill.craft)<craft)return 'Requires Crafting Lv. '+craft
-    const cost=costPlan(s,bill)
+    const cost=costPlan(s,bill,choice)
     if(Object.entries(cost).some(([k,n])=>n>(s.bag[k]||0)))return 'Missing materials'
     if(output&&!fitsPack(s,{[output]:quantity},cost))return packFull
     if(id==='fire'){
@@ -772,7 +790,7 @@ export class Game{
     const s=this.s,tool=bow?'bow':style
     const b=stats(s,!gathering&&drawnStyle(s)===tool?tool:''),bonus=skillLevel(s.mastery[bow?'gun':style])-1
     const runes=Math.min(s.workshop.rune,4+masterySteps(s.professions.enchanting))
-    const boost=(this.blessing?.attack||0)+runes+2*masterySteps(s.skill.combat)+(attuned(s)?5:0)+
+    const boost=(!gathering&&drawnStyle(s)===tool?combatPerks(s).power:0)+(this.blessing?.attack||0)+runes+2*masterySteps(s.skill.combat)+(attuned(s)?5:0)+
       (gathering?0:bow?(s.gear.kit_rainforest?4:0):style==='gun'?(s.gear.kit_obsidian?4:0):style==='staff'?(s.gear.kit_elfwood?5:0):(s.gear.kit_highlands?4:0))
     if(bow)return boost+9+s.level*2+b.gun+b.bow+bonus
     if(style==='gun')return boost+5+s.level+bonus+Math.ceil(b.gun*.65)
@@ -812,7 +830,7 @@ export class Game{
     const {s}=this
     this.fx.push({x:s.x,y:s.y-2,nova:44,color:'#aef5ff',life:.32,ttl:.32})
     for(const foe of this.zone.objects){
-      if(!foe.gone&&!foe.boss&&monsters.includes(foe.kind)&&distance(foe,s)<44)
+      if(!foe.gone&&!foe.boss&&hostileTypes.has(foe.kind)&&distance(foe,s)<44)
         foe.stunned=Math.max(.7,foe.stunned||0)
     }
     this.sound('mine')
@@ -852,8 +870,11 @@ export class Game{
     const before=enemy.hp
     damage=applyDamage(this,enemy,damage);enemy.hit=.16;enemy.alert=this.time+3.4
     // Reward fighting dangerous targets without counting overkill or passive burns.
+    const leech=drawnStyle(s)===style?combatPerks(s).leech:0
+    if(leech&&damage>0)s.hp=Math.min(this.max,s.hp+Math.floor(Math.min(before,damage)*leech/100))
     const challenge=enemy.boss||enemy.profile||enemy.native?.lair||enemy.native?.veteran
-    const extra=challenge?Math.floor(Math.min(before,damage)/5):0
+    const accounted=Math.max(0,Math.min(before,damage))
+    const extra=enemy.elite?Math.floor(accounted/4):challenge?Math.floor(accounted/5):enemy.native&&enemy.max>=100?Math.floor(accounted/12):0
     this.train(weaponSkills[style],2+extra)
     this.pop(enemy,'−'+damage,'#fffada',true)
     if(enemy.hp>0){
@@ -864,6 +885,7 @@ export class Game{
   defeat(enemy){
     if(enemy.gone)return
     if(enemy.kind==='cow')return harvestCow(this,enemy)
+    if(enemy.wildDanger||enemy.ambush!=null)expeditionKill(this,enemy)
     if(enemy.retinue){
       enemy.gone=true
       this.fx.push({x:enemy.x,y:enemy.y,nova:22,color:enemy.native.color,life:.42,ttl:.42})
@@ -876,7 +898,7 @@ export class Game{
     else if(!enemy.nightborn)retire(this,enemy)
     const lair=enemy.native?.lair
     const major=lair||enemy.profile
-    const training=enemy.native?.veteran?Math.max(2,Math.min(10,Math.floor(enemy.max/200))):1
+    const training=enemy.elite?Math.max(3,Math.min(15,Math.ceil(enemy.max/120))):enemy.native?.veteran?Math.max(2,Math.min(10,Math.floor(enemy.max/200))):1
     this.train('hunting',major?180:enemy.crawler?25:10*training)
     fieldAction(this,'defeat',enemy)
     enemy.gone=true;s.kills++
@@ -894,6 +916,13 @@ export class Game{
     const rare=findRare(this,enemy.boss||enemy.profile?'guardian':enemy.nightborn?'night':'',groundLoot)
     if(rare)this.pop({...enemy,y:enemy.y-28},rare,'#fff291')
     const drop=dropGear(s,enemy.boss||major?'guardian':'monster',groundLoot)
+    const heirloom=rollHeirloom(enemy)
+    if(heirloom){
+      groundLoot('gear:'+heirloom.id,1)
+      this.pop({...enemy,y:enemy.y-42},heirloom.name,heirloom.color)
+      this.emit('toast',heirloom.rarity+' drop · '+heirloom.name)
+      this.sound('level')
+    }
     const legendary=enemy.crawler&&crawlerLoot(s,Math.random,groundLoot)
     if(enemy.throne!=null){
       throneKill(this,enemy)
@@ -961,7 +990,7 @@ export class Game{
       // Transfer the live actors, retaining their original loot IDs.
       const safe=next.estateName||wards.includes(next.type)||next.type==='harbor'
       if(!safe){
-        const chase=z.objects.filter(o=>isThreat(o)&&!o.native?.lair&&!o.raid&&!o.retinue&&!o.guardPost&&o.alert>this.time&&distance(o,s)<74)
+        const chase=z.objects.filter(o=>isThreat(o)&&!o.native?.lair&&!o.raid&&!o.retinue&&!o.guardPost&&o.ambush==null&&o.alert>this.time&&distance(o,s)<74)
         for(const e of chase){
           z.objects.splice(z.objects.indexOf(e),1)
           next.objects=next.objects.filter(o=>o.id!==e.id)
@@ -1023,6 +1052,7 @@ export class Game{
     }
     tickWorld(this)
     workTick(s,dt)
+    tickTrail(this)
     fishingTick(this,dt)
     mates.tickCompanions(this,dt)
     if(adv.tickAdventure(this,dt))return
@@ -1064,8 +1094,9 @@ export class Game{
         else if(water==='puddle')this.wet=Math.max(3,this.wet-1)
         else this.wet=Math.max(0,this.wet-1)
         this.emit('step',{surface,water,mounted,wet:this.wet,quiet:s.adventure.stealth,foot:this.foot,speed:Math.min(1.6,traveled/(dt*77))})
-        const ttl=water==='puddle'?.3:surface==='water'?.55:surface==='snow'?6:this.wet||['sand','ash'].includes(surface)?2.4:.38
-        this.fx.push({x,y,surface,water,wet:this.wet,life:ttl,ttl,
+        const mud=surface==='dirt'&&!water&&(this.wet>0||weather(s)==='rain')
+        const ttl=water==='puddle'?.3:surface==='water'?.55:surface==='snow'?8:mud||this.wet||['sand','ash'].includes(surface)?4:.55
+        this.fx.push({x,y,surface,water,mud,wet:this.wet,life:ttl,ttl,
           dx:this.face[0],dy:this.face[1],foot:this.foot,mounted})
       }
     }
@@ -1084,7 +1115,7 @@ export class Game{
         else e.facing=s.x<e.x?3:1
         continue
       }
-      if(!monsters.includes(e.kind))continue
+      if(!hostileTypes.has(e.kind))continue
       if(e.stunned>0){e.stunned-=dt;if(!e.boss&&!e.champion){e.hit=e.lift=0;e.state=e.pose="";continue}}
       if(e.boss&&!this.p.dungeon)continue
       e.hit=Math.max(0,(e.hit||0)-dt)
@@ -1092,7 +1123,7 @@ export class Game{
       const dist=distance(s,e)
       const guard=e.boss||e.champion
       if(!guard){
-        const hit=steer(this,e,dt)
+        const hit=steer(this,e,dt,dist)
         // Evading a pursuing foe still counts as fighting. A nearby duel
         // between factions does not put a bystander into combat.
         if(!e.rival&&(e.alert>this.time||e.state==='windup'||e.state==='rush'))adv.engage(this)
@@ -1111,13 +1142,17 @@ export class Game{
   takeHit(base,source){
     // A parry or an invulnerability window still interrupts recovery.
     if(base>0)adv.engage(this)
-    if(this.hurt)return false
-    base=adv.incoming(this,base,source)
+    if(this.hurt||base>0&&evade(this,source))return false
+    const attacker=source==='bolt'?this.lastBolt?.caster:source
+    base=adv.incoming(this,eliteDamage(attacker,base),source)
     if(!base)return false
     if(this.s.workshop.ward){base=Math.ceil(base*.5);this.s.workshop.ward--}
     const s=this.s,z=this.zone
     this.hurt=1.05;this.flashUntil=this.time+.45
-    const loss=Math.max(1,Math.ceil((base+s.r*2+Math.floor(z.depth/2))*(s.gear.shield?.7:1)*Math.max(.15,1-stats(s).defense-(this.blessing?.defense||0)))-(attuned(s)?2:0))
+    const loss=Math.max(1,Math.ceil((base+s.r*2+Math.floor(z.depth/2))*this.damageTakenFactor)-(attuned(s)?2:0))
+    if(attacker?.elite?.name==='Bloodfang'&&!attacker.gone){
+      attacker.hp=Math.min(attacker.max,attacker.hp+Math.ceil(Math.min(s.hp,loss)/4))
+    }
     s.hp=Math.max(0,s.hp-loss)
     const bolt=source==='bolt'?this.lastBolt:null
     if(bolt||source?.kind){

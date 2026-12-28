@@ -1,4 +1,4 @@
-import {localIngredient} from './harvests.js'
+import {localIngredient,recordHarvest} from './harvests.js'
 import {W,H,hash,random} from './world.js'
 import {riverDepth} from './art/continents.js'
 import {paintSeafloor,skiffSprite,siteArt} from './art/ocean.js'
@@ -301,10 +301,11 @@ export class Dive{
       this.note('Archive seal recovered · '+o.name)
     }else if(o.kind==='seam'){
       this.s.changes[seamKey(o)]={returnAt:this.s.huntTime+seamDelay}
-      g.gain(this.ore,2)
+      g.gain(this.ore,1)
+      recordHarvest(this.s,this.ore)
       g.train('mining',18)
       g.sound('mine')
-      this.note((record&flag?'':'Seam crystal recovered · ')+'+2 '+g.itemName(this.ore))
+      this.note((record&flag?'':'Seam crystal recovered · ')+'+1 '+g.itemName(this.ore))
     }
     g.emit('save')
   }
@@ -369,7 +370,7 @@ export function dive(game,mode,done){
     const legend=run.night?'Night Reef':'Coral Sea'
     body.append(node('div','voyageInfo',legend+' · Dive paused · Choose a destination'),grid)
     const hints={
-      city:'Restore with seal + crystal',air:'Refill air tanks',archive:'Suit · Recover seal',seam:'Sub · 2 '+game.itemName(run.ore),
+      city:'Restore with seal + crystal',air:'Refill air tanks',archive:'Suit · Recover seal',seam:'Sub · 1 '+game.itemName(run.ore),
       wreck:'Suit · Recover vault chart',vault:run.revealed(run.city.sites[5])?'Claim treasure':'Ping sonar nearby',
       rescue:run.night?'Charge a lamp':'Suit · Cut the net',home:run.night?'Carry light here in 14s':'Guide the hatchling here'
     }

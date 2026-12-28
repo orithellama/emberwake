@@ -4,6 +4,7 @@ import {chromium,webkit} from 'playwright'
 import {Game,newGame} from '../public/game.js'
 import {enterPlanet,biomes} from '../public/frontier.js'
 import {Expedition} from '../public/space.js'
+import {contactInfo} from '../public/first-contact.js'
 import {surveys} from '../public/starfields.js'
 import {frontierPacks} from '../public/frontier-ecology.js'
 
@@ -28,6 +29,8 @@ for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5
       s.space.kit.mask=true
     }
     assert.ok(enterPlanet(s,target))
+    const offer=contactInfo(new Game(s))
+    s.bag[offer.item.id]=offer.need
     await page.addInitScript(([slot,s])=>{
       if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify(s))
       localStorage.setItem('ember:muted','true')
@@ -56,10 +59,19 @@ for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5
     await shot('journal')
     await press('Scan')
     await survey.getByText('Survey · 1/3',{exact:true}).waitFor()
+    await press('First contact')
+    await survey.getByText(offer.envoy.name,{exact:true}).waitFor()
+    await press('Answer signal')
+    assert.ok(await page.locator('#panel .body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Contact fits the panel width')
+    await shot('first-contact')
+    await press('Give '+offer.need+' × '+offer.item.name)
+    await press('Sign supply pact')
+    await survey.getByText('Request fulfilled',{exact:true}).waitFor()
+    await press('Back to survey')
     await click(survey.getByRole('button',{name:'Pin'}).first())
     await page.waitForFunction(([k,i])=>{
       const s=JSON.parse(localStorage.getItem(k))
-      return s.frontier===i&&s.space.planets[i].survey===1&&s.pin?.title==='Cave entrance'
+      return s.frontier===i&&s.space.planets[i].contact?.pact==='supply'&&s.space.planets[i].survey===1&&s.pin?.title==='Cave entrance'
     },[slot,index])
     await page.reload()
     await resume()
@@ -69,6 +81,9 @@ for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5
     await survey.getByText('Survey · 1/3',{exact:true}).waitFor()
     await survey.getByText('Recorded',{exact:true}).waitFor()
     if(b.findings)await survey.getByText(b.findings[0],{exact:true}).waitFor()
+    await press('First contact')
+    await survey.getByText(offer.envoy.supply,{exact:false}).waitFor()
+    await press('Back to survey')
     const map=survey.getByRole('button',{name:'World map'})
     await map.scrollIntoViewIfNeeded()
     if(mobile)await shot('controls')

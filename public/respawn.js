@@ -7,7 +7,7 @@ export const huntDelay=300
 export const harvestMinutes={flower:10,shroom:10,bush:11,cactus:12,log:12,tree:15,ore:15}
 const cohorts=new WeakMap()
 const respawns=o=>monsters.includes(o.kind)&&!o.boss&&!o.champion&&!o.incident&&!o.nightborn&&
-  !o.guardPost&&!o.story&&!o.native?.lair
+  o.ambush==null&&!o.guardPost&&!o.story&&!o.native?.lair
 
 // Only depleted nodes need ticking. Keep their original object, including
 // its coordinates, species and biome. Estate rebuilds shallow-copy the zone.

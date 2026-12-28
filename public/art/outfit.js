@@ -1,3 +1,4 @@
+import {appearance} from './heraldry.js'
 import {inks} from './gear.js'
 import {uniformParts,uniformCoat,uniformLegs} from './regalia.js'
 
@@ -13,6 +14,7 @@ export function outfit(parts){
   const worn={}
   for(const token of parts){
     const [slot,index,rank,rune]=token.split(',')
+    if(slot==='look'){worn.look=appearance(index,+rank,+rune,token.split(',')[4]);continue}
     if(slot==='pack'){worn.pack=Number(index);continue}
     if(index?.startsWith('u')){
       const i=index.slice(1)

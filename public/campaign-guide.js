@@ -25,7 +25,9 @@ export function campaignGuide(){
     page('guide-landing-weather','Landings, weather and tracks','compass',
       'Look for the crest at the pad to identify a landing. Follow the ship marker on the map if you parked elsewhere. Snow and mountain mist can obscure attacks. Watch the ground for warning marks and move before they resolve. Footprints and splashes follow the surface underfoot.',
       'Follow the story through all four realms and sixteen survey planets. The journal uses the biome shown under each survey planet on the chart. Check Chart → Locked to see which chapter or equipment you need to land.',
-      {Navigation:'M · World map',Routes:'Chart in orbit',Journal:'J · Story'},[root,'guide-start'],'Guides')
+      {Navigation:'M · World map',Routes:'Chart in orbit',Journal:'J · Story',
+        Forecast:'Check Survival → Needs. Forecasts update at 03:00, 09:00, 15:00 and 21:00. Six game hours take three minutes of play. Resting advances the clock.',
+        Climate:'Your world seed, planet and time set the forecast. Crossing a map square keeps that forecast. In temperate Bloomreach the odds are 30% rain, 32% wind and 38% clear. Rainforest gets 68% rain. Tundra stays snowy.'},[root,'guide-start'],'Guides')
   ]
   for(const [i,[title,levels,lead]] of acts.entries()){
     const rows=campaign.filter(e=>e.act===i)

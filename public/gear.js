@@ -1,3 +1,4 @@
+import {heirlooms,recordDesign} from './heirlooms.js'
 import {mythicGear} from './mythics.js'
 import {guildGear} from './guild-gear.js'
 import {regalia,regaliaGear} from './regalia.js'
@@ -61,7 +62,7 @@ export const handNotes = {
 
 export const tiers = [
   { name: 'Common', color: '#ffedca', level: 1, cost: 1, coin: 8, crystal: 0 },
-  { name: 'Fine', color: '#9cf3b0', level: 2, cost: 3, coin: 35, crystal: 0 },
+  { name: 'Uncommon', color: '#9cf3b0', level: 2, cost: 3, coin: 35, crystal: 0 },
   { name: 'Rare', color: '#86dbff', level: 3, cost: 7, coin: 98, crystal: 3, smith:2, craft:2, courier:5 },
   { name: 'Epic', color: '#efacff', level: 5, cost: 15, coin: 260, crystal: 7, smith:3, craft:4, courier:10 },
   { name: 'Legendary', color: '#ffca61', level: 8, cost: 34, coin: 880, crystal: 16, smith:4, craft:5, courier:17 },
@@ -87,7 +88,7 @@ export const nightWeapons=['Staff','Gun','Sword','Bow'].map((type,index)=>{
 const bodyStart = nightStart + nightWeapons.length
 const weaponStart = bodyStart + bodySlots.length * designsPerSlot
 const uniqueStart = weaponStart + newWeapons.length * designsPerSlot
-const unique = [...mythicGear, ...guildGear, ...regaliaGear]
+const unique = [...mythicGear, ...guildGear, ...regaliaGear, ...heirlooms]
 export const gearCount = uniqueStart + unique.length
 export function gearSkill(item){
   if(item.skill)return {id:item.skill.toLowerCase(),name:item.skill,level:item.need}
@@ -160,6 +161,14 @@ export const weaponStyle = s => s.slot === 6 ? 'bow' : weaponStyles.includes(s.s
 // Readied weapons stay assigned but contribute nothing until drawn.
 export const drawnStyle = s => s.slot===1||s.slot===2?'':weaponStyle(s)
 export const wieldingWand = s => drawnStyle(s)==='staff'&&s.armory?.equipped?.wand!=null
+export function attackInterval(item){
+  if(!item)return 1
+  if(item.slot==='wand')return .8
+  if(item.id===7293)return .82
+  if(item.slot==='crossbow')return 1.1
+  if(item.slot==='sword'||item.slot==='gun'||item.slot==='bow')return 1-item.tier*.02
+  return 1
+}
 export function equippedWeapon(s,tool=weaponStyle(s)) {
   const equipped = s.armory?.equipped
   if (!equipped) return
@@ -197,11 +206,14 @@ export function initGear(s) {
     delete equipped[s.arts?.bow === 'crossbow' ? 'bow' : 'crossbow']
   }
   if (equipped.bow != null && s.gear) s.gear.bow = 1
-  s.armory = { turn: count(saved.turn), stock, owned, equipped }
+  const collection=new Set(Array.isArray(saved.collection)?saved.collection.filter(validId):[])
+  for(const id of seen)collection.add(id)
+  s.armory = { turn: count(saved.turn), stock, owned, equipped, collection:[...collection] }
   return s.armory
 }
 
 function receive(a, id) {
+  recordDesign(a,id)
   const index = a.owned.findIndex(item => item.id === id)
   const record = index < 0 ? { id, count: 0 } : a.owned.splice(index, 1)[0]
   record.count++
@@ -290,7 +302,7 @@ export function forgeSkills(t){
   return t.smith?'Courier '+t.courier+' · Crafting '+t.craft+' · Smithing '+t.smith:''
 }
 function forgeBlock(s, item) {
-  if (item.mythic || item.guild) return 'Unique equipment cannot be forged here'
+  if (item.mythic || item.guild || item.heirloom) return 'Unique equipment cannot be forged here'
   if (item.nightfire) return 'Only night crawlers carry this weapon'
   if (s.level < item.level) return `Requires level ${item.level}`
   const price = tiers[item.tier]
@@ -513,7 +525,7 @@ export function forgePanel(game, body, show, onForged, compareGear) {
   const item=view.outfits?outfitPicker(controls,s,view,update):customPicker(controls,view,a,update)
   const material = materials[item.material], price = tiers[item.tier]
   const origin = worlds[item.realm].name
-  const source = ['Chop trees', 'Mine ore', 'Defeat monsters'][item.material % 3]
+  const source = ['Refine timber in Backpack', 'Refine ore in Backpack', 'Defeat monsters'][item.material % 3]
   result.append(card(item),compareGear(s,item))
   const cost = [`${material.name} ${a.stock[item.material]}/${price.cost}`, `Crowns ${s.bag.coin}/${price.coin}`]
   if(price.smith)cost.unshift(forgeSkills(price))

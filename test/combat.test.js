@@ -1,3 +1,4 @@
+import {harvestStack} from '../public/harvests.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
@@ -69,6 +70,7 @@ test('woodcutting takes four or five timed chops, preserves progress and pays on
   for(let seed=1;seed<12;seed++){
     let g=new Game(newGame(seed))
     const tree=g.zone.objects.find(o=>o.kind==='tree')
+    const id=harvestStack(g.s,tree)
     sizes.add(tree.hardness)
     g.gather(tree);g.gather(tree)
     assert.equal(tree.cuts,1)
@@ -84,9 +86,9 @@ test('woodcutting takes four or five timed chops, preserves progress and pays on
     assert.equal(oak.kind,'stump')
     assert.ok(g.fx.some(e=>e.fall))
     assert.ok(!g.s.chops[oak.id])
-    assert.equal(g.s.bag.wood,3)
+    assert.equal(g.s.bag[id],1)
     g.gather(oak)
-    assert.equal(g.s.bag.wood,3)
+    assert.equal(g.s.bag[id],1)
   }
   assert.deepEqual(sizes,new Set([4,5]))
 })

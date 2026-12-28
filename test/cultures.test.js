@@ -6,7 +6,7 @@ import {surveys} from '../public/starfields.js'
 import {culture,dressCitizens} from '../public/cultures.js'
 import {talk,roam} from '../public/town.js'
 import {localCargo} from '../public/cargo.js'
-import {rawId} from '../public/harvests.js'
+import {rawId,harvestStack} from '../public/harvests.js'
 import {dispatches} from '../public/dispatches.js'
 import {fieldJobs,finishFieldJob} from '../public/field-jobs.js'
 
@@ -110,7 +110,7 @@ test('40 additional jobs use local harvests, revisitable letters and mutually ex
     for(let x=0;x<6&&gathered<needed;x++){
       g.jump(x,0)
       for(const o of g.zone.objects){
-        if(o.gone||o.story||o.specialty||o.guildOre||o.kind!==d.node)continue
+        if(o.gone||o.story||o.specialty||o.guildOre||o.kind!==d.node||harvestStack(g.s,o)!==item)continue
         for(let n=0;n<(o.hardness||1);n++){g.cd=0;g.gather(o)}
         if(++gathered===needed)break
       }

@@ -7,6 +7,14 @@ const {abs,round,floor,min,max,hypot}=Math
 const routes=new WeakMap(),traffic=new WeakMap()
 const bandOf=site=>floor(site.j/2)
 
+// Use the outermost doorstep as the loading bay so a wagon does not
+// cut through later buildings. On northbound trips skirt the front wall.
+export function roadGate(home){
+  const south=home.j%2===0
+  const lot=home.plots.reduce((a,b)=>(south?b.y>a.y:b.y<a.y)?b:a)
+  return {x:lot.x,y:lot.y+26,lane:lot.x+(south?0:lot.x<0?52:-52)}
+}
+
 // A delivery follows the same ridge lines and bridge approaches as the
 // painted trails. Survey once per pair of settlements, never once per frame.
 function survey(s,from,to){
@@ -34,6 +42,14 @@ function survey(s,from,to){
   }
   function yard(p){
     const x=p.i*W,y=p.j*H
+    if(p.plots){
+      const gate=roadGate(p)
+      add(x+gate.x,y+gate.y)
+      add(x+gate.lane,y+gate.y)
+      add(x+gate.lane,ridge(x+gate.lane,band))
+      ridgeTo(x)
+      return
+    }
     // Depart from the square and keep clear of the central fountain.
     const palace=p.j%2&&areaAt(s.seed,s.r,p.i,p.j,true)==='city'
     add(x,y+(palace?-201:p.j%2?-58:52))
@@ -72,7 +88,7 @@ function survey(s,from,to){
     }
     const near=approach(north),far=approach(1-north)
     // Leave through the nearest gate when the market itself is on the approach.
-    if(band===first&&bridge.x===from.i*W&&from.j===2*water+north-1){
+    if(!from.plots&&band===first&&bridge.x===from.i*W&&from.j===2*water+north-1){
       nodes.length=0;length=0
       add(bridge.x,from.j*H+step*54)
       add(...near.at(-1))
@@ -111,6 +127,23 @@ export function shipment(s,from,to,progress){
   const route=routes.get(from)
   if(!route)return null
   const d=progress*route.length
+  return {route,d,...sample(route,d)}
+}
+
+// One homestead can dispatch to multiple markets. Key this cache by the
+// destination and invalidate when the loading bay moves.
+const links=new WeakMap()
+export function roadShipment(s,home,to,progress){
+  if(!home?.plots?.length||Math.abs(home.i-to.i)+Math.abs(home.j-to.j)>64)return null
+  const door=roadGate(home)
+  let link=links.get(to)
+  if(link?.home!==home||link.x!==door.x||link.y!==door.y){
+    link={home,x:door.x,y:door.y,route:survey(s,home,to)}
+    links.set(to,link)
+  }
+  const {route}=link
+  if(!route?.length)return null
+  const d=route.length*progress
   return {route,d,...sample(route,d)}
 }
 

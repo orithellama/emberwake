@@ -490,8 +490,62 @@ function echo(kind,depth,style){
   }
 }
 
-export function ambience(kind,t,water='',cavern,diving){
+// Distant wildlife and machinery. These share the existing noise buffer,
+// stereo buses and voice limit. No timer or extra looping tracks.
+let nextWild=0
+function wildSound(zone,state,weather){
+  if(ctx.currentTime<nextWild)return
+  nextWild=ctx.currentTime+5+Math.random()*6
+  const dark=state.minutes%1440<360||state.minutes%1440>=1080
+  const side=sides[Math.random()<.5?1:0]
+  const pitch=.86+.28*Math.random(),amount=weather==='rain'?.64:1
+  const call=(type,a,b,t,v,delay=0,attack=.012,q=1)=>
+    transient(type,a*pitch,b*pitch,t,v*amount,delay,attack,side,q)
+  if(state.frontier===15){
+    // A train whines and rattles past on the city's elevated tracks.
+    call('noise',174,1020,.92,.093,0,.34)
+    for(let i=0;i<5;i++)call('noise',370,170,.22,.055,.15*i+.21)
+    call('sine',330,173,.94,.014,.1,.35)
+  }else if([2,11,13].includes(state.frontier)){
+    call('noise',177,61,.92,.17)
+    call('noise',245,70,.61,.083,.42)
+  }else if([7,10].includes(state.frontier)){
+    call('noise',2140,174,.93,.062,0,.27,3)
+    call('noise',1380,211,.54,.034,.62,.16)
+  }else if(zone==='coast'||state.frontier===0||state.frontier===14){
+    // Falling gull cry, softened by distance.
+    call('triangle',1260,579,.52,.023,.04,.045)
+    call('noise',1822,831,.36,.025,0,.08,5)
+  }else if(zone==='elfwood'||state.frontier===9||state.frontier===12){
+    call('sine',327,239,.63,.039,0,.08)
+    call('sine',315,251,.51,.021,.73,.07)
+  }else if(zone==='tundra'||zone==='highlands'){
+    // Wind through the rock and occasional ice fracture.
+    call('noise',590,172,.92,.041,0,.28,7)
+    if(zone==='tundra')call('noise',1190,122,.24,.055,.62)
+  }else if(zone==='sulfur'||zone==='obsidian'){
+    call('noise',231,75,.94,.11,0,.14)
+    for(let i=0;i<4;i++)call('noise',2400,870,.08,.045,.53+Math.random()*.4)
+  }else if(zone==='desert'||zone==='badlands'){
+    for(let i=0;i<6;i++)call('noise',3100,1800,.104,.027,i*.095,.019,4)
+  }else if(zone==='wetlands'||zone==='rainforest'){
+    for(let i=0;i<3;i++){
+      call('triangle',282,123,.19,.023,i*.27,.016)
+      call('noise',490,204,.16,.028,i*.27)
+    }
+  }else if(dark){
+    for(let i=0;i<4;i++)call('noise',3420,3910,.106,.025,i*.122,.031,18)
+  }else if(zone==='forest'){
+    for(let i=0;i<6;i++)call('noise',900,250,.071,.048,.073*i,.004,3)
+  }else{
+    call('sine',1320,2710,.157,.013)
+    call('sine',2600,1500,.182,.011,.158)
+  }
+}
+
+export function ambience(kind,t,water='',cavern,diving,zone,state){
   if(!ctx||silent||paused)return
+  if(zone&&state&&!state.inside&&!diving&&!cavern&&kind!=='off')wildSound(zone,state,kind)
   if(!weatherNodes){
     const sample=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate)
     const data=sample.getChannelData(0)

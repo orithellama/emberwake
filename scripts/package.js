@@ -14,7 +14,8 @@ const game = join(stage, 'Emberwake')
 try {
   await mkdir(release, { recursive: true })
   await mkdir(game)
-  for (const path of ['dist','server.js','party.js','frontier.js','mobile.js','LICENSE','PLAY.md','SECURITY.md','DEPLOYMENT.md']) {
+  for (const path of ['dist','server.js','party.js','frontier.js','mobile.js','world-store.js','asset-cache.js','LICENSE','PLAY.md','SECURITY.md','DEPLOYMENT.md',
+    'docs/nature.md','docs/images/native-trees.png','docs/images/nature.png']) {
     await cp(join(root,path), join(game,path), { recursive: true })
   }
   await writeFile(join(game,'package.json'), JSON.stringify({

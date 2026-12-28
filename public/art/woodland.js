@@ -11,7 +11,7 @@ const ink='#231830'
 
 // Paint foliage in clusters, keeping many of the spaces between branches
 // transparent. Tiny folded leaves face the sun on each lobe's left rim.
-function spray(g,palette,rand,x,y,r,h,bias){
+export function spray(g,palette,rand,x,y,r,h,bias){
   const {oval:a,box:b}=g
   const tint=n=>palette[Math.min(7,Math.max(0,n+bias))]
   const lobes=[]
@@ -39,7 +39,7 @@ function spray(g,palette,rand,x,y,r,h,bias){
   }
 }
 
-function bole(g,x,y,v,colors,branched=true){
+export function bole(g,x,y,v,colors,branched=true){
   const {line:l,box:b,poly:p,oval:a}=g
   const [dark,bark,lit,rim]=colors
   const d=v%2?1:-1

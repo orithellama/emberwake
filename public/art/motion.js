@@ -39,6 +39,8 @@ export function heroPose(s,action='idle',weapon=activeWeapon(s)){
   else if((weapon==='bow'||weapon==='longbow')&&worn.crossbow!=null)weapon='crossbow'
   const suit=s.adventure?.outfit==='suit'
   let key=action==='roll'?'roll':action+':'+weapon
+  const h=s.hero
+  if(h&&(h.dye||h.mask||h.eyes||h.cape))key+='|look,'+[h.dye,h.mask,h.eyes,h.cape].join(',')
   if(s.pack?.tier)key+='|pack,'+s.pack.tier
   const visible=family[weapon]||weapon
   for(const slot of bodySlots){

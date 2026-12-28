@@ -28,11 +28,15 @@ export function orbitLayout(kind,r,add){
   for(const [x,y] of [[-174,53],[-107,99],[140,127],[173,41]]){
     add('ore',x,y,2)
   }
+  // Two lunar lattice logs outside the oxygen gardens. Append them after
+  // existing objects to preserve saved chest and station IDs.
   add('chest',-198,-146)
   add('chest',190,-153)
   add('guard',45,93,3,{station:'watch',prompt:'Orbital patrol'})
   add('lunar',-127,64,2,{station:'broker',prompt:'Curio merchant'})
   add('lunar',78,-110,1,{station:'navigator',prompt:'Dockmaster'})
+  add('log',-100,-128,2)
+  add('log',165,-109,2)
 }
 
 export function palace(z,add){

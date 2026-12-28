@@ -88,7 +88,7 @@
   .surveyLine{gap:5px;padding:5px 0}
   .surveyLine canvas{width:27px;height:27px}
 }
-@media(max-width:490px){.fieldSurvey{grid-template-columns:1fr}}
+@container(max-width:490px){.fieldSurvey{grid-template-columns:1fr}}
 
 .underwater .voyageBar{grid-template-columns:auto 1fr auto}
 .underwater .voyageCommands{white-space:nowrap}
@@ -115,4 +115,32 @@
   .underwater .voyageMsg{top:22cqh}
   .underwater .voyageRoute{font-size:18px}
   .underwater .voyageRoute small{font-size:16px}
+}
+
+.contactTabs{display:flex;gap:6px;margin-bottom:9px}
+.contactTabs button{flex:1;min-width:0}
+.contactTabs canvas{width:1.1em;vertical-align:middle;margin-right:6px}
+.fieldSurvey.meeting{align-items:start}
+.envoy .surveyTitle{
+  border-radius:4px;border:2px solid var(--banner);
+  background:radial-gradient(ellipse at left,var(--banner),transparent 65%),#171129;
+  text-shadow:1px 2px #21112f;margin-bottom:15px
+}
+.envoy .surveyTitle canvas{max-width:80px;filter:drop-shadow(0 3px 0 #1a102f55)}
+.envoy .surveyTitle h3{margin:4px 0}
+.envoyQuote{border-left:3px solid #e1a56e;padding-left:10px;color:#ffedbc}
+.envoy summary{cursor:pointer;color:#9bd9fb;margin-top:12px}
+.envoy p,.envoyTasks p,.envoy .surveyLine,.envoyChoice{line-height:1.16}
+.envoyChoice{margin-top:10px;border:2px solid #70516c;background:#302141;border-radius:4px;padding:10px}
+.envoyChoice strong{color:#ffd583}
+.envoyChoice>.surveyLine:first-child{border:0;padding-top:0}
+.envoyChoice>.action{width:100%;margin-top:4px}
+.envoyChoice>small{display:block;color:#d9bedc;margin-top:3px}
+.envoyChoice>small.surveyIntel{color:#7ff5d4;margin:2px 0 6px}
+.envoyTasks p{margin:5px 0}
+.envoyChoice .surveyLine{padding-block:5px}
+@media(max-width:780px),(max-height:510px){
+  .contactTabs{margin-bottom:5px}
+  .envoyChoice{padding:6px;margin-top:7px}
+  .envoy .surveyTitle{margin-bottom:8px}
 }

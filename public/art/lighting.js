@@ -335,6 +335,32 @@ export function streetLight(g,item,day,time,night,glow,q){
     }
     g.globalCompositeOperation='source-over'
   }
+  // A sheet of rain hits the pitched roof, then runs off the two eaves.
+  // Anchor each stream to the actual sprite rather than the screen.
+  if(q>1&&day.sky==='rain'&&o.doorway&&image&&!reduced?.matches){
+    const rise=round(image.height*.54)
+    g.fillStyle=day.neon?'#82f6ff':'#c5edff'
+    for(let i=0;i<q*3;i++){
+      const phase=(t*2.8+i*.377+abs(o.x*.31))%1
+      if(phase>.65)continue
+      const dx=((i*37+abs(o.x))%63-31)*.01
+      const u=x+round(dx*image.width),v=y-rise-round((.24-.48*abs(dx))*image.height)
+      g.globalAlpha=.83-phase
+      for(const d of [-1,1])g.fillRect(u+d*round(4*phase),v-round(19*phase*(.65-phase)),1,1)
+    }
+    for(const d of [-1,1]){
+      const k=(t*1.86+abs(o.y*.31)+d*.23+1)%1
+      const u=x+d*round(image.width*.39)
+      if(k<.8){
+        g.globalAlpha=.58
+        g.fillRect(u,y-rise+round(k*k*rise/.64),1,3)
+      }else{
+        g.globalAlpha=3*(1-k)
+        const w=round((k-.8)*21)
+        g.fillRect(u-w,y,2,1);g.fillRect(u+w,y,2,1)
+      }
+    }
+  }
   if(q>1&&!day.neon&&smokeSockets[o.kind]){
     const gust=day.sky==='wind'?32:day.sky==='rain'?21:10
     for(const [dx,dy] of smokeSockets[o.kind]){
@@ -360,10 +386,10 @@ export function movingTree(src,o,time,sky,q,cell={}){
   const cuts=o.cuts||0,side=o.chopSide||1
   let lean=0,flutter=0
   if(q>1&&!reduced?.matches){
-    const phase=o.x*.023+o.y*.016
+    const phase=(o.x+(cell.i||0)*W)*.023+(o.y+(cell.j||0)*H)*.016
     const kick=clamp((o.shake-time)/.23)||0
     const strong=sky==='wind'||sky==='rain'
-    const gust=sin(time*.91-phase)+.46*sin(time*2.51-phase*.7)
+    const gust=sin(time*.91-phase)+.46*sin(time*2.51-phase*.7)+.22*sin(time*4.5-phase*1.4)
     const hard=rigid.has(treeColors(o,cell).tree)
     const swing=kick?-side*sin(kick*PI*2)*3:hard?0:gust*(strong?2.05:1.14)
     lean=round(max(-3,min(3,swing)))

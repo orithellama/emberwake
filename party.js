@@ -1,11 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { worldStore } from './world-store.js'
 import { createFrontier } from './frontier.js'
 
 // Release archives contain the built assets in dist instead of public.
-const {createTrialHost}=await import(existsSync(new URL('./public/trials-host.js',import.meta.url))?
-  './public/trials-host.js':'./dist/trials-host.js')
+const fromSource=existsSync(new URL('./public/trials-host.js',import.meta.url))
+const {createTrialHost}=await import(fromSource?'./public/trials-host.js':'./dist/trials-host.js')
+const {trialById,trialLayers}=await import(fromSource?'./public/trials.js':'./dist/trials.js')
 
 const code=()=>randomBytes(24).toString('base64url')
 const digest=b=>createHash('sha256').update(b).digest()
@@ -15,6 +16,32 @@ const text=(v,max)=>{
   return v.trim()
 }
 const idPattern=/^[0-9a-f]{32}$/
+const namePattern=/^[\p{L}\p{N} _.-]{2,20}$/u
+const pilotId=id=>typeof id==='string'&&idPattern.test(id)
+const distinct=ids=>Array.isArray(ids)&&new Set(ids).size===ids.length&&ids.every(pilotId)
+function validRoster(rows){
+  if(!Array.isArray(rows)||rows.length>512)return false
+  const people=new Map()
+  for(const row of rows){
+    if(!pilotId(row?.id)||people.has(row.id)||typeof row.name!=='string'||!namePattern.test(row.name)||
+      !distinct(row.friends)||!distinct(row.blocked))return false
+    people.set(row.id,row)
+  }
+  return rows.every(p=>p.blocked.every(id=>id!==p.id&&people.has(id))&&
+    p.friends.every(id=>id!==p.id&&!p.blocked.includes(id)&&people.get(id)?.friends.includes(p.id)))
+}
+function validScores(rows){
+  if(!Array.isArray(rows))return false
+  const teams=new Set()
+  for(const row of rows){
+    if(!trialById(row?.mode)||!distinct(row.ids)||row.ids.length<1||row.ids.length>4||
+      !Number.isSafeInteger(row.score)||row.score<0||!Number.isInteger(row.cleared)||row.cleared<1||row.cleared>trialLayers)return false
+    const team=row.mode+':'+[...row.ids].sort().join(',')
+    if(teams.has(team))return false
+    teams.add(team)
+  }
+  return true
+}
 function position(input){
   if(!input||typeof input!=='object')reject(400,'Position missing')
   const {x,y,i,j,r,frontier,inside,dir,style}=input
@@ -31,20 +58,13 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
   if(typeof invite!=='string'||invite.length<16||invite.length>128)throw Error('Use an invite of 16 to 128 characters.')
   if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('Invalid world seed.')
   const records=new Map(),pending=new Map(),sessions=new Map(),rates=new Map()
-  const file=dir&&join(dir,'roster-'+seed+'.json')
-  if(dir){
-    mkdirSync(dir,{mode:0o700,recursive:true})
-    try{
-      for(const row of JSON.parse(readFileSync(file,'utf8')))if(idPattern.test(row.id)){
-        records.set(row.id,{...row,events:[],pos:null,login:null})
-      }
-    }catch(e){if(e.code!=='ENOENT')throw e}
+  const roster=worldStore(dir,seed,'roster',validRoster)
+  for(const {id,name,friends,blocked} of roster.value||[]){
+    records.set(id,{id,name,friends,blocked,events:[],pos:null,login:null})
   }
   function save(){
-    if(!file)return
-    const entries=[...records.values()].map(({id,name,friends,blocked})=>({id,name,friends,blocked}))
-    writeFileSync(file+'.tmp',JSON.stringify(entries),{mode:0o600})
-    renameSync(file+'.tmp',file)
+    if(!dir)return
+    roster.save([...records.values()].map(({id,name,friends,blocked})=>({id,name,friends,blocked})))
   }
   const enqueue=(who,event)=>{
     who.events.push({...event,id:code()})
@@ -52,14 +72,8 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
   }
   const hidden=(p,q)=>p.blocked.includes(q.id)||q.blocked.includes(p.id)
   const frontier=createFrontier({dir,seed,now,records,hidden})
-  const scoreFile=dir&&join(dir,'trials-'+seed+'.json')
-  const trials=createTrialHost({now,code,records,hidden,
-    scores:scoreFile&&existsSync(scoreFile)?JSON.parse(readFileSync(scoreFile,'utf8')):[],
-    save(scores){
-      if(!scoreFile)return
-      writeFileSync(scoreFile+'.tmp',JSON.stringify(scores),{mode:0o600})
-      renameSync(scoreFile+'.tmp',scoreFile)
-    }})
+  const board=worldStore(dir,seed,'trials',validScores)
+  const trials=createTrialHost({now,code,records,hidden,scores:board.value,save:board.save})
   const disconnect=p=>{
     sessions.delete(p.login);p.login=null;p.pos=null
     frontier.leave(p.id);trials.leave(p.id)
@@ -82,7 +96,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
       take('inv:'+ip,24,60000)
       if(!timingSafeEqual(digest(invite),digest(text(data.invite,128))))reject(403,'Check the server invite.')
       const name=text(data.name,20)
-      if(!/^[\p{L}\p{N} _.-]{2,20}$/u.test(name))reject(400,'Use 2–20 letters, digits or spaces.')
+      if(!namePattern.test(name))reject(400,'Use 2–20 letters, digits or spaces.')
       const pub=Buffer.from(text(data.publicKey,2700),'base64')
       if(pub.length!==ml.lengths.publicKey)reject(400,'Invalid player key')
       if(pending.size>=96)reject(503,'Server busy')

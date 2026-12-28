@@ -1,3 +1,4 @@
+import {refinement,canRefine,refine} from './refining.js'
 import {guildSupplies} from './guild-supplies.js'
 import {raw} from './harvests.js'
 import {fieldMaterials,fieldRecipes} from './regions.js'
@@ -8,6 +9,7 @@ import {itemArt} from './pack-art.js'
 import {items} from './game.js'
 import {supplies} from './wiki-items.js'
 import {plants,usePlant} from './botany.js'
+import {rarityOrder} from './heirlooms.js'
 import {gearInfo,gearRequirement,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,handNotes} from './gear.js'
 import {compareGear} from './gear-comparison.js'
 import {equipment,gearPlaces} from './equipment.js'
@@ -20,7 +22,7 @@ export function describe({id,count}){
   const [kind,num]=id.split(':'), n=Number(num)
   const item={id,count,art:()=>itemArt(id),group:'Materials',color:'#ffe3a4',tier:0}
   if(id==='escapeScroll')return {...item,name:'Scroll of Escape',type:'Quest item · Dungeons',bonus:'Consumes no backpack space.',text:'Return to this dungeon entrance. Pick it up and open Dungeons after collecting your loot. Starting a rematch replaces it.'}
-  if(raw[id]){
+  if(raw[id]&&!fieldMaterials[id]){
     const a=raw[id]
     const plant=plants[a.base]
     return {...item,name:a.name,color:a.color,type:'Native material · '+a.origin,tier:1,
@@ -38,9 +40,9 @@ export function describe({id,count}){
   }
   if(kind==='gear'){
     const g=gearInfo(n)
-    return {...item,gear:g,group:'Gear',name:g.name,color:g.color||tiers[g.tier].color,tier:g.tier,
+    return {...item,gear:g,group:'Gear',name:g.name,color:g.color||tiers[g.tier].color,tier:rarityOrder.indexOf(g.rarity),
       type:g.rarity+' · '+g.type+' · Lv. '+g.level,bonus:bonuses(g.bonus),
-      text:g.mythic?g.passive+' · F '+g.special+' · '+g.effect+' · Requires '+g.skill+' '+g.need:
+      text:g.heirloom?g.passive+' · Requires '+g.skill+' '+g.need:g.mythic?g.passive+' · F '+g.special+' · '+g.effect+' · Requires '+g.skill+' '+g.need:
         g.uniform!=null?g.skill+' '+g.need+' · '+g.lore:
         g.guild?g.lore+' · Guild quests → Workshop':g.nightfire?'Crawler fire. Hits with this weapon burn for 5 damage each second for 4 seconds. Hitting again refreshes the burn.':handNotes[g.slot]||materials[g.material].lore}
   }
@@ -292,7 +294,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
         if(plants[base])action('Eat',()=>{usePlant(game,id,{...plants[base],name:raw[id].name});draw()})
         if(base==='shroom')action('Eat shroom',()=>{game.hot(4,false,id);draw()},s.hp>=game.max&&!s.adventure.hunger)
         action('Recipes',()=>openPanel('craft'))
-        action('Village market',()=>openPanel('village'))
+        if(!refinement(id))action('Village market',()=>openPanel('village'))
       }else if(plants[id]){
         action('Use',()=>{usePlant(game,id);draw()})
       }else if(id==='potion'||id==='shroom'){
@@ -307,9 +309,22 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
       const available=item.count
       if(available){
         if(g)action('Salvage',()=>salvagePanel(item))
+        const plan=refinement(id)
+        if(plan)action('Refine',()=>{
+          actions.replaceChildren()
+          const ready=canRefine(s,id)
+          copy.replaceChildren(el('div','packBonus','1 '+item.name+' → 1 '+plan.name),
+            el('div','',ready?'Consumes one piece for the forge. Extra finds go on the ground if your pack is full.':'Free a slot for the forge material.'))
+          if(plan.cargo)copy.append(el('div','desc',plan.chance+'% chance of '+plan.cargo.name))
+          action('Refine one',()=>{
+            const result=refine(game,id)
+            if(result)draw({refined:result})
+          },!ready)
+          action('Cancel',()=>show(item))
+        })
         const drop=n=>{if(dropStack(game,id,n))close()}
         action('Drop',()=>{
-          if(available===1&&!g?.nightfire&&!g?.mythic)return drop(1)
+          if(available===1&&!g?.nightfire&&!g?.mythic&&!g?.heirloom)return drop(1)
           actions.replaceChildren()
           copy.scrollTop=0
           copy.replaceChildren(el('div','packBonus','Leave '+item.name+' on the ground?'),
@@ -366,6 +381,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
     if(receipt?.item)return salvagePanel(receipt.item,receipt.previous)
     if(!mode){
       show(visible.find(o=>o.id===selection)||nearby)
+      if(receipt?.refined)(detail.querySelector('.packCopy')||detail).prepend(el('div','packBonus',receipt.refined))
       return
     }
     const next=packUpgrades[s.pack.tier]

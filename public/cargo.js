@@ -25,7 +25,7 @@ const entries=[
   ['phasewire','Phase wire','ore',9,'#ff52be','fiber']
 ].map(([id,name,node,base,color,shape],index)=>{
   const origin=index<4?worlds[index].name:surveys[index-4].type
-  const source=(node==='tree'?'Cut trees':'Mine veins')+' on '+origin+' or buy at its market.'
+  const source='Refine '+(node==='tree'?'timber':'ore')+' from '+origin+' in your backpack or buy at its market.'
   return {id,index,name,node,base,color,shape,origin,source}
 })
 export const cargo=Object.fromEntries(entries.map(item=>[item.id,item]))
@@ -36,16 +36,7 @@ export function initCargo(s){
     s.bag[id]=Number.isSafeInteger(n)&&n>=0&&n<=1e9?n:0
   }
 }
-export function findCargo(s,o){
-  const item=localCargo(s)
-  if(!item||item.node!==o.kind||s.inside==='moon')return
-  let n=s.seed
-  for(const c of String(o.id))n=Math.imul(n^c.charCodeAt(0),16777619)
-  if((n>>>0)%100<(o.native?.yield?66:27))return item
-}
-
 const shapes={
-  timber:['    #### ','   #hhmc#','  #hmccs#',' ####css#','#ghmg#s# ','#gwsg##  ','#gggg#   ',' ####    '],
   bloom:['   ## ## ','  #wh#mc#',' ##hmhcs#','#wmggmc# ','#mcggch# ',' ##cs#s# ','#hc##c#  ',' ##sc#   ','   ##    '],
   cap:['   ###   ','  #hwm#  ',' #hmccm# ','#wmccswm#','#ccssscc#',' ###gg## ','   #wg#  ','   #gg#  ','    ##   '],
   fruit:['   # ##  ','    #g#  ','  ###g## ',' #hm#msc#','#whcccss#','#mccscs# ',' #csss#  ','  ####   '],
@@ -63,6 +54,20 @@ export function cargoArt(id,source=cargo){
   const g=canvas.getContext('2d'),v=parseInt(color.slice(1),16)
   const shade=(k,b=0)=>'rgb('+[16,8,0].map(n=>Math.round(((v>>n)&255)*k+b)).join(',')+')'
   const ink={'#':'#24152e',w:'#fff7e4',h:shade(.52,120),m:color,c:shade(.8),s:shade(.5),g:'#ffd584'}
+  if(shape==='timber'){
+    // End grain, side-lit bark, split branch and a bud in the species tint.
+    const log=[
+      '             ###','           ##whh##','         ##hhmmmch#',
+      '    ##  #whhmmcccs#','   #hm##hmmccmcccs#','   #cm#hmchmcccss#',
+      '    #hmmccmcccsss#','    #mmchmccsscs#','   ######ccscsc#',
+      '  #wggghh#scss#',' #wgghgggh#sc#',' #ghssshgg#s#',
+      ' #ghsgshgh##',' #ghhgshgh#','  #ghhhgg#','   ######'
+    ]
+    log.forEach((row,y)=>[...row].forEach((c,x)=>{
+      if(ink[c]){g.fillStyle=ink[c];g.fillRect(x,2+y,1,1)}
+    }))
+    return canvas
+  }
   shapes[shape].forEach((row,y)=>[...row].forEach((c,x)=>{
     if(ink[c]){g.fillStyle=ink[c];g.fillRect(1+x*2,1+y*2,2,2)}
   }))

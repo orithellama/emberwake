@@ -1,6 +1,11 @@
+import {bedSprite} from './art/seedbeds.js'
 import {seamSprite} from './art/guild-veins.js'
 import {mythicGear} from './mythics.js'
+import {heirloomFor} from './heirlooms.js'
+import {combatLevel} from './hero.js'
+import {threatFX,threatLabel,relicLight} from './art/bloodsteel.js'
 import {sealCircle,courtAura,relicBurst} from './art/thrones.js'
+import {trailSprite,cistern,trailGlint} from './art/expeditions.js'
 import {footfalls} from './art/footfalls.js'
 import {abyss,caveEffects,cavernGate,caveObject} from './art/caverns.js'
 import {fieldMaterials} from './regions.js'
@@ -8,10 +13,10 @@ import {ventArt,veil} from './high-country.js'
 import {afloat,skiffSprite} from './ocean.js'
 import {frontierSprite} from './art/frontier-fauna.js'
 import {biomeSprite} from './art/biome-sprites.js'
-import {GraphicsBudget} from './art/budget.js'
+import {GraphicsBudget,SpriteCache,approachDistance} from './art/budget.js'
 import {projectile,hostileBolt} from './art/ballistics.js'
 import {courierFX,enemyFX,impactFX,bladeFX,burnFX,guardFX,deflectFX,shockFX,damageLabels} from './art/battle.js'
-import {battleGround,battleLight,recoil} from './art/combat-light.js'
+import {battleGround,battleLight,cameraOrigin} from './art/combat-light.js'
 import {paintEnvironment} from './art/environment.js'
 import {fireSprite,hearth,daylight,nightfall,castShadows,atmosphere,streetLight,movingTree,shakingLeaves,fallingTree} from './art/lighting.js'
 import {oreMotion,harvestFX} from './art/harvest-motion.js'
@@ -40,31 +45,22 @@ import {weatherFX,firePower} from './climate.js'
 import {paintWarning} from './bosses.js'
 import {guardianSprite} from './art/guardians.js'
 import {vessel} from './flight.js'
-import {W,H,monsters,random,region} from './world.js'
+import {W,H,monsters,random,region,zoneKey} from './world.js'
 import {royal,lunarGround} from './art/royal.js'
 import {cabin} from './art/cabin.js'
 import {heroMotion,monsterMotion,paintDefeat} from './art/motion.js'
 
 const round=Math.round
 const tileKey=z=>[z.key,z.seed,z.frontier,z.continent,z.estateSize||0].join('/')
-const plants='tree bush rock ore shroom flower log stump cactus house market tower cave dungeon'.split(' ')
+const enemies=new Set(monsters)
+const smallScenery=new Set(['bush','rock','ore','shroom','flower','log','stump','cactus'])
+const plants=new Set([...smallScenery,'tree','house','market','tower','cave','dungeon'])
 const court=['palace','king','guard','lunar','relay','spire','shuttle']
 const overhead=['tree','peak','tower','ship','palace','relay','spire','shuttle']
 const makeCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
 // Direction, gear, poses and moving foliage create many distinct frames on
 // a long journey. Retain recent sprites independently of the GPU budget.
-class SpriteCache extends Map{
-  get(key){
-    const image=super.get(key)
-    if(image){super.delete(key);super.set(key,image)}
-    return image
-  }
-  set(key,image){
-    if(this.size>=1024&&!this.has(key))this.delete(this.keys().next().value)
-    return super.set(key,image)
-  }
-}
-const cache=new SpriteCache()
+const cache=new SpriteCache(1024,6*1024*1024)
 // One tiny nearest-neighbor texture per stack type. Reuse it for every
 // copy, including the alpha test performed when clicking a painted pixel.
 function floorIcon(id){
@@ -118,8 +114,14 @@ function art(kind,v,frame,dir,r,pose=''){
     if(!cache.has(key))cache.set(key,townscape(kind,r,v,frame))
     return cache.get(key)
   }
-  const tree=plants.includes(kind)
-  if(tree&&!['cave','dungeon'].includes(kind))frame=frame>>1
+  const tree=plants.has(kind)
+  // Regional recoloring, moving ore and vegetation use the full frame
+  // after this pass. Their base sprite has no orientation or pose.
+  if(tree){
+    v&=3;dir=0;pose=''
+    if(smallScenery.has(kind))frame=0
+    else if(kind!=='cave'&&kind!=='dungeon')frame>>=1
+  }
   if(kind==='peak'){
     const key='peak/'+r+'/'+v
     if(!cache.has(key))cache.set(key,peak(r,v))
@@ -189,7 +191,8 @@ class Stage {
     this.camera=new THREE.OrthographicCamera(0,1,1,0,.1,10)
     this.camera.position.z=5
     this.quad=new THREE.PlaneGeometry(1,1)
-    this.planes=[];this.materials=new Map();this.frame=0
+    this.planes=[];this.materials=new Map();this.frame=0;this.pixels=0
+    this.limit=(matchMedia('(pointer:coarse)').matches?8:12)*1024*1024
     this.output=new THREE.Scene()
     this.screen=new THREE.OrthographicCamera(-1,1,1,-1,0,1)
     this.filter=new THREE.ShaderMaterial({
@@ -236,7 +239,8 @@ class Stage {
     this.output.add(new THREE.Mesh(this.quad,this.filter))
   }
   size(w,h,q){
-    this.h=h
+    if(this.w===w&&this.h===h&&this.q===q)return
+    this.w=w;this.h=h;this.q=q
     if(this.ctx){this.canvas.width=w;this.canvas.height=h;return}
     this.target?.dispose()
     this.target=null
@@ -252,17 +256,25 @@ class Stage {
   }
   release(c){
     const material=this.materials?.get(c)
-    if(material){material.map.dispose();material.dispose();this.materials.delete(c)}
+    if(material){
+      this.pixels-=material.pixels
+      material.map.dispose();material.map=null;material.dispose()
+      this.materials.delete(c)
+    }
   }
   draw(image,x,y){
     x=round(x);y=round(y)
+    if(x>=this.w||y>=this.h||x+image.width<=0||y+image.height<=0)return
     if(this.ctx){this.ctx.drawImage(image,x,y);return}
     if(!this.materials.has(image)){
       const tex=new THREE.CanvasTexture(image)
       tex.colorSpace=THREE.SRGBColorSpace
       tex.magFilter=tex.minFilter=THREE.NearestFilter
       tex.generateMipmaps=false
-      this.materials.set(image,new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}))
+      const material=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false})
+      material.pixels=image.width*image.height
+      this.pixels+=material.pixels
+      this.materials.set(image,material)
     }
     const mat=this.materials.get(image)
     mat.lastUse=this.frame
@@ -293,10 +305,12 @@ class Stage {
       this.renderer.setRenderTarget(null)
       this.renderer.render(this.output,this.screen)
     }
-    if(this.materials.size>512){
-      for(const [image,mat] of this.materials){
-        if(mat.lastUse!==this.frame)this.release(image)
-        if(this.materials.size<=448)break
+    if(this.materials.size>512||this.pixels>this.limit){
+      // Evict cold areas first. Keep every currently visible texture and
+      // prefer to retain nearby animation frames for another second.
+      prune:for(const age of [60,1])for(const [image,mat] of this.materials){
+        if(this.frame-mat.lastUse>=age)this.release(image)
+        if(this.materials.size<=448&&this.pixels<=this.limit*.9)break prune
       }
     }
     this.frame++
@@ -309,6 +323,7 @@ export class View{
     this.layer=document.querySelector('#effects')
     this.g=this.layer.getContext('2d')
     this.tiles=new Map()
+    this.pendingTiles=new Map()
     const rand=random(721)
     this.motes=Array.from({length:52},()=>[rand(),rand(),rand()])
     this.updateSize()
@@ -318,11 +333,14 @@ export class View{
     const a=root.clientWidth/root.clientHeight
     const zoom=+(localStorage.getItem('ember:zoom')||1)
     const phone=matchMedia('(pointer:coarse)').matches
+    this.touch=phone
     const w=round((a<1?Math.max(230,a*395):Math.min(700,Math.max(410,a*(phone?266:325))))/zoom)
-    this.w=w;this.h=round(w/a)
+    const h=round(w/a),resize=this.w!==w||this.h!==h
+    this.w=w;this.h=h
     this.quality=Number(localStorage.getItem('ember:quality'))||2
     this.budget=new GraphicsBudget(this.quality,localStorage.getItem('ember:adaptive')!=='off')
     this.stage.size(this.w,this.h,this.quality)
+    if(!resize)return
     this.groundLayer??=makeCanvas(this.w,this.h).getContext('2d')
     this.waterLight={}
     this.shadowMask??=makeCanvas(this.w,this.h).getContext('2d')
@@ -345,7 +363,7 @@ export class View{
     const token=this.warmup={}
     if(!s.continent||s.inside||s.inOrbit)return
     const queue=[zone]
-    const ox=round(this.w/2-s.x),oy=round(this.h*.53-s.y)
+    const [ox,oy]=cameraOrigin(game,this.w,this.h,true)
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       if(!i&&!j)continue
       const x=ox+i*W,y=oy+j*H
@@ -373,12 +391,17 @@ export class View{
       this.tiles.set(k,hit)
       return hit
     }
-    if(ahead&&this.pendingTile?.key!==k)this.pendingTile={key:k,paint:prepareContinent(z)}
+    let paint=this.pendingTiles.get(k)
+    if(paint)this.pendingTiles.delete(k)
+    else if(ahead)paint=prepareContinent(z)
     let t
-    if(this.pendingTile?.key===k){
-      t=this.pendingTile.paint(ahead?performance.now()+budget:Infinity)
-      if(!t)return
-      this.pendingTile=null
+    if(paint){
+      t=paint(ahead?performance.now()+budget:Infinity)
+      if(!t){
+        if(this.pendingTiles.size>=2)this.pendingTiles.delete(this.pendingTiles.keys().next().value)
+        this.pendingTiles.set(k,paint)
+        return
+      }
     }else t=z.moon?moonSector(z):terrain(z.seed,z.r,z.inside,z.type==='harbor',z)
     if(this.tiles.size>=12){
       const id=this.tiles.keys().next().value
@@ -427,13 +450,11 @@ export class View{
     return station?[point,station,cell]:near||[point,null,cell]
   }
   render(game,conversing=false,aerial=false){
+    cache.frame++
     const {w,h,stage,g}=this, s=game.s,t=game.time,z=game.zone
     const roomView=z.shop||z.cabin
     const day=daylight(s),q=this.budget.detail
-    const focus=game.buildCamera||s
-    const [kickX,kickY]=roomView||conversing||aerial?[0,0]:recoil(game)
-    const ox=kickX+round(w/2-(z.shop?0:z.cabin?s.x*Math.max(0,1-w/575):focus.x))
-    const oy=kickY+round(z.cabin?h/2-s.y*Math.max(0,1-h/425):h*.53-(z.shop?0:focus.y))
+    const [ox,oy]=cameraOrigin(game,w,h,conversing||aerial)
     this.ox=ox;this.oy=oy
     const skyR=s.inside?4:s.r
     const backdrop=!z.moon&&(!s.continent||s.inside||w>2*W||h>1.85*H)
@@ -447,9 +468,9 @@ export class View{
     const list=[]
     if(roomView){
       const f=Math.floor(t*4)%4
-      const key=z.cabin?['cabin',s.shipIndex,f,cabinStyle(s)].join('/'):['interior',z.shop,s.r,s.frontier,f].join('/')
+      const key=z.cabin?['cabin',s.shipIndex,f,cabinStyle(s)].join('/'):['interior',z.crypt?'cistern':z.shop,s.r,s.frontier,f].join('/')
       if(!cache.has(key)){
-        const art=z.cabin?cabin(s.shipIndex,f):room(z.shop,s.r,f,s.frontier)
+        const art=z.cabin?cabin(s.shipIndex,f):z.crypt?cistern(s.r,f):room(z.shop,s.r,f,s.frontier)
         if(z.cabin)decorateCabin(art.getContext('2d'),s,art.width/2,art.height/2,f)
         cache.set(key,art)
       }
@@ -479,21 +500,40 @@ export class View{
       stage.draw(this.sky,-5-4*Math.sin((s.i*W+s.x)/270),-5-4*Math.sin((s.j*H+s.y)/260))
       stage.draw(this.ridges,-18-17*Math.sin((s.i*W+s.x)/230),-12-10*Math.sin((s.j*H+s.y)/180))
     }
-    // Only one extra native buffer can be in flight. Estimate the next
-    // visible strip from heading and screen width, including diagonal walks.
+    // Prefer the first crossing along the heading. Two partial tiles
+    // survive turns at a corner, but only one receives work per frame.
     const walking=s.continent&&!s.inside&&game.walking
-    let ahead=null
+    if(this.previewZone!==z){
+      this.previewZone=z
+      this.preview=new Map()
+    }
+    const visible=[]
+    let ahead=null,nearestEdge=160
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const a=ox+i*W,b=oy+j*H
-      const onscreen=a+W/2>=0&&a-W/2<=w&&b+H/2>=0&&b-H/2<=h
-      if(walking&&!onscreen&&!ahead){
-        const x=a-90*game.face[0],y=b-90*game.face[1]
-        if(x+W/2>=0&&x-W/2<=w&&y+H/2>=0&&y-H/2<=h){
-          const next=game.at(s.i+i,s.j+j)
-          if(!this.tiles.has(tileKey(next)))ahead=next
+      const l=a-W/2,top=b-H/2
+      const onscreen=l+W>0&&l<w&&top+H>0&&top<h
+      const overhang=l+W>=-73&&l<=w+73&&top+H>=-5&&top<=h+128
+      const cell=!i&&!j?z:overhang&&!s.inside?game.at(s.i+i,s.j+j):null
+      if(walking&&!onscreen){
+        const distance=approachDistance(l,top,l+W,top+H,w,h,game.face[0],game.face[1])
+        if(distance<nearestEdge){
+          let next=cell
+          if(!next){
+            // Speculation must never spawn a hunt, loot or residents.
+            const key=zoneKey(s.r,s.i+i,s.j+j)
+            next=game.zones.get(key)||this.preview.get(key)
+            if(!next){
+              next=region(s.seed,s.r,s.i+i,s.j+j,s.frontier)
+              this.preview.set(key,next)
+            }
+            const t=s.estates?.[s.r]
+            if(!next.objects&&(next.type==='harbor'||wards.includes(next.type)||t&&t.i===next.i&&t.j===next.j))continue
+          }
+          if(!this.tiles.has(tileKey(next))){ahead=next;nearestEdge=distance}
         }
       }
-      if(a+W/2< -73||a-W/2>w+73||b+H/2< -5||b-H/2>h+128)continue
+      if(!overhang)continue
       if((i||j)&&s.inside){
         if(z.moon&&onscreen){
           const rim={...z,key:z.key+'/rim/'+i+'/'+j,i:z.i+i,j:z.j+j,rim:true}
@@ -501,12 +541,20 @@ export class View{
         }
         continue
       }
-      const cell=(i||j)?game.at(s.i+i,s.j+j):z
-      if(!roomView&&onscreen)stage.draw(this.tile(cell),a-W/2,b-H/2)
+      if(!roomView&&onscreen){
+        stage.draw(this.tile(cell),l,top)
+        if(!s.inside)visible.push({z:cell,l,b:top})
+      }
       for(const o of cell.objects){
         if(aerial&&o.kind==='ship'&&!o.encounter)continue
-        if(!o.gone&&o.kind!=='console'&&o.kind!=='door'&&o.kind!=='display'&&a+o.x>=-73&&a+o.x<w+73&&b+o.y>=-5&&b+o.y<h+128)
-          list.push({o,x:round(a+o.x),y:round(b+o.y),cell})
+        if(o.gone||o.kind==='console'||o.kind==='door'||o.kind==='display')continue
+        const x=a+o.x,y=b+o.y
+        if(x< -73||x>=w+73||y< -5||y>=h+128)continue
+        // Short plants and stones have no tall canopy. Keep a margin for
+        // directional shadows, reflections and animated harvest effects.
+        if((y>=h+48||x< -55||x>=w+55)&&smallScenery.has(o.kind)&&
+          !o.vent&&!o.story&&!o.shake&&!o.trail&&!o.lift&&!o.echo&&!o.incident&&!o.guildOre)continue
+        list.push({o,x:round(x),y:round(y),cell})
       }
     }
     this.list=list
@@ -516,10 +564,10 @@ export class View{
     const frame=Math.floor(t*5)%4
     let courier
     for(const item of list){
-      const {x,y,o}=item,hero=o.kind==='hero',enemy=monsters.includes(o.kind)
+      const {x,y,o}=item,hero=o.kind==='hero',enemy=enemies.has(o.kind)
       let f=o.kind==='peer'?o.phase:(frame+Math.floor(o.phase||0))%4
       if(o.citizen)f=(f+(o.citizen.variant&3))%4
-      let dir=hero?s.dir:monsters.includes(o.kind)?o.facing||(x>w/2?3:1):o.facing||0
+      let dir=hero?s.dir:enemy?o.facing||(x>w/2?3:1):o.facing||0
       let pose=o.pose||(o.warning?'windup':o.walking?'walk':'')
       if(hero){
         courier=item
@@ -535,6 +583,8 @@ export class View{
       if(o.walking&&!enemy){f=Math.floor(t*9)%4;item.y-=f%2}
       if(hero&&afloat(game))item.image=skiffSprite(game)
       else if(hero&&s.companions.riding&&!s.inside)item.image=ridingSprite(game,item,f,dir,pose,art)
+      else if(o.bed)item.image=bedSprite(s,o,item.cell,art)
+      else if(o.trail)item.image=trailSprite(o,s,f)
       else if(o.caravan)item.image=coachSprite(o.facing,o.wheel,s.r)
       else if(o.kind==='peak'&&(o.habitat==='tundra'||o.habitat==='highlands'&&!s.r)){
         const key='glacier/'+o.v
@@ -555,7 +605,7 @@ export class View{
         item.image=fireSprite(item.image,item.heat)
       }
       if(o.kind==='villager'||o.kind==='market'||o.citizen)item.image=townSprite(item.image,o,game,f)
-      if(item.cell&&!item.cell.inside&&!o.camp&&!o.native)item.image=biomeSprite(item.image,o,item.cell,f)
+      if(item.cell&&!item.cell.inside&&!o.camp&&!o.native&&!o.trail)item.image=biomeSprite(item.image,o,item.cell,f)
       if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q,item.cell)
       else if(o.kind==='ore')item.image=oreMotion(o.guildOre?seamSprite(item.image,o.guildOre):item.image,o,t,q,item.cell)
       if(!aerial&&(o.doorway||overhead.includes(o.kind))&&Math.abs(x-ox-s.x)<item.image.width*.46&&y>=oy+s.y&&y<oy+s.y+item.image.height-10){
@@ -571,7 +621,7 @@ export class View{
     }
     const ground=this.groundLayer
     ground.clearRect(0,0,w,h)
-    if(!s.inside)paintEnvironment(ground,game,w,h,ox,oy,list,q,day.sky,this.waterLight)
+    if(!s.inside)paintEnvironment(ground,game,w,h,ox,oy,list,q,day.sky,this.waterLight,visible)
     if(z.cavern)caveEffects(ground,z.cavern,ox,oy,t,q)
     if(!aerial)footfalls(ground,game.fx,ox,oy,w,h,q)
     castShadows(ground,this.shadowMask,list,day,w,h,t,q)
@@ -595,7 +645,7 @@ export class View{
       stage.draw(image,x-Math.floor(image.width/2),y-image.height+bob)
     }
     stage.finish()
-    if(ahead)this.tile(ahead,true)
+    if(ahead)this.tile(ahead,true,nearestEdge<38?2:this.touch?1:1.25)
     g.clearRect(0,0,w,h)
     g.imageSmoothingEnabled=false
     const rect=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(round(x),round(y),a,b)}
@@ -614,7 +664,7 @@ export class View{
     // Keep warnings, target bars and the quest marker above the weather.
     if(!roomView&&!z.moon){
       veil(g,game,w,h,cx,cy,night,day.sky)
-      weatherFX(g,game,w,h,q,night,day.sky)
+      weatherFX(g,game,w,h,q,night,day.sky,ox,oy)
     }
     paintAdventure(g,game,w,h,ox,oy,courier)
     game.paintMission?.(g,ox,oy)
@@ -627,7 +677,7 @@ export class View{
     const nearest=game.nearby
     if(z.shop){
       this.text('▼  Exit',ox,oy+105,'#ffe7a4',13)
-      for(const x of [-99,98])this.text('✦',ox+x,oy-40+Math.sin(t*2)*2,'#ffd487',11)
+      if(!z.crypt)for(const x of [-99,98])this.text('✦',ox+x,oy-40+Math.sin(t*2)*2,'#ffd487',11)
     }else if(z.cabin){
       for(const station of z.objects){
         if(station.kind!=='console')continue
@@ -638,9 +688,12 @@ export class View{
     }else if(!z.moon){
       wildlife(g,game,w,h,ox,oy,q)
     }
+    trailGlint(g,list,s,t,glow,q)
     paintCompanions(g,game,ox,oy)
     paintFishing(g,game,ox,oy)
     pathFX(g,game,ox,oy)
+    const fightingLevel=combatLevel(s)
+    if(courier&&!afloat(game))relicLight(rect,glow,courier,s,t,q)
     if(courier&&game.guardUntil>t)guardFX(rect,game,courier.x,courier.y-10)
     if(!afloat(game))courierFX(rect,glow,courier?.riderLift?{...courier,y:courier.y-courier.riderLift}:courier,game,colors,q)
     const inquiry=['king','guard','archive','archive','lunar','relay','lunar','king'][s.crown?.stage??0]
@@ -649,7 +702,8 @@ export class View{
       if(o.kind==='pickup'){
         if(item.offscreen)continue
         const top=y-image.height+item.bob
-        const relic=o.item.startsWith('gear:')&&mythicGear[Number(o.item.slice(5))-mythicGear[0].id]
+        const id=o.item.startsWith('gear:')?Number(o.item.slice(5)):-1
+        const relic=heirloomFor(id)||mythicGear[id-mythicGear[0].id]
         const tint=relic?.color||(o.item==='escapeScroll'?'#6dfbea':'')
         if(tint){
           glow(x,top+6,19+item.pulse*2,tint+'75')
@@ -705,12 +759,13 @@ export class View{
       if(!conversing&&o.resident&&o.activity&&o===nearest&&Math.hypot(x-w/2,y-h*.53)<40){
         this.text(o.activity,x,y-image.height-5,'#fff6d5',12)
       }
+      if(o.elite||o.venom||o.bleed)threatFX(rect,glow,item,t,q)
       if(o.burn?.remaining>0)burnFX(rect,glow,item,t,q)
       if(o.aim||o.chilledUntil>t)enemyFX(rect,item,t,q)
       if(o.stunned>0){
         for(let k=0;k<3;k++)rect(x+Math.cos(k*2+t*7)*9,y-image.height+Math.sin(k*2+t*7)*3,2,2,'#a4fcff')
       }else if(o.state==='windup'&&o.aim){
-        const danger=o.native?.veteran||o.native?.lair||o.guardPost
+        const danger=o.elite||o.native?.veteran||o.native?.lair||o.guardPost
         if(danger){
           // Follow the actual wind-up, including quick second strikes.
           const left=Math.max(0,Math.min(1,(o.until-t)/Math.max(.01,o.until-o.windup)))
@@ -718,7 +773,7 @@ export class View{
           rect(x-14,top-1,28,5,'#241328')
           rect(x-13,top,26,3,'#7a3141')
           rect(x-13,top,Math.ceil(26*(1-left)),3,left<.27?'#fff4c1':'#ff9444')
-          this.text(o.native.attack,x,top-6,'#ffdeb0',11)
+          this.text(o.native?.attack||o.elite?.name||'Strike',x,top-6,'#ffdeb0',11)
         }else this.text('!',x,y-image.height-(o.hp<o.max?13:3),'#ff836f',17)
       }
       if(o.waystone){
@@ -749,7 +804,12 @@ export class View{
           rect(xx-v,yy,v*2+1,1,'#fffaaf');rect(xx,yy-v,1,v*2+1,'#fffce8')
         }
       }
-      if(o.native&&!o.cuts&&!o.stunned&&o.state!=='windup'&&Math.hypot(x-cx,y-cy)<74)this.text(o.native.name+(o.native.veteran?' '+['','I','II','III','IV'][o.native.veteran]:''),x,y-image.height-(o.hp<o.max?12:6),o.native.color,11)
+      if(enemies.has(o.kind)&&o.kind!=='cow'&&!o.profile&&!o.cuts&&!(o.stunned>0)&&o.state!=='windup'&&Math.hypot(x-cx,y-cy)<(o.elite?140:78)){
+        const {text,color,weak}=threatLabel(game,o,fightingLevel)
+        const top=y-image.height-(o.hp<o.max?12:6)
+        this.text(text,x,top,color,11)
+        if(weak&&Math.hypot(x-cx,y-cy)<50)this.text('Weak to '+weak,x,top-10,'#a2eeff',10)
+      }
       if(o.profile&&cell===z){
         if(o.throne!=null)courtAura(rect,glow,o,x,y,t)
         const wave=o.warning,open=o.exposed>t,top=round(oy+o.y)-81
@@ -758,7 +818,7 @@ export class View{
           g.drawImage(image,round(ox+wave.clone.x-image.width/2),round(oy+wave.clone.y-image.height))
           g.restore()
         }
-        const label=wave?.label||(open?'Exposed':o.boss&&!game.p.dungeon?'Sealed':'')
+        const label=wave?.label||(open?'Exposed':o.boss&&!game.p.dungeon?'Sealed':threatLabel(game,o,fightingLevel).text)
         if(label)this.text(label,x,top,wave?'#ffe3ab':open?'#92ffe1':o.profile.color,12)
         if(wave){
           rect(x-22,top+4,44,3,'#33182e')
@@ -766,7 +826,7 @@ export class View{
         }
       }
       if(o.hp&&o.hp<o.max){
-        const width=o.native?.lair||o.profile||o.boss?42:o.native?.veteran?28:19,xx=x-Math.floor(width/2),yy=y-image.height-5
+        const width=o.native?.lair||o.profile||o.boss?42:o.elite||o.native?.veteran?28:19,xx=x-Math.floor(width/2),yy=y-image.height-5
         rect(xx-1,yy-1,width+2,4,'#29132d');rect(xx,yy,round(width*o.hp/o.max),2,'#ff465b')
       }
       if(o.service||o.merchant||o.kind==='letter'||(o.kind==='angel'&&!game.p.letter)||(o.kind==='villager'&&z.type==='village'&&!o.resident&&!game.p.job?.done)){

@@ -1,3 +1,5 @@
+import {timberAccent,timberVariant} from '../timber.js'
+
 // Index order follows campaign realms, then permanent survey slots. All
 // colours are CSS hex so room, sprite and terrain painters can share them.
 //                       roof           tree        road         shade  wall   trim   glass  glow   ink
@@ -41,7 +43,24 @@ const foliage={
   rainforest:{glass:'#42b765',trim:'#92cf55',glow:'#ddf786',wall:'#754459',shade:'#183b43'},
   meadow:{glass:'#79ebce',trim:'#ffcb86',glow:'#fff5b1',wall:'#ab5961',shade:'#744059'}
 }
+// Resolve the cut wood, chips and standing canopy from one cached palette.
+// An axe animation carries the original habitat even across cell boundaries.
+const woodStyles=styles.map(style=>[style])
+function blendHex(from,to,f){
+  const a=parseInt(from.slice(1),16),b=parseInt(to.slice(1),16)
+  const mix=k=>Math.round((a>>k&255)*(1-f)+(b>>k&255)*f)
+  return '#'+(mix(16)*65536+mix(8)*256+mix(0)).toString(16).padStart(6,'0')
+}
 export function treeColors(o,z){
-  const style=surfaceStyle(z)
-  return style.id?style:foliage[o.habitat||z.biome]||foliage.meadow
+  const style=surfaceStyle(z),biome=o.habitat||z.biome
+  if(!style.id)return foliage[biome]||foliage.meadow
+  const variant=timberVariant(style.id,biome,o.v)
+  const cached=woodStyles[style.id]
+  if(cached[variant])return cached[variant]
+  const accent=timberAccent(style.id,biome,o.v)
+  const wall=blendHex(style.shade,accent,.38),glass=blendHex(accent,'#fffdec',.38)
+  const glow=blendHex(accent,'#fffdec',.8)
+  const leaves=[style.ink,style.shade,wall,blendHex(style.shade,accent,.68),accent,glass,
+    blendHex(accent,'#fffdec',.59),glow]
+  return cached[variant]={...style,variant,accent,trim:accent,wall,glass,glow,leaves}
 }

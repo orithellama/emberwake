@@ -1,6 +1,7 @@
 import {ingredientPlan} from './harvests.js'
 import {icon} from './art/icons.js'
 import {portrait} from './art/portraits.js'
+import {coachDeal} from './expeditions.js'
 import {goods,localSupply,nearestSite,price,quoteTrade,trade} from './realms.js'
 import {itemArt} from './pack-art.js'
 import {label} from './professions.js'
@@ -124,6 +125,10 @@ export function counter(game,body,{btn,openPanel,close},service){
     const links=node('div','shopLinks')
     links.append(btn('Wallet',()=>openPanel('money'),'shopLink'),btn('Imports',()=>openPanel('village'),'shopLink'),
       btn('Starwire',()=>openPanel('exchange'),'shopLink'),btn('War & aid',()=>openPanel('council',2),'shopLink'))
+    if(game.trader?.caravan)links.lastElementChild.replaceWith(btn('Caravan',()=>{
+      const coach=game.trader
+      close();coachDeal(game,coach)
+    },'shopLink'))
     shelf.append(links)
   }
   function switchShop(key){
@@ -168,10 +173,10 @@ export function counter(game,body,{btn,openPanel,close},service){
     const held=service||buy||freight?[]:stacks(s).filter(item=>accepts(store,item.id))
     if(!service)directory(held)
     if(freight){
-      offers=Object.values(cargo).map(({id,name,node,origin})=>{
+      offers=Object.values(cargo).map(({id,name})=>{
         const {premium,local}=quoteCargo(s,id,buy)
         const priority=buy?Number(local):Number(premium)+2*Number(s.bag[id]>0)
-        const detail=(node==='tree'?'Cut trees':'Mine veins')+' on '+origin+'.'
+        const detail=cargo[id].source
         return {art:id,label:name,detail,priority}
       }).sort((a,b)=>b.priority-a.priority||a.label.localeCompare(b.label))
     }else if(!service&&!buy){

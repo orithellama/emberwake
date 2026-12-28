@@ -4,7 +4,7 @@ import {surfaceAt,walkable} from './art/terrain.js'
 import {actor} from './art/actors.js'
 import {icon} from './art/icons.js'
 import {wards} from './districts.js'
-import {weather} from './climate.js'
+import {weather,forecastWatch} from './climate.js'
 import {bridgeHeight} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
 import {harvestStack,raw,costPlan,ingredientPlan} from './harvests.js'
@@ -403,13 +403,14 @@ export function tickCompanions(g,dt){
   // continue as usual, and walking or a defensive leap wakes it at once.
   p.animation=''
   if(g.walking||p.moving||p.leap||c.riding||o.kind==='recruit'){
+    p.watch=null
     p.restedAt=time
     return
   }
   p.restedAt??=time
   const idle=time-p.restedAt,minute=s.minutes%1440
   if(idle<1)return
-  const watch=Math.floor(s.minutes/90)
+  const watch=forecastWatch(s)
   if(p.watch!==watch){
     p.watch=watch
     p.wet=weather(s)==='rain'

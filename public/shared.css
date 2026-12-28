@@ -57,3 +57,10 @@
   .frontBar .action{padding-inline:6px;font-size:18px}
   .frontNotice{font-size:17px}
 }
+.frontBar:first-child .action{flex:1 0 auto;padding-inline:5px}
+.frontBar:first-child button:last-child{flex:0 0 38px}
+@media(max-height:480px),(max-width:480px){
+  .frontBar:first-child{gap:3px}
+  .frontBar:first-child .action{padding-inline:3px;font-size:16px;min-width:0}
+  .frontBar:first-child button:last-child{flex-basis:28px}
+}

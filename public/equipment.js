@@ -3,7 +3,7 @@ import {actor} from './art/actors.js'
 import {heroPose} from './art/motion.js'
 import {gearArt} from './wiki-art.js'
 import {compareGear,loadoutStats} from './gear-comparison.js'
-import {bonuses,drawnStyle,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,rightHand,weaponStyle,weaponStyles,weaponTool,tiers,handNotes} from './gear.js'
+import {attackInterval,bonuses,drawnStyle,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,rightHand,weaponStyle,weaponStyles,weaponTool,tiers,handNotes} from './gear.js'
 import {hasRangedWeapon} from './disciplines.js'
 import {capacity,packUpgrades,stacks,upgradePack} from './pack.js'
 
@@ -24,7 +24,7 @@ const hints={
   shield:handNotes.shield,
   charm:'Wear a necklace to gain its enchanted bonuses.',
   band:'A wristband improves melee attacks.',ring:'A ring improves magic attacks.',
-  axe:'A better axe brings in more timber.',pick:'A better pickaxe brings in more ore.'
+  axe:'Earn 1 extra Woodcutting XP per Wood point, up to 3.',pick:'Earn 1 extra Mining XP per Ore point, up to 3.'
 }
 const node=(tag,cls,text='')=>{
   const el=document.createElement(tag)
@@ -76,7 +76,7 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       cell.setAttribute('aria-pressed',String(!weapons&&key===id))
       if(gear||key==='bag'){
         cell.classList.add('filled')
-        cell.style.setProperty('--edge',gear?tiers[gear.tier].color:'#ffd66c')
+        cell.style.setProperty('--edge',gear?gear.color||tiers[gear.tier].color:'#ffd66c')
       }
       cell.append(img,node('span','',name))
       board.append(cell)
@@ -96,7 +96,7 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       cell.setAttribute('aria-current',String(drawnStyle(s)===style))
       if(gear){
         cell.classList.add('filled')
-        cell.style.setProperty('--edge',tiers[gear.tier].color)
+        cell.style.setProperty('--edge',gear.color||tiers[gear.tier].color)
       }
       cell.append(gear?gearArt(gear):icon(style),node('span','',name))
       board.append(cell)
@@ -142,11 +142,14 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       },'wearItem')
       const copy=node('span','',g.name)
       const allowed=canEquip(s,g.id)
+      if(g.heirloom)copy.append(node('small','',g.rarity+' · '+g.passive))
       if(g.mythic)copy.append(node('small','',g.passive+' F · '+g.special+' · '+g.effect))
       if(g.uniform!=null)copy.append(node('small','',g.lore))
       if(g.nightfire)copy.append(node('small','','Burn · 5 damage per second for 4s'))
       const use=locked||(!allowed?'Pack full':wearing?'Remove':'Equip')
-      copy.append(node('small','',bonuses(g.bonus)))
+      const interval=attackInterval(g)
+      const timing=weapons&&interval!==1&&g.slot!=='wand'?' · Attack time '+Math.round(interval*100)+'%':''
+      copy.append(node('small','',bonuses(g.bonus)+timing))
       b.append(gearArt(g),copy,node('em','',locked?'Locked':use))
       if(locked)copy.append(node('small','wearLock',locked))
       if(!wearing){

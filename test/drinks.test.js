@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game,newGame } from '../public/game.js'
 import { supply } from '../public/adventure.js'
-import { weather } from '../public/climate.js'
+import { weather,forecastMinutes } from '../public/climate.js'
 
 test('ion fizz costs one aether and one flask charge, and persists both effects',()=>{
   let saves=0
@@ -37,11 +37,12 @@ test('dry, hydrated and missing ingredient checks spend nothing, and plain water
 test('a flask refill needs a water source, restores all charges and cannot overfill',()=>{
   const g=new Game(newGame(10)),a=g.s.adventure
   g.jump(-3,-2)
-  g.s.minutes=720
+  g.s.minutes=480
+  assert.equal(weather(g.s),'clear')
   a.water=0
   assert.equal(supply(g,'fill'),false)
   assert.equal(a.water,0)
-  for(let i=0;i<48&&weather(g.s)!=='rain';i++)g.s.minutes+=90
+  for(let i=0;i<48&&weather(g.s)!=='rain';i++)g.s.minutes+=forecastMinutes
   assert.equal(weather(g.s),'rain')
   assert.ok(supply(g,'fill'))
   assert.equal(a.water,3)

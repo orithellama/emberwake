@@ -1,6 +1,9 @@
 import {shoals} from './fish-species.js'
 import {disciplines} from './disciplines.js'
 import {raw} from './harvests.js'
+import {refinement} from './refining.js'
+import {nativeCrops,growingZones,cropRecipe} from './nursery.js'
+import {workshopItems} from './professions.js'
 import {cargo, localCargo} from './cargo.js'
 import {fieldMaterials, mints, planetRecipes} from './regions.js'
 import { items, recipes, weapons, bladeRanks } from './game.js'
@@ -12,13 +15,34 @@ import { materials } from './gear.js'
 import { fishGuide, fishRarity, fishValue, dishes, fishByproduct } from './fishing.js'
 import { currencyNames, currencyLabel, traders, rates } from './currency.js'
 
+// The offline reference has no active planet. Look up each crop in its
+// native nursery so companion trees retain their own grain and recipe.
+const crops=new Map(growingZones.flatMap((_,index)=>[...nativeCrops(index<4?{r:index}:{frontier:index-4})]))
+function cropStats(id){
+  const crop=crops.get(id)
+  if(!crop)return {}
+  const r=cropRecipe(crop),tree=crop.node==='tree'
+  return {'Craft → Nature':crop.zone+' · '+r.property,
+    'Growing time':crop.minutes/60+' game hours',
+    'Per bed':(tree?'1 piece · 24':'2 pieces · 12')+' Farming XP',
+    [r.name]:'Crafting '+r.level+' · '+r.amount+' × '+crop.name+' → '+r.quantity+' × '+workshopItems[r.output][0]}
+}
+
+function refineStats(id){
+  const plan=refinement(id)
+  if(!plan)return {}
+  return {'Refine one':'1 '+plan.name,
+    ...(plan.cargo?{'Trade cargo':plan.chance+'% · '+plan.cargo.name}:{}),
+    ...(plan.node==='ore'?{Aether:'25% when refined'}:{})}
+}
+
 export const supplies = {
   wood: [4,'Split heartwood holds a warm coal all night. Save some for a campfire before a long expedition.',
-    'Chop a tree in four or five strokes, pick up a log or visit a market.',{Tree:'3 base',Log:'1 base',Skill:'Woodcutting'}],
+    'Fell a Heartwood tree or pick up a Heartwood log in Bloomreach’s Petal meadows. Check the name on the action prompt.',{Tree:'1 Heartwood',Log:'1 Heartwood',Skill:'Woodcutting',...refineStats('wood')}],
   ore: [9,'A silver vein runs through each piece. Smiths use it for tools, starplate and ship parts.',
-    'Mine ore deposits outdoors or underground. Also sold at markets.',{Deposit:'2 base, three strikes',Skill:'Mining'}],
+    'Mine blue crystal deposits in Bloomreach’s hills and caves, or buy at a market.',{Deposit:'1 Star ore in three strikes',Skill:'Mining',...refineStats('ore')}],
   crystal: [16,'A bright shard of condensed starlight. Keep one for the warp drive and another for the forge.',
-    'Mine star ore, open a chest, solve the daily library riddle or defeat a guardian.',{Deposit:'25%',Guardian:3}],
+    'Select Star ore or another refinable ore in Backpack → Refine → Refine one. Also found in chests, from the daily library riddle and from guardians.',{'Refining ore':'25%',Guardian:3}],
   shroom: [4,'Soft caps that glow through a coat pocket. Eat one in a pinch or save two for a tonic.',
     'Gather clusters in the wild, grow them in a garden or buy them at market.',{Healing:'14 HP',Cluster:'1 base',Slot:5}],
   flower: [5,'These leaves hold the heat of the afternoon. Mix one into glow stew or bring one to a chapel to heal.',
@@ -33,8 +57,8 @@ const recipeNotes = {
     {Healing:'Full',Rest:'120 minutes, down to 45 at Firemaking 99',Slot:6}],
   bow: ['Loose arrows of light without carrying ammunition. Bows, crossbows and pistols train Archery. At Archery 6, the Comet bow can use the Iron crossbow technique.',
     {Range:disciplines.bow[0].range+' px',Interval:disciplines.bow[0].delay+' s',Slot:7}],
-  blade: ['Reheat your blade with star ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],
-  shield: ['Fit a permanent plate of star ore under your coat. You can still carry a shield in your left hand. Its Guard bonus combines with the plate’s protection.',{Mitigation:'30%'}],
+  blade: ['Reheat your blade with ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],
+  shield: ['Fit a permanent plate under your coat. You can still carry a shield in your left hand. Its Guard bonus combines with the plate’s protection.',{Mitigation:'30%'}],
   warp: ['Fit Moth’s cooling loop at the wreck and defeat the Briar Stag to finish Act I. Craft the drive to reach Cinderdeep. Check the chart for later chapter and equipment requirements.',{Requires:'Seed Sigil'}],
   boots: ['Light, leaf-lined boots that let a courier outrun the weather.',{Speed:'+24%'}],
 }
@@ -47,8 +71,8 @@ const sigilUses = [
   'Completes the set. Return to the landing site on the Hush to ring the last bell.',
 ]
 const namedTools = [
-  ['axe','Axe','A short-handled axe for cutting heartwood. Hold the action button by a tree to keep swinging.',{Slot:2,Skill:'Woodcutting'}],
-  ['pick','Pickaxe','Crack star ore to collect metal in three strikes with a chance for aether.',{Slot:3,Skill:'Mining'}],
+  ['axe','Axe','Hold the action button by a tree to keep swinging. The last chop gives one piece of the wood shown in the prompt.',{Slot:2,Skill:'Woodcutting'}],
+  ['pick','Pickaxe','Break a Star ore deposit in three strikes for one piece. Refine it in your backpack for Rose iron and a chance of aether.',{Slot:3,Skill:'Mining'}],
   ['gun','Pulse pistol','Fast shots at long range. Barrage strikes up to four foes for five times normal damage.',
     {Range:disciplines.gun[0].range+' px',Interval:disciplines.gun[0].delay+' s',Special:'Barrage',Stamina:'2 per shot · 20 per special'}],
   ['staff','Arc staff','An arc jumps to a nearby second enemy for half damage. Combine elements within four seconds on the same target to trigger a reaction.',
@@ -66,32 +90,41 @@ const caseItems = [
 ]
 const pic = icon => ['icon',icon]
 const specimen = (type,id) => ['specimen',type,id]
-const price = cost => Object.entries(cost).map(([k,n])=>n+' '+(items[k]||fieldMaterials[k]?.name||cargo[k]?.name||k).toLowerCase()).join(' · ')
+const staples={wood:'wood (any type)',ore:'ordinary ore'}
+const price = cost => Object.entries(cost).map(([k,n])=>n+' '+(staples[k]||items[k]||fieldMaterials[k]?.name||cargo[k]?.name||k).toLowerCase()).join(' · ')
 
 // The wiki reads the same tables as the game. It can also be generated by
 // Node without a running game, an active save or any browser globals.
 export function itemPages() {
   const pages = []
   function add(id,name,category,description,stats,art,source) {
-    pages.push({id,name,category,description,stats,art,source})
+    const related=[]
+    if(stats['Craft → Nature'])related.push('guide-nature','guide-processing')
+    if(stats['Refine one'])related.push('guide-refining','guide-harvesting')
+    pages.push({id,name,category,description,stats,art,source,...(related.length?{related}:{})})
   }
   for (const [id,[buy,description,source,details]] of Object.entries(supplies)) {
-    add('item-'+id,items[id],'Supplies',description,{...details,'Base value':buy+' crowns',Market:'Varies with local stock and relations'},
+    add('item-'+id,items[id],'Supplies',description,{...details,...cropStats(id),'Base value':buy+' crowns',Market:'Varies with local stock and relations'},
       pic(id),source)
   }
   for (const [id,plant] of Object.entries(plants)) {
     const brew=brews.find(r=>Object.hasOwn(r.cost,id))
     add('item-'+id,plant.name,'Supplies',plant.description,
-      {Harvest:'1 base',Skill:'Herbalism',Use:'Backpack',Recipe:brew.title},pic(plant.icon),plant.source)
+      {Harvest:'1 base',Skill:'Herbalism',Use:'Backpack',Recipe:brew.title,...cropStats(id)},pic(plant.icon),plant.source)
   }
   for(const m of Object.values(raw)){
-    add('native-'+m.id,m.name,'Materials','Use in recipes, take to a workshop or export to a foreign village.',
-      {Origin:m.origin,'Can replace':items[m.base]||plants[m.base].name},specimen('raw',m.id),m.source)
+    if(fieldMaterials[m.id])continue // These tree species already have field-kit pages.
+    const stock=m.node==='tree'||m.node==='ore'
+    add('native-'+m.id,m.name,'Materials','Use in recipes, take to a workshop or export to a foreign village.'+(stock?' Select the stack in Backpack → Refine to see its forge material.':''),
+      {Origin:m.origin,'Can replace':items[m.base]||plants[m.base].name,...cropStats(m.id),...(stock?{Harvest:'1 '+m.name,...refineStats(m.id)}:{})},specimen('raw',m.id),m.source)
   }
   for(const m of Object.values(fieldMaterials)){
     const upgrade=recipes.find(r=>r.biome===m.biome)
-    add('field-'+m.id,m.name,'Materials','Look for the glint and check the prompt for '+m.name+'. The full harvest goes into this stack. Keep two for '+upgrade.title+'. '+upgrade.desc,
-      {Habitat:m.origin,Recipe:upgrade.title},specimen('field',m.id),m.source)
+    const timber=raw[m.id]
+    const usage=timber?'This timber also works in recipes that accept any wood. ':m.node==='ore'?'Keep this specialty ore for crafting. It cannot be refined. ':'Look for the glint and check the action prompt. '
+    add('field-'+m.id,m.name,'Materials',usage+'Keep two for '+upgrade.title+'. '+upgrade.desc,
+      {Habitat:m.origin,Recipe:upgrade.title,...cropStats(m.id),...(timber||m.node==='ore'?{Harvest:'1 '+m.name,...refineStats(m.id)}:{})},
+      specimen('field',m.id),timber?.source||m.source)
   }
   for (const r of recipes) {
     const [text,stats] = recipeNotes[r.id]||[r.desc,{Collection:r.group,...(r.fee?{Fee:r.fee+' '+currencyLabel(r.mint)}:{})}]
@@ -136,15 +169,15 @@ export function itemPages() {
   }
   for (const [i,m] of materials.entries()) {
     const region = worlds[Math.floor(i/3)].name
-    const action = ['Chop trees (regional yield every fourth harvest)','Mine star ore (regional yield every fourth harvest)','Defeat monsters and guardians'][i%3]
+    const action = ['In your backpack, refine timber from','In your backpack, refine ordinary ore from','Defeat monsters and guardians in'][i%3]
     add('material-'+i,m.name,'Materials',m.lore,{Realm:region,Trait:traits[m.trait],Use:'Menus → Forge'},
-      specimen('material',i),action+' in '+region+'. Also found in chests and matching forge crates.')
+      specimen('material',i),action+' '+region+'. Also found in chests and matching forge crates.')
   }
 
   add('fishing-line','Handline','Fishing','Tap a rod or float to reel in a waiting line. Ditch rod in Backpack → Fish → Lines permanently discards the rod and any catch from anywhere. Choose Craft replacement to regain one rod. After a bite, return and tap the rod or float or press E nearby. The catch waits until there is room in your pack.',
-    {Cost:'Three starter rods',Replacement:'2 heartwood · 1 star ore',Lines:3,Wait:'34–77 seconds per plain hook'},pic('fish'),'Press E in quick succession by the shore or tap open water for each cast. Optional glowshrooms and trail bait are spent on casting.')
+    {Cost:'Three starter rods',Replacement:'2 wood · 1 ordinary ore',Lines:3,Wait:'34–77 seconds per plain hook'},pic('fish'),'Press E in quick succession by the shore or tap open water for each cast. Optional glowshrooms and trail bait are spent on casting.')
   add('fishing-rod','Spring rod','Fishing','The spring keeps the float steady. Fish bite 20% sooner and rare catches become more likely.',
-    {Cost:'3 heartwood · 1 star ore',Speed:'20% faster',Experience:'12 Crafting XP'},pic('fish'),'Backpack → Fish → Catch. Craft once to equip automatically.')
+    {Cost:'3 wood · 1 ordinary ore',Speed:'20% faster',Experience:'12 Crafting XP'},pic('fish'),'Backpack → Fish → Catch. Craft once to equip automatically.')
   for (const [i,[name,length,text]] of fishGuide.entries()) {
     const region = shoals[Math.floor(i/4)].label, k = i%4
     add('fish-'+i,name,'Fishing',text,

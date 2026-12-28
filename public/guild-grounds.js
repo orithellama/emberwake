@@ -1,3 +1,4 @@
+import {recordHarvest} from './harvests.js'
 import {landscape,terrainBlock,onRoute} from './art/continents.js'
 import {random,solid,distance} from './world.js'
 import {occupiedBase} from './obstacles.js'
@@ -41,14 +42,15 @@ export function guildGrounds(s,z){
   }
 }
 
-export function harvestSeam(game,o){
+export function harvestSeam(game,o,bonus=0){
   const {s}=game,id=o.guildOre+'Ore'
   if(!o.guildOre||o.gone)return
-  s.workshop[id]+=2
+  s.workshop[id]++
+  recordHarvest(s,id)
   o.gone=true
   retire(game,o)
-  game.pop(o,'+2 '+game.itemName(id))
-  game.xp(12,'ore')
+  game.pop(o,'+1 '+game.itemName(id))
+  game.xp(12+bonus,'ore')
   game.train('engineering',6)
   guildAction(game,'mine',o.guildOre)
   game.sound('mine')

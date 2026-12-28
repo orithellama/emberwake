@@ -83,7 +83,7 @@ test('an adjacent-cell target stays in the clicked cell across a streaming edge'
   advance(game)
   assert.equal(o.kind,'stump')
   assert.equal(times,4)
-  assert.ok(game.s.bag.wood>=3)
+  assert.equal(game.s.bag.wood,1)
   assert.equal(hasPath(game),false)
 })
 

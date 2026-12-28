@@ -5,6 +5,17 @@ const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motio
 const tau=PI*2,ivory='#fffbd2'
 const still=Object.freeze([0,0])
 
+// Round the screen anchor and world position separately so fractional steps
+// cannot wobble the courier by a pixel on odd-sized viewports.
+export function cameraOrigin(game,w,h,hold=false){
+  const {s,zone}=game
+  if(zone.shop)return [round(w/2),round(h*.53)]
+  if(zone.cabin)return [round(w/2-s.x*max(0,1-w/575)),round(h/2-s.y*max(0,1-h/425))]
+  const focus=game.buildCamera||s
+  const [dx,dy]=hold?still:recoil(game)
+  return [round(w/2)-round(focus.x)+dx,round(h*.53)-round(focus.y)+dy]
+}
+
 export function recoil(game){
   if(reduced?.matches||game.buildCamera)return still
   let force=0,dx=0,dy=0

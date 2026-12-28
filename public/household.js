@@ -17,19 +17,19 @@ export function employee(s,index){
 }
 
 export const hireLimit=t=>Math.min(20,2*(t?.plots?.length||0))
-export const mealsNeeded=d=>Math.ceil(d.workers/3)
+export const mealsNeeded=d=>Math.ceil((d.workers+(d.civic?.settlers||0))/3)
 export const countJob=(d,id)=>d.jobs.filter(k=>id===k).length
 export const defense=(s,d)=>12*Number(d.wall)+3*(d.guard+countJob(d,'sentry'))+d.army*2+Math.min(12,s.workshop.sentinel*2)
 
 export function workShift(t,d){
-  if(!d.workers)return
+  if(!mealsNeeded(d))return
   const meals=d.pantry+countJob(d,'grower')*2
   const fed=meals>=mealsNeeded(d)
   d.pantry=Math.min(60,Math.max(0,meals-mealsNeeded(d)))
   const amenities=t.plots.filter(p=>['well','inn','garden'].includes(p.kind)).length
   d.morale=Math.min(100,Math.max(0,d.morale+(fed?2+amenities:-9)))
   // Even a striking village can grow its own food and post guards.
-  if(d.morale<30)return
+  if(d.morale<30||d.civic?.fever)return
   for(const [id,job] of Object.entries(jobs)){
     const k=job.output
     if(!k||d.storage[k]>=40)continue

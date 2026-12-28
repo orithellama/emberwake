@@ -47,7 +47,7 @@ export function task(game,q){
     return {ok,action:kind==='city'&&value===0?'Take rubbing':'Read inscription',hint:ok?'At the site':'Visit the site'}
   }
   const cost=Object.entries(value)
-  return {ok:cost.every(([id,n])=>purse(s,id)[id]>=n),action:'Hand over items',hint:cost.map(([k,n])=>k+' '+purse(s,k)[k]+'/'+n).join(' · '),cost}
+  return {ok:cost.every(([id,n])=>purse(s,id)[id]>=n),action:'Hand over items',hint:cost.map(([k,n])=>game.itemName(k)+' '+purse(s,k)[k]+'/'+n).join(' · '),cost}
 }
 export function advanceTask(game,q){
   const {s}=game,row=s.court.records[q.id],check=task(game,q)

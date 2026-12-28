@@ -1,6 +1,7 @@
 import {realm,nearestSite,refreshSite} from './realms.js'
 import {attackVillage,canRaid,industry,offer,present,reinforce,sellImport} from './villages.js'
 import {culture} from './cultures.js'
+import {governor} from './provinces.js'
 import {heraldry} from './art/citizens.js'
 import {currencyLabel,funds} from './currency.js'
 import {localMint} from './regions.js'
@@ -30,6 +31,7 @@ export function villagePanel(game,body,{el,action,close,openPanel}){
     const info=el('div','civicReport'),controls=el('div','civicActions')
     const line=el('strong','',p.name+' · '+(here?'Here':pos(p)))
     info.append(line,el('div','',p.pop+' residents · '+(v.free?'Self-sufficient':'Relies on caravans')))
+    info.append(el('small','',[governor(a,p,s.estates[s.r]),v.road&&'Toll road',v.agreement&&'Food pact',v.patrol&&'Patrol'].filter(Boolean).join(' · ')))
     const meters=el('div','villageMeters')
     for(const [label,n,max] of [['Health',p.health,100],['Food',v.food,80],['Walls',v.wall,3]]){
       const meter=el('div'),fill=el('i')
@@ -38,6 +40,12 @@ export function villagePanel(game,body,{el,action,close,openPanel}){
       meters.append(meter)
     }
     info.append(meters)
+    if(v.rule==='rival'){
+      info.append(el('div','raidWarning','Occupied · Local prices up 25%. Timber deliveries suspended.'))
+      controls.append(action('War & peace',()=>openPanel('council',1)))
+    }else if(s.estates[s.r]&&a.d.depot){
+      controls.append(action('Roads & patrols',()=>openPanel('council',3)))
+    }
     if(!here)controls.append(action('Pin village',()=>{
       s.pin={r:s.r,i:p.i,j:p.j}
       close();game.emit('toast','Pin set · '+p.name)

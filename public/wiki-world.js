@@ -1,4 +1,5 @@
 import {rares} from './scarcity.js'
+import {refinement} from './refining.js'
 import {townPlans} from './homestead.js'
 import {charters,plotStages} from './charters.js'
 import {disciplines,tempo,wandPower} from './disciplines.js'
@@ -50,9 +51,13 @@ function surveyWildlife(add){
   }
   for(const [i,pack] of frontierPacks.entries()){
     const spec=surveys[i],seam=seams[i]
-    if(seam)add('node-seam-'+i,seam.name,'Gathering',sprite('seam',i),spec.type+' · Look for bright seams among the rocks.',
-      'Strike four times with your pick. You can return to finish an exposed seam later. These deposits have a higher chance to yield the local trading material.',
-      {'Base yield':seam.yield+' '+seam.mineral,'Pick strikes':4,'Local material':'66% chance',Refill:harvestMinutes.ore+' minutes of play'})
+    if(seam){
+      const plan=refinement('raw'+(i+4)+'ore')
+      add('node-seam-'+i,seam.name,'Gathering',sprite('seam',i),spec.type+' · Look for bright seams among the rocks.',
+        'Strike four times with your pick. You can return to finish an exposed seam later. To make forge stock, select the ore in Backpack → Refine → Refine one.',
+        {'Base yield':seam.yield+' '+seam.mineral,'Pick strikes':4,'Refine one':'1 '+plan.name,
+          ...(plan.cargo?{'Cargo when refined':plan.chance+'% · '+plan.cargo.name}:{}),Refill:harvestMinutes.ore+' minutes of play'})
+    }
     for(const [j,e] of pack.entries()){
       const stats={'Base HP':e.hp,Hit:e.damage,Attack:e.attack,Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s'}
       if(e.radius)stats.Radius=e.radius+' px'
@@ -184,7 +189,7 @@ function people(add){
   const workers=[
     ['Glassblower','Elm or Wren','Campfires and markets','Watch for sparks at the furnace. Ask about storing spare gear or turning a fresh catch into a meal.'],
     ['Ferryman','Luma or Reed','Ships and markets','The last load of the day is usually fruit. Ask which rod makes a lost catch easier to recover.'],
-    ['Gardener','Jun or Sorrel','Flowers, bushes and trees','Follow the gardener to a patch of sunleaf. Ask about herbs and tools that increase your harvest.'],
+    ['Gardener','Jun or Sorrel','Flowers, bushes and trees','Follow the gardener to a patch of sunleaf. Ask about herbs and gathering plants.'],
     ['Trail guard','Hedda or Finch','Shrines, towers and signs','The patrol remembers the road even in fog. Ask how to read a guardian’s warnings or open the next stair.'],
     ['Tinkerer','Ori or Puck','Markets, ships and houses','The tinkerer knows Moth by her uneven landing. Ask about engravings and where to find forge materials.'],
     ['Cartographer','Ivo or Dot','Towers, signs and shrines','A pencil line means the river might move. Ask about chart markers or how to fill out the fieldbook.'],
@@ -280,7 +285,7 @@ function geography(add){
     {Reward:'One local export, two per deep floor',Limit:'Once per record'})
   add('place-dive','Sunken districts','Places',sprite('submerged',3),'Coral Sea and Night Reef · Dark blue water',
     'In orbit, fit a submarine under Ship → Kit. It includes a diving suit. Launch the skiff from shore and dive in deep blue water. Recover a seal from the flooded archive in your suit and a crystal from the seam in your sub. Take both to the city.',
-    {Chart:'M · Pause and choose a site',Hatch:'Q · Leave or board at the hull',Seam:'2 local ore every 12 minutes of play. City progress stays saved.',Air:'Visit an oxygen garden',Reward:'26 crowns and 1 aether'})
+    {Chart:'M · Pause and choose a site',Hatch:'Q · Leave or board at the hull',Seam:'1 local ore every 12 minutes of play. City progress stays saved.',Air:'Visit an oxygen garden',Reward:'26 crowns and 1 aether'})
   add('place-submerged-vault','Sunken vault','Places',sprite('submerged',0),'Coral Sea and Night Reef · Wrecks',
     'Leave the submarine and enter the wreck in your suit. Read the chart, swim to the hidden vault and use sonar nearby. Open it before surfacing. The chart stays with you between dives.',
     {Sonar:'Space · Stun predators or reveal the vault',Reward:'14 crowns and 1 aether'})
@@ -332,7 +337,7 @@ function geography(add){
   place('ruins','Ruins','dungeon','Wild country',
     'The broken gate hides a five-floor expedition. The stairs ahead unlock when the last enemy on the floor falls.',{Depth:'B1 to B5',Surface:'Campfire and waystone'})
   place('quarry','Quarry','cave','Wild country',
-    'Look through a quarry for extra star ore before exploring the mine. A second ore seam runs along each underground floor.',{Depth:'B1 to B5',Surface:'Campfire and waystone'})
+    'Look through a quarry for local ore before exploring the mine. A second ore seam runs along each underground floor.',{Depth:'B1 to B5',Surface:'Campfire and waystone'})
   for(const [kind,name,art,goods,hint] of [
     ['forest','Forest','tree','Trees, glowshrooms and fallen logs','The densest tree cover provides a barrier against charging demons.'],
     ['meadow','Meadow','flower','Sunleaf, trees, mushrooms and ore','An easy place to gather tonic ingredients and fuel for the next camp.'],
@@ -341,15 +346,15 @@ function geography(add){
     ['coast','Coast','log','Logs, ore, flowers and bushes','Pick up driftwood for a fire before cooking your catch.'],
     ['tundra','Tundra','tree','Trees, mushrooms, ore and sunleaf','Snow covers the ground, but there is still a full range of gathering work.'],
     ['desert','Desert','cactus','Cacti, ore and bushes','Pick dewpears in Bloomreach and frostaloe in Cinderdeep to ease thirst. Bring timber and mushrooms. Desert wrecks are the only local source of loose logs.'],
-    ['badlands','Badlands','rock','Ore, cacti and glowshrooms','Ore is plentiful among the peaks. Stock up on heartwood before leaving town.'],
+    ['badlands','Badlands','rock','Ore, cacti and glowshrooms','Ore is plentiful among the peaks. Stock up on wood before leaving town.'],
   ])place(kind,name,art,'Wilderness biome',hint,{Gathering:goods,Building:'Homestead on a dry, clear plot'})
 }
 
 function gathering(add){
   const nodes=[
-    ['tree','Heartwood tree','wood','3 heartwood','Forest, landing sites and rural streets','Chop four or five times to bring the tree down. Your cuts persist if you step away.'],
-    ['log','Fallen log','wood','1 heartwood','Forest, coasts and wrecks','Pick up loose timber in one action. Two logs are enough for a campfire.'],
-    ['ore','Star ore deposit','ore','2 star ore and a 25% chance of aether','Quarries, caves, Vesper and highlands','Use the pickaxe on a bright vein. Three strikes break the vein.'],
+    ['tree','Tree','wood','1 piece of the named wood','Forest, landing sites and rural streets','Chop four or five times to bring the tree down. Your cuts persist if you step away.'],
+    ['log','Fallen log','wood','1 piece of the named wood','Forest, coasts and wrecks','Pick up loose timber in one action. Two logs are enough for a campfire.'],
+    ['ore','Ore deposit','ore','1 piece of the named ore','Quarries, caves, Vesper and highlands','Use the pickaxe on a bright vein. Three strikes break a Star ore vein. Select the ore in Backpack → Refine to turn it into forge stock.'],
     ['shroom','Glowshroom patch','gather','1 glowshroom','Forest, wetlands and caves','Collect a luminous cap. Eat one to recover 14 HP or brew a tonic with sunleaf.'],
     ['bush','Berry bush','gather','1 local fruit','Forest, coast and wetlands','Pick roseberries in Bloomreach, emberplums in Cinderdeep, cloudberries in Highmere and nightcurrants in the Hush. Eat them from your backpack or brew tonics.'],
     ['cactus','Cactus','gather','1 local harvest','Desert and badlands','Look for dewpears in Bloomreach, frostaloe in Cinderdeep and dusknectar in the Hush. Use each directly or steep with local berries and a glowshroom for a tonic.'],
@@ -357,12 +362,13 @@ function gathering(add){
   ]
   for(const [key,name,skill,yieldText,source,detail] of nodes){
     add('node-'+key,name,'Gathering',sprite(key),source,detail,{
-      'Bloomreach base':yieldText,Skill:skills[skill],Experience:'8 XP',Bonus:'Bonus yield starts at level 6',
-      Material:'Check the action prompt. A named specialty gets the full harvest, including tool bonuses.',
+      'Bloomreach base':yieldText,Skill:skills[skill],Experience:'8 XP',
+      ...(skill==='gather'?{Bonus:'One extra item at levels 6, 11 and 16'}:key==='log'?{}:{Bonus:'Up to 7 extra XP on the last strike from skill level, equipment and a kit'}),
+      Material:'Check the name on the action prompt before gathering.',
       Return:harvestMinutes[key]+' minutes of play at the original spot. Paid land clearance is permanent.'})
   }
   add('node-water','Fishing water','Gathering',icon('fish'),'Shallow pools and shorelines',
-    'Press E in quick succession by the shore or tap open water to cast up to three lines. Tap the rod nearby to reel it in early. Ditch rod in Backpack → Fish → Lines sacrifices the rod and catch. A replacement costs 2 heartwood and 1 star ore. After a bite, tap the rod or float or press E nearby to collect.',
+    'Press E in quick succession by the shore or tap open water to cast up to three lines. Tap the rod nearby to reel it in early. Ditch rod in Backpack → Fish → Lines sacrifices the rod and catch. A replacement costs 2 wood and 1 ore. After a bite, tap the rod or float or press E nearby to collect.',
     {Species:'4 per realm',Catch:'1 fish per successful cast',Movement:'72% walking speed'})
 }
 
@@ -370,9 +376,9 @@ function skillsAndMoves(add){
   const thresholds=[2,3,4,5].map(skillThreshold).join(', ')+' for levels 2–5'
   const methods={
     combat:['sword','Defeat monsters and finish guild patrols. Combat skill and individual weapon mastery increase separately.','18 per regular foe, 65 per night crawler, 10% of maximum HP per guardian','Signal the patrol at a watchpost'],
-    wood:['axe','Chop trees or collect fallen logs. Higher levels yield more timber.','8 per harvest','Replace the broken axle at a caravan'],
-    ore:['pick','Break a star ore vein to collect metal and aether. Additional ore starts at level six.','8 per deposit','Open the shipwreck hatch'],
-    fire:['fire','Craft a campfire from two heartwood before the nightly hunt begins at '+clock(nightRules.hunt)+'. Stay within '+nightRules.shelter+' pixels of the fire to keep night demons away.','15 per new fire','Light the sanctuary hearth'],
+    wood:['axe','Fell a tree or collect a log for one piece of its wood. Levels 6, 11 and 16 each add 1 XP per felled tree. Axes add up to 3 XP and Bark splitter adds 1.','8–15 per tree, 8 per log','Replace the broken axle at a caravan'],
+    ore:['pick','Break a vein for one piece of the named ore. Levels 6, 11 and 16 each add 1 XP per vein. Picks add up to 3 XP and Ember bearing adds 1.','8–15 per vein, 12–19 for guild copper and iron','Open the shipwreck hatch'],
+    fire:['fire','Craft a campfire from any two pieces of wood before the nightly hunt begins at '+clock(nightRules.hunt)+'. Stay within '+nightRules.shelter+' pixels of the fire to keep night demons away.','15 per new fire','Light the sanctuary hearth'],
     craft:['hammer','Brew tonics, repair the warp drive and build a settlement. The library’s daily reading prize also grants experience.','15 per kit recipe, 20 per building','Repair observatory gears or inspect the fair cups'],
     gather:['shroom','Pick flowers and glowshrooms or gather from bushes and cacti. Level six adds one extra resource each time.','8 per harvest','Read the flowers at a graveyard'],
     fish:['fish','Tap water or use E by the shore. Set up to three lines and return after a bite. Experience, bait and a spring rod attract rarer fish.','8 to 20 per fish','Follow the shoal at an oasis'],
@@ -473,7 +479,7 @@ function quests(add){
   letters.related=worlds.map((_,r)=>'letter-'+r)
   quest('drive','Repair the warp drive',icon('warp'),'Bloomreach · Crafting kit',
     'Fit the cooling loop beside Moth. Finish Act I by defeating the Briar Stag for the Seed Sigil. Craft Moth’s warp drive. Choose Take off beside the ship, ascend to orbit and select Warp to Cinderdeep on the chart.',
-    {Requires:'Chapter '+engineStep+' · '+worlds[0].sigil,'Cooling loop':'18 timber, 12 ore and 4 aether','Warp drive':'3 heartwood, 2 star ore and 1 aether',Destination:worlds[1].name})
+    {Requires:'Chapter '+engineStep+' · '+worlds[0].sigil,'Cooling loop':'18 timber, 12 ore and 4 aether','Warp drive':'3 wood, 2 ordinary ore and 1 aether',Destination:worlds[1].name})
   const jobs=[
     ['Pip','The fading address','Gather four glowshrooms and two sunleaf so Pip can read a waterlogged mailbag.','18 crowns and 2 star ore','Herbalism'],
     ['Orra','The spark patrol','After signing up, defeat four foes in any realm and return to report.','24 crowns and 2 tonics','Combat'],

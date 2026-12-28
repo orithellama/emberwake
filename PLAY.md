@@ -1,11 +1,11 @@
 # Play Emberwake
 
-You need Node.js 22 or newer. This download contains the game, Three.js and the font, illustrated wiki and player identity modules. There is no dependency installation step.
+[Download Emberwake v3.0.0](https://github.com/orithellama/emberwake/releases/download/v3.0.0/Emberwake-v3.0.0.zip). You need Node.js 22 or newer. The ZIP includes the game, its runtime libraries, the font and the illustrated wiki.
 
 1. Extract the entire ZIP.
 2. Open a terminal in the extracted `Emberwake` folder, next to `server.js`.
 3. Run `node server.js`. Keep that terminal open.
-4. Visit [http://127.0.0.1:4281](http://127.0.0.1:4281/) and choose **New Game**.
+4. Visit [http://127.0.0.1:4281](http://127.0.0.1:4281/) and choose **Create courier** or **New Game**.
 
 Click or tap the ground to walk. Select a person, door, chest, tree, ore vein or enemy to approach and act automatically. Move manually to stop. Walk north from the ship to visit town. Use **WASD** or the arrow keys to move. Press **E** to interact, **Space** to attack, **J** for the journal and **M** for the map. **H** opens the full field guide.
 
@@ -17,13 +17,35 @@ Press **N** or tap the **Menus** grid on the toolbar. You can open it from a pan
 
 | Where to go | What you’ll find |
 | --- | --- |
-| **B** or **Backpack** | Items, Gear, Craft, Fish and Wallet |
+| **B** or **Backpack** | Items, Gear, Craft, Fish and Wallet. Select wood or ordinary ore to refine it. |
+| **C → Nature** | Plant a cutting, find a bed or turn native crops into workshop supplies |
+| **My courier → Collection → Harvests** | Wood and ore discoveries, lifetime counts and habitats |
 | **K** or **Menus → Skills** | Skill levels, XP and unlocks |
 | **L** or **Menus → Realm overview** | Build a camp, manage land, visit local villages, open Starwire or pin a world event |
 | **U** or **Menus → My settlement** | Buy a deed, place buildings, manage residents and set a respawn point |
 | **J** or **Journal** | Quest log, Story, Letters, Fieldbook, Guide and Wiki |
 | **Menus → Relics** | Collected keepsakes and permanent guardian powers |
 | **P** or **Menus → Friends** | Private servers, friends and messages |
+
+## Design your courier
+
+Choose **Create courier** before the first journey, or tap your portrait during play. **K → Courier** opens the same page. Give your courier a name, pick a mask, lens and scarf, and tap the portrait to turn. Helmets and uniforms can cover your colors.
+
+**Stats** shows your current weapon and attack, base damage, timing, resistance, accuracy, critical chance, dodge, maximum mana, active set and kingdom standing. Bring four weapons and switch with **Q**. Only the drawn weapon contributes bonuses. Your preferred spell stays independent.
+
+Combat level is the rounded-down average of Combat twice, Defense once and the highest of Swordsmanship, Magic and Archery once. At combat level 10, leave danger and choose **Paths**. You can switch again while safe.
+
+| Path | Active weapon | Effect |
+| --- | --- | --- |
+| Necromancer | Staff or wand | Recover 4% of direct damage as HP |
+| Paladin | Sword | Gain 6% resistance |
+| Assassin | Sword | Gain 5% critical chance and 3% dodge |
+| Gunslinger | Gun | Gain 6% accuracy and 4 damage |
+| Hawkeye | Bow or crossbow | Gain 4% accuracy and 5% critical chance |
+
+Match the helmet, torso and legs of one outfit. Mages gain 6 damage, knights gain 5% resistance, gunners gain 5% critical chance, rangers gain 5% accuracy and 2% dodge, and astronauts gain 3% resistance and 3% dodge. You can see the change before equipping the last piece.
+
+Open **Awards** to wear a title or a level 99 mastery cape. **Collection** records your discoveries even after you sell or salvage them. Older saves can recover the equipment still owned or banked. Items sold or dismantled before this update have no history. The harvest log starts counting when you first play this version. Old mixed stacks stay in your pack.
 
 ## Quests, dungeons and loot
 
@@ -49,11 +71,15 @@ Head north from the ship through the green forest and fir slopes to Whitepine Re
 - **Choose a local case** in Story. Accept one commission, do the work on that planet and select **Report** in the requested district. Each of the 25 cases has five jobs. After jobs two and five, use **Track** to find a buried blueprint. An abandoned job loses its partial count.
 - **Ring the bell** at the landing on The Hush after defeating the Lantern Eater. For the fourth ending, restore a submerged city, recover five blueprints, establish an allied kingdom in Bloomreach and earn +20 standing with all five orders. You can delay the decision and return later.
 - **M → Biomes** helps you plan a route. Select a region for local materials. Use **Hunts** to look for likely habitats and **Caves** to plan a descent. A hunt marker can still be there after you clear the ground.
-- **C → Field gear** uses rare finds from the landscape. Try harvesting trees in the deep forest for Ironbark. **Planet relics** use three local exports, two aether, four star ore and four units of the local currency. Each relic gives you +5 damage and reduces damage taken by 2 on its home world.
+- **C → Field gear** uses rare finds from the landscape. Try harvesting trees in the deep forest for Ironbark. **Planet relics** require Crafting 4, 6 local exports, 6 aether, 12 ordinary ore and 12 units of the local currency. Each relic gives you +5 damage and reduces damage taken by 2 on its home world.
 
 ### Gather the right material
 
-Read the action prompt before swinging. **Chop Ironbark** gives Ironbark for the entire harvest. **Chop Rainvine** gives Rainvine. Bonuses from skills, tools and field gear add to that same stack. For a recipe that needs ordinary Heartwood, look for **Chop Heartwood** or pick up a fallen log on Bloomreach.
+Read the action prompt before swinging. A tree, fallen log or ore deposit gives **one piece of the named material**. Hold **E** to keep swinging. You can leave partway through and finish later. Logs take one action. Wild flowers, mushrooms, bushes and cacti gain one extra item at Herbalism levels 6, 11 and 16.
+
+On Bloomreach, look for Heartwood, River birch, Honey oak and Copper beech in the Petal meadows. Head into the Deep forest for Ironbark, follow the water’s edge for Marsh willow, or go east to the Orchid jungle for Rainvine. The snowy pines of Whitepine Reach give Frostpine. Trees and fallen logs share the local habitat.
+
+**My courier → Collection → Harvests** lists 69 kinds of timber and 29 ores. Select **Wood** or **Ore** and tap a species to see where to find it. Your count goes up once per completed harvest, including timber from a bed. Buying, selling, refining and switching planets leave that record intact.
 
 | Resource | Minutes of active play to return |
 | --- | ---: |
@@ -64,6 +90,47 @@ Read the action prompt before swinging. **Chop Ironbark** gives Ironbark for the
 
 Come back to the same spot. Step aside if you are standing on it. Each timer survives travel and saving. Paying to clear an obstacle in **Build → Clear land** permanently frees the ground.
 
+### Keep, process or refine
+
+Decide what you want to make before spending your last piece. One Ironbark can fuel a guild furnace, become four planks or supply the forge. Each action spends the material.
+
+| Goal | Action |
+| --- | --- |
+| Make a campfire or repair Moth | Keep raw wood and ordinary ore. General wood recipes accept mixed species. Check the preview for which stacks you’ll spend. |
+| Make a field kit or fill an order | Keep the requested species. For example, reserve two Ironbark for Bark splitter before spending timber elsewhere. |
+| Smelt a copper or iron bar | Open **J → Guild quests → Workshop**. Each bar needs two matching ores and one piece of any wood. |
+| Make workshop supplies | On the species’ home planet, choose **C → Nature**. Select a species to see its exact recipe. A batch gives 12 Crafting XP. |
+| Make forge stock | Select timber or ordinary ore in **B → Items**. Choose **Refine** to preview the result, then **Refine one**. The stack’s origin determines the output, even offworld. |
+
+Refining always turns one piece into one forge material. Timber can also yield an axe (1.8%) or Amberheart resin (7%, guaranteed within 16 pieces). Ore can yield a pickaxe (2.6%), a Starheart (4%, guaranteed within 24 pieces) or aether (25%). Check the preview for a [planetary export](#planetary-trade). Leave a slot for forge stock. Extra finds fall to the ground if your bag fills up. Save guild ores for smelting and specialty ores for field kits.
+
+### Grow native crops
+
+1. Gather one native specimen. Try Sunleaf in Bloomreach’s meadows. Stand on foot outdoors, clear of roads and enemies. Open **C → Nature**, select the specimen and choose **Plant here**. Trees need the right habitat. Vesper has no growing beds.
+2. Planting spends one specimen and waters the bed. Save workshop seeds for Cropland. Each cycle uses one flask drink, or two on arid worlds. Rainwater is free. [Refill your flask](#refill-your-water-flask) when you run low.
+3. Select a distant bed in **Nature** and choose **Pin bed**. Press **E** beside a ripe bed to harvest. Water it again for another crop from the same cutting. In rain, choose **Collect rain**. **Clear bed** destroys the cutting and frees the space.
+
+| Crop | Game hours per cycle | Harvest | Farming XP |
+| --- | ---: | ---: | ---: |
+| Flowers, mushrooms and cacti | 6 | 2 | 12 |
+| Fruit bushes | 8 | 2 | 12 |
+| Trees | 12 | 1 | 24 |
+
+You start with two reusable beds per planet. Farming levels 5, 10, 15 and 20 each add one. Building Cropland adds two more on that world, up to eight. The game clock drives growth, so rest can advance a crop.
+
+There are **147 native species** to grow. Processing unlocks at Crafting 2–5. Start with one Ironbark for four planks at level 2, then try two Rainvine for a quiver at level 3. Search the illustrated wiki for each species or see the [nature guide](docs/nature.md).
+
+### Wild expeditions
+
+Open **J → Fieldbook → Wild expeditions**. Pin a site and follow the marker. Each world tracks its own discoveries.
+
+- Search **The hollow keep**. Read the cistern carving before choosing a key.
+- Recover the chart aboard **The Copper Gull**, then bring your pick to the red pennant.
+- At **Temple of the tide**, follow the order on the arch. A wrong step resets the stones.
+- Rescue a stranded traveler with a tonic or three mushrooms. Find the coach on the road and choose **Caravan** to defend it for standing or rob it at a reputation cost.
+- Visit a stormglass vein in rough weather. Trade the crystals to the lantern broker between 18:00 and 06:00.
+- Follow the red standard to an elite hunt. Defeat the three marked enemies, return for payment and try again after midnight.
+
 ### Find a training ground
 
 After five minutes of active play out of combat, your first recovery tick restores 1% of maximum HP, rounded to the nearest whole HP with a minimum of 1. You recover again every ten seconds. Pursuit, attacking a target, blocking a blow or taking damage restarts the five-minute wait. Gathering and swinging at empty air leave it running.
@@ -71,6 +138,17 @@ After five minutes of active play out of combat, your first recovery tick restor
 The farther you go from the landing, the tougher the wildlife. Choose **M → Train** for a preview of health and estimated hits with your current weapon. Select a hunting ground and choose **Set pin**. Veteran ranks begin at distances of 8, 12, 18 and 26 map regions from (0, 0). Ordinary enemies return to their original spawning grounds after five minutes of active play. Move clear of the spawn first. Time spent paused or offline doesn't count.
 
 **M → Bosses** lists the four lairs on each campaign world. Check the attack warning before setting a pin. These bosses have 2,000 to 10,000 HP and can hit for 50 to 100 damage before defense. Lair bosses, story guards and dungeon encounters stay outside the regular training cycle.
+
+A glowing diamond marks an elite. A **!** warns that an enemy is at least eight combat levels above you. Draw a staff or wand to see nearby elemental weaknesses. Watch for flanking packs and retreating enemies calling for help.
+
+| Elite | Counter |
+| --- | --- |
+| Ironhide | Strike just after its attack. It absorbs 30% during windup. |
+| Fleetfoot | Use a special or stun it to counter its extra evasion. |
+| Warden | Draw it away from the pack before wounding it. |
+| Bloodfang | Dodge or parry. It hits 30% harder and heals from its hits. |
+
+Elites, lair keepers and bosses have a 1 in 240 chance to drop an Ancient piece. The chance of a Celestial weapon is 1 in 1,200 for elites, 1 in 300 for bosses or lair keepers, and 1 in 100 for the Twelve Thrones. Each group has four designs with equal odds. Inspect the drop and **Take** it to add it to Collection.
 
 ## Learn a spell or weapon
 
@@ -136,6 +214,8 @@ Each world keeps six order slots and the last eight receipts. **L → Local vill
 
 ## Roads, rivers and campfires
 
+The camera keeps you centered while walking. Check **Survival → Needs** outdoors for the weather. Each planet’s forecast updates at 03:00, 09:00, 15:00 and 21:00, six game hours apart or about three minutes of active play. Crossing a map square keeps the same forecast. Local climates can still bring snow to the peaks or rain to the jungle.
+
 - Follow the main trails between river valleys. Tap below a cliff to go around it. You can stand on a flat ledge and use the steps where a trail crosses a steep face.
 - Pick a gap between fences and walk down the center aisle of a farm. You can still gather a plant or log by tapping it. Forests have more timber, quarries have more ore, and deserts have fewer supplies.
 - Wade through pale streams. Deep channels stop walking and dodging. Tap dry ground across the water to find a nearby crossing. If the bridge is far away, zoom in on the map and follow the gold planks. A sky drake can fly across and land on the other bank.
@@ -184,6 +264,14 @@ In open wilderness press **U**, or choose **Settlement → Manage** from the bui
 
 In **My settlement → People**, hire villagers for 8 crowns each. Choose a job beside each name. A grower makes two meals every 90 seconds of play, enough for six hires. Without food, happiness falls. Miners, woodcutters and herbalists stop delivering below 30%. Assign sentries and build walls to help protect the treasury. Open **Ledger** at home to collect materials and business income.
 
+### Run a growing settlement
+
+Check **My settlement → People** after each shift. Welcome newcomers, keep spare beds, a well and a food surplus, employ workers, maintain at least 65% happiness and keep taxes at or below 15%. Four good shifts in a row bring a new resident or a birth. A shortage lasting three shifts can cause fever. Bring two tonics, or stock two flowers at an infirmary.
+
+Build a depot, sign a timber route and spend 8 timber, 4 ore and 30 crowns to pave it. Reach 10 standing to negotiate an agreement for 18 crowns. Send guards to patrol open roads. Enable **Towns** on the map to follow the routes.
+
+During a siege, defeat three captains within 12 game hours. After independence, visit a connected border district with two soldiers and four rations. Invite an ally with a trade agreement at 40 standing, or liberate a hostile district during a war. Guarded provinces pay tribute when the road is open.
+
 ### Travel with a companion
 
 Outdoors in a settlement, open **Menus → Companions → Stable**. Take a dog for berries and fallen wood, a cat for flowers and mushrooms, or an owl for night trips. Use **Follow only** when you want to leave plants alone. Horses carry 7 stacks and donkeys carry 14. Bring the mount with you and use **Saddlebags** to move supplies or spare gear.
@@ -204,7 +292,7 @@ Open **Backpack → Fish → Catch → Local fish** to see which four species li
 
 Your three rods travel with you. Open **Fish → Lines** to see every deployed rod, even on other planets. At the rod, reel in a waiting line for free. After a bite, collect the catch when you have room for it.
 
-To abandon a line from anywhere, choose **Ditch rod** and confirm. You permanently lose the rod, its bait and any hooked fish. Select **Craft replacement** in **Lines** to spend 2 heartwood and 1 star ore and recover one casting slot. Replacing a rod awards no XP.
+To abandon a line from anywhere, choose **Ditch rod** and confirm. You permanently lose the rod, its bait and any hooked fish. Select **Craft replacement** in **Lines** to spend 2 wood and 1 ordinary ore and recover one casting slot. Replacing a rod awards no XP.
 
 At a fire, **Catch** lets you cook, cut bait or prepare travel rations. Keep raw fish for deliveries.
 
@@ -222,7 +310,13 @@ Press **K** or tap your portrait. Choose one of 27 skills to see field activitie
 
 Direct hits on veteran enemies and bosses earn one extra weapon skill XP per five damage dealt. Burns and excess damage after a kill do not count.
 
-Six complete tree harvests earn the 48 Woodcutting XP needed for **Split timber**. Break ore veins for Mining and Engineering. An aether find also trains Enchanting. Search unexplored regions to train Astronomy and travel with a fed Tinker beetle to train Robotics.
+At 8 XP each, six trees or logs earn the 48 Woodcutting XP for **Split timber**. Ordinary veins grant 8 Mining XP, guild copper and iron grant 12, and both also train Engineering. On a tree or vein, the last strike earns up to 7 additional XP. Swing timing and yield stay fixed. Logs always give 8 XP.
+
+- **Skill level** adds 1 XP at each of levels 6, 11 and 16 in Woodcutting or Mining.
+- **Equipment** adds 1 XP per matching tool point, up to 3 XP.
+- **Field gear** adds 1 XP per tree with Bark splitter or per vein with Ember bearing.
+
+Finding aether when refining ore grants 12 Enchanting XP. Search unexplored regions to train Astronomy and travel with a fed Tinker beetle to train Robotics.
 
 At level 2, each of the 24 professions unlocks a supply recipe in **Menus → Professions**. These cost supplies and game time and grant no XP. Recipes in **J → Guild quests → Workshop** award the listed skill XP. At levels 10, 25, 50, 75 and 99 choose batches of 2, 3, 5, 10 and 25 in Professions. Each batch costs the same time and materials as making the recipes separately. Tailoring and Enchanting instead raise the lining and rune limits by one per milestone. Each milestone also grants Combat +2 base damage, Crafting one more tonic per brew or Firemaking a 15-minute shorter camp rest when you reach it in that skill.
 
@@ -234,7 +328,7 @@ Open **Survival → Needs → Water flask** and press **Refill flask**. It fills
 
 - **Choose a hull.** Open **Menus → Ships**. Moth is yours from the start. Select a ship to compare its bonuses or tap **View cabin** before buying. Kestrel has the strongest thrust, Brindle mines fastest and Nightjar fires fastest. Prices range from 780 crowns and 14 aether for Kestrel to 7,500 crowns and 80 aether for Aurelia. Switching between ships you own is free.
 - **Upgrade the fleet.** Open **Menus → Ship upgrades** or visit Engineering in the cabin. All ships share your blink engine, medbay, salvage scanner, warp core, hull plating, pulse cannons, ion thrusters and mining laser. Each module has three tiers. The wiki lists their costs.
-- **Repair Moth.** Finish the 21 chapters of Act I. Fit the cooling loop at Moth for 18 timber, 12 ore and 4 aether. Recover the Seed Sigil from the Briar Stag. Use **Craft** to build a warp drive with 3 heartwood, 2 star ore and 1 aether. Press **E** beside the ship and choose **Board** for the cabin or **Take off** for flight. You can also use **Menus → Take off** near the ship. A warp core lets you launch remotely from safe ground.
+- **Repair Moth.** Finish the 21 chapters of Act I. Fit the cooling loop at Moth for 18 timber, 12 ore and 4 aether. Recover the Seed Sigil from the Briar Stag. Use **Craft** to build a warp drive with 3 wood, 2 ordinary ore and 1 aether. Press **E** beside the ship and choose **Board** for the cabin or **Take off** for flight. You can also use **Menus → Take off** near the ship. A warp core lets you launch remotely from safe ground.
 - **Fly over land.** Steer with **WASD**, the arrow keys or the stick. Press **E** or tap **Land** on dry ground with space for the hull and hatch, away from enemies. Your map marks where you parked. Press **Space** or tap **Ascend** to leave the atmosphere.
 - **Visit the next story world.** Open **Chart** in orbit. **Fly to orbit** approaches a world. Choose **Warp** on Cinderdeep to continue Nell’s story. Later landings can require story progress, a guardian’s sigil or special equipment. Check **Chart → Locked** before setting out.
 - **Fight pirates.** Steer with **WASD**, hold **Space** to shoot and press **Shift** to dash. On a phone use the stick, **Fire** and **Dash**. Disable all three pirate ships to board the flagship. Cross both relays and collect the treasure.
@@ -244,23 +338,32 @@ Open **Survival → Needs → Water flask** and press **Refill flask**. It fills
 
 ## Survey worlds
 
-Use **Chart → Locked** to see why a landing is unavailable. **Orbit only** lets you approach without touching down. **Ship → Kit** fits equipment across your fleet. Once the story opens their routes, Mirror fen and Solar salt require one gas mask for 32 crowns and 3 star ore. The star beside a planet marks your next story destination.
+Use **Chart → Locked** to see why a landing is unavailable. **Orbit only** lets you approach without touching down. **Ship → Kit** fits equipment across your fleet. Once the story opens their routes, Mirror fen and Solar salt require one gas mask for 32 crowns and 3 Star ore. Ship outfitters require Star ore by name. The star beside a planet marks your next story destination.
 
 Choose **Land** in orbit to descend over a survey world. Steer to dry ground and press **Land** again. Open **J → Quest log → Planet survey**. Scan the starting pad, pin the cave entrance and then the capital. Scan outdoors in each region. After all three readings, open the survey at the original pad to found or improve your colony. **Quest log** follows the local surveyor’s story.
 
+### Make first contact
+
+Scan the landing pad and open **Planet survey → First contact** on any of the 16 survey worlds. Answer the envoy. Choose between bringing local supplies and doing two field tasks in order. Return to the landing pad outside combat. Your first handover sets a permanent pact for this world.
+
+- **Supply pact** adds one export per local colony production cycle.
+- **Service pact** gives fuel and engine repairs on the first landing each new day.
+
+Complete later requests by either method. Each world pays once per game day. Earn 24 Diplomacy XP, 2 standing and 4 local coins, rising to 6 coins after three handovers.
+
 ### Trace the signal on Neon Meridian
 
-Complete **Burn the embargo** on Solar salt to unlock landing. In orbit, open the chart and find **Relay Zero**. Neon Meridian lies just east of the relay. Start at the landing pad, follow the feeder cable to Line Zero and tune the aerial in Gridspire. Harvest Wirewood, Circuit ferrite and Laser orchids. Look for Phase wire in the mines and Pulse credits in the local economy.
+Complete **Burn the embargo** on Solar salt to unlock landing. In orbit, open the chart and find **Relay Zero**. Neon Meridian lies just east of the relay. Start at the landing pad, follow the feeder cable to Line Zero and tune the aerial in Gridspire. Harvest Wirewood, Circuit ferrite and Laser orchids. Refine Circuit ferrite for a chance of Phase wire. Spend Pulse credits in the local economy.
 
 ### Dive on Coral Sea and Night Reef
 
-In orbit, open **Ship → Kit**. The **submarine includes a diving suit**, including on older saves. It costs 160 crowns, 12 star ore, 4 aether and 1 star glass. For a swimming-only trip, the separate suit costs 45 crowns, 4 star ore and 1 aether.
+In orbit, open **Ship → Kit**. The **submarine includes a diving suit**, including on older saves. It costs 160 crowns, 12 Star ore, 4 aether and 1 star glass. For a swimming-only trip, the separate suit costs 45 crowns, 4 Star ore and 1 aether.
 
 Walk south from the pad into the sea to launch the free skiff. Sail to dark blue water and press **E** or tap the prompt. Choose **Submarine** to carry both sets of equipment.
 
 - **M** opens the dive chart and pauses the dive. Select a destination to get directions. Visit an oxygen garden before you run out of air.
 - **Q** leaves the sub in your suit. Return to the hatch and press **Q** again to board. The suit and cabin have separate air supplies.
-- **E** interacts with a site. Swim through the flooded archive for a seal, drill the deep seam with the sub, then bring both finds to the city.
+- **E** interacts with a site. Swim through the flooded archive for a seal, drill the deep seam with the sub for a crystal and one local ore, then bring the seal and crystal to the city.
 - Search a wreck in your suit for a chart. Use **Space** near the marked vault to reveal it. Sonar also interrupts nearby predators.
 - On **Coral Sea**, swim a trapped turtle back to the nursery for a reef pearl. On **Night Reef**, carry a charge from the dynamo to the lighthouse in 14 seconds for an abyss pearl.
 
@@ -268,7 +371,7 @@ Surfacing or reloading returns you to the skiff. Completed sites stay recorded. 
 
 ## Planetary trade
 
-Each planet produces one specialty. Chop local trees or mine veins for a chance to find it. Inspect a stack in your backpack to see its best buyer. You can also buy up to four units per game day at a market under **Planet cargo**. On a survey world, look east of the landing pad for the striped stall.
+Each planet has one specialty. Refine the matching resource for a chance to obtain it. Most matching timber or ore gives a 27% chance. Clinker from Brass caldera, Opal slate from Opal shelf and Chalk crystal from Ivory crown give a 66% chance. For example, refining Bloomreach timber can yield Orchard amber. Inspect a stack in your backpack to see its best buyer. You can also buy up to four units per game day at a market under **Planet cargo**. On a survey world, look east of the landing pad for the striped stall.
 
 In orbit, choose **Chart → Trade routes** to see who wants your cargo. Select a world to check its local export, import order and fuel estimate. Prices are per unit in crowns. The chart lists the most valuable open routes for your current load first. Fuel and repairs reduce your profit.
 
@@ -300,10 +403,20 @@ Use **B** for the backpack, **U** for town building and **6** to light a fire fo
 
 Open **Journal → Wiki** for equipment, potions, special powers, monster tactics and planets. Use **Menus → Friends** on a private host to join a shared seed. To host one on this computer, run `node server.js --friends` and open the printed address. Read [the setup guide](DEPLOYMENT.md) for HTTPS on other devices.
 
-Choose **Friends → Enter frontier** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
+Choose **Friends → Enter frontier** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. At Lantern Quay, gather one Quay oak per tree or one Tide iron per vein. They return after 14 and 24 seconds respectively. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
 
 Campaign progress stays in that browser at that address. Use **Settings → Export** before clearing browser data or changing devices. Import your JSON save from Settings. Nothing syncs automatically.
 
 [Source and controls](https://github.com/orithellama/emberwake) · [Report a problem](https://github.com/orithellama/emberwake/issues/new/choose)
 
 The game code is MIT licensed. The bundled license texts are in `dist/licenses/`.
+
+### Beyond the Quay
+
+Choose **Expedition** in the shared frontier. Toggle **Attack** and move within 96 pixels. Defeat all sentries to break the shield. Dodge the second circle on Ashfall, run out of the wide ring on Rime Shelf, avoid the life-draining pool in Sunken Vault and spread out for the simultaneous strikes in Starless Spire.
+
+Hit the guardian in the last 30 seconds of the fight to record a clear. The next sector begins after 12 seconds. Difficulty rises each circuit for up to 12 increases. Open **?** to see your clears and the top five pilots. Guardians pay 22 crowns and one or two shards while bounties last. Briar Hollow and expeditions share the same ten-minute allowance of three guardians and six sentries.
+
+### Recover a save
+
+The browser autosaves during play. If storage allows, it keeps a previous checkpoint about once a minute and before replacing a voyage. If loading fails, the game tries this checkpoint. Use **Settings → Restore** during solo play to roll back manually. Export a separate copy before clearing browser data or changing devices. For private host recovery, see [the deployment guide](DEPLOYMENT.md).

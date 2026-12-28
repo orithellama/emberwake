@@ -1,9 +1,11 @@
+import {canopy,groves} from '../timber.js'
 import {surface} from './actors.js'
 import {outcrop} from './outcrops.js'
 import {broadleaf,conifer,coalpine} from './woodland.js'
 import {portProps,portSprite} from './port.js'
 import {architecture} from './planet-architecture.js'
 import {grove,groundcover} from './planet-groves.js'
+import {wildTimber} from './wild-timber.js'
 import {harvest} from './planet-harvests.js'
 import {surfaceStyle,treeColors} from './surface-style.js'
 
@@ -13,7 +15,7 @@ const cache=new WeakMap()
 const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
 const {round,floor,sin,cos}=Math
 const factories=['house','forge','inn','bank','bakery','guild','library','chapel','tower']
-const regionalTrees=['forest','wetlands','desert','coast','elfwood','rainforest','tundra','highlands']
+const regionalTrees=Object.keys(groves)
 export function biomeSprite(src,o,z,frame=0){
   if(!z||z.inside||o.camp||o.native)return src
   const profile=surfaceStyle(z)
@@ -22,10 +24,7 @@ export function biomeSprite(src,o,z,frame=0){
   const biome=o.habitat||z.biome
   let style
   if(o.kind==='tree'){
-    if(profile.id>=3)style='grove'
-    else if(profile.id===2)style=biome==='tundra'?'tundra':'highlands'
-    else if(regionalTrees.includes(biome)&&!cinder)style=biome
-    else if(cinder)style='char'
+    style=canopy(profile.id,biome)
   }else if(o.kind==='stump'&&(profile.id||regionalTrees.includes(biome))){
     style='stump'
   }else if((profile.id&&['log','ore','cactus'].includes(o.kind))||
@@ -47,7 +46,8 @@ export function biomeSprite(src,o,z,frame=0){
   const animated=style==='canopy'||style==='cover'||style==='ore'||style==='cactus'
   const phase=reduced?.matches?0:(frame+(o.x>>4)+(o.y>>5))&3
   const habitat=!profile.id&&(style==='stump'||style==='log'||style==='outcrop')?biome:''
-  const key=style+profile.id+'/'+(o.v&3)+(animated?'/'+phase:habitat)
+  const species=profile.id&&(o.kind==='tree'||style==='stump'||style==='log')?treeColors(o,z):null
+  const key=style+profile.id+'/'+(o.v&3)+(animated?'/'+phase:habitat)+(species?.variant?'/'+species.variant:'')
   if(frames.has(key))return frames.get(key)
   if(style==='canopy'){
     const image=architecture(src,o.kind,profile,phase)
@@ -76,15 +76,17 @@ export function biomeSprite(src,o,z,frame=0){
   if(style==='outcrop')outcrop(grid,profile,biome,v,rand)
   else if(style==='cover')groundcover(grid,w,h,o.kind,profile,rand,phase)
   else if(style==='ore'||style==='cactus'||style==='log')
-    harvest(grid,style,z,profile.id?profile:{...profile,...treeColors(o,z)},rand,phase)
+    harvest(grid,style,z,profile.id?species||profile:{...profile,...treeColors(o,z)},rand,phase)
   else if(style==='stump'){
-    const wood=treeColors(o,z)
+    const wood=species||treeColors(o,z)
     p(ink,1,12,5,8,5,4,16,4,16,8,20,12,15,11,13,14,8,13,6,11)
     p(wood.shade,3,11,6,7,6,5,15,5,15,8,18,11,14,10,12,13,9,12,7,10)
     l(wood.wall,3,11,6,8,6,5);l(wood.glass,13,7,14,9,16,10)
     b(wood.wall,8,6,1,5);b(wood.trim,9,8,1,3)
     a(ink,10,4,7,3);a(wood.trim,10,4,6,2);a(wood.wall,10,4,4,1)
     b(wood.glow,7,3,3);b(ink,10,4,2)
+  }else if(o.kind==='tree'&&species?.variant&&profile.id!==2){
+    wildTimber(grid,w,h,profile,species,v,rand)
   }else if(style==='grove')grove(grid,w,h,profile,rand,trunk)
   else if(style==='tundra'||style==='highlands'){
     conifer(grid,w,h,v,rand,style,profile.id===2)

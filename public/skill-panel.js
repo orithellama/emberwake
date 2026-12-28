@@ -12,7 +12,7 @@ import {skills} from './game.js'
 const field=[
   {id:'combat',group:'Combat',art:'skull',desc:'Defeat enemies and finish guild patrols. Each weapon also trains its own mastery.',reward:'Signal the patrol at a watchpost'},
   {id:'craft',group:'Artisan',art:'hammer',desc:'Brew tonics, temper your blade or build your town. Visit the library for a daily reading reward.',reward:'Repair observatory gears and spot the marked cup at a fair'},
-  {id:'fire',group:'Artisan',art:'fire',desc:'Light campfires with two heartwood on dry ground. A quick fire also sets your respawn point.',reward:'Kindle the sacred fire at a sanctuary'},
+  {id:'fire',group:'Artisan',art:'fire',desc:'Light campfires on dry ground with any two pieces of wood. A quick fire also sets your respawn point.',reward:'Kindle the sacred fire at a sanctuary'},
 ]
 const symbols={cooking:'stew',hunting:'bait',smithing:'parts',tailoring:'hide',engineering:'gear',
   robotics:'pilot',summoning:'essence',astronomy:'chart',enchanting:'focus',farming:'seed',diplomacy:'mail'}
@@ -79,6 +79,7 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     b.prepend(icon(art))
     foot.append(b)
   }
+  link('Courier','helmet','hero')
   link('Fighting book','grimoire','grimoire')
   link('Professions','hammer','professions')
   link('Survival','heart','adventure')

@@ -13,11 +13,11 @@ import { campLock,construction,campingHint } from './charters.js'
 
 const plans={
   fire:{name:'Campfire',size:10,cost:{wood:2},icon:'fire',prompt:'Rest',help:'Light a fire, set a checkpoint and shelter from night hunters. Rest beside it to cook your catch.'},
-  tent:{name:'Trail tent',size:20,cost:{wood:5,flower:2},icon:'moon',prompt:'Enter tent',help:'Sleep from nightfall until dawn for one glowshroom, or bind your checkpoint to the tent.'},
+  tent:{name:'Trail tent',size:20,cost:{wood:5,flower:2},icon:'moon',prompt:'Enter tent',help:'Sleep from nightfall until dawn for one mushroom, or bind your checkpoint to the tent.'},
   chest:{name:'Supply chest',size:13,cost:{wood:4,ore:2},icon:'bag',prompt:'Open supplies',help:'Leave up to 40 supplies here. Retrieve them at this chest, or pack it up to reclaim its contents.'},
-  rack:{name:'Drying rack',size:16,cost:{wood:3,flower:2},icon:'shroom',prompt:'Dry provisions',help:'Dry two glowshrooms for two hours. Eat the ration on site to ease hunger and restore 22 HP.'},
-  bench:{name:'Work bench',size:18,cost:{wood:6,ore:3},icon:'hammer',prompt:'Work at bench',help:'Open crafting, or hone your weapon for one star ore. Honing adds two attack for one game hour and replaces a blessing.'},
-  snare:{name:'Briar snare',size:11,cost:{wood:2,ore:1,flower:1},icon:'skull',prompt:'Check snare',help:'Stun a passing monster for four seconds. Reset with a sunleaf. Champions and guardians are immune.'}
+  rack:{name:'Drying rack',size:16,cost:{wood:3,flower:2},icon:'shroom',prompt:'Dry provisions',help:'Dry two mushrooms for two hours. Eat the ration on site to ease hunger and restore 22 HP.'},
+  bench:{name:'Work bench',size:18,cost:{wood:6,ore:3},icon:'hammer',prompt:'Work at bench',help:'Open crafting, or hone your weapon for one ore. Honing adds two attack for one game hour and replaces a blessing.'},
+  snare:{name:'Briar snare',size:11,cost:{wood:2,ore:1,flower:1},icon:'skull',prompt:'Check snare',help:'Stun a passing monster for four seconds. Reset with a flower. Champions and guardians are immune.'}
 }
 const types=Object.keys(plans)
 // Quick camp is a layout, not a seventh kind of saved structure. Each piece
@@ -31,7 +31,8 @@ function layout(type,x,y,flip){
 }
 const goods={wood:'Heartwood',ore:'Star ore',flower:'Sunleaf',shroom:'Glowshroom',crystal:'Aether',potion:'Tonic'}
 const supplyNames={...goods,...Object.fromEntries(Object.entries(raw).map(([k,v])=>[k,v.name]))}
-const costText=cost=>Object.entries(cost).map(([k,n])=>n+' '+supplyNames[k].toLowerCase()).join(' · ')
+const categories={wood:'timber',ore:'ore',shroom:'mushrooms',flower:'flowers'}
+const costText=(cost,names=supplyNames)=>Object.entries(cost).map(([k,n])=>n+' '+(names[k]||supplyNames[k]).toLowerCase()).join(' · ')
 const validType=type=>typeof type==='string' && Object.hasOwn(plans,type)
 const integer=(n,max)=>Number.isInteger(n)&&Math.abs(n)<=max
 const clamp=(n,max)=>Math.max(0,Math.min(max,n))
@@ -56,7 +57,7 @@ export function buildPages(){
     ...types.map(type=>{
       const p=plans[type]
       return {id:'outpost-'+type,name:p.name+' · Camp',category:'Crafting',art:['icon',p.icon],description:p.help,
-        source:'Choose '+p.name+' in Build mode. Use the finished structure up close.',stats:{Cost:costText(p.cost),Range:'128 px',
+        source:'Choose '+p.name+' in Build mode. Use the finished structure up close.',stats:{Cost:costText(p.cost,categories),Range:'128 px',
           Campaign:type==='fire'?'Available immediately':['tent','snare'].includes(type)?'Survival 5':'Survival 5 · Construction 10'}}
     })]
 }
@@ -213,7 +214,10 @@ export function buildIssue(game,type,x,y,flip=false){
   const reason=siteIssue(game,type,x,y,flip)
   if(reason)return reason
   const missing=Object.entries(ingredientPlan(game.s,catalog[type].cost)).filter(([k,n])=>!(game.s.bag[k]>=n))
-  return missing.length?'Need '+missing.map(([k,n])=>(n-(game.s.bag[k]||0))+' '+supplyNames[k].toLowerCase()).join(' · '):''
+  return missing.length?'Need '+missing.map(([k,n])=>{
+    const type=categories[raw[k]?.base||k]
+    return (n-(game.s.bag[k]||0))+' '+supplyNames[k].toLowerCase()+(type?' or other '+type:'')
+  }).join(' · '):''
 }
 const checkpoint=p=>({r:p.r,i:p.i,j:p.j,x:p.x,y:p.y+6,inside:''})
 function mirrorFire(s,z){
@@ -414,14 +418,15 @@ function supplies(game,o,item){
 export function useCamp(game,o){
   if(!here(game,o))return
   const {s}=game,p=o.camp
+  const price=(k,n)=>costText(ingredientPlan(s,{[k]:n}))
   const spend=(k,n)=>{
-    if(!here(game,o)||!(available(s,k)>=n)){game.emit('toast','Need '+n+' '+goods[k].toLowerCase());return false}
+    if(!here(game,o)||!(available(s,k)>=n)){game.emit('toast','Need '+price(k,n));return false}
     for(const [id,count] of Object.entries(costPlan(s,{[k]:n})))game.gain(id,-count)
     return true
   }
   if(p.type==='chest')return supplies(game,o)
   if(p.type==='bench')return game.dialog('Work bench','Hone a weapon for +2 attack for one hour. Replaces your current blessing.',[
-    ['Craft',()=>game.emit('panel','craft')],['Hone · 1 star ore',()=>{
+    ['Craft',()=>game.emit('panel','craft')],['Hone · '+price('ore',1),()=>{
       if(!spend('ore',1))return
       s.blessing={name:'Keen edge',until:s.minutes+60,attack:2}
       changed(game,'Keen edge · +2 attack')
@@ -432,7 +437,7 @@ export function useCamp(game,o){
       s.respawn=checkpoint(p);changed(game,'Tent checkpoint set','heal')
     }]]
     const night=()=>s.minutes%1440>=1200||s.minutes%1440<360
-    if(night())buttons.push(['Sleep · 1 glowshroom',()=>{
+    if(night())buttons.push(['Sleep · '+price('shroom',1),()=>{
       if(!night()||!game.canRest())return game.emit('toast','Wait until night and clear nearby threats')
       if(!spend('shroom',1))return
       s.minutes+=((360-s.minutes%1440)+1440)%1440
@@ -440,7 +445,7 @@ export function useCamp(game,o){
       updateNight(game,0)
       changed(game,'Dawn · Rested and set checkpoint','heal')
     }])
-    return game.dialog('Trail tent','Sleep safely from 20:00 until dawn. A hot supper costs one glowshroom.',[...buttons,['Leave',()=>{}]])
+    return game.dialog('Trail tent','Sleep safely from 20:00 until dawn. A hot supper costs one mushroom.',[...buttons,['Leave',()=>{}]])
   }
   if(p.type==='rack'){
     if(p.ready>s.minutes)return game.emit('toast','Drying · '+Math.ceil(p.ready-s.minutes)+' min left')
@@ -448,14 +453,14 @@ export function useCamp(game,o){
       if(!here(game,o)||!p.ready||p.ready>s.minutes)return
       p.ready=0;nourish(game,34);game.heal(22);game.emit('save')
     }],['Leave it',()=>{}]])
-    return game.dialog('Drying rack','Dry a ration over two game hours. Come back here to eat it.',[['Dry 2 glowshrooms',()=>{
+    return game.dialog('Drying rack','Dry a ration over two game hours. Come back here to eat it.',[['Dry '+price('shroom',2),()=>{
       if(p.ready||!spend('shroom',2))return
       p.ready=s.minutes+120;changed(game,'Provisions hung to dry')
     }],['Leave',()=>{}]])
   }
   if(p.type==='snare'){
     if(p.armed)return game.emit('toast','Armed · Lure a monster across it')
-    return game.dialog('Briar snare','Reset the spring to stun the next passing monster.',[['Arm · 1 sunleaf',()=>{
+    return game.dialog('Briar snare','Reset the spring to stun the next passing monster.',[['Arm · '+price('flower',1),()=>{
       if(p.armed||!spend('flower',1))return
       p.armed=true;changed(game,'Snare armed')
     }],['Leave',()=>{}]])

@@ -54,7 +54,10 @@ export function alliedSettlement(s,r=s.r){
   const local=s.realms?.[r]
   return !!(local&&!local.war&&openRoutes(local)&&s.estates?.[r]?.plots?.length&&charterLevel(s,r)>=6)
 }
-const openRoutes=a=>a.d.routes.filter(i=>a.sites[i]?.health>0).length
+const openRoutes=a=>a.d.routes.filter(i=>{
+  const p=a.sites[i]
+  return p?.health>0&&p.v?.rule!=='rival'&&!p.v?.mode
+}).length
 export function plotLock(s,kind){
   const level=charterLevel(s)
   if(level>=(plotStages[kind]||1))return ''

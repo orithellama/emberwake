@@ -84,6 +84,13 @@ function restore(s,data){
   s.pack.floor=data.floor||{}
   s.adventure.generator=data.generator||null
 }
+// Harbour support varies by the physical work a host can do. Quarries
+// repair worn engines while the solar works supply more propellant.
+export function landingAid(index){
+  const engine=[6,12,7,15,11,5,8,13,9,4,2,14,3,10,7,16][index]
+  return {fuel:22-engine,engine}
+}
+
 export function enterPlanet(s,o){
   if(onFrontier(s)||!s.inOrbit||o?.kind!=='planet'||!surveys[o.index]||!access(s,o).open)return false
   const i=o.index
@@ -97,6 +104,13 @@ export function enterPlanet(s,o){
   Object.assign(s,{seed:planetSeed(s.campaign.seed,i),planetName:o.name,r:surveys[i].palette,continent:true,
     i:berth?.i??0,j:berth?.j??0,x:berth?.x??-94,y:(berth?.y??-62)+24,inside:''})
   s.space.location=''
+  const planet=s.space.planets?.[i],contact=planet?.contact,today=Math.floor(s.minutes/1440)
+  if(planet?.survey&1&&contact?.pact==='service'&&contact.completed>0&&contact.arrival<today){
+    const {fuel,engine}=landingAid(i)
+    s.space.fuel=Math.min(100,(Number.isFinite(s.space.fuel)?s.space.fuel:100)+fuel)
+    s.space.engine=Math.min(100,(Number.isFinite(s.space.engine)?s.space.engine:100)+engine)
+    contact.arrival=today
+  }
   delete s.inOrbit
   return true
 }
@@ -132,9 +146,43 @@ export function planetStory(s){
 
 // A scan uses the same contact IDs, bit flags and payouts as legacy survey
 // stations. Scanning is possible from the actual places shown on the map.
-const standardReadings=['Sample the soil','Read the fossil','Align the telescope']
-const transitReadings=['Trace the feeder cable','Read the subway archive','Tune the aerial']
-export const readings=i=>i===15?transitReadings:standardReadings
+const readingsByWorld=[
+  ['Check the tidal pumps','Listen to the nursery shells','Chart the drowned streets'],
+  ['Read the thermal vents','Trace the frozen pipe','Test the glasshouse roof'],
+  ['Count the empty carts','Inspect the brass shield','Decode the gate flags'],
+  ['Read the shift clock','Tap the lift cable','Count the factory whistles'],
+  ['Split a ray of sunlight','Read the glacier memory','Focus the seven mirrors'],
+  ['Ring the grove bell','Trace the answering roots','Read the living rafters'],
+  ['Test the warning vine','Measure the flood line','Read the grafted signal'],
+  ['Pair the spare visor','Isolate the heartbeat','Identify the shared feed'],
+  ['Read the wind sock','Follow the silk tether','Align the glider beacon'],
+  ['Count the copies','Listen to a root','Read the burned indents'],
+  ['Read the salt lenses','Measure a sunbeam','Inspect the shutters'],
+  ['Time the current','Read the sluice gauge','Test the hydraulic suit'],
+  ['Decode the flashes','Mark the dark road','Find the east tower'],
+  ['Weigh the mailbags','Read a saddle stitch','Trace the pennants'],
+  ['Listen through a pearl','Measure the echo','Locate the drowned bell'],
+  ['Trace the feeder cable','Read the subway archive','Tune the aerial']
+]
+const discoveries=[
+  ['Eggshells in the intake. The current reversed at dawn.','These shells hold the names of thirty hatchlings.','A dry balcony overlooks the old nursery.'],
+  ['The spring is hot. Only the distribution pipes are cold.','The break runs straight through a fresh weld.','Frost stops where the gardeners routed a second line.'],
+  ['A child scratched three faces into this broken axle.','The shield bears two army stamps. It belonged to a medic.','A white knot means civilians may pass.'],
+  ['The last entry reads “Wait for nine.”','Somebody taps back from far below the shaft.','Eight plumes rise. The ninth stack draws fresh air.'],
+  ['A borrowed lens carries the regent’s seal.','The ice remembers a clinic lit all day.','The mirrors face the treasury instead.'],
+  ['A second bell answers from across the water.','The oldest root is still growing toward the mill.','New leaves open in time with each warning bell.'],
+  ['The vine pulses only on its eastern branch.','Rainwater reached the old nest high on the wall.','An intact graft could carry a warning to every terrace.'],
+  ['The visor identifies itself as a missing worker.','Two steady beats follow each burst of static.','One signal passes through all the mask vents.'],
+  ['The cloth pulls toward a pocket of still air.','A pilot knotted her name in this line.','A small mirror on the ridge keeps flashing for help.'],
+  ['The royal record is missing its last page.','The oak repeats testimony from a hundred winters ago.','Beneath the ashes, one name has been pressed into the desk.'],
+  ['The glass follows the sun even under cloud.','A pinhole in the roof lights the whole gallery.','Every shutter is wired to a single palace switch.'],
+  ['A fresh scar runs across the wheel.','The gauge stopped at the minute the army crossed.','The diver’s pump still has enough pressure for one trip.'],
+  ['Two flashes, a pause, then two more.','The lamp hooks vanish at the cave bend.','There is one small flame behind the shutters.'],
+  ['The leather is heavy. The bags are empty.','A whole family name fits under one buckle.','The pennants mark a road used only after dark.'],
+  ['There is a voice inside the old bell tone.','The sound returns from a pocket of air.','The harbour can hear a child counting the hours.']
+]
+discoveries.forEach((findings,i)=>{biomes[i].findings=findings})
+export const readings=i=>readingsByWorld[i]
 export function scanSites(game){
   const {s,goals}=game
   return [['soil',[0,0]],['fossil',goals.cave],['sky',goals.city]].map(([id,[i,j]],index)=>({

@@ -1,3 +1,4 @@
+import {validate,readVoyage,writeVoyage,checkpointKey} from './voyage.js'
 import {available as countSupplies} from './harvests.js'
 import {onFrontier,enterPlanet,returnToOrbit,biomes} from './frontier.js'
 import {surveyPanel} from './survey-panel.js'
@@ -31,8 +32,10 @@ import {delvePanel,activityBar} from './delve-panel.js'
 import {runOf,floorStats,wardHint} from './delves.js'
 import {trialsPanel} from './trials-panel.js'
 import {questLog} from './quest-log.js'
-import {campaign,acts,currentChapter,driveLock} from './kingdoms.js'
+import {acts,currentChapter,driveLock} from './kingdoms.js'
 import {Game,newGame,expandWorld,recipes,nextXP,weapons} from './game.js'
+import {heroPanel} from './hero-panel.js'
+import {collectionPanel} from './collection-panel.js'
 import {skillPanel} from './skill-panel.js'
 import {craftPanel,displayCase,panelEmblems} from './panels.js'
 import {areaName,distance} from './world.js'
@@ -42,11 +45,12 @@ import {heroPose} from './art/motion.js'
 import {courierPortrait} from './art/courier.js'
 import {mapPanel,galaxyPanel,updateMini,mapFocus} from './maps.js'
 import {View} from './view.js'
+import {TouchFrames} from './art/budget.js'
 import {actor} from './art/actors.js'
 import {vista} from './art/vista.js'
 import {icon} from './art/icons.js'
 import {unlock,mix,play,step,ambience} from './sound.js'
-import {firePower,weather,nearbyWater} from './climate.js'
+import {firePower,weather,nearbyWater,localBiome,forecastLabel} from './climate.js'
 import {fishPanel} from './fishing.js'
 import {hangar,flight,shipNames,vessel} from './flight.js'
 import {logo} from './art/logo.js'
@@ -75,13 +79,13 @@ const party=friends({current:()=>game,show:()=>openPanel('friends'),toast,
     close()
     key='emberwake:co-op:'+seed+':'+id
     const saved=initial()
-    replaceGame((saved.campaign?.seed??saved.seed)===seed?saved:newGame(seed))
+    replaceGame((saved.s.campaign?.seed??saved.s.seed)===seed?saved:newGame(seed))
     toast('Connected · Press P for friends')
   },
   onLeave(){
     close()
     key=soloKey;hasSave=false
-    game=new Game(initial(),event);buildBar();showTitle()
+    game=initial();buildBar();showTitle()
   }
 })
 function wiki(){
@@ -98,19 +102,24 @@ function prepareWorld(s){
   }catch{toast('Storage full. Export your voyage from Settings.')}
   return expandWorld(s)
 }
+let checkpointNext=false,preservePrevious=false
 function initial(){
-  try{
-    const s=JSON.parse(localStorage.getItem(key))
-    if(s){validate(s);hasSave=true;return prepareWorld(s)}
-  }catch{}
-  return randomWorld()
+  const saved=readVoyage(localStorage,key,s=>new Game(prepareWorld(s),event))
+  if(!saved)return new Game(randomWorld(),event)
+  hasSave=true
+  if(saved.backup){
+    // Preserve the known-good checkpoint through the first autosave.
+    preservePrevious=true
+    toast('Recovered your previous save')
+  }
+  return saved.value
 }
 function save(){
   if(!landing.hidden)return false
   if(settlePack(game.s,game))toast('Extra loot on the ground')
   // Equipment changes both the portrait and mana while menus pause the HUD.
   updatePlayer(game.s)
-  try{localStorage.setItem(key,JSON.stringify(game.s));hasSave=true;return true}
+  try{writeVoyage(localStorage,key,game.s,checkpointNext,Date.now(),preservePrevious);checkpointNext=preservePrevious=false;hasSave=true;return true}
   catch{toast('Storage unavailable. Export your save from Settings.')}
 }
 function toast(msg){
@@ -157,6 +166,8 @@ function event(type,value){
 function setupHUD(){
   for(const n of document.querySelectorAll('[data-icon]'))n.replaceChildren(icon(n.dataset.icon))
   for(const n of document.querySelectorAll('button[data-panel]'))n.onclick=()=>openPanel(n.dataset.panel)
+  $('#avatar').onclick=e=>{e.stopPropagation();openPanel('hero')}
+  $('#avatar').title='My courier'
   $('#guard').append(el('small','','R'))
   const nav=$('#nav')
   for(const [name,img,label,k] of [['menus','menus','Menus','N'],['inventory','bag','Backpack','B'],['grimoire','grimoire','Fighting book','Y'],['journal','book','Journal','J'],['map','map','World map','M'],['settings','gear','Settings','Esc']]){
@@ -261,7 +272,7 @@ function hud(){
     label('#bossBar span',(wardHint(game,boss)||title)+'  ·  '+boss.hp+' / '+boss.max)
     $('#bossBar i').style.width=100*boss.hp/boss.max+'%'
   }
-  $('#region').title=game.ground+'  ·  '+weather(s)
+  $('#region').title=game.ground+'  ·  '+forecastLabel(s)
   if($('#hotbar').children.length!==(hasRangedWeapon(s)?7:6)+(s.fighting.spell?1:0))buildBar()
   Array.from($('#hotbar').children).forEach((b,i)=>{
     b.classList.toggle('active',i===s.slot)
@@ -521,7 +532,8 @@ function departure(body,action){
     info.append(el('div','',driveLock(s)?driveLock(s)+' · Open J for the next mission.':s.progress[0].boss?'Seed Sigil recovered. Fit the drive to unlock boarding and flight.':'Defeat '+game.w.boss+' in Bloomreach to recover the Seed Sigil. Then repair the warp drive.'))
     const supplies=el('div','departureStock')
     for(const [item,cost] of Object.entries(recipe.cost)){
-      const a=el('span',s.bag[item]<cost?'missing':'',s.bag[item]+' / '+cost)
+      const held=countSupplies(s,item)
+      const a=el('span',held<cost?'missing':'',held+' / '+cost)
       a.prepend(icon(item));supplies.append(a)
     }
     info.append(supplies)
@@ -542,7 +554,7 @@ function departure(body,action){
   frame.append(stage,info)
   body.append(frame,buttons)
 }
-const titles={exchange:'Starwire Exchange',milestones:'Milestones',village:'Local villages',realm:'Realm',dispatch:'World reports',professions:'Professions',domain:'Settlement growth',adventure:'Survival',council:'War & aid',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'My settlement',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
+const titles={hero:'My courier',collection:'Collection',exchange:'Starwire Exchange',milestones:'Milestones',village:'Local villages',realm:'Realm',dispatch:'World reports',professions:'Professions',domain:'Settlement growth',adventure:'Survival',council:'War & aid',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'My settlement',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
 function openPanel(id,realmPage=0){
   if(id==='menus')return showMenus()
   const forge=id==='forge',wearing=id==='equipment'
@@ -608,8 +620,13 @@ function openPanel(id,realmPage=0){
         close()
       })))
     }
-    body.append(row('axe','Wood axe','Cut trees and collect logs'),row('pick','Pickaxe','Mine ore and aether'))
+    body.append(row('axe','Wood axe','Cut trees and collect logs'),row('pick','Pickaxe','Mine ore · Refine for aether'))
     for(const k of ['shield','boots','warp'])if(s.gear[k])body.append(row(k,recipes.find(o=>o.id===k).title,'Equipped'))
+  }
+  if(id==='hero')heroPanel(game,body,{btn,el,openPanel,save,begin:landing.hidden?null:()=>{close();start()}})
+  if(id==='collection'){
+    panel.querySelector('header .close').before(btn('‹ Courier',()=>openPanel('hero'),'returnMenu'))
+    collectionPanel(game,body,{el,btn})
   }
   if(id==='skills')skillPanel(game,body,{btn,el,openPanel})
   if(id==='craft'){
@@ -667,6 +684,13 @@ function openPanel(id,realmPage=0){
       actions.append(action('Save now',()=>{if(save())toast('Saved on this device')}),action('Export',downloadSave))
       if(!party.connected)actions.append(action('Import',loadSave))
       world.append(actions)
+      if(!party.connected&&localStorage.getItem(checkpointKey(key))){
+        world.append(row('map','Previous save','Return to your last checkpoint.',action('Restore',()=>{
+          const saved=readVoyage(localStorage,checkpointKey(key),s=>new Game(prepareWorld(s),event))
+          if(!saved)return toast('This checkpoint could not be opened.')
+          dialog({title:'Restore world '+saved.value.s.seed+'?',body:'Return to day '+(Math.floor(saved.value.s.minutes/1440)+1)+' of this voyage? Your current save will become the previous save.',buttons:[['Cancel',()=>openPanel('settings')],['Restore',()=>replaceGame(saved.value)]]})
+        })))
+      }
       if(localStorage.getItem('emberwake:backup:islands')){
         world.append(row('map','Island backup','Your original save.',action('Export backup',()=>{
           downloadSave(JSON.parse(localStorage.getItem('emberwake:backup:islands')))
@@ -691,8 +715,9 @@ function openPanel(id,realmPage=0){
   }
 }
 function replaceGame(s){
-  game=new Game(prepareWorld(s),event);start();buildBar()
-  toast('World '+s.seed)
+  game=s instanceof Game?s:new Game(prepareWorld(s),event)
+  checkpointNext=true;start();buildBar()
+  toast('World '+game.s.seed)
 }
 function mute(){
   game.s.muted=!game.s.muted
@@ -724,6 +749,8 @@ function showTitle(){
   add('Field Guide','book',()=>openPanel('controls'))
   $('#titleSound').replaceChildren(icon(game.s.muted?'mute':'sound'))
   $('#titleSound').onclick=mute
+  $('#createHero').hidden=hasSave
+  $('#createHero').onclick=()=>openPanel('hero')
   $('#titleFriends').onclick=()=>openPanel('friends')
   view.warmTitle(game,()=>!landing.hidden&&modal.hidden)
 }
@@ -746,44 +773,6 @@ function loadSave(){
   }
   input.click()
 }
-function validate(s){
-  const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
-  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)
-  if(!obj(s)||!valid(s.seed,0,4294967295)||s.version!==1)throw Error()
-  for(const [k,v] of Object.entries(newGame(0))){
-    if((k==='continent'||k==='xpCurve'||k==='journey')&&s[k]===undefined)continue
-    if(typeof s[k]!==typeof v||typeof v==='number'&&(!Number.isFinite(s[k])||Math.abs(s[k])>1e10))throw Error()
-  }
-  if(!valid(s.r,0,3)||!valid(s.dir,0,3)||!valid(s.slot,0,6)||!valid(s.level,1,1e5)||!valid(s.gear?.blade,0,3))throw Error()
-  if(!Array.isArray(s.progress)||s.progress.length!==4||!s.progress.every(obj)||!Array.isArray(s.relics)||s.relics.some(k=>!valid(k,0,11)))throw Error()
-  for(const k of ['gear','bag','skill','camps','seen','changes'])if(!obj(s[k]))throw Error()
-  for(const k of ['waystones','chops','discoveries'])if(s[k]!==undefined&&!obj(s[k]))throw Error()
-  if(s.journey!==undefined&&(!obj(s.journey)||!valid(s.journey.step,0,campaign.length)))throw Error()
-  const tile=o=>obj(o)&&valid(o.r,0,3)&&valid(o.i,-1e7,1e7)&&valid(o.j,-1e7,1e7)
-  if(s.pin&&!tile(s.pin))throw Error()
-  if(s.threshold&&!tile(s.threshold))throw Error()
-  for(const k of ['bag','skill'])for(const name of Object.keys(newGame(0)[k]))if(!valid(s[k][name],0,1e9))throw Error()
-  const coord=o=>obj(o)&&Number.isFinite(o.x)&&Math.abs(o.x)<=280&&Number.isFinite(o.y)&&Math.abs(o.y)<=220
-  const location=o=>tile(o)&&coord(o)&&valid(o.seed,0,4294967295)&&obj(o.changes)&&obj(o.seen)&&obj(o.camps)
-  if(s.frontier!==undefined){
-    if(!onFrontier(s)||!location(s.campaign)||!obj(s.fieldRecord)||!obj(s.space?.planets?.[s.frontier])||
-      typeof s.planetName!=='string'||s.inOrbit)throw Error()
-  }
-  if(s.surfaces!==undefined){
-    if(!obj(s.surfaces))throw Error()
-    for(const [k,v] of Object.entries(s.surfaces)){
-      if(!valid(Number(k),0,biomes.length-1)||!location(v)||!obj(v.fieldRecord))throw Error()
-    }
-  }
-  for(const o of Object.values(s.waystones||{}))if(!tile(o)||!coord(o))throw Error()
-  for(const o of [s.parking,s.overflight])if(o&&(!tile(o)||!coord(o)))throw Error()
-  if(s.berth&&(!tile(s.berth)||!coord(s.berth)))throw Error()
-  if(s.respawn&&!tile(s.respawn))throw Error()
-  for(const pos of [s,...(s.respawn?[s.respawn]:[])])if(!coord(pos)||!/^(|moon|cabin|cave|dungeon|deep[1-5]|room-(inn|forge|tower|house|bakery|library|chapel|guild|bank))$/.test(pos.inside)||!valid(pos.i,-1e7,1e7)||!valid(pos.j,-1e7,1e7))throw Error()
-  if(s.threshold&&!coord(s.threshold))throw Error()
-  if(!Object.values(s.camps).every(coord))throw Error()
-}
-
 function audio(){
   const s=game.s
   let fire=0
@@ -791,7 +780,8 @@ function audio(){
     if(o.kind==='fire'&&!o.gone&&distance(s,o)<54)fire=Math.max(fire,firePower(s,o))
   }
   mix(s.muted,document.hidden,s.r,s.inside,fire)
-  ambience(landing.hidden?weather(s):'off',game.time,landing.hidden?nearbyWater(game):'',game.zone?.cavern,game.diving)
+  if(document.hidden)return
+  ambience(landing.hidden?weather(s):'off',game.time,landing.hidden?nearbyWater(game):'',game.zone?.cavern,game.diving,localBiome(s,game.zone),s)
 }
 window.addEventListener('keydown',e=>{
   if(inFlight||game.building||game.fallen||game.victory)return
@@ -965,7 +955,7 @@ stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=()=>{stickId=
 window.addEventListener('resize',()=>{view?.updateSize();if(view&&landing.hidden&&!modal.hidden)view.render(game,panelName==='speech')})
 $('#region').append(el('span','blessing'))
 $('#region .blessing').id='buff'
-game=new Game(initial(),event);view=new View()
+game=initial();view=new View()
 game.s.muted=localStorage.getItem('ember:muted')==='true'
 logo($('#logo'))
 for(let i=0;i<38;i++){
@@ -995,11 +985,13 @@ if(pendingLink){
 setInterval(()=>{if(!document.hidden)save()},4000)
 setInterval(audio,200)
 let prev=0,lastHUD=0
+const touchFrames=new TouchFrames()
+for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>touchFrames.wake(),{passive:true})
 function animate(now){
   requestAnimationFrame(animate)
-  if(!landing.hidden||document.hidden||inFlight||!modal.hidden){prev=now;view.budget.reset();return}
+  if(!landing.hidden||document.hidden||inFlight||!modal.hidden){prev=now;view.budget.reset();touchFrames.wake();return}
   if(view.quality===1&&now-prev<32)return
-  view.frameTime(now-prev)
+  if(!touchFrames.resting)view.frameTime(now-prev)
   const dt=Math.max(0,Math.min(.05,(now-prev)/1000))
   prev=now
   if(cutting){
@@ -1014,6 +1006,9 @@ function animate(now){
   if(modal.hidden&&!inFlight)game.tick(dt,x,y,attacking||keys.has(' '))
   $('#hud').inert=!!(game.fallen||game.victory)
   if(now-lastHUD>90){hud();lastHUD=now}
+  // Only suppress redundant draws. Combat, movement, input and all game
+  // clocks continue at the same cadence regardless of the display rate.
+  if(view.touch&&view.quality>1&&!touchFrames.draw(now,x||y||attacking||cutting||game.building||game.cd||game.hurt||game.dash||!game.canRest()))return
   view.render(game,panelName==='speech')
   if(game.building)drawBuild(game,view)
 }

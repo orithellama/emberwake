@@ -797,6 +797,24 @@ export function room(kind,realm=0,frame=0,frontier){
     beam(x-5,200,11,23)
     candle(x,204)
   }
+  // Three panes cast separate bars of coloured light over the runner.
+  // Tint the existing pixels so boards, stonework and stitch detail show through.
+  for(const x of [123,219]){
+    for(let y=0;y<61;y++){
+      const size=6+(y>>4),start=x-12+Math.round(y*.28)
+      const strength=(1-y/61)*.31
+      for(let n=0;n<3;n++)for(let u=0;u<size;u++){
+        const k=(89+y)*width+start+n*(size+2)+u
+        pixels[k]=mix(pixels[k],n===1?light:blue,strength)
+      }
+    }
+    // Tiny interrupted trails of grit on either side of the threshold.
+    for(let i=0;i<14;i++){
+      const u=171+(x===123?-1:1)*(3+i*11%14),v=208-i*7%24
+      dot(u,v,mix(pixels[v*width+u],dark,.41))
+      dot(u,v+1,mix(pixels[(v+1)*width+u],edge,.36))
+    }
+  }
   // Warm spill from ovens and a few drifting motes in the cool window beams.
   if(east==='fire'||east==='oven'||east==='forge'){
     lights.push([261,86,75+f,kind==='forge'?79:49,19,3])

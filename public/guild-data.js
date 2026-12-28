@@ -1,6 +1,6 @@
 import {guildGear} from './guild-gear.js'
 import {guildSupplies} from './guild-supplies.js'
-import {raw} from './harvests.js'
+import {raw,costPlan} from './harvests.js'
 import {worlds} from './lore.js'
 import {surveys} from './starfields.js'
 import {biomes} from './frontier.js'
@@ -12,6 +12,19 @@ export const guildSkill=id=>({craft:'Crafting',courier:'Courier',combat:'Combat'
 export const guildLabel=id=>id.startsWith('gear:')?guildGear[Number(id.slice(5))-7217].name:
   guildSupplies[id]?.[0]||plants[id]?.name||raw[id]?.name||label(id)
 export const guildWorld=world=>world<4?worlds[world].name:surveys[world-4].type
+
+// A guild smith accepts any timber for fuel or fittings. Named lumber,
+// herbs, ores and quest hand-ins must still be supplied exactly.
+export function guildIngredients(s,recipe){
+  if(!s||!recipe.cost.wood)return recipe.cost
+  const timber={},fixed={}
+  for(const [id,n] of Object.entries(recipe.cost)){
+    if(id==='wood'||raw[id]?.base==='wood')timber[id]=n
+    else fixed[id]=n
+  }
+  return {...fixed,...costPlan(s,timber)}
+}
+export const ingredientName=(s,id,n)=>id==='wood'&&(!s||s.bag.wood<n)?'wood (any type)':guildLabel(id)
 
 const recipes=[]
 function recipe(id,title,icon,skill,level,cost,gain,xp,note,requires=''){
@@ -25,7 +38,7 @@ recipe('tan','Tan cowhide','hide','tailoring',1,{cowhide:1,flower:1},{leather:1}
 gear('vest',0,'tailoring',1,{leather:2},25)
 gear('chaps',1,'tailoring',2,{leather:3},36,'hide')
 gear('coif',2,'tailoring',2,{leather:2},24,'hide')
-recipe('copper','Smelt copper','ore','smithing',1,{copperOre:2,wood:1},{copperBar:1},12,'Melt two orange nuggets over a Heartwood fire.')
+recipe('copper','Smelt copper','ore','smithing',1,{copperOre:2,wood:1},{copperBar:1},12,'Melt two orange nuggets over a wood fire.')
 recipe('iron','Smelt iron','ore','smithing',1,{ironOre:2,wood:1},{ironBar:1},14,'Skim the slag before quenching the iron.')
 gear('buckler',3,'smithing',1,{copperBar:2,wood:2},22)
 gear('sword',4,'smithing',2,{ironBar:3,wood:1},36,'ore')
@@ -72,7 +85,7 @@ function step(event,text,guide,count=1,key='',target){
 }
 const make=(key,count=1)=>{
   const r=recipes.find(row=>row.id===key)
-  return step('make',r.title,'Use Guild quests → Workshop. Each batch needs '+Object.entries(r.cost).map(([id,n])=>n+' '+guildLabel(id)).join(', ')+'. Make it after the previous step.',count,key)
+  return step('make',r.title,'Use Guild quests → Workshop. Each batch needs '+Object.entries(r.cost).map(([id,n])=>n+' '+ingredientName(null,id,n)).join(', ')+'. Make it after the previous step.',count,key)
 }
 const gather=(key,count,world=0)=>{
   const text={tree:'Fell trees',ore:'Mine ordinary veins',shroom:'Gather mushrooms',flower:'Pick wildflowers',bush:'Pick berry bushes'}[key]
@@ -85,7 +98,7 @@ const arrive=(site,world=0)=>{
   return step('arrive',(enter?'Enter ':'Reach ')+dest.name,'Use the map on '+guildWorld(world)+' to reach the '+site+'. '+(enter?'Go inside.':'Stay outdoors.')+' If already there, leave and return.',1,'',dest)
 }
 const herd=count=>step('cow','Hunt pasture cows','Go one region east from the Bloomreach landing to (1, 0). Attack the spotted cows with Space. Press E to pick up each hide from the ground. They return after five active minutes.',count,'',place(0,'pasture'))
-const mine=(key,count)=>step('mine','Break '+key+' seams','On Bloomreach, go one region '+(key==='copper'?'west to (−1, 0) for orange':'south to (0, −1) for silver')+' seams. Press E three times per seam. Two ore per seam. Seams return after 15 minutes of play.',count,key,place(0,key))
+const mine=(key,count)=>step('mine','Break '+key+' seams','On Bloomreach, go one region '+(key==='copper'?'west to (−1, 0) for orange':'south to (0, −1) for silver')+' seams. Press E three times per seam. One ore per seam. Seams return after 15 minutes of play.',count,key,place(0,key))
 const catchFish=(count,world=0)=>step('catch','Land fish on '+guildWorld(world),'Wade into water and press E to cast. Return to a bobbing float and press E to collect the catch. Keep a backpack slot open.',count,'',{world})
 const cook=count=>step('cook','Cook fish at a fire','Stand beside a fire and cook a catch in Fishing & cooking. Any recipe counts.',count)
 const puzzle=(text,guide,options,answer)=>({...step('solve',text,guide),options,answer})

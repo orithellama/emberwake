@@ -1,3 +1,4 @@
+import {mantle} from './heraldry.js'
 import {pastureCow} from './pasture.js'
 import {bloomActors} from './bloomreach.js'
 import {inks} from './gear.js'
@@ -161,12 +162,13 @@ function hero(tier, f, dir, action='',worn={},seated=false) {
     [0,-1,-1,-2,-2,-1,0,0,1,1,1,0][phase]-(run?2:0);
   if(!worn.armor?.style)stamp(1, 15+tail-bob, [
     'YFYY.......','..FFYYY....','...YYFFYYY.','..OYOOYYFY.','.OOH..OOOOY','H.....H....'
-  ]);
+  ],worn.look?.scarf);
   if(!worn.armor?.style)stamp(6, 15-bob, [
     '.FFFFFYYYYY.', 'YFYYYYYYYOOY','YOYYYYYOOOH.', 'OOHHOOOOHH..','..OHYYOH....'
-  ]);
+  ],worn.look?.scarf);
+  if(worn.look?.cape)mantle(body,worn.look.cape,rear,side,bob,tail)
   const head=4+(side&&moving?1:side&&striking?[0,-1,-1,0,1,1,1,1,0,0,0,0][phase]:0);
-  const tint=helmTint(worn.helmet)
+  const tint={...worn.look?.tint,...helmTint(worn.helmet)}
   if(tall)uniformHead(body,worn.helmet,head,2-bob,side,rear,blink,phase)
   else if (side) {
     stamp(head, 2-bob, [

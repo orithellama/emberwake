@@ -1,4 +1,5 @@
 import {phoneShare} from './mobile.js'
+import {gzipCache} from './asset-cache.js'
 import http from 'node:http'
 import https from 'node:https'
 import { randomBytes } from 'node:crypto'
@@ -38,6 +39,7 @@ const aliases = {
   '/jersey.woff2': 'node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2',
 }
 const compress=promisify(gzip)
+const cachedGzip=gzipCache()
 const types = {'.webmanifest':'application/manifest+json', '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.wav':'audio/wav', '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp'}
 const handle=async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff')
@@ -60,22 +62,30 @@ const handle=async (req,res) => {
     if(text)res.setHeader('Vary','Accept-Encoding')
     res.setHeader('Content-Type',type)
     res.setHeader('Cache-Control','no-cache')
+    let info
     if(!dynamic){
-      const {size,mtimeMs}=await stat(asset)
+      info=await stat(asset)
+      const {size,mtimeMs}=info
       const tag='W/"'+size+'-'+mtimeMs+'"'
       res.setHeader('ETag',tag)
       if(!range&&req.headers['if-none-match']===tag)return res.writeHead(304).end()
     }
+    const acceptsZip=!range&&text&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')
     let bytes
     if(dynamic){
       const {makeWorker}=await import('./scripts/offline.js')
       const paths=Object.fromEntries(Object.entries(aliases).map(([key,name])=>[key,new URL(name,import.meta.url)]))
       bytes=await makeWorker(fileURLToPath(new URL('./public',import.meta.url)),paths)
-    }else bytes=await readFile(asset)
-    if(!range&&text&&bytes.length>700&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
-      bytes=await compress(bytes,{level:3})
+      if(acceptsZip&&bytes.length>700){
+        bytes=await compress(bytes,{level:3})
+        res.setHeader('Content-Encoding','gzip')
+      }
+    }else if(acceptsZip&&info.size>700){
+      const build=async()=>compress(await readFile(asset),{level:3})
+      bytes=path==='/sw.js'?await build():await cachedGzip(asset.href,info,build)
       res.setHeader('Content-Encoding','gzip')
-    }else res.setHeader('Accept-Ranges','bytes')
+    }else bytes=await readFile(asset)
+    if(!res.hasHeader('Content-Encoding'))res.setHeader('Accept-Ranges','bytes')
     if (range) {
       const start = Number(range[1]), end = Math.min(Number(range[2]||bytes.length-1),bytes.length-1)
       if(start>end) return res.writeHead(416).end()

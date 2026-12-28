@@ -18,7 +18,11 @@ npm run friends
 
 Open [the friends server](http://127.0.0.1:4283/) and choose **Friends**. Enter a name and the invite printed in the terminal. Test with two different browser profiles or one regular and one private window. **P** opens the roster. A second tab with the same identity replaces its previous login.
 
-Choose **Friends → Enter frontier** on each client to join the same host-managed village. Each pilot starts with a separate frontier inventory. Campaign saves and solo exports remain local. The host stores shared pilot inventories, guilds, listings, projects, territory owners and raid state in `.friends/frontier-SEED.json` alongside the roster. Stop the host before backing up or restoring both files. Use one server process per data directory. Keep the same seed and origin when resuming.
+Choose **Friends → Enter frontier** on each client to join the same host-managed village. Each pilot starts with a separate frontier inventory. Campaign saves and solo exports remain local. The host stores shared pilot inventories, guilds, listings, projects, territory owners and raid state in `.friends/frontier-SEED.json` alongside the roster. Keep one server process per data directory and use the same seed and origin when resuming.
+
+The host also saves `.friends/roster-SEED.json` and `.friends/trials-SEED.json`. Each file has a private `.bak` copy of the previous distinct save. On first save the backup matches the primary. On startup the host checks each file separately and restores a missing or damaged file from its validated backup. It logs the recovery and keeps damaged contents in `.corrupt`. This can roll back the last change in that file. Unsupported versions or two unusable copies stop startup so you can restore your data.
+
+Stop the host before copying or restoring the entire `.friends` directory. Keep an independent backup in case of disk loss or damage to both copies.
 
 For other devices, use a dedicated HTTPS origin that all clients can resolve and a certificate they trust. Keep the service on a trusted private network, restrict inbound access, and run as an unprivileged user. Example for a POSIX shell with your own host name and TLS files
 
@@ -53,4 +57,4 @@ A static host serves solo play and the wiki. Friends requires the Node server an
 
 ## Release packaging
 
-Run `npm run package` on a system with the `zip` command. It rebuilds the game and writes a portable ZIP and SHA-256 checksum under `release/`. Check with `shasum -a 256 -c Emberwake-v2.2.2.zip.sha256` in that directory. Extract to a clean directory, launch `node server.js`, verify the wiki and check two private co-op profiles before distributing. Keep release notes in `docs/releases/`.
+Run `npm run package` on a system with the `zip` command. It rebuilds the game and writes a portable ZIP and SHA-256 checksum under `release/`. Check with `shasum -a 256 -c Emberwake-v3.0.0.zip.sha256` in that directory. Extract to a clean directory, launch `node server.js`, verify the wiki and check two private co-op profiles before distributing. Keep release notes in `docs/releases/`.

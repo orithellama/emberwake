@@ -8,7 +8,9 @@ import {biomes,enterPlanet,returnToOrbit,planetSeed,scanSites} from '../public/f
 import {surveys} from '../public/starfields.js'
 import {areaName} from '../public/world.js'
 import {gravityAt} from '../public/orbit.js'
-import {findCargo,localCargo} from '../public/cargo.js'
+import {harvestStack,rawId} from '../public/harvests.js'
+import {refinement,refine} from '../public/refining.js'
+import {localCargo} from '../public/cargo.js'
 import {tradeCargo,quoteCargo,cargoRoute} from '../public/imports.js'
 
 function pilot(seed=413){
@@ -61,7 +63,7 @@ test('each survey world streams its own districts, wilds and resources across a 
     assert.ok(game.at(127,-103).continent)
     const item=localCargo(s)
     assert.equal(item.origin,spec.type)
-    assert.ok(Array.from({length:100},(_,id)=>findCargo(s,{kind:item.node,id})).includes(item))
+    assert.equal(refinement(rawId(s,item.node)).cargo,item)
     goods.add(item.id)
     assert.ok(!s.pin&&!game.p.letter)
     assert.ok(new Expedition(game).buy('survey'))
@@ -112,7 +114,7 @@ test('cargo, crowns and daily trade limits survive travel through two different 
   assert.equal(quoteCargo(new Game(s).s,'chimebark',true).stock,0)
 })
 
-test('harvesting awards the native export and the used node stays depleted',()=>{
+test('harvesting gives one native material and refining separately can reveal its export',()=>{
   const run=pilot(),s=run.s
   for(const i of [3,5]){
     assert.ok(enterPlanet(s,planet(run,i)))
@@ -120,12 +122,20 @@ test('harvesting awards the native export and the used node stays depleted',()=>
     let source
     for(let j=0;j<24&&!source;j++){
       game.jump(0,j,0,0)
-      source=game.zone.objects.find(o=>!o.gone&&!o.story&&findCargo(s,o)===item)
+      source=game.zone.objects.find(o=>!o.gone&&!o.story&&o.kind===item.node&&refinement(harvestStack(s,o))?.cargo===item)
     }
     assert.ok(source)
+    const id=harvestStack(s,source),before=s.bag[id]
     for(let n=0;n<source.hardness;n++){
       game.cd=0
       game.gather(source)
+    }
+    assert.equal(s.bag[item.id],0)
+    assert.equal(s.bag[id],before+1)
+    for(let n=0;!s.bag[item.id]&&n<50;n++){
+      s.bag[id]=1
+      assert.ok(refine(game,id))
+      assert.equal(s.bag[id],0)
     }
     assert.equal(s.bag[item.id],1)
     const tile=[s.i,s.j]
@@ -178,7 +188,7 @@ test('Neon Meridian keeps a fixed address and an independent, fileable survey on
   assert.equal(game.w.village,'Low Circuit')
   assert.equal(areaName(game.at(...game.goals.cave,'cave')),'Line Zero')
   assert.equal(weather({...s,minutes:10}),'rain')
-  assert.equal(weather({...s,minutes:210}),'mist')
+  assert.equal(weather({...s,minutes:540}),'mist')
   const sites=scanSites(game)
   assert.deepEqual(sites.map(o=>o.name),['Trace the feeder cable','Read the subway archive','Tune the aerial'])
   for(const {i,j} of sites){

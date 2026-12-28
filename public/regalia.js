@@ -69,6 +69,6 @@ export const regaliaGear=regalia.flatMap(set=>set.pieces.map((name,i)=>{
     {defense:guard/100,[stat]:style==='space'?1:rank+Number(torso)}
   if(style==='space'&&torso)bonus.wood=rank
   return Object.freeze({id:7228+4*index+i,uniform:index,slot,name,type:types[slot],icon:slot,
-    material,tier,rune:index%8,realm:Math.floor(material/3),rarity:['Fine','Epic','Legendary'][rank-1],
+    material,tier,rune:index%8,realm:Math.floor(material/3),rarity:['Uncommon','Epic','Legendary'][rank-1],
     level:[2,10,17][rank-1],skill,need:need+(weapon?[3,8,12][rank-1]:0),bonus:Object.freeze(bonus),lore})
 }))

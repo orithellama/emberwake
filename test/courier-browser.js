@@ -1,0 +1,113 @@
+import {chromium,webkit} from 'playwright'
+import {validate} from '../public/voyage.js'
+import {harvestCatalogue} from '../public/harvests.js'
+import assert from 'node:assert/strict'
+for(const [engine,width,height] of [[chromium,1366,768],[chromium,568,320],[webkit,812,375]]){
+  const browser=await engine.launch(engine===webkit?{executablePath:process.env.WEBKIT}:{executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']})
+  try{
+    const page=await browser.newPage({viewport:{width,height},isMobile:width<900,hasTouch:width<900,serviceWorkers:'block'})
+    const errors=[]
+    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+    page.setDefaultTimeout(10000)
+    page.on('requestfailed',r=>console.error(r.url(),r.failure()))
+    page.on('response',r=>{if(r.status()>=400)console.error(r.url(),r.status())})
+    const press=name=>page.getByRole('button',{name,exact:true}).click()
+    const shot=part=>page.screenshot({path:'test-results/hero-'+part+'-'+width+'.png'})
+    await page.goto(process.env.GAME_URL||'http://127.0.0.1:4281/')
+    await press('Create courier')
+    await page.getByLabel('Courier name').fill('Aster')
+    await press('Save name')
+    await press('Sea glass mask')
+    await press('Rose scarf')
+    await press('Lilac lens')
+    await page.evaluate(()=>document.fonts.ready)
+    await shot('create')
+    assert.ok(await page.getByRole('button',{name:'Start journey'}).evaluate(b=>b.getBoundingClientRect().bottom<=b.parentElement.getBoundingClientRect().bottom))
+    await press('Start journey')
+    await page.locator('#avatar').click()
+    assert.equal(await page.locator('.courierSheet h3').innerText(),'Aster')
+    await shot('book')
+    await press('Paths')
+    await press('Awards')
+    await page.getByText('Combat cape',{exact:true}).waitFor()
+    await press('Collection')
+    await page.locator('.collectionTile').first().waitFor()
+    await shot('log')
+    await press('Harvests')
+    const harvests=page.locator('.collectionStage.harvesting')
+    await harvests.locator('.harvestEntry').first().waitFor()
+    for(const filter of ['Wood','Ore']){
+      const button=harvests.getByRole('button',{name:filter,exact:true})
+      if(width<900)await button.tap()
+      else await button.click()
+      assert.equal(await button.getAttribute('aria-pressed'),'true')
+      const entries=harvests.locator('.harvestEntry')
+      assert.ok(await entries.count()>8)
+      assert.equal(await harvests.locator('.harvestCount strong').innerText(),'0')
+      assert.equal(await harvests.locator('.collectionIdentity small').innerText(),'Undiscovered')
+      await entries.last().click()
+      assert.equal(await harvests.locator('.collectionIdentity strong').innerText(),await entries.last().locator('span').innerText())
+      assert.ok(await harvests.locator('.collectionDetail p').innerText())
+      assert.ok(await harvests.locator('.harvestOrigin strong').innerText())
+      assert.deepEqual(await page.locator('.collectionBook,.collectionBook .tabs,.collectionShelf,.harvestList,.collectionDetail').evaluateAll(nodes=>
+        nodes.filter(n=>n.scrollWidth>n.clientWidth+1||n.clientHeight<30).map(n=>[n.className,n.scrollWidth,n.clientWidth,n.clientHeight])),[])
+    }
+    await press('Wood')
+    await shot('harvests')
+    await press('Ancient')
+    await page.locator('.collectionTile').first().waitFor()
+    await press('‹ Courier')
+    await press('Skill guide')
+    await press('Courier')
+    await press('Close')
+    validate(await page.evaluate(()=>JSON.parse(localStorage.getItem('emberwake:slot:1'))))
+    const tracked=harvestCatalogue.find(item=>item.node==='tree')
+    await page.addInitScript(id=>{
+      if(sessionStorage.getItem('sample-log'))return
+      sessionStorage.setItem('sample-log','y')
+      const key='emberwake:slot:1',s=JSON.parse(localStorage.getItem(key))
+      s.harvestLog={[id]:1523}
+      localStorage.setItem(key,JSON.stringify(s))
+    },tracked.id)
+    await page.reload()
+    await press('Continue')
+    await page.locator('#avatar').click()
+    assert.equal(await page.locator('.courierSheet h3').innerText(),'Aster')
+    await press('Collection')
+    await press('Harvests')
+    assert.equal(await harvests.locator('.harvestCount strong').innerText(),'1,523')
+    assert.equal(await harvests.locator('.collectionIdentity strong').innerText(),tracked.name)
+    assert.equal(await harvests.locator('.collectionIdentity small').innerText(),'Discovered')
+    await press('‹ Courier')
+    if(width===1366){
+      await press('Close')
+      await page.keyboard.press('Escape')
+      await press('Main menu')
+      // Simulate an interrupted write in this isolated browser context.
+      await page.evaluate(()=>{
+        const key='emberwake:slot:1'
+        const prior=JSON.parse(localStorage.getItem(key))
+        prior.hero.name='Nell'
+        localStorage.setItem('emberwake:checkpoint:'+key,JSON.stringify(prior))
+        localStorage.setItem(key,'{')
+      })
+      await page.reload()
+      await press('Continue')
+      await page.locator('#avatar').click()
+      assert.equal(await page.locator('.courierSheet h3').innerText(),'Nell')
+      await press('Style')
+      await page.getByLabel('Courier name').fill('Aster')
+      await press('Save name')
+      await press('Close')
+      await page.keyboard.press('Escape')
+      await press('Restore')
+      await page.getByText(/^Restore world /).waitFor()
+      await press('Restore')
+      await page.locator('#avatar').click()
+      assert.equal(await page.locator('.courierSheet h3').innerText(),'Nell')
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('emberwake:checkpoint:emberwake:slot:1')).hero.name),'Aster')
+    }
+    assert.deepEqual(errors,[])
+    console.log('Courier creation, awards, stats, collection and reload',width)
+  }finally{await browser.close()}
+}

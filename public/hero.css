@@ -1,0 +1,53 @@
+.courierBook{display:grid;grid-template-columns:minmax(0,31fr) minmax(0,69fr);gap:16px;min-height:0;height:100%}
+.courierSheet,.courierList{overflow:auto;min-height:0;border-radius:6px;padding:14px;background:#261a32;border:2px solid #825e78;scrollbar-width:thin}
+.courierSheet{text-align:center;background:linear-gradient(145deg,#57304c,#281e37 68%)}
+.courierDetails{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.courierSheet .action{margin-top:10px;width:100%}
+.courierTurn{width:100%;position:relative;border-radius:5px;border:2px solid #c38773;min-height:96px;height:clamp(118px,33cqh,260px);overflow:hidden}
+.courierTurn canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;max-height:220px;margin:auto}
+.courierTurn span{position:absolute;top:5px;right:8px;color:var(--gold)}
+.courierSheet h3{overflow-wrap:anywhere}
+.courierTitle{color:var(--mint);margin-bottom:12px}
+.courierLabel,.courierRow,.courierName,.dyeSwatches{display:flex;align-items:center;gap:10px}
+.courierLabel,.courierRow{border-bottom:2px solid #684259;padding:10px 2px;line-height:1.1;justify-content:space-between}
+.courierLabel strong,.courierRow strong{color:var(--gold);font-weight:400}
+.courierLabel strong{color:var(--mint)}
+.courierRow canvas{width:42px;flex:none}
+.courierRow div{flex:1}
+.courierRow small{display:block;color:#ebd4e6;line-height:1.16;margin-top:.2em}
+.courierStats{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;padding:8px 14px;background:#3e2a49;border-radius:5px;margin-top:12px}
+.courierName input{min-width:0;flex:1;background:#1d1329;color:var(--gold);border:2px solid #a46f85;padding:7px;border-radius:4px;font:inherit}
+.dyeSwatches{flex-wrap:wrap;margin:14px 0;gap:7px}
+.dyeSwatches span{width:3em}
+.dyeSample{background:var(--dye);width:42px;height:42px;box-shadow:inset 0 -6px #28113244,inset 0 5px #ffffff44;border-radius:5px;border:3px solid #1c0f29}
+.dyeSample[aria-pressed=true]{outline:2px solid var(--gold)}
+@container(max-width:950px) or (max-height:560px){
+ .courierBook{font-size:18px;gap:7px}
+ .courierSheet,.courierList{padding:6px}
+ .courierSheet .action,#panel .courierBook button.action{font-size:17px;min-height:30px;padding:4px 6px}
+ .courierRow,.courierLabel{gap:5px;padding:5px 0}
+ .courierRow canvas{width:28px}
+ .courierStats{padding:4px;gap:3px 8px}
+ .dyeSwatches{gap:4px}
+ .dyeSample{width:32px;height:32px}
+ .courierName{gap:4px}
+ .courierDetails .tabs{gap:3px}
+ .courierDetails .tabs button{font-size:17px;padding:4px}
+ .skillFooter .skillTotals span:last-child{display:none}
+}
+#modal[data-panel=hero] #panel .body{min-height:0;overflow:hidden;flex:1}
+#modal[data-panel=hero] #panel{height:min(760px,95cqh)}
+#links #createHero[hidden]{display:none}
+@container(max-width:720px){.skillFooter .skillLink{font-size:16px;padding:3px}.skillFooter{gap:4px}}
+.courierTurn{background:radial-gradient(circle closest-side,#ac695480 5%,#633954 85%,#392039 86% 92%,#bc856473 93% 94%,transparent 95%),linear-gradient(#281832,#3d2545)}
+.courierMobileLevels{display:none}
+.courierSheet .courierTitle{overflow-wrap:anywhere}
+@container(max-height:560px){
+  .courierSheet .courierTurn{height:clamp(80px,31cqh,140px);min-height:76px}
+  .courierSheet h3{margin-block:4px;font-size:20px}
+  .courierTitle{margin-bottom:4px}
+  .courierSheet .action{margin-top:4px}
+  .courierSheet .courierLabel{display:none}
+  .courierMobileLevels{display:block;margin-top:8px;color:var(--mint)}
+  #panel .courierBook .courierSheet .action{margin-top:4px}
+}

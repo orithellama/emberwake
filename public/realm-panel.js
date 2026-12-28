@@ -9,6 +9,7 @@ import {icon} from './art/icons.js'
 import {scenery} from './art/scenery.js'
 import {actor} from './art/actors.js'
 import {courierPortrait} from './art/courier.js'
+import {civicIssue,governor,homeWatch,roadOpen,atSeat} from './provinces.js'
 
 const position=p=>p.i+', '+(-p.j)
 const clock=t=>'Day '+(Math.floor(t/1440)+1)+' · '+String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')
@@ -73,7 +74,7 @@ export function realmPanel(id,game,body,ui,page=0){
     for(const report of a.news)body.append(row('mail',report.line,clock(report.at)))
   }
   if(id==='council'){
-    subnav('Public works','War & peace','Trade & relief')
+    subnav('Public works','War & peace','Trade & relief','Roads')
     if(page===0){
       title('Public works · Construction '+construction(s))
       say('Pin a job and bring supplies to the site. Return here to repair it for Construction XP and standing. Jobs reopen after 12 minutes of play.')
@@ -92,11 +93,47 @@ export function realmPanel(id,game,body,ui,page=0){
         a.pact>a.beat?'Truce with '+a.rival+' · '+(a.pact-a.beat)*3+'h left.':'The border with '+a.rival+' is quiet.')
       say('A treaty ends the war for 36 game hours. Aid advances the front. Marching costs one soldier.')
       body.append(buttons(doOrder('Treaty · '+(d.keep?10:25)+' crowns','treaty'),a.war?doOrder('Send 3 ore','aid'):doOrder('Declare war','war'),a.war&&doOrder('March · 2 rations','march')))
-      if(d.keep){
+      if(d.keep&&d.charter<6){
         const issue=recognitionIssue(s)
         body.append(row('crown',d.recognized?'Sovereignty recognized':'Royal recognition',
           d.recognized?'Sign the kingdom charter at home.':issue||'The court is ready to recognize your independence.',
           !d.recognized&&buttons(pin(a.sites[0]),doOrder('Seek recognition','recognition'))))
+      }
+      const sovereign=t&&d.charter>=6
+      if(sovereign)title('Kingdom of '+t.name+' · '+a.sites.filter(p=>p.v.rule==='crown').length+' provinces')
+      else title('Border districts')
+      say(sovereign?'Visit a district by road with two soldiers and four rations. A friendly district joins at 40 standing with a trade agreement. To free an occupied district during war, defeat its garrison.':
+        'Border districts can fall to sieges. Assign patrols from Roads to protect them. A Kingdom charter lets you claim provinces.')
+      for(const [i,p] of a.sites.entries()){
+        if(i<3)continue
+        const v=p.v
+        const state=!p.health?'Ruins':v.mode?'Battle · '+clockText(v.until*180-s.minutes)+' left':v.patrol?'Guarded':v.road?'Linked by road':'No road'
+        const claim=sovereign&&p.health&&v.rule!=='crown'&&v.road&&!v.mode&&atSeat(s,p)
+        body.append(row(v.rule==='crown'?'crown':v.rule==='rival'?'sword':'house',p.name+' · '+governor(a,p,t),
+          state,buttons(pin(p),claim&&doOrder(v.rule==='rival'?'Liberate':'Invite to kingdom','claim',i))))
+      }
+      return
+    }
+    if(page===3){
+      title('Roads & patrols')
+      if(!t||!d.depot){
+        say('Reach Village and build a Caravan depot in Growth → Projects. Each trade route can be upgraded to a road.')
+        body.append(buttons(['Growth',go('domain')]))
+        return
+      }
+      say('A toll road costs 8 timber, 4 ore and 30 crowns. Each delivery pays 2 extra crowns. Follow its gold line on the world map with Towns on.')
+      say('At 10 standing, sign a trade agreement for 8% lower local prices, 3 more crowns and two meals per load while supplies last.')
+      body.append(buttons(doOrder('Load 5 timber · '+d.stock+' stored','stock'),['World map',go('map')]))
+      title(homeWatch(a)+' guards at home · '+info.defense+' defense')
+      say('Send a guard to protect a district against raids and occupation. A guarded province in your kingdom sends 5 crowns per shift.')
+      for(const [i,p] of a.sites.entries()){
+        const v=p.v,route=d.routes.includes(i),open=roadOpen(a,p)
+        const state=[!p.health?'In ruins':v.mode?'Battle':v.rule==='rival'?'Occupied':route?'Timber route':'No route',
+          v.road&&'Toll road',v.agreement&&'Food pact',v.patrol&&'Guarded'].filter(Boolean)
+        const tasks=buttons(!route&&doOrder('Route · 9','route',i),
+          route&&!v.road&&doOrder('Build road','road',i),open&&!v.agreement&&doOrder('Agreement · 18','agreement',i),
+          (v.patrol||open)&&doOrder(v.patrol?'Recall guard':'Send guard','patrol',i))
+        body.append(row(v.patrol?'shield':'bag',p.name,state.join(' · '),tasks))
       }
       return
     }
@@ -151,9 +188,10 @@ export function realmPanel(id,game,body,ui,page=0){
         d[w.id]?el('span','complete','Built'):level<w.requires?el('span','desc','Needs '+stages[w.requires]):buttons(doOrder('Build',w.id))))
       return
     }
-    title(t.name+' · '+d.treasury+' crowns in treasury')
-    say('Morale '+d.morale+'% · Defense '+info.defense+' · '+d.exports+' deliveries · Best standing '+standing(s))
-    body.append(buttons(['Manage settlement',()=>visitSettlement(game)],['War & aid',go('council')],pin(t)))
+    title((d.charter>=6?'Kingdom of ':'')+t.name+' · '+d.treasury+' crowns in treasury')
+    say((d.workers+d.civic.settlers)+' people · Happiness '+d.morale+'% · Defense '+info.defense+' · '+d.exports+' deliveries · Best standing '+standing(s))
+    if(civicIssue(d.civic))say(civicIssue(d.civic)+(d.civic.siege.mode?' · '+clockText(d.civic.siege.until*180-s.minutes)+' to defend your home.':' · Open People for help.'))
+    body.append(buttons(['People',()=>visitSettlement(game,'People')],['War & peace',()=>show('council',1)],d.depot&&['Roads',()=>show('council',3)],pin(t)))
     if(level>=3){
       title('Government')
       if(d.government){
@@ -166,8 +204,9 @@ export function realmPanel(id,game,body,ui,page=0){
       }
     }
     title('Household')
-    say('Payroll and deliveries run every 90 seconds of active play. Sleep advances the calendar only.')
+    say('Each shift takes 90 seconds of play. Low taxes help families settle. Taxes above 20% cost happiness and prosperity. The tax button cycles from 0% to 30%.')
     body.append(buttons(doOrder('Collect stores','ledger'),doOrder('Tax · '+d.tax+'%','tax'),d.depot&&doOrder('Load 5 wood · '+d.stock+' in transit','stock'),d.depot&&['Trade routes',()=>show('council',2)]))
+    if(d.farm)say('Cropland provides two more growing beds here. Open Craft → Nature to plant native trees and herbs.')
     if(d.farm)body.append(row('flower','Cropland',d.crop?(s.minutes>=d.crop?'Ready to harvest':clockText(d.crop-s.minutes)+' to harvest'):'Plant a seed from the Farming workshop.',
       buttons(d.crop?doOrder('Harvest','harvest'):doOrder('Plant','sow'))))
     for(const [k,name,desc,active] of [
@@ -262,7 +301,11 @@ function panorama(s,d,level){
     const x=53+i*14
     rect('#241f38',x,55,11,6);rect('#ffdb98',x+1,55,8,4);rect('#94505b',x+2,55,3,3);rect('#fffaec',x+8,54,4,4)
   }
-  for(let i=0;i<Math.min(d.guard+d.workers,8);i++)stamp(actor('villager',i%4,0,0),228+i*12,60,15)
+  if(d.infirmary){
+    stamp(scenery('house',2,s.r,0),286,48,27)
+    rect('#b84847',281,33,10,10);rect('#fff6da',285,34,2,8);rect('#fff6da',282,37,8,2)
+  }
+  for(let i=0;i<Math.min(d.guard+d.workers+d.civic.settlers,8);i++)stamp(actor('villager',i%4,0,0),228+i*12,60,15)
   stamp(courierPortrait(s),187,59,20);stamp(actor('fire',0,0,0),201,59,13)
   return c
 }
@@ -279,6 +322,9 @@ export function realmPages(){
       stats:{Stage:stages[w.requires],Cost:describe(w.cost)+(w.id==='port'?' · 1 Starheart':'')},source:'Growth → Projects. Stand outdoors at your homestead to commission civic works.'})),
     ...[
       ['commerce','Local markets','coin','Supply, damaged districts, wars and your reputation set local prices. Buy surplus where the price is low. Sell at a settlement where demand is high. A caravan travels between districts.'],
+      ['immigration','Immigration and fever','potion','In My settlement → People, keep a well, workers, spare meals, at least 65% happiness and tax at 15% or less for four consecutive shifts. An arrival or birth fills a bed. Every three people share a meal. Three hungry shifts cause six shifts of fever. Treat it with two tonics or build an infirmary and keep two flowers in local storage.'],
+      ['roads','Toll roads and patrols','bag','Build a depot at Village, sign a timber route for 9 crowns and build a road for 8 timber, 4 ore and 30 crowns. At 10 standing an agreement costs 18 crowns. Linked districts pay more for timber, send meals and can receive a guard from the barracks. Turn on Towns to see roads on the map.'],
+      ['siege','Sieges and annexation','shield','Return home during a siege and defeat the three captains within 12 game hours. Guards and soldiers help defend the streets. After independence, bring two soldiers and four rations along a road to a border district. Invite allies at 40 standing with a trade agreement or liberate hostile districts during a war. Guarded provinces pay tribute.'],
       ['borders','Diplomacy and war','sword','Support your side with ore or soldiers. A treaty lasts 36 hours. Ruined settlements stop trading until you send relief. News reaches the dispatch board every three game hours.'],
       ['civic','Settlement stages','house','Camps are optional. A permanent settlement grows from Homestead through Hamlet, Village, Town, City, Kingdom and Civilization. Land rights, government and commerce are local to each planet. Open Growth to see the requirements for your next charter.'],
       ['works','Public works','wood',trainingHint+' Open War & aid → Public works to pin a district. Bring supplies there to earn crowns, Construction XP and three standing. Each district has a separate 12-minute cooldown in active play.'],

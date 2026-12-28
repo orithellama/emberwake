@@ -1,35 +1,40 @@
 # Emberwake · The Lost Letters
 
-[Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Download v3.0.0](https://github.com/orithellama/emberwake/releases/download/v3.0.0/Emberwake-v3.0.0.zip) · [Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
 
-Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s trail on your own or explore with friends on a private server. The features below are in [the latest source](#play). The [v2.2.2 download](https://github.com/orithellama/emberwake/releases/tag/v2.2.2) is an earlier build.
+Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s trail on your own or explore with friends on a private server.
 
 ![A courier in the green meadows of Bloomreach](docs/images/bloomreach.png)
 
 ## What you can do
 
+[Version 3.0.0 · Beyond the Quay](docs/releases/v3.0.0.md) adds native crops and forestry, courier customization, elite hunts, settlement politics, first contact on 16 planets and a persistent co-op expedition.
+
 | Activity | How it plays |
 | --- | --- |
 | [Story and quests](PLAY.md#quests-dungeons-and-loot) | Follow 82 chapters across 20 worlds. Defend villages, sneak past patrols and influence five orders. Discover four endings, 40 guild quests and 125 order commissions. |
+| [My courier](PLAY.md#design-your-courier) | Choose a name and colors, earn titles and 27 mastery capes, and specialize at combat level 10. Track all 7,296 equipment designs. |
+| [Wild expeditions](PLAY.md#wild-expeditions) | Descend into a ruined keep, follow a shipwreck chart, hunt elite packs, solve a temple or help a stranded courier. Defend or rob a caravan. |
 | [Exploration](PLAY.md#explore-bloomreach) | Track hunts through mountain mist, explore caves and dive to sunken cities. Mark places on the map and teleport to explored destinations every 24 minutes. |
-| [Combat](PLAY.md#learn-a-spell-or-weapon) | Parry a heavy hit, roll out of danger or chain spells. Mix swords, shields, guns, bows, crossbows, wands and staffs with 60 spells across ten schools. |
+| [Combat](PLAY.md#learn-a-spell-or-weapon) | Watch for windups, counter flanking packs, exploit weaknesses and inflict bleeding, poison, frost or burns. Mix swords, shields, guns, bows, crossbows, wands and staffs with 60 spells across ten schools. |
 | [Dungeons and bosses](PLAY.md#quests-dungeons-and-loot) | Replay a vault, descend five floors or challenge just the boss. Clear every enemy for a Scroll of Escape. Break the Twelve Thrones’ seals with specials to hunt 13 Mythic weapons. |
-| [Loot and crafting](PLAY.md#quests-dungeons-and-loot) | Inspect drops before taking them. Tan cowhides for ranger armor, forge gear or salvage spares. Expand your pack from 28 to 70 slots and bank valuables in town. |
+| [Gathering and farming](docs/nature.md) | Track 69 kinds of timber and 29 ores in your harvest log. Grow 147 native species across 20 planets. Turn cuttings into supplies or refine timber and ore for the forge. |
+| [Loot and crafting](PLAY.md#quests-dungeons-and-loot) | Inspect drops and hunt four Ancient artifacts and four Celestial weapons. Tan cowhides for ranger armor, forge gear or salvage spares. Expand your pack from 28 to 70 slots and bank valuables in town. |
 | [Survival and fishing](PLAY.md#fishing-and-field-jobs) | Manage hunger, thirst, temperature and oxygen. Set three lines, catch 120 species, cook over a fire and shelter from night hunters. |
-| [Settlements](PLAY.md#from-tent-to-town) | Pitch a tent or earn a deed. Place buildings, hire villagers, assign jobs, grow food and defend your walls. Govern a kingdom, levy taxes and negotiate peace. |
+| [Settlements](PLAY.md#from-tent-to-town) | Pitch a tent or earn a deed. Place buildings, hire villagers, assign jobs, grow food and defend your walls. Encourage immigration, treat fever, build roads, post patrols, collect taxes, survive sieges and expand your kingdom. |
 | [Companions](PLAY.md#travel-with-a-companion) | Tame wildlife, recruit residents or hatch a sky drake. Send pets to gather supplies and carry spare stacks in horse or donkey saddlebags. |
 | [Trade](PLAY.md#starwire-exchange) | Sell gear at general stores, visit specialist shops and place orders with local traders on each planet’s Starwire Exchange. Haul scarce goods between worlds for a profit. |
-| [Spaceflight](PLAY.md#fly-a-ship) | Repair Moth to unlock flight. Pilot seven ships, upgrade eight systems, mine asteroids, board pirate ships, survey planets and found colonies. |
+| [Spaceflight](PLAY.md#fly-a-ship) | Repair Moth to unlock flight. Pilot seven ships, upgrade eight systems, mine asteroids, board pirate ships, survey planets, sign local pacts and found colonies. |
 | [Starfall Trials](PLAY.md#quests-dungeons-and-loot) | Chase solo or party highscores across eight layers each of Bellspark Forge, The Midnight Still and Boss Rush. Bring two to four players on a private server. |
-| [Private co-op](#play-with-friends) | Up to 16 pilots can connect. Enter the shared Frontier for building, trade, guilds, raids and opt-in PvP. Each pilot progresses through the story and dungeon rematches independently. |
+| [Private co-op](#play-with-friends) | Up to 16 pilots can connect. Enter the shared Frontier for building, trade, guilds, raids, escalating expeditions and opt-in PvP. Each pilot progresses through the story and dungeon rematches independently. |
 
 **G → Forge → Outfits** previews [15 sets](docs/images/outfits.png) of mage robes, ranger leathers, knight plate, gunner rigs and space suits. Pick a piece to compare gains and losses against your gear.
 
 ## All 27 skills
 
-Open **Skills** with **K** or tap your portrait. Select a skill to see levels 1–99, XP thresholds and upcoming unlocks. Your courier level advances separately.
+Open **Skills** with **K** or tap your health bar. Tap the portrait for **My courier**. Select a skill to see levels 1–99, XP thresholds and upcoming unlocks. Your courier level advances separately.
 
 | Group | Skills |
 | --- | --- |
@@ -38,7 +43,7 @@ Open **Skills** with **K** or tap your portrait. Select a skill to see levels 1�
 | Artisan | Smithing, Alchemy, Cooking, Construction, Tailoring, Enchanting, Crafting, Firemaking |
 | Advanced | Engineering, Piloting, Robotics, Archaeology, Astronomy, Diplomacy |
 
-Mining an ore vein also trains Engineering. Finding aether trains Enchanting. Each of the 24 professions unlocks a supply recipe at level 2. Combat, Crafting and Firemaking unlock field actions. [How training works](PLAY.md#train-your-skills)
+Harvest a bed to train Farming. Process its crop in **Craft → Nature** for 12 Crafting XP per batch. Mining a vein also trains Engineering. Finding aether while refining ore trains Enchanting. Each of the 24 professions unlocks a supply recipe at level 2. [How training works](PLAY.md#train-your-skills)
 
 ## The Kingdoms That Time Forgot
 
@@ -46,18 +51,30 @@ Every pilot starts beside Moth on Bloomreach. Follow the gold arrow to the child
 
 Solo and Friends use the same six acts and unlock requirements. Each pilot chooses whom to trust and how the last bell will ring.
 
-Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. Read the [exploration and training guide](PLAY.md#explore-bloomreach).
+Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. The camera keeps your courier centered as you walk. Each planet gets a forecast every six game hours, about three minutes of active play. Local climates shape what you see as you move from the rainforest into the mountains. [Explore Bloomreach](PLAY.md#explore-bloomreach)
+
+## From the forest to the forge
+
+Check the action prompt. A Rainvine tree yields one Rainvine. Pick up an Ironbark log for one Ironbark. Each vein yields one piece of its named ore. Your skill, tool and field kit can add up to 7 XP on the last strike. The number of pieces and strike timing stay the same.
+
+- **My courier → Collection → Harvests** records every kind of wood and ore you gather. Select a missing entry to find its habitat.
+- **Craft → Nature** lets you plant one native specimen in a reusable bed. Harvest and water it again, or process surplus crops into supplies. One Ironbark makes four planks at Crafting 2. Two Rainvine make a quiver at Crafting 3.
+- **Backpack → Refine → Refine one** turns a piece of wood or ordinary ore into forge stock from its home world. Possible extras include tools, rare components and local trade cargo. Ore can also yield aether.
+
+See the [nature guide](docs/nature.md) for habitats, growth times and recipes.
 
 ## Play
 
-Use Node.js 22 or newer and npm. From a source checkout run
+[Download Emberwake v3.0.0](https://github.com/orithellama/emberwake/releases/download/v3.0.0/Emberwake-v3.0.0.zip) and extract the entire ZIP. With Node.js 22 or newer installed, run `node server.js` inside the extracted `Emberwake` folder. The portable version includes its dependencies.
+
+If you’re working from a source checkout, use Node.js 22 or newer and npm.
 
 ```sh
 npm ci
 npm start
 ```
 
-Open [the local game](http://127.0.0.1:4281/). The server binds to this computer by default. If you have the portable ZIP with the runtime files included, unzip it and run `node server.js` directly. No build, third-party account or API key is required. All game assets are served locally.
+Open [the local game](http://127.0.0.1:4281/). The server binds to this computer by default. No build, third-party account or API key is required. All game assets are served locally.
 
 Select **Wiki** on the title screen or open the [local illustrated guide](http://127.0.0.1:4281/wiki.html). Find [skill training](http://127.0.0.1:4281/wiki.html#guide-skills), quest checklists, material costs, boss tactics and drop rates. Filter equipment by slot or rarity, bookmark favorites and reveal puzzle answers when you want them.
 
@@ -76,6 +93,10 @@ npm start -- --lan
 Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
 
 ## Player menu and equipment
+
+- **Customize your courier.** Tap the portrait or press **K → Courier**. Stats shows the drawn weapon, attack timing, resistance, accuracy, critical chance, dodge, mana, armor set and kingdom standing. Match a helmet, torso and legs from the same outfit to activate its bonus.
+- **Choose a path.** Combat level counts Combat twice, Defense once and your best weapon skill once. At combat level 10, specialize as a Necromancer, Paladin, Assassin, Gunslinger or Hawkeye. Switch while safe.
+- **Find a rare drop.** Open **Collection** to inspect the Crown of the Forgotten King, Eclipse Greatsword and other unique finds. A glowing marker identifies an elite. Take a drop to record it permanently.
 
 - **Open your player menu.** Press **B** for your pack. The left rail switches between your pack, equipment, fighting book, crafting, skills, quests, milestones and realm. **N** opens the full directory.
 - **Trade in town.** A general store buys every carried stack, including spare weapons. Specialists pay more for matching gear. Negotiate with Diplomacy and watch each shop’s daily budget. **L → Starwire** opens that world’s exchange. Orders match against local NPC traders and stay in your save.
@@ -144,9 +165,9 @@ Open **Menus** with **N** or tap the grid. Press **L** for **Realm**. Build a te
 - **My settlement** opens with **U**. Name a settlement and build up to 11 plots per world. Add a market and a branch of Crown Bank. Hire villagers, assign jobs and feed them in **People**. Collect local deliveries and treasury income in **Ledger**. Walls and sentries defend against raids.
 - **Growth** shows the requirements for each stage from homestead to civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the skyline and ledger.
 - **Professions** tracks 24 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
-- **Gathering** gives the material on the action prompt, including bonuses from tools and skills. Wild resources refill in place after 10–15 minutes of play. Paid land clearance is permanent.
+- **Gathering** gives one piece per tree, log or vein. Higher Herbalism levels increase wild plant yields. Wild resources refill in place after 10–15 minutes of play. Paid land clearance is permanent.
 - **Fish → Journal** lists 120 species across 30 fishing grounds. At a fire, cook a meal, prepare rations or cut bait from the catch.
-- **Fish → Lines** manages three rods across all planets. Ditching a rod loses its catch. Craft a replacement in the same panel for 2 heartwood and 1 star ore.
+- **Fish → Lines** manages three rods across all planets. Ditching a rod loses its catch. Craft a replacement in the same panel for 2 wood and 1 ordinary ore.
 - **Journal → Field jobs** tracks a fish delivery and a local hunt on each of 20 worlds. Return to the village with your catch or report the hunt in the capital to collect crowns and XP.
 - **Companions → Stable** offers dogs, cats, eagles, owls, hares, dragonflies, horses and donkeys in towns and at your homestead. The first six gather different resources. Horses and donkeys carry 7 and 14 stacks respectively.
 - **Companions** lets you train a fox, ride a crown elk, hunt with a lynx, call a spirit, hatch a sky drake or assemble a mechanical beetle. Ask residents about their families. They remember favors and theft. Earn their trust to recruit them.
@@ -165,7 +186,7 @@ All 20 planets stream terrain as you explore. Survey worlds have their own settl
 
 1. Follow the gold arrow to the child beside the wreck. Press **E** or tap the child and decide who should protect her. **J** shows what your decision meant to the five orders.
 2. In Sporewick, stay in the gold circle for eight seconds per wave and defeat the raiders. Investigate the post after the fight. Continue through Act I, including the buried roads beneath the quarries and ruins.
-3. Fit Moth’s cooling loop using 18 timber, 12 ore and 4 aether. Defeat the Briar Stag and use the Seed Sigil to repair the warp drive in **Craft** with another 3 heartwood, 2 star ore and 1 aether.
+3. Fit Moth’s cooling loop using 18 timber, 12 ore and 4 aether. Defeat the Briar Stag and use the Seed Sigil to repair the warp drive in **Craft** with another 3 wood, 2 ordinary ore and 1 aether.
 4. Press **E** beside Moth. Choose **Board** to explore the cabin or **Take off** to fly above Bloomreach. Press **Space** to ascend, then open **Chart** and choose **Warp** for Cinderdeep.
 5. Venture off the main route to find the eight fieldbook encounters and optional five-floor expeditions in quarries and ruins.
 
@@ -181,10 +202,10 @@ Each world seed places the four story landmarks at different bearings and distan
 | The Hush | 0.82 g | Dark Gold | Last Watch |
 | Vesper, the moon | 0.22 g | Dark Matter | Vesper |
 
-Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Find regional money in chests, from every fourth timber or ore harvest, and from kills. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
+Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Earn regional money from chests, kills and every fourth tree or ore vein outside the guild. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
 
 - **Make a home.** Reach Construction 15 and buy a 500-crown deed in open country. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → My settlement**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
-- **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. Slot 6 makes a campfire for 2 heartwood. Ordinary enemies remain dangerous.
+- **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. Slot 6 makes a campfire from any two pieces of wood. Ordinary enemies remain dangerous.
 - **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Repair Moth before taking the shuttle to Vesper. Your decisions determine the ending and its daily reward.
 - **Explore the ship.** Press **E** near your repaired ship and choose **Board**. Visit the hold, exchange currency or sleep in your bunk to set a checkpoint.
 - **Intercept pirates.** Between planets, steer around comets and shoot the pirate escorts and flagship. Board the disabled ship, find both deck relays and reach the treasury. You can skip the encounter and land without the bounty.
@@ -265,7 +286,7 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 A mint pin takes priority over the story arrow and clears when you arrive. Use **M → Places → Save here** to name a favorite spot. From safe ground outdoors, teleport to an explored area, visited town or saved spot on an unlocked planet. Lit waystones set a landing point. Recall returns you to the ship. Map travel and Recall share a **24-minute cooldown** that runs even while the game is closed. The short-range movement skill on **T** recharges separately.
 
-The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,288 equipment designs, including 60 outfit pieces, guild gear, the four crawler drops and all 13 Mythics. Compare gear bonuses, spell costs and attack timings across all four realms and Vesper.
+The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,296 equipment designs, including 60 outfit pieces, guild gear, the four crawler drops and all 13 Mythics. Compare gear bonuses, spell costs and attack timings across all four realms and Vesper.
 
 | Guardian | Permanent trophy |
 | --- | --- |
@@ -291,7 +312,11 @@ Select **Friends → Enter frontier** to play together in a host-managed world. 
 
 </details>
 
+**Expedition** sends the group through Ashfall, Rime Shelf, Sunken Vault and Starless Spire. Defeat the sentries, dodge the local hazard and break the guardian. Open **?** to see the five top pilots. The host saves progress across restarts.
+
 ## Saves and settings
+
+The browser keeps a previous checkpoint when space permits. Use **Settings → Restore** in solo play to return to it. A damaged save falls back to the checkpoint automatically. Export before clearing site data. The private host has separate [recovery files](DEPLOYMENT.md).
 
 The solo slot is `emberwake:slot:1` in browser local storage. Autosave runs on important actions and every four seconds during play. Different browsers, devices, hosts and ports use separate storage. Use **Settings → Export** and **Import** to copy or back up a voyage. Clearing browser data removes local progress.
 
@@ -300,6 +325,8 @@ For a fresh random world, choose **New Game** on the title screen. This replaces
 Saves with chapter progress resume where you left off. A save without a chapter record starts at the wreck with your pilot, inventory and levels intact. Earn flight and the guardian sigils through the story. If **Export backup** appears, it retrieves the first island-format save from before conversion.
 
 There is no active cloud sync. An optional, unapplied Supabase schema lives in `supabase/migrations/001_emberwake_saves.sql`. It defines one JSON save per authenticated user and slot, with row-level policies. A later cloud client will need authentication, sync and conflict handling.
+
+Touch devices limit drawing to 60 FPS during active play and 30 FPS after five quiet seconds on High and Ultra. Motion and combat continue between draws.
 
 Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter. Ultra uses a 3× output with additional glow. High and Ultra use adaptive graphics by default. Choose **Fixed** in Settings to keep the selected detail level or use Low for slower devices. On browsers without WebGL2 the game can draw sprites with Canvas 2D and omit the GPU filters.
 
@@ -310,6 +337,7 @@ The game uses Three.js, native-resolution pixel art and Web Audio. The static bu
 - `public/build-editor.js` handles placement for camps in `public/build.js` and villages in `public/homestead.js`. `public/path.js` and `public/fishing.js` handle click routes and lines.
 - `public/realms.js`, `public/professions.js`, `public/companions.js` and `public/adventure.js` manage towns, training, followers and survival.
 - `public/space.js` runs the outer system. `public/frontier.js` handles survey access and local saves. The root `frontier.js` is the shared simulation served by `party.js`.
+- `public/timber.js` and `public/harvests.js` match habitats to resources. `public/nursery.js` handles beds and species recipes. `public/refining.js` turns raw materials into forge stock.
 - `public/cargo.js` defines regional materials, `public/imports.js` handles market orders and `public/ocean.js` runs underwater exploration.
 - `public/world.js`, `public/districts.js` and `public/art/continents.js` generate and populate the world.
 - `public/game.js`, `public/enemies.js` and `public/bosses.js` run simulation, combat and progression.

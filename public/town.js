@@ -6,6 +6,8 @@ import {hire} from './companions.js'
 import {realm,nearestSite} from './realms.js'
 import { W, H, hash, distance } from './world.js'
 import { weather } from './climate.js'
+import {guardStrike} from './provinces.js'
+import {raidKill} from './villages.js'
 import { terrainBlock } from './art/continents.js'
 
 const people = [
@@ -26,7 +28,7 @@ const people = [
   {
     names: ['Jun', 'Sorrel'], trade: 'Gardener', work: 'Tending beds', sites: ['flower', 'bush', 'tree'], speed: 13,
     line: 'Did you know a glowshroom can remember where the sun went down? Mine all lean west in the dark.',
-    tips: ['Pick the little flowers for sunleaf. The berries on those bushes are different on every world. Try one from your backpack.', 'A good axe gives you extra wood each time you harvest. Choose one in your gear pack and equip it.'],
+    tips: ['Pick the little flowers for sunleaf. The berries on those bushes are different on every world. Try one from your backpack.', 'See the purple canopy? That’s Gloamwood. Each tree gives one piece. A good axe earns more Woodcutting XP.'],
     nell: 'She carried a whole orchard in one pocket. Apple pips in wax paper, with all the names written in tiny letters.',
     call: 'Fresh herbs!',
   },
@@ -40,7 +42,7 @@ const people = [
   {
     names: ['Ori', 'Puck'], trade: 'Tinkerer', work: 'Mending tools', sites: ['market', 'ship', 'house'], speed: 18,
     line: 'I built the starboard engine on that ship of yours. I’d know that lopsided landing anywhere.',
-    tips: ['Look at the engraving before choosing a weapon. Sparks adds punch to your gun.', 'Trees, ore and monsters all yield different materials. Check the forge to see where each one comes from.'],
+    tips: ['Look at the engraving before choosing a weapon. Sparks adds punch to your gun.', 'Open your backpack and refine timber or ore for the forge. Monsters carry the stones.'],
     nell: 'She had a spare bolt after every repair. We kept them all in a biscuit tin marked “Probably important”.',
     call: 'All fixed!',
   },
@@ -54,7 +56,7 @@ const people = [
   {
     names: ['Bram', 'Aster'], trade: 'Bellsmith', work: 'Tuning bells', sites: ['tower', 'fire', 'ore'], speed: 14,
     line: 'Someone rang a chapel bell through my anvil last night. Two little knocks.',
-    tips: ['The special stones in your forge come from defeated monsters. Guardians carry a whole handful.', 'A torch won’t set a checkpoint. Rest beside a campfire, or make your own from two pieces of heartwood.'],
+    tips: ['The special stones in your forge come from defeated monsters. Guardians carry a whole handful.', 'A torch won’t set a checkpoint. Rest beside a campfire, or make your own from any two pieces of wood.'],
     nell: 'Nell put her ear to a bell I hadn’t cast yet and told me what note it would ring. She was right.',
     call: 'Mind your ears!',
   },
@@ -147,7 +149,7 @@ function profile(game, e) {
   const objects = game.zone.objects
   const index = objects.indexOf(e)
   const duplicate = objects.slice(0, index).some(o => o.resident === e.resident)
-  const id = e.guest && identity!=null ? identity : hash(game.zone.seed, e.resident, index)
+  const id = (e.guest||e.civic) && identity!=null ? identity : hash(game.zone.seed, e.resident, index)
   const homes=objects.filter(o=>o.kind==='house'&&!o.gone)
   const home=homes[id%homes.length]
   const p = {
@@ -162,7 +164,7 @@ function profile(game, e) {
 function errand(game, e, p, map, shift, sky) {
   const { person, id, homeX, homeY } = p
   const hour = (game.s.minutes % 1440) / 60
-  const guard = person.trade === 'Trail guard' || person.trade === 'Sentry'
+  const guard = e.patrol || person.trade === 'Trail guard' || person.trade === 'Sentry'
   // Limit each market visit to six shoppers. In a busy district half of
   // the residents keep working while the first lunch group is out.
   const busy = map.population > 6 && map.places.market?.length === 1
@@ -171,7 +173,10 @@ function errand(game, e, p, map, shift, sky) {
   const alarm=game.zone.alarm
   const alerted=p.alarm!==alarm
   p.alarm=alarm
-  if (alarm) {
+  if (e.patrol) {
+    activity=hour<5||hour>=21?'Night watch':'On patrol'
+    sites=person.sites
+  } else if (alarm) {
     activity='Sheltering'
     sites=['house','inn','bank','chapel','tower','bakery','guild']
   } else if (sky === 'rain' || ((sky === 'snow' || sky === 'ash') && (shift + id) % 3 === 0)) {
@@ -260,7 +265,14 @@ export function roam(game, e, dt) {
     map.shift = shift
     map.sky = weather(s)
   }
-  if (game.zone.alarm !== p.alarm || shift !== p.shift || (!p.route.length && now >= p.next)) errand(game, e, p, map, shift, map.sky)
+  if(e.patrol&&game.zone.alarm==='defend'){
+    if(!p.enemy||p.enemy.gone||now>=p.next||!game.zone.objects.includes(p.enemy)){
+      p.enemy=game.zone.objects.filter(o=>o.raid&&!o.gone).sort((a,b)=>distance(e,a)-distance(e,b))[0]
+      if(p.enemy)p.route=route(map,e,p.enemy.x,p.enemy.y)
+      p.next=now+1.2;p.alarm='defend';e.activity='Defending'
+    }
+    guardStrike(game,e,p.enemy,raidKill)
+  }else if (game.zone.alarm !== p.alarm || shift !== p.shift || (!p.route.length && now >= p.next)) errand(game, e, p, map, shift, map.sky)
   const d = distance(e, s)
   e.walking = false
   e.bargaining = false

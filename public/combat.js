@@ -1,3 +1,4 @@
+import {rollStrike,wound,tickWound} from './bloodsteel.js'
 import {mythicFor} from './mythics.js'
 import {applyDamage} from './delves.js'
 import {activeTool,selected,tempo,disciplines,specialMove,preparedSpell} from './disciplines.js'
@@ -60,7 +61,9 @@ export function attack(game,preferred,special=false,quickCast=false){
   const cue={combat:gathering?grip:art.school||art.id,rank:art.rank||1,
     wand:tool==='staff'&&wieldingWand(s),special}
   const cast={relic,tool,art,element,cue,color:burn&&!art.school?'#ff773d':color,speed,special,burn,heal:special?art.specialHeal:art.heal}
+  cast.roll=gathering?{}:rollStrike(game,tool,enemy,special)
   let damage=game.damageFor(tool,art,gathering)
+  if(cast.roll.crit)damage=Math.ceil(damage*1.5)
   if(enemy&&!special&&(relic===11||relic===12)){
     const period=relic===11?4:7
     const beats=game.relicBeats??={}
@@ -131,6 +134,12 @@ function impact(game,cast,e,damage,flight){
     cast.nextImpact=game.time+.06
     game.sound({...cast.cue,hit:true,side:Math.sign(e.x-game.s.x)})
   }
+  if(cast.roll?.miss){
+    e.alert=game.time+3.4
+    game.pop(e,'Miss','#b7c3dd')
+    return
+  }
+  if(e.elite?.name==='Ironhide'&&e.state==='windup'&&!(e.stunned>0))damage=Math.ceil(damage*.7)
   const stun=special?art.specialStun:art.stun
   if(stun)e.stunned=Math.max(e.stunned||0,stun)
   if(art.chill&&!special)e.chilledUntil=Math.max(e.chilledUntil||0,game.time+art.chill)
@@ -153,6 +162,10 @@ function impact(game,cast,e,damage,flight){
     if(game.clearDropSpot(x,y)){e.x=x;e.y=y}
   }
   const dealt=game.hit(e,damage,tool,element,cast.burn,special)
+  if(dealt&&cast.roll){
+    if(cast.roll.crit)game.pop({...e,y:e.y-20},'Critical!','#ffe577')
+    wound(game,e,cast.roll,dealt)
+  }
   if(dealt&&relic===9)game.heal(Math.ceil(dealt*.08))
   if(dealt&&art.relic!=null){
     game.fx.push({sigil:relic,x:e.x,y:e.y-5,life:.55,ttl:.55,color:mythicFor(game.s,tool)?.color||color})
@@ -171,6 +184,9 @@ function impact(game,cast,e,damage,flight){
 // Periodic damage never spends ammo, trains mastery or triggers a new burn.
 export function advanceBurns(game,dt){
   for(const e of game.zone.objects){
+    if(e.venom&&!e.gone)tickWound(game,e,'venom',dt)
+    if(e.bleed&&!e.gone)tickWound(game,e,'bleed',dt)
+    if(game.victory)break
     if(!e.burn||e.gone)continue
     const burn=e.burn
     burn.next-=Math.min(dt,burn.remaining)
