@@ -1,3 +1,4 @@
+import {engineStep} from '../public/kingdoms.js'
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {Game,newGame} from '../public/game.js'
@@ -15,6 +16,7 @@ for(const [engine,width,height] of sizes){
     const ship=new Game(newGame(413)).s
     Object.assign(ship,{x:-94,y:-38})
     Object.assign(ship.bag,{wood:5,ore:3,crystal:2})
+    ship.journey.step=engineStep
     ship.progress[0].boss=true
     await page.addInitScript(([key,value])=>{
       if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value))

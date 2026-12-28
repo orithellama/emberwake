@@ -361,7 +361,7 @@ export function buildEstate(game,kind,options={}) {
     s.respawn = position(s.r,town)
     s.waystones[game.zone.key] = {...s.respawn,name:town.name}
   }
-  game.train?.('construction',s.journey?32*construction(s):32)
+  game.train?.('construction',32*construction(s))
   game.xp(20,'craft')
   game.sound('level')
   game.emit('save')
@@ -633,9 +633,8 @@ export function estatePanel(game,body,show,close,build){
     banner.append(stats)
     if(!local)banner.append(pin(town,'home'))
   }else{
-    summary.append(el('b','','Found a settlement'),el('small','',s.journey?
-      'Survival '+survival(s)+' · Construction '+construction(s)+' · A house gives you a waystone.':
-      'Place a house to create a waystone and set your return point. Choose Camp for tents and fires.'))
+    summary.append(el('b','','Found a settlement'),el('small','',
+      'Survival '+survival(s)+' · Construction '+construction(s)+' · A house gives you a waystone.'))
     if(!wilderness(game.zone)&&!s.inside){
       const site=nearestWilderness(s)
       if(site)banner.append(pin(site,'wilderness'))

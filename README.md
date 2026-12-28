@@ -4,7 +4,7 @@
 
 Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
 
-Emberwake is a pixel-art RPG for desktop and mobile browsers. Play the solo story at your own pace or join friends on a private server. The features below are in [the latest source](#play). The [v2.2.2 download](https://github.com/orithellama/emberwake/releases/tag/v2.2.2) is an earlier build.
+Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s trail on your own or explore with friends on a private server. The features below are in [the latest source](#play). The [v2.2.2 download](https://github.com/orithellama/emberwake/releases/tag/v2.2.2) is an earlier build.
 
 ![A courier in the green meadows of Bloomreach](docs/images/bloomreach.png)
 
@@ -12,7 +12,7 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Play the solo stor
 
 | Activity | How it plays |
 | --- | --- |
-| [Story and quests](PLAY.md#quests-dungeons-and-loot) | Follow 82 chapters across 20 worlds. Defend villages, sneak past patrols and influence five orders. Discover four endings, 40 guild quests and 25 order commissions. |
+| [Story and quests](PLAY.md#quests-dungeons-and-loot) | Follow 82 chapters across 20 worlds. Defend villages, sneak past patrols and influence five orders. Discover four endings, 40 guild quests and 125 order commissions. |
 | [Exploration](PLAY.md#explore-bloomreach) | Track hunts through mountain mist, explore caves and dive to sunken cities. Mark places on the map and teleport to explored destinations every 24 minutes. |
 | [Combat](PLAY.md#learn-a-spell-or-weapon) | Parry a heavy hit, roll out of danger or chain spells. Mix swords, shields, guns, bows, crossbows, wands and staffs with 60 spells across ten schools. |
 | [Dungeons and bosses](PLAY.md#quests-dungeons-and-loot) | Replay a vault, descend five floors or challenge just the boss. Clear every enemy for a Scroll of Escape. Break the Twelve Thrones’ seals with specials to hunt 13 Mythic weapons. |
@@ -23,7 +23,7 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Play the solo stor
 | [Trade](PLAY.md#starwire-exchange) | Sell gear at general stores, visit specialist shops and place orders with local traders on each planet’s Starwire Exchange. Haul scarce goods between worlds for a profit. |
 | [Spaceflight](PLAY.md#fly-a-ship) | Repair Moth to unlock flight. Pilot seven ships, upgrade eight systems, mine asteroids, board pirate ships, survey planets and found colonies. |
 | [Starfall Trials](PLAY.md#quests-dungeons-and-loot) | Chase solo or party highscores across eight layers each of Bellspark Forge, The Midnight Still and Boss Rush. Bring two to four players on a private server. |
-| [Private co-op](#play-with-friends) | Up to 16 pilots can connect. Enter the shared Frontier for building, trade, guilds, raids and opt-in PvP. Campaigns and dungeon rematches stay solo. |
+| [Private co-op](#play-with-friends) | Up to 16 pilots can connect. Enter the shared Frontier for building, trade, guilds, raids and opt-in PvP. Each pilot progresses through the story and dungeon rematches independently. |
 
 ## All 27 skills
 
@@ -40,9 +40,9 @@ Mining an ore vein also trains Engineering. Finding aether trains Enchanting. Ea
 
 ## The Kingdoms That Time Forgot
 
-In a new solo voyage, follow the gold arrow to the child beside Moth. Open **J → Story** to follow the next objective, work for the five orders or revisit your decisions. The galaxy chart marks your current destination with a star.
+Every pilot starts beside Moth on Bloomreach. Follow the gold arrow to the child at the wreck. **J → Story** shows your next chapter, the choices you made and the cases offered by the five orders. The galaxy chart marks your current destination with a star.
 
-Existing voyages keep their original campaign. To switch one, stand outdoors on Bloomreach and choose **J → Story → New campaign**. This replaces your current story and locks flight and settlement upgrades until earned. Your gear, holdings, sigils and discoveries carry over. Export a copy in Settings to preserve the old plot. Private co-op keeps its original progression.
+Solo and Friends use the same six acts and unlock requirements. Each pilot chooses whom to trust and how the last bell will ring.
 
 Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. Read the [exploration and training guide](PLAY.md#explore-bloomreach).
 
@@ -77,7 +77,7 @@ Open the LAN address printed in the terminal. The phone layout is landscape, wit
 
 - **Open your player menu.** Press **B** for your pack. The left rail switches between your pack, equipment, fighting book, crafting, skills, quests, milestones and realm. **N** opens the full directory.
 - **Trade in town.** A general store buys every carried stack, including spare weapons. Specialist stock varies by settlement. **L → Starwire** opens that world’s exchange. Orders match against local NPC traders and stay in your save.
-- **Find Neon Meridian.** In the new campaign, finish *Burn the embargo* on Solar salt to unlock landing. Look east of Relay Zero on the chart. Trace the lost transmission from Gridspire through the underground rail line.
+- **Find Neon Meridian.** Finish *Burn the embargo* on Solar salt to unlock landing. Look east of Relay Zero on the chart. Trace the lost transmission from Gridspire through the underground rail line.
 - **Choose a side.** Open **L → Villages** to check food, defenses and local trade needs. Defend settlements from bandits or attack outlying hamlets. A sealed letter in each world lets you decide who learns the truth.
 - **Find a screen.** Press **N** or tap the **Menus** grid, including from an open panel. Pick a destination such as **Ships**, **Professions** or **Companions**. The backpack keeps five tabs across the top for Items, Gear, Craft, Fish and Wallet.
 - **Follow a quest.** Press **J** to see the next objective, direction, rewards and story chapters. Track a quest or use the Fieldbook to find eight missing letter fragments. Press **H** for the illustrated Field guide and **K** to check XP and unlocks.
@@ -151,7 +151,7 @@ Open **Menus** with **N** or tap the grid. Press **L** for the Realm tabs coveri
 
 Nearby residents follow daily routines. Distant populations, industry, supplies and conflicts update in batches every three game hours across four realms. Rest moves the calendar forward. Business deliveries, payroll and fishing require active play. Time stops when you quit.
 
-Once you repair Moth, fly over the terrain and land in a clearing, or ascend to a continuous 48,000 × 48,000 pixel star chart. Four campaign worlds share the sky with 16 survey planets, six derelicts and 14 ports. Mine asteroids, build colonies, hire crew, hunt pirates or run contraband.
+Once you repair Moth, fly over the terrain and land in a clearing, or ascend to a continuous 48,000 × 48,000 pixel star chart. Four realms share the sky with 16 survey planets, six derelicts and 14 ports. Mine asteroids, build colonies, hire crew, hunt pirates or run contraband.
 
 All 20 planets stream terrain as you explore. Survey worlds have their own settlements, wildlife, climate, gravity and trade goods. Camps, checkpoints, fishing lines, dropped items and saved places belong to the planet where you left them. Your backpack, skills and bank travel with you.
 
@@ -179,7 +179,7 @@ Each world seed places the four story landmarks at different bearings and distan
 
 Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Find regional money in chests, from every fourth timber or ore harvest, and from kills. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
 
-- **Make a home.** In the new campaign, reach Construction 15 and buy a 500-crown deed in open country. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → Town**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
+- **Make a home.** Reach Construction 15 and buy a 500-crown deed in open country. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → Town**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
 - **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. Slot 6 makes a campfire for 2 heartwood. Ordinary enemies remain dangerous.
 - **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Repair Moth before taking the shuttle to Vesper. Your decisions determine the ending and its daily reward.
 - **Explore the ship.** Press **E** near your repaired ship and choose **Board**. Visit the hold, exchange currency or sleep in your bunk to set a checkpoint.
@@ -291,9 +291,9 @@ Select **Friends → Enter frontier** to play together in a host-managed world. 
 
 The solo slot is `emberwake:slot:1` in browser local storage. Autosave runs on important actions and every four seconds during play. Different browsers, devices, hosts and ports use separate storage. Use **Settings → Export** and **Import** to copy or back up a voyage. Clearing browser data removes local progress.
 
-Upgrading an older save preserves levels and progress toward the next level. Stacks that exceed the new backpack capacity move to Crown Bank on import.
+For a fresh random world, choose **New Game** on the title screen. This replaces your current voyage. Export it first if you want a backup. Every seed starts with the same chapter, *Nine days*.
 
-The first island-format save encountered is backed up as `emberwake:backup:islands` before conversion. Its pilot, inventory, levels, story, ship and matching major-site progress carry forward. Old wilderness camps and positions stay in the backup. The converted player returns to port. Use **Export backup** to retrieve the original JSON.
+Saves with chapter progress resume where you left off. A save without a chapter record starts at the wreck with your pilot, inventory and levels intact. Earn flight and the guardian sigils through the story. If **Export backup** appears, it retrieves the first island-format save from before conversion.
 
 There is no active cloud sync. An optional, unapplied Supabase schema lives in `supabase/migrations/001_emberwake_saves.sql`. It defines one JSON save per authenticated user and slot, with row-level policies. A later cloud client will need authentication, sync and conflict handling.
 
@@ -309,6 +309,7 @@ The game uses Three.js, native-resolution pixel art and Web Audio. The static bu
 - `public/cargo.js` defines regional materials, `public/imports.js` handles market orders and `public/ocean.js` runs underwater exploration.
 - `public/world.js`, `public/districts.js` and `public/art/continents.js` generate and populate the world.
 - `public/game.js`, `public/enemies.js` and `public/bosses.js` run simulation, combat and progression.
+- `public/kingdoms.js` defines the story chapters and route requirements. `public/campaign.js` stages encounters and `public/orders.js` handles faction commissions.
 - `public/town.js`, `public/services.js`, `public/wilds.js`, `public/contracts.js` and `public/lore.js` hold dialogue, quests and town services.
 - `public/view.js`, `public/art/`, `public/maps.js` and `public/sound.js` render the game, map and soundscape.
 

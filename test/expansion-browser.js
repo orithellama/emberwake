@@ -2,6 +2,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {buildEstate} from '../public/homestead.js'
+import {buyDeed,trainCamper} from './estate-fixtures.js'
 const key='emberwake:slot:1'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
 const errors=[]
@@ -114,7 +115,10 @@ async function play(mobile,portrait=false){
   assert.ok(s.fishing.lines.every(l=>l.remaining<l.duration))
   const g=new Game(newGame(413))
   Object.assign(g.s.bag,{wood:200,coin:420,flower:20,ore:180})
-  g.jump(-1,0,-190,-120)
+  trainCamper(g)
+  g.jump(-1,0,0,-120)
+  buyDeed(g)
+  g.s.x=-190
   assert.equal(buildEstate(g,'house'),'')
   Object.assign(g.s,{x:10,y:-120})
   await open(g.s)

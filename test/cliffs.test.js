@@ -8,6 +8,7 @@ import {pointTo,follow,hasPath} from '../public/path.js'
 import {distance} from '../public/world.js'
 import {placeCamp} from '../public/build.js'
 import {buildEstate} from '../public/homestead.js'
+import {buyDeed,trainCamper} from './estate-fixtures.js'
 
 function pixel({height,back=height,middle=back,kind=1,x=4,y=0,path=28},flag=0){
   const a={height},g={height:middle}
@@ -138,6 +139,8 @@ test('new camps and homes avoid steep faces while old home foundations stay leve
   Object.assign(s.bag,{wood:30,ore:9,flower:5})
   const g=new Game(s)
   g.zone.objects=[]
+  trainCamper(g)
+  buyDeed(g)
   const before={...s.bag}
   assert.match(placeCamp(g,'tent',160,6),/level/)
   assert.deepEqual(s.bag,before)

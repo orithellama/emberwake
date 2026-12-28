@@ -1,3 +1,4 @@
+import {campaign} from '../public/kingdoms.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
@@ -10,7 +11,8 @@ import {monsters} from '../public/world.js'
 
 const reload=g=>new Game(JSON.parse(JSON.stringify(g.s)))
 function play(i){
-  const g=new Game(newGame(413)),s=g.s
+  const g=new Game({...newGame(413),journey:{step:campaign.length}}),s=g.s
+  s.progress[0].boss=true
   if(i>=0){
     s.gear.warp=1
     s.inOrbit=true

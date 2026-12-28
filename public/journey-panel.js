@@ -1,25 +1,8 @@
 import {address,acts,campaign,currentChapter,rewardText,replies,orders,placeName,endings} from './kingdoms.js'
-import {chapter,initJourney,objective,outcome,sceneOf,unitedNeeds} from './campaign.js'
+import {chapter,objective,outcome,sceneOf,unitedNeeds} from './campaign.js'
 import {acceptOrder,branches,cacheClue,duty,trackCache,turnIn} from './orders.js'
 import {icon} from './art/icons.js'
 import {vista} from './art/vista.js'
-
-export function offerJourney(game,body,actions,ui){
-  const {s}=game
-  if(s.r||Number.isInteger(s.frontier)||s.inside||!s.continent)return
-  actions.append(ui.btn('New campaign',()=>{
-    game.dialog('The Kingdoms That Time Forgot',
-      'Start at Moth’s crash site with your current courier, gear, buildings and discoveries. The new story replaces your current plot. Existing sigils carry over. Flight and settlement upgrades will lock until earned in the campaign.',
-      [['Begin campaign',()=>{
-        if(game.s!==s||s.journey)return
-        delete s.saga
-        s.journey={step:0};s.ended=false;s.pin=null
-        initJourney(s)
-        game.restage()
-        game.emit('save');game.emit('panel','journal')
-      }],['Cancel',()=>{}]])
-  },'action primary'))
-}
 
 export function journeyPanel(game,body,{el,btn}){
   const {s}=game,a=s.journey,b=a.orders,e=currentChapter(s),m=chapter(game)

@@ -10,13 +10,13 @@ export function campaignGuide(){
   const pages=[
     page(root,campaignTitle,'mail',
       'Moth has come home seven years late. The child in its hold insists only nine days have passed. Follow the gold arrow to the child beside the wreck, press E and decide who will protect her. Press J for the current chapter, faction jobs and your archive.',
-      'New solo games start here. On older saves, stand outdoors on Bloomreach and choose J → Story → New campaign. You keep your pilot and possessions. This replaces the old story and locks routes until earned.',
-      {Acts:acts.length,Chapters:campaign.length,Worlds:new Set(campaign.map(e=>e.world)).size,'First flight':'Finish '+engineStep+' chapters, recover the Seed Sigil and craft the drive',Endings:4},
+      'Open J → Story to follow the gold arrow through the six acts. Clear a mint map pin if it points elsewhere. Solo and Friends follow the same chapters. Each pilot keeps their own decisions and unlocks.',
+      {Acts:acts.length,Chapters:campaign.length,Worlds:new Set(campaign.map(e=>e.world)).size,'First flight':'Finish '+engineStep+' chapters, recover the Seed Sigil and craft the drive',Endings:Object.keys(endings).length},
       [...acts.map((_,i)=>act(i)),orderPage,finalPage,'guide-start'],'Guides'),
     page(orderPage,'The five orders','crown',
       'Choose a local case in J → Story. Accept one commission at a time. Work performed before acceptance or on another planet does not count. Return outdoors to the named district and choose Report. After the second and fifth jobs, track a cache, follow its pin and interact with the chest.',
-      'Each order has five cases. Accepting or abandoning a job awards no experience. Commission progress follows the courier between planets.',
-      {Commissions:branches.length*5,Caches:branches.length*2,'Story decision':'+12 to an ally, −6 to its rival','Report':'+6 standing','At −15':'Extra attacker in defence waves','Two orders at +20':'One fewer attacker in Acts V and VI'},
+      'Each order has five cases of five commissions each. Accepting or abandoning a job awards no experience. Commission progress follows the courier between planets.',
+      {Cases:branches.length,Commissions:branches.length*5,Caches:branches.length*2,'Story decision':'+12 to an ally, −6 to its rival','Report':'+6 standing','At −15':'Extra attacker in defence waves','Two orders at +20':'One fewer attacker in Acts V and VI'},
       [root,finalPage,...branches.map((_,i)=>'order-case-'+i)],'Guides'),
     page(finalPage,'The last bell · endings','star',
       'After the Lantern Eater falls, return to the landing on The Hush. The decision at the bell ends the story. Your earlier choices change the epilogue and you can continue exploring from the hour before the bell.',
@@ -24,7 +24,7 @@ export function campaignGuide(){
       {Choices:Object.values(endings).map(([name])=>name).join(' · '),'Decision point':campaign.at(-1).name},[root,orderPage,act(5)],'Guides'),
     page('guide-landing-weather','Landings, weather and tracks','compass',
       'Look for the crest at the pad to identify a landing. Follow the ship marker on the map if you parked elsewhere. Snow and mountain mist can obscure attacks. Watch the ground for warning marks and move before they resolve. Footprints and splashes follow the surface underfoot.',
-      'Explore the landing districts of the four realms and sixteen survey planets. Route names in the journal use the biome shown under each survey planet on the chart.',
+      'Follow the story through all four realms and sixteen survey planets. The journal uses the biome shown under each survey planet on the chart. Check Chart → Locked to see which chapter or equipment you need to land.',
       {Navigation:'M · World map',Routes:'Chart in orbit',Journal:'J · Story'},[root,'guide-start'],'Guides')
   ]
   for(const [i,[title,levels,lead]] of acts.entries()){

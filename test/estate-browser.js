@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {Game,newGame} from '../public/game.js'
+import {resettle} from './estate-fixtures.js'
 
 for(const [engine,width,height] of [[chromium,1300,780],[webkit,812,375],[chromium,568,320]]){
   const mobile=height<500
@@ -13,6 +14,7 @@ for(const [engine,width,height] of [[chromium,1300,780],[webkit,812,375],[chromi
     // Three clear, visible plots in one row. Leave access to every doorway.
     const g=new Game(newGame(420))
     g.jump(0,1,50,-120)
+    resettle(g,'Village')
     Object.assign(g.s.bag,{wood:200,coin:420,shroom:12,ore:180})
     await page.addInitScript(s=>{if(!localStorage.getItem('emberwake:slot:1'))localStorage.setItem('emberwake:slot:1',JSON.stringify(s))},g.s)
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4281/')

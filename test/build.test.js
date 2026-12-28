@@ -7,10 +7,14 @@ import { landscape, onRoute } from '../public/art/continents.js'
 import { monsters } from '../public/world.js'
 import { occupiedBase } from '../public/obstacles.js'
 import { setReturn } from '../public/homestead.js'
+import { trainCamper } from './estate-fixtures.js'
 
 function game(state){
   const g=new Game(state||newGame(21),(type,value)=>{if(type==='dialog')g.prompt=value})
-  if(!state)for(const k of Object.keys(newGame(21).bag))g.s.bag[k]=24
+  if(!state){
+    for(const k of Object.keys(newGame(21).bag))g.s.bag[k]=24
+    trainCamper(g)
+  }
   return g
 }
 function spot(g,type) {
@@ -231,6 +235,7 @@ test('quick camp reserves two save slots and rejects a virtual plan in a saved o
   s.outposts=Array.from({length:255},(_,i)=>({i:i+1,j:0,r:0,x:0,y:0,type:'fire'}))
   s.outposts.push({i:0,j:0,r:0,x:40,y:6,type:'camp'})
   const g=game(s)
+  trainCamper(g)
   Object.assign(s.bag,{wood:7,flower:2})
   assert.equal(s.outposts.length,255)
   assert.match(placeCamp(g,'camp',40,6,true),/room for two/)

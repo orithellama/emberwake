@@ -1,10 +1,14 @@
+import {campaign} from '../public/kingdoms.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Expedition, outerSystem, cabinStyle, spacePages, spaceColonies, extent } from '../public/space.js'
 import { Game, newGame } from '../public/game.js'
 
 function voyage(seed=413){
-  return new Expedition(new Game(newGame(seed)))
+  const game=new Game({...newGame(seed),journey:{step:campaign.length}})
+  game.s.progress[0].boss=true
+  game.s.gear.warp=1
+  return new Expedition(game)
 }
 function reload(run){
   return new Expedition(new Game(JSON.parse(JSON.stringify(run.s))))

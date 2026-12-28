@@ -1,3 +1,4 @@
+import {engineStep} from '../public/kingdoms.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
@@ -9,17 +10,18 @@ const lookup=s=>Object.fromEntries(milestoneEntries(s).map(row=>[row.id,row]))
 test('milestones read live achievements without granting rewards or modifying the save',()=>{
   const {s}=new Game(newGame(413))
   const before=structuredClone(s),rows=lookup(s)
-  assert.equal(Object.keys(rows).length,20)
+  assert.equal(Object.keys(rows).length,27)
   assert.ok(Object.values(rows).every(row=>!row.achieved&&row.hint&&row.panel&&row.link))
   assert.deepEqual(s,before)
   Object.assign(s.progress[0],{letter:true,boss:true})
+  s.journey.step=engineStep
   s.kills=17
   s.mastery.gun=skillThreshold(20)
   s.skill.fire=skillThreshold(2)
   s.fishing.caught.fill(1,0,8)
   s.fishing.held.fill(0)
   const now=lookup(s)
-  assert.ok(now.letter.achieved&&now.foes.achieved&&now.fire.achieved&&now.master.achieved&&now.species.achieved)
+  assert.ok(now['act-0'].achieved&&now.foes.achieved&&now.fire.achieved&&now.master.achieved&&now.species.achieved)
   assert.equal(now.veteran.count,17)
   assert.equal(now.schools.count,1)
   assert.equal(now.drive.panel,'craft')
@@ -42,5 +44,5 @@ test('planet progress accounts for parked surfaces, without losing the campaign 
   assert.equal(rows.atlas.count,1)
   assert.equal(rows.atlas.panel,'survey')
   assert.equal(rows.atlas.goal,surveys.length)
-  assert.equal(rows.letter.achieved,false)
+  assert.equal(rows['act-0'].achieved,false)
 })

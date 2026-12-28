@@ -1385,7 +1385,7 @@ function galaxyChart(game,body,close,count,choose){
   const rank=o=>o.index+(o.kind==='planet'?worlds.length:0)
   const mission=currentChapter(s)
   const next=o=>!!mission&&mission.world===rank(o)
-  entries.sort((a,b)=>s.journey?firstVisit(rank(a))-firstVisit(rank(b)):rank(a)-rank(b))
+  entries.sort((a,b)=>firstVisit(rank(a))-firstVisit(rank(b)))
   const here=o=>o.kind==='realm'?!away&&o.index===s.r:o.index===s.frontier
   const unlocked=o=>here(o)||access(s,o).open
   const status=o=>here(o)?'Here':unlocked(o)?'Unlocked':'Locked'
@@ -1463,7 +1463,7 @@ function galaxyChart(game,body,close,count,choose){
     else if(local)reason=issue||'You are on this world.'
     else if(!reason)reason=issue||(story?'Take off and warp, or fly to orbit.':'Fly to orbit and select Land to explore.')
     else if(issue)reason+=' '+issue
-    if(s.journey&&rule.reason&&!local)reason=rule.reason
+    if(rule.reason&&!local)reason=rule.reason
     const note=el('div','atlasRouteNote',reason)
     note.setAttribute('role','status')
     controls.replaceChildren(note)
@@ -1485,10 +1485,6 @@ function galaxyChart(game,body,close,count,choose){
     if(local||issue&&s.gear.warp){
       const {i,j}=pad(s)
       command(local?'Show surface':'Find ship',()=>choose(false,local?undefined:{i,j}))
-    }
-    if(!s.journey&&!away&&!s.ended&&s.progress.every(p=>p.boss)){
-      const bell=command('Ring the bell',()=>{if(!launchIssue(game)){close();game.finish()}},true)
-      bell.disabled=!!issue
     }
   }
   for(const o of entries){
@@ -1512,7 +1508,7 @@ function galaxyChart(game,body,close,count,choose){
     cards.set(o,b)
   }
   const groups={
-    All:()=>true,...(s.journey?{Quest:next}:{Story:o=>o.kind==='realm'}),Survey:o=>o.kind==='planet',
+    All:()=>true,Quest:next,Survey:o=>o.kind==='planet',
     Open:unlocked,Locked:o=>!unlocked(o)
   }
   function show(name){

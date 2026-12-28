@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
 import { W, H, generate, layout, areaAt } from '../public/world.js'
 import { walkable } from '../public/art/terrain.js'
-import { worlds, relics, ending } from '../public/lore.js'
-import {stacks,moveStack} from '../public/pack.js'
+import { worlds, relics } from '../public/lore.js'
+import {campaign} from '../public/kingdoms.js'
 import {shipNames} from '../public/flight.js'
 
 test('owned spacecraft and active hull survive reload, unknown hulls never become flyable',()=>{
@@ -65,20 +65,6 @@ function enter(game, kind) {
   game.jump(...game.goals[kind])
   use(game, kind)
   assert.equal(game.zone.inside, kind)
-}
-
-function solve(session, kind) {
-  const game = session.game
-  const puzzle = game.w[kind]
-  use(game, 'shrine')
-  assert.equal(session.dialog.body, puzzle.prompt)
-  const before = game.s.xp
-  session.dialog.buttons[(puzzle.answer + 1) % 3][1]()
-  assert.ok(session.dialog.body.includes(puzzle.hint))
-  assert.equal(game.s.xp, before)
-  assert.ok(!game.p[kind])
-  session.dialog.buttons[puzzle.answer][1]()
-  assert.ok(game.p[kind])
 }
 
 test('division into islands is deterministic, seed-dependent and independent of visit order', () => {
@@ -145,64 +131,42 @@ test('bridges work in all directions, while void and interior edges block moveme
   }
 })
 
-test('a visit to either shrine before finding the letter keeps the seals closed', () => {
+test('a visit to either shrine opens the current story without bypassing the guardian gate', () => {
   const session = play()
   const g = session.game
   for (const kind of ['cave', 'dungeon']) {
     enter(g, kind)
     use(g, 'shrine')
-    assert.ok(!session.dialog.buttons?.length)
-    assert.ok(session.dialog.body.includes(g.w.village))
+    assert.equal(session.panel,'journal')
+    session.panel=null
     assert.ok(!g.p[kind])
     assert.equal(g.goal()[2], 'letter')
     use(g, 'cave', o => o.exit)
   }
 })
 
-test('four-world campaign can be completed through interactions and restored after each boss', () => {
+test('four guardian chapters can be completed through interactions and restored after each boss', () => {
   const session = play()
   let g = session.game
-  g.finish()
-  assert.equal(g.s.ended, false)
   for (let r = 0; r < worlds.length; r++) {
-    assert.equal(g.s.r, r)
-    assert.equal(g.goal()[2], 'letter')
+    g.jump(0,0,0,-42,'',r)
     use(g, 'chest')
-    use(g, 'tree')
-    use(g, 'ore')
-    if (r === 0) {
-      const bag = { ...g.s.bag }
-      g.craft('warp')
-      assert.deepEqual(g.s.bag, bag)
-      assert.ok(!g.s.gear.warp)
-    }
-    g.warp(r + 1)
-    assert.equal(g.s.r, r)
     g.jump(...g.goals.village)
     use(g, 'letter')
     assert.ok(session.dialog.body.includes(worlds[r].letter.body))
-    assert.equal(g.goal()[2], 'cave')
-
-    enter(g, 'dungeon')
-    use(g, 'shrine')
-    assert.ok(!g.p.dungeon)
-    const guardian = find(g, 'guardian')
-    assert.equal(guardian.max,[5500,12000,45000,100000][r])
-    g.move(guardian.x, guardian.y + 12)
-    g.attack()
-    assert.equal(guardian.hp, guardian.max)
-    use(g, 'cave', o => o.exit)
-    assert.equal(g.s.inside, '')
-
     enter(g, 'cave')
     use(g, 'chest')
-    solve(session, 'cave')
-    assert.equal(g.goal()[2], 'dungeon')
-    use(g, 'cave', o => o.exit)
     enter(g, 'dungeon')
     use(g, 'chest')
-    solve(session, 'dungeon')
-    assert.equal(g.goal()[2], 'guardian')
+    const guardian = find(g, 'guardian')
+    assert.equal(guardian.max,[5500,12000,45000,100000][r])
+    g.hit(guardian,guardian.max*2,'sword')
+    assert.equal(guardian.hp,guardian.max)
+    // Set up the vault as it opens. kingdoms.test.js plays all intervening chapters.
+    const step=campaign.findIndex(e=>e.world===r&&e.guardian)
+    g.s.journey.step=step
+    g.p.cave=g.p.dungeon=true
+    g.emit('save')
     g = session.reload()
     assert.equal(g.s.inside, 'dungeon')
     assert.ok(g.p.letter && g.p.cave && g.p.dungeon)
@@ -216,44 +180,12 @@ test('four-world campaign can be completed through interactions and restored aft
     g = session.reload()
     assert.ok(g.p.boss)
     assert.ok(!g.zone.objects.some(o => o.boss && !o.gone))
+    assert.equal(g.s.journey.step,step+1)
+    assert.equal(g.s.ended,false)
     use(g, 'cave', o => o.exit)
-    g.jump(0, 0)
-    if (r === 0) g.craft('warp')
-    // Each stop now adds its own material stacks. Deposit spare equipment
-    // and foreign harvests before boarding, using the real bank rules.
-    g.jump(...g.goals.city,0,50,'room-bank')
-    for(const item of stacks(g.s)){
-      if(/^(gear:|raw)/.test(item.id))assert.ok(moveStack(g,item.id))
-    }
-    g.jump(0,0)
-    assert.ok(g.s.gear.warp)
-    use(g, 'ship')
-    assert.equal(session.panel,'departure')
-    g.board()
-    assert.ok(g.zone.cabin)
-    use(g, 'console', o=>o.station==='helm')
-    assert.equal(session.panel, 'ship')
-    if (r < worlds.length - 1) {
-      g.leaveRoom()
-      g.s.inOrbit=true
-      g.warp(r + 1)
-      delete g.s.inOrbit
-      assert.equal(g.zone.type, 'harbor')
-      assert.equal(g.s.hp, g.max)
-    }
   }
-  g.finish()
-  assert.equal(session.dialog.body, ending)
-  g = session.reload()
-  assert.ok(g.s.ended)
-  assert.equal(g.s.relics.length, 12)
-  assert.ok(g.s.level > 1)
-  assert.equal(g.target(), null)
-  g.leaveRoom()
-  g.s.inOrbit=true
-  g.warp(0)
-  assert.equal(g.s.r, 0)
-  assert.ok(g.p.boss)
+  assert.equal(g.s.relics.length,12)
+  assert.equal(g.goal()[0],campaign.at(-1).name)
 })
 
 test('reloading preserves harvests, opened chests, equipment and placed camp without duplicating loot', () => {

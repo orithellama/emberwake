@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { worldPages } from '../public/wiki-world.js'
 import { generate, layout, monsters, resources } from '../public/world.js'
 import { worlds } from '../public/lore.js'
+import {campaign} from '../public/kingdoms.js'
 import { shops, landmarks } from '../public/districts.js'
 import { skills } from '../public/game.js'
 import { shipNames } from '../public/flight.js'
@@ -71,13 +72,22 @@ test('each facility, skill, resource, station, ship and upgrade is indexed',()=>
   }
 })
 
-test('vault answers and royal outcomes are in optional spoiler fields',()=>{
+test('guardian routes lead through story chapters and village letters stay optional',()=>{
+  assert.match(index.get('quest-letters').source,/Optional/)
   worlds.forEach((world,r)=>{
-    const entry=index.get('quest-seals-'+r)
-    for(const puzzle of [world.cave,world.dungeon]){
-      assert.ok(entry.spoiler.includes(puzzle.options[puzzle.answer]))
-    }
+    const entry=index.get('quest-guardian-'+r)
+    const i=campaign.findIndex(e=>e.guardian&&e.world===r)
+    assert.equal(entry.stats.Chapter,i+1)
+    assert.equal(entry.stats.Guardian,world.boss)
+    assert.ok(entry.description.includes(campaign[i-1].name))
+    assert.ok(entry.stats.Next.includes(campaign[i+1].name))
+    assert.ok(entry.related.includes('kingdoms-chapter-'+(i+1)))
+    assert.ok(!index.has('quest-seals-'+r))
   })
+  assert.match(index.get('place-seal').description,/survey log/)
+})
+
+test('royal outcomes stay in the optional spoiler field',()=>{
   const post=index.get('quest-black-post')
   assert.match(post.spoiler,/broadcast/i)
   assert.doesNotMatch(post.description,/broadcast/i)

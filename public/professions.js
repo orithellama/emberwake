@@ -110,7 +110,7 @@ export function fieldStudy(game,event,source){
     if(mate)game.train(mate.kind==='beetle'?'robotics':mate.kind==='recruit'?'diplomacy':'summoning',6)
   }else if(event==='harvest'){
     const {type,aether}=source
-    if(game.s.journey&&(type==='tree'||type==='ore'))game.train('construction',6*rank(game.s,'construction'))
+    if(type==='tree'||type==='ore')game.train('construction',6*rank(game.s,'construction'))
     if(type==='flower'||type==='cactus')game.train('farming',6)
     if(type==='bush'||type==='cactus')game.train('tailoring',8)
     if(type==='shroom')game.train('alchemy',4)

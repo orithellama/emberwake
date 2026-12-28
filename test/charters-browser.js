@@ -11,7 +11,8 @@ try{
     page.setDefaultTimeout(5000)
     const errors=[]
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
-    const g=new Game({...newGame(413),journey:{rep:{thorns:35}}})
+    const g=new Game(newGame(413))
+    g.s.journey.rep.thorns=35
     g.jump(-1,0,210,-120)
     Object.assign(g.s.bag,{wood:200,coin:4000,ore:180})
     g.s.professions.construction=skillThreshold(25)

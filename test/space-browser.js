@@ -1,3 +1,4 @@
+import {campaign} from '../public/kingdoms.js'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { newGame } from '../public/game.js'
@@ -53,6 +54,7 @@ async function play(touch){
   const press=locator=>touch?locator.tap():locator.click()
   const save=newGame(413)
   Object.assign(save,{x:-94,y:-38})
+  save.journey.step=campaign.length
   save.gear.warp=1
   save.progress[0].boss=true
   save.bag.coin=220
@@ -150,6 +152,8 @@ async function play(touch){
     await page.locator('.voyage').waitFor({state:'detached'})
     assert.equal((await saved(page)).frontier,0)
     await page.keyboard.press('j')
+    await button(page,'Quest log').click()
+    await button(page,'Planet survey').click()
     await button(page,'Scan').click()
     await shot(page,'survey')
     assert.equal((await saved(page)).space.planets[0].survey,1)

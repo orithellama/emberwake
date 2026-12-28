@@ -1,3 +1,4 @@
+import {engineStep} from '../public/kingdoms.js'
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {Game,newGame} from '../public/game.js'
@@ -35,6 +36,7 @@ async function visit(browser,width,height){
   g.jump(...city)
   assert.ok(!g.s.waystones[zoneKey(0,...city)])
   g.jump(...g.goals.village)
+  g.s.journey.step=engineStep
   g.s.gear.warp=true;g.s.progress[0].boss=true
   g.jump(0,0,0,-42,'',1)
   g.jump(...g.goals.city)

@@ -1,3 +1,4 @@
+import {campaign} from '../public/kingdoms.js'
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {Game,newGame} from '../public/game.js'
@@ -16,6 +17,7 @@ for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5
     const errors=[]
     page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
     const slot='emberwake:slot:1',game=new Game(newGame(413)),{s}=game
+    s.journey.step=campaign.length
     s.gear.warp=1
     s.progress[0].boss=true
     s.inOrbit=true
@@ -44,6 +46,8 @@ for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5
     await page.waitForTimeout(500)
     await shot('terrain')
     await page.keyboard.press('j')
+    await press('Quest log')
+    await press('Planet survey')
     await survey.getByText('Survey · 0/3',{exact:true}).waitFor()
     assert.ok(await page.locator('#panel .body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Survey fits the panel width')
     const text=await survey.innerText()
@@ -60,6 +64,8 @@ for(const [engine,width,height,index] of [[chromium,568,320,7],[webkit,812,375,5
     await page.reload()
     await resume()
     await click(page.locator('#quest'))
+    await press('Quest log')
+    await press('Planet survey')
     await survey.getByText('Survey · 1/3',{exact:true}).waitFor()
     await survey.getByText('Recorded',{exact:true}).waitFor()
     if(b.findings)await survey.getByText(b.findings[0],{exact:true}).waitFor()

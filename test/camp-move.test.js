@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {buildIssue,campType,campRefund,moveCampIssue,moveCamp,packCampIssue,packCamp,placeCamp} from '../public/build.js'
 import {setReturn} from '../public/homestead.js'
+import {trainCamper} from './estate-fixtures.js'
 
-function game(state=newGame(21)){
-  const g=new Game(state,()=>{})
+function game(state){
+  const g=new Game(state||newGame(21))
+  if(!state)trainCamper(g)
   g.building=true
   return g
 }

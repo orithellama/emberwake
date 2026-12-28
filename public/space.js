@@ -345,7 +345,7 @@ export class Expedition{
   }
   embark(o){
     if(this.area||this.nearby!==o||!['wreck','planet'].includes(o.kind))return false
-    if(o.kind==='planet'&&(this.access(o).gear||this.s.journey&&!this.access(o).open))return false
+    if(o.kind==='planet'&&!this.access(o).open)return false
     Object.assign(this.p,{location:o.id,u:-168,v:0,air:100})
     this.loadLocation()
     this.grant(o.kind==='planet'?'Survey three gold markers':'Airlock open  ·  Find backup power')

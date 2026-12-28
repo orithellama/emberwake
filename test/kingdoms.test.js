@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Game,newGame,newCampaign} from '../public/game.js'
+import {Game,newGame} from '../public/game.js'
 import {currentChapter,campaign,replies,address,placeName,engineStep,routeLock} from '../public/kingdoms.js'
 import {chapter,tickChapter,unitedNeeds} from '../public/campaign.js'
 import {branches,acceptOrder,duty,turnIn,trackCache} from '../public/orders.js'
@@ -11,7 +11,7 @@ import {monsters} from '../public/world.js'
 import {questEntries} from '../public/quest-log.js'
 import {trail} from '../public/trail.js'
 
-const start=()=>newCampaign(413)
+const start=()=>newGame(413)
 const ship=n=>({index:n<4?n:n-4,kind:n<4?'realm':'planet',name:placeName(n)})
 const visit=(game,o)=>{
   assert.ok(o)
@@ -34,7 +34,7 @@ test('Moth, helm, route and landing all wait for the story and the drive',()=>{
   for(let i=0;i<20;i++)assert.equal(access(s,ship(i)).open,i<=1,placeName(i))
   assert.equal(enterPlanet(s,ship(4)),false)
   assert.ok(routeLock(s,19))
-  assert.equal(routeLock(newGame(1),19),'')
+  assert.ok(routeLock(newGame(1),19))
 })
 
 test('all chapters have a usable objective, visit all 20 worlds and survive a reload',()=>{

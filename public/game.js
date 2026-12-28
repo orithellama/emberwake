@@ -3,14 +3,13 @@ import {initGuild} from './guild.js'
 import {allowStrike,applyDamage,courtEvent,initDelves,enterDelve,finishDelve,runOf,throneKill,takeScroll} from './delves.js'
 import {storePrompt} from './stores.js'
 import {climateSample,terrains} from './geography.js'
-import {initJourney,chapterGoal,guardianFall,tickChapter,paintChapter} from './campaign.js'
+import {initJourney,chapter,chapterTarget,readChapter,stageChapter,chapterGoal,guardianFall,tickChapter,paintChapter} from './campaign.js'
 import {driveLock} from './kingdoms.js'
-import {initSaga,mission,sagaGoal,sagaTarget,readMission,stageMission,finalLetter} from './saga.js'
 import {prepareHunt,retire,refreshHunt} from './respawn.js'
 import {shapeCavern,tickCavern,clearGallery,readEcho,depthAt} from './caverns.js'
 import {tickVents} from './high-country.js'
 import {fieldAction} from './field-jobs.js'
-import {onFrontier,planetStory} from './frontier.js'
+import {onFrontier,planetStory,returnToOrbit} from './frontier.js'
 import * as sea from './ocean.js'
 import {populateEcology,tickEcology} from './frontier-ecology.js'
 import {braceDamage} from './wildlife.js'
@@ -38,12 +37,12 @@ import {initMoney,earnMoney,spend,funds,currencyLabel} from './currency.js'
 import {initCrown} from './crown.js'
 import {initUpgrades} from './upgrades.js'
 import {shipNames} from './flight.js'
-import {ready,reachable,besideShip,pad,placeShip} from './airfield.js'
+import {ready,reachable,besideShip,placeShip} from './airfield.js'
 import {populateEstate,refreshEstate,manageEmployee} from './homestead.js'
 import {titles,props,landmarks,wards} from './districts.js'
 import {service} from './services.js'
 import {steer,graze,advanceBolts,crawlerAttack,moves} from './enemies.js'
-import {worlds, relics, ending, intro} from './lore.js'
+import {worlds, relics, intro} from './lore.js'
 import {W,H,layout,areaName,generate,zoneKey,distance,monsters,isThreat,resources,solid,fixedBox} from './world.js'
 import {footprint} from './art/footprints.js'
 import {walkable,surfaceAt} from './art/terrain.js'
@@ -79,17 +78,36 @@ export const recipes=[
   ...brews,...fieldRecipes,...planetRecipes,
 ]
 export function newGame(seed,continent=true){
-  return {version:1,xpCurve,seed,continent,r:0,i:0,j:0,inside:'',x:0,y:-42,dir:0,hp:50,xp:0,level:1,minutes:480,
+  return {version:1,xpCurve,seed,continent,journey:{step:0},r:0,i:0,j:0,inside:'',x:0,y:-42,dir:0,hp:50,xp:0,level:1,minutes:480,
     bag:{coin:24,ore:0,crystal:2,shroom:3,potion:2,wood:0,flower:0},
     skill:Object.fromEntries(Object.keys(skills).map(k=>[k,0])),gear:{blade:0},slot:0,
     progress:worlds.map(()=>({})),relics:[],seen:{},changes:{},camps:{},respawn:null,
     ended:false,muted:false,steps:0,kills:0}
 }
-// Private co-op and old imports retain the classic quest state. Only a new
-// solo voyage starts at the wreck with the twenty-world campaign active.
-export function newCampaign(seed){
-  return {...newGame(seed),journey:{step:0}}
+// A save without a chapter record predates the campaign. Keep the pilot,
+// belongings and world edits, but return to the wreck with fresh story gates.
+function startAtWreck(s){
+  if(onFrontier(s))returnToOrbit(s)
+  Object.assign(s,{journey:{step:0},ended:false,r:0,i:0,j:0,inside:'',x:0,y:-42,pin:null,respawn:null})
+  for(const key of ['parking','berth','threshold','inOrbit','enteringOrbit','overflight'])delete s[key]
+  delete s.gear.warp
+  for(const [r,p] of s.progress.entries()){
+    if(p.boss)restoreGuardian(s,r)
+    delete p.cave
+    delete p.dungeon
+  }
 }
+
+// Before the single campaign, a pilot could clear a vault before its chapter.
+function restoreGuardian(s,r){
+  delete s.progress[r].boss
+  const [i,j]=layout(s.seed,r,s.continent).dungeon
+  const boss=generate(s.seed,r,i,j,'dungeon',s.continent).objects.find(o=>o.boss)
+  if(boss)delete s.changes[boss.id]
+  if(s.court?.runs)delete s.court.runs['r'+r+':'+i+':'+j+':vault']
+  return zoneKey(r,i,j,'dungeon')
+}
+
 // Remap the story sites before moving a pilot out of an old island save.
 // The landing and interiors keep their IDs. The outer wilderness is new.
 export function expandWorld(old){
@@ -147,9 +165,10 @@ function recoverGround(s,z){
 
 export class Game{
   constructor(state,emit=()=>{}){
+    if(state.journey===undefined)startAtWreck(state)
+    delete state.saga
     if(onFrontier(state))state.fieldRecord??={}
     initJourney(state)
-    initSaga(state)
     state.huntTime=Number.isFinite(state.huntTime)&&state.huntTime>0?state.huntTime:0
     initCargo(state)
     initHarvests(state)
@@ -301,7 +320,7 @@ export class Game{
     }
     for(const [k,z] of this.zones)if(z.r!==s.r||Math.abs(s.i-z.i)>2||Math.abs(s.j-z.j)>2)this.zones.delete(k)
     refreshHunt(this)
-    stageMission(this)
+    stageChapter(this)
     enterDelve(this)
     fieldAction(this,'arrive',this.zone)
     if(announce){
@@ -320,31 +339,19 @@ export class Game{
     return pin?.r===r&&pin.i===i&&pin.j===j
   }
   travel(point){return teleport(this,point)}
-  restage(){stageMission(this)}
-  paintMission(g,x,y){if(this.s.journey)paintChapter(this,g,x,y)}
-  goal(){
-    if(this.s.journey)return chapterGoal(this)
-    const s=this.s,p=this.p,g=this.goals
-    if(onFrontier(s)){
-      if(!p.letter)return ['Find the log in '+this.w.village,g.village,'letter']
-      if(p.boss)return ['Explore '+this.w.name,null]
-    }
-    const story=sagaGoal(this)
-    if(story)return story
-    if(s.ended&&!onFrontier(s))return ['Explore the star sea',null]
-    if(!p.letter)return ['Find Nell’s letter',g.village,'letter']
-    if(!p.cave)return ['Solve the cave riddle',g.cave,'cave']
-    if(!p.dungeon)return ['Open the dungeon seal',g.dungeon,'dungeon']
-    if(!p.boss)return ['Defeat '+this.w.boss,g.dungeon,'guardian']
-    if(!s.gear.warp)return ['Craft a warp drive',[0,0],'ship']
-    const dock=pad(s)
-    return [s.r===3?'Ring Moth’s bell':'Warp to '+worlds[s.r+1].name,[dock.i,dock.j],'ship']
+  restage(){stageChapter(this)}
+  openStoryVault(r){
+    const p=this.s.progress[r]
+    if(p.boss)this.zones.delete(restoreGuardian(this.s,r))
+    p.dungeon=true
   }
+  paintMission(g,x,y){paintChapter(this,g,x,y)}
+  goal(){return chapterGoal(this)}
   target(){
     const s=this.s,[,pos,kind]=this.goal()
     if(this.zone.cabin||this.zone.moon)return null
     if(this.zone.shop)return this.zone.objects.find(o=>o.exit)
-    const stage=sagaTarget(this)
+    const stage=chapterTarget(this)
     if(stage)return stage
     if(this.zone.depth)return this.zone.objects.find(o=>o.deeper||o.vault&&!o.v)
     if(s.pin?.r===s.r&&!s.inside&&!this.isPinnedHere())return {x:(s.pin.i-s.i)*W,y:(s.pin.j-s.j)*H,pin:true}
@@ -436,6 +443,7 @@ export class Game{
     }
     if(!o)return ''
     if(o.saga||o.cacheId)return o.prompt
+    if(o.kind==='shrine'&&!onFrontier(this.s)&&['cave','dungeon'].includes(this.s.inside))return 'Story journal'
     if(o.kind==='pickup')return 'Pick up '+o.name+(o.count>1?' × '+o.count:'')
     if(o.merchant||o.kind==='market')return storePrompt(this,o)
     if(o.prompt)return o.prompt
@@ -544,10 +552,8 @@ export class Game{
     if(!o){this.emit('toast','Move closer to an object');return}
     const k=o.kind
     if(o.echo)return readEcho(this,o)
-    if(o.saga||o.cacheId)return readMission(this,o)
-    if(s.journey&&!onFrontier(s)&&k==='shrine'&&['cave','dungeon'].includes(s.inside)&&!p.dungeon)return this.emit('panel','journal')
-    if(!s.journey&&mission(this)&&(k==='letter'||k==='shrine'&&['cave','dungeon'].includes(s.inside)))
-      return this.emit('panel','journal')
+    if(o.saga||o.cacheId)return readChapter(this,o)
+    if(!onFrontier(s)&&k==='shrine'&&['cave','dungeon'].includes(s.inside))return this.emit('panel','journal')
     if(k==='pickup')return o.item==='escapeScroll'?takeScroll(this,o):takeLoot(this,o)
     if(o.story||o.relief)return siteAction(this,o)
     if(onFrontier(s)&&o.role){
@@ -629,8 +635,9 @@ export class Game{
       if(s.fishing.held.some(n=>n>0))this.dialog('By the fire','You feel rested. Your checkpoint is set.',[['Cook a meal',()=>cook(this)],['Continue',()=>{}]],{scene:{kind:'camp',label:'Campfire',phase:'Rested'}})
     }else if(k==='letter'){
       this.mark(o);o.gone=true;p.letter=true;this.xp(15);this.sound('level')
-      stageMission(this)
-      this.dialog(w.letter.title,w.letter.body+'\n\n— '+w.letter.from+(mission(this)?'\n\nStory · '+mission(this).entry.task:''))
+      stageChapter(this)
+      const task=chapter(this)?.entry.task
+      this.dialog(w.letter.title,w.letter.body+'\n\n— '+w.letter.from+(task?'\n\nStory · '+task:''))
     }else if(k==='ship')return this.emit('panel','departure')
     else if(k==='sign')this.emit('panel','map')
     else if(o.merchant||k==='market'){this.trader=o;this.emit('panel','trade')}
@@ -645,9 +652,9 @@ export class Game{
     else if(o.exit)this.jump(s.i,s.j,0,-12)
     else if(k==='cave'||k==='dungeon')this.jump(s.i,s.j,0,85,k)
     else if(k==='shrine'){
-      if(!p.letter)this.dialog('A letter-shaped lock',onFrontier(s)?'Find the survey log in '+w.village+' to awaken the seal.':'The inscription bears Nell’s handwriting. Find her letter in '+w.village+' to awaken this seal.')
+      if(!p.letter)this.dialog('A letter-shaped lock','Find the survey log in '+w.village+' to awaken the seal.')
       else if(p[s.inside])this.dialog('An open seal',p.boss?'The guardian is free.':p.dungeon?'The guardian stirs in the vault.':'The second seal waits in the dungeon.')
-      else if(s.inside==='dungeon'&&!p.cave)this.dialog('A silent seal',onFrontier(s)?'Find the shrine in the cave first.':'Find the shrine in Echo Cavern first.')
+      else if(s.inside==='dungeon'&&!p.cave)this.dialog('A silent seal','Find the shrine in the cave first.')
       else this.puzzle()
     }
     this.emit('save')
@@ -811,7 +818,7 @@ export class Game{
   hit(enemy,damage,style,element,burn=false,special=false){
     if(enemy.gone||!allowStrike(this,enemy,style,element,special))return
     const s=this.s
-    if(enemy.boss&&!this.p.dungeon)return this.emit('toast',s.journey&&!onFrontier(s)?'Guardian asleep · Follow J → Story':'Two seals protect this guardian')
+    if(enemy.boss&&!this.p.dungeon)return this.emit('toast',!onFrontier(s)?'Guardian asleep · Follow J → Story':'Two seals protect this guardian')
     if(special)courtEvent(this,'special')
     if(style==='bow'||style==='gun')courtEvent(this,style)
     this.train(weaponSkills[style],2)
@@ -1043,7 +1050,7 @@ export class Game{
           dx:this.face[0],dy:this.face[1],foot:this.foot,mounted})
       }
     }
-    if(s.journey)tickChapter(this,dt)
+    tickChapter(this,dt)
     updateNight(this,dt)
     tickCamp(this)
     if(attack)this.attack()
@@ -1117,10 +1124,5 @@ export class Game{
     this.emit('warp');this.emit('save')
     return true
   }
-  finish(){
-    if(this.s.journey)return this.emit('panel','journal')
-    if(onFrontier(this.s)||!this.s.progress.every(o=>o.boss))return
-    this.s.ended=true;this.emit('save');this.sound('level')
-    this.dialog('Lowbell  ·  Homecoming',ending+finalLetter(this.s))
-  }
+
 }

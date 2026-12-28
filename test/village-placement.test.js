@@ -5,10 +5,12 @@ import {buildEstate,estateIssue,moveEstate,removalIssue,removeEstate,estateRefun
 import {realm,directive} from '../public/realms.js'
 import {raw} from '../public/harvests.js'
 import {capacity,stacks} from '../public/pack.js'
+import {resettle} from './estate-fixtures.js'
 
 function start(){
   const g=new Game(newGame(420))
   g.jump(0,1,50,-120)
+  resettle(g,'Village')
   Object.assign(g.s.bag,{wood:200,ore:100,coin:500})
   return g
 }
@@ -109,6 +111,7 @@ test('dismantling respects dependencies, returns materials once and clears all s
   assert.equal(townObjects(g).length,0)
   const next=reload(g)
   assert.equal(townObjects(next).length,0)
+  assert.equal(realm(next.s).d.charter,3)
   house(next)
   assert.equal(townObjects(next).filter(o=>o.employee!==undefined).length,1)
 })

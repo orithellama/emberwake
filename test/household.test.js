@@ -8,11 +8,15 @@ import {realm,directive,workTick} from '../public/realms.js'
 import {rawId} from '../public/harvests.js'
 import {occupiedBase} from '../public/obstacles.js'
 import {onRoute,terrainBlock} from '../public/art/continents.js'
+import {buyDeed,resettle} from './estate-fixtures.js'
 
-function site(r=0){
+function site(r=0,stage){
   const g=new Game({...newGame(413),r})
   Object.assign(g.s.bag,{wood:200,ore:100,coin:500,shroom:40})
-  g.jump(r===1?-2:-1,0,-190,-120)
+  g.jump(r===1?-2:-1,0,0,-120)
+  if(stage)resettle(g,stage)
+  else buyDeed(g)
+  g.s.x=-190
   return g
 }
 const build=(g,kind)=>assert.equal(buildEstate(g,kind,{auto:true,name:'Moon Vale'}),'',kind)
@@ -21,7 +25,7 @@ const assign=(g,slot,job)=>order(g,'assign',{slot,job})
 const reload=g=>new Game(JSON.parse(JSON.stringify(g.s)))
 
 test('naming, doorstep, automatic expansion, defenses and a working bank all survive a reload',()=>{
-  const g=site()
+  const g=site(0,'Town')
   assert.ok(buildEstate(g,'house',{name:'<not a name>'}))
   assert.equal(g.s.bag.coin,500)
   build(g,'house')
@@ -65,7 +69,7 @@ test('villagers keep their names, work shifts and jobs when buildings are added 
   assert.ok(directive(g,'workers'))
   assert.equal(s.bag.coin,before)
   const first=employee(s,0)
-  build(g,'market')
+  build(g,'well')
   assert.deepEqual(employee(s,0),first)
   order(g,'workers')
   order(g,'workers')

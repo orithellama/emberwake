@@ -4,10 +4,11 @@ import {Game,newGame} from '../public/game.js'
 import {questEntries,storyEntries} from '../public/quest-log.js'
 import {planetSeed} from '../public/frontier.js'
 import {surveys} from '../public/starfields.js'
+import {campaignTitle,firstVisit} from '../public/kingdoms.js'
 
 function visit(i,emit){
   const s=newGame(planetSeed(413,i))
-  return new Game(Object.assign(s,{frontier:i,r:surveys[i].palette,ended:true}),emit)
+  return new Game(Object.assign(s,{frontier:i,r:surveys[i].palette,journey:{step:firstVisit(i+4)}}),emit)
 }
 
 test('survey journals and settlements use local names and progress on every planet',()=>{
@@ -16,8 +17,10 @@ test('survey journals and settlements use local names and progress on every plan
     s.space={planets:surveys.map(()=>({survey:0}))}
     s.progress[s.r].boss=true
     assert.deepEqual(s.realms[s.r].sites.slice(0,2).map(o=>o.name),[w.town,w.village])
-    const entries=questEntries(g)
-    assert.deepEqual(entries.map(o=>o.id),['main','scan','dispatch'])
+    const [main,...entries]=questEntries(g)
+    assert.equal(main.id,'main')
+    assert.equal(main.title,campaignTitle)
+    assert.deepEqual(entries.map(o=>o.id),['local','scan','dispatch'])
     assert.deepEqual(entries[0].target,g.goals.village)
     assert.equal(entries[0].done,false)
     g.p.letter=true

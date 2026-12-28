@@ -32,10 +32,10 @@ export function fieldEntries(game){
 }
 
 const guides=[
-  ['First steps','compass','hero','Meet the child at the wreck','The gold arrow marks your next mission. New solo voyages start beside Moth. A mint arrow means you are tracking a pin.',[
+  ['First steps','compass','hero','Meet the child at the wreck','Every journey begins beside Moth on Bloomreach. Follow the gold arrow to your next mission. Clear any mint pin to see it again.',[
     ['Move','Click or tap the ground. WASD, arrow keys or the left stick cancel the route. Select a person, enemy or resource to approach and act.'],
     ['Interact','Press E or tap the action prompt. Take the north road from your ship to reach town. Enter a shop at its door, talk to the keeper at the back and leave through the south door.'],
-    ['Journal','J opens quests and letters. Choose Story to follow the six acts and accept work for the five orders. Track quest sets a mint pin. Solve encounters marked with a mint question mark to fill the Fieldbook.'],
+    ['Journal','Open J → Story to follow the six acts, review your choices or take a commission from one of the five orders. Look for optional letters in villages. Solve encounters marked with a mint question mark to fill the Fieldbook.'],
     ['Bloomreach','From the ship, head north through green forests to the snowy peaks. Look west for dark elf woods, east for the jungle and south for the dunes. M opens the map.'],
     ['Menus','Press N or tap the grid to see all menus. Back returns to your previous panel. Esc pauses or closes a menu. P opens Friends. H opens this guide.']
   ]],
@@ -62,13 +62,13 @@ const guides=[
     ['Equip','Open G → Equipped. Tap the courier to rotate. Select a slot for a weapon, shield or clothing. Menus → Relics shows your keepsakes and guardian powers.'],
     ['Storage','Salvage spare gear or drop it. To store items, find the gold coin on the map and visit Crown Bank in any city or village.'],
     ['Trade','Visit a striped market stall to trade. Inspect the price and quantity before paying.'],
-    ['Skills','Press K or choose Menus → Skills to check your XP. Select a skill for field activities. Level 2 unlocks its workshop recipe in Professions.']
+    ['Skills','Press K or choose Menus → Skills to check XP and unlocks for all 27 skills. The 24 professions each unlock a supply recipe at level 2.']
   ]],
   ['Map & towns','map','shrine','Find a route home','Open M to set a pin. In Places, name and save exact spots or search explored towns.',[
     ['Teleport','Travel from safe ground to a visited region. Recall returns you to your ship. Both share a 24 minute recharge that runs while you are away.'],
     ['Crossings','Wade in shallow water. Follow deep channels to a bridge.'],
     ['Building','Choose Menus → Build mode or press Z to set up camp. Press U for town building and checkpoints. L opens Dispatch, Town, Domain and Council.'],
-    ['Expeditions','Look for quarries and ruins outside the city. Defeat every foe on each of five floors. Leave through the map.']
+    ['Expeditions','Look for quarries and ruins outside the city. Defeat every foe on each of five floors. Collect the Scroll of Escape for a 100% clear and use it in J → Dungeons to return to the entrance.']
   ]],
   ['Spaceflight','warp','ship','Repair Moth and take off','Complete Act I and recover the Seed Sigil from the Briar Stag. Craft a warp drive with 3 heartwood, 2 star ore and 1 aether. Press E near Moth and choose Board for the cabin or Take off for flight.',[
     ['Take off','Use Menus → Take off near your repaired ship. A warp core lets you launch remotely from safe ground. The Ship marker on your map shows where you parked.'],

@@ -1,3 +1,4 @@
+import {campaign} from '../public/kingdoms.js'
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { Game,newGame } from '../public/game.js'
@@ -15,6 +16,7 @@ for(const [engine,width,height,frontier] of [[chromium,1366,768,0],[webkit,812,3
     page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
     const slot='emberwake:slot:1'
     const game=new Game(newGame(413)),s=game.s
+    s.journey.step=campaign.length
     s.gear.warp=1
     s.progress[0].boss=true
     s.inOrbit=true

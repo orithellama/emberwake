@@ -43,8 +43,7 @@ const tier=(s,r,d)=>{
   const plots=s.estates?.[r]?.plots?.length||0
   // Keep the existing project requirements (Village = 2, City = 4).
   // A hamlet has homestead privileges plus a market and inns.
-  if(s.journey&&plots)return d.port&&d.fleet?6:Math.max(1,charterLevel(s,r)-1)
-  return !plots?0:d.port&&d.fleet?6:d.keep?5:plots>=7&&d.wall?4:plots>=5?3:plots>=3?2:1
+  return !plots?0:d.port&&d.fleet?6:Math.max(1,charterLevel(s,r)-1)
 }
 function settlementSites(seed,r,w,court){
   const g=layout(seed,r,true)
@@ -457,7 +456,7 @@ export function directive(g,action,index=0){
   if(!g.canRest())return 'Leave combat first.'
   if(action==='repairs')return repairDistrict(g,index)
   if(action==='govern'){
-    if(!s.journey||!atHome||s.inside||tierNow<3)return 'Return outdoors to your chartered town.'
+    if(!atHome||s.inside||tierNow<3)return 'Return outdoors to your chartered town.'
     if(d.government||typeof index!=='string'||!Object.hasOwn(governments,index))return 'Government already chosen or unknown.'
     d.government=index
     log=t.name+' installed a new government · '+governments[index].name+'.'
@@ -473,7 +472,7 @@ export function directive(g,action,index=0){
     if(!transfer(s,project.cost))return 'Need '+describe(project.cost)
     registerLand(s)
     if(action==='port')s.drops.starheart--
-    d[action]=true;g.train('construction',s.journey?45*construction(s):45)
+    d[action]=true;g.train('construction',45*construction(s))
     log=t.name+' completed the '+project.name+'.'
   }else if(action==='assign'||action==='feed'){
     if(!atHome)return 'Return to your settlement first.'
@@ -500,7 +499,7 @@ export function directive(g,action,index=0){
     a.war=false;a.pact=a.beat+12;a.balance=0;a.rep=clamp(a.rep+8,-100,100)
     log=a.rival+' signed a 36-hour truce.'
   }else if(action==='war'){
-    if(s.journey&&tierNow<5)return 'Ratify the kingdom charter before declaring war.'
+    if(tierNow<5)return 'Ratify the kingdom charter before declaring war.'
     if(!d.keep||a.war||a.pact>a.beat||!d.army)return 'Requires an army, a citadel and no treaty.'
     a.war=true;a.balance=5;log='Your army marched against '+a.rival+'.'
   }else if(action==='march'){
@@ -553,7 +552,7 @@ export function directive(g,action,index=0){
     transfer(s,{},{hide:d.cattle,rations:d.cattle*2});g.train('farming',22)
   }else{
     if(action==='workers'&&!atHome)return 'Hire villagers at your settlement.'
-    const options={workers:[1,hireLimit(t),{coin:8}],guard:[2,30,{coin:10,ore:1}],army:[s.journey?4:5,40,{coin:14,rations:2}],fleet:[5,12,{pilot:1,parts:3,coin:30}],cattle:[1,10,{rations:2,coin:8}]}
+    const options={workers:[1,hireLimit(t),{coin:8}],guard:[2,30,{coin:10,ore:1}],army:[4,40,{coin:14,rations:2}],fleet:[5,12,{pilot:1,parts:3,coin:30}],cattle:[1,10,{rations:2,coin:8}]}
     if(!Object.hasOwn(options,action))return 'Unknown order.'
     const [stage,limit,cost]=options[action]
     if(stage>tierNow||d[action]>=limit||action==='cattle'&&!d.barn||action==='guard'&&!d.barracks||action==='army'&&!d.keep||action==='fleet'&&!d.port)return 'Check requirements and capacity.'

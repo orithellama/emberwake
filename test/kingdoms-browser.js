@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {Game,newGame} from '../public/game.js'
-import {campaign,engineStep} from '../public/kingdoms.js'
+import {campaign,campaignTitle,engineStep} from '../public/kingdoms.js'
 import {chapter} from '../public/campaign.js'
 import {enterPlanet} from '../public/frontier.js'
 
@@ -31,6 +31,8 @@ try{
       assert.equal((await read()).journey.step,0)
       await key('j')
       await page.locator('.logStage[data-mode=saga]').waitFor()
+      await page.getByText(campaignTitle,{exact:true}).first().waitFor()
+      assert.equal(await page.locator('.logTabs').getByRole('button',{name:'Story',exact:true}).count(),1)
       await shot('story')
       await click(page.getByText('King’s ransom',{exact:true}))
       await press('Accept job')
@@ -87,20 +89,47 @@ try{
       await key('j')
       await page.locator('.logStage[data-mode=saga]').waitFor()
       await shot('neon')
+      await press('Quest log')
+      await page.getByText(campaignTitle,{exact:true}).first().waitFor()
+      await page.getByText('The last train',{exact:true}).first().waitFor()
+      assert.equal(await page.locator('.logList').getByText('Main quest',{exact:true}).count(),1)
+      await press('Planet survey')
+      await press('Quest log')
+      await page.locator('.logStage[data-mode=journal]').waitFor()
+      assert.match(await page.locator('.logChoice[aria-pressed=true]').innerText(),/The last train/)
+      await press('Story')
+      await page.getByText('The fare',{exact:true}).first().waitFor()
       await press('Close')
-      const veteran=new Game({...newGame(77),saga:{active:true}})
-      veteran.s.gear.warp=1
-      await play(veteran.s)
+      const veteran=new Game(newGame(77)).s
+      delete veteran.journey
+      veteran.saga={active:true}
+      veteran.gear.warp=1
+      veteran.bag.coin=789
+      await play(veteran)
       await key('j')
-      await press('New campaign')
-      await press('Begin campaign')
-      assert.equal((await read()).journey.step,0)
+      await page.locator('.logStage[data-mode=saga]').waitFor()
+      await page.getByText(campaignTitle,{exact:true}).first().waitFor()
+      await page.getByText('Nine days',{exact:true}).first().waitFor()
+      assert.equal(await page.getByRole('button',{name:/New campaign|Begin campaign|Pause story|Start story mode/}).count(),0)
+      await press('Quest log')
+      await press('View chapter')
+      await page.locator('.logStage[data-mode=saga]').waitFor()
+      await press('Close')
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('emberwake:slot:1')).journey?.step===0)
+      const migrated=await read()
+      assert.equal(migrated.saga,undefined)
+      assert.equal(migrated.bag.coin,789)
+      assert.equal(migrated.seed,77)
+      await key('m')
+      await press('Galaxy')
+      assert.equal(await page.locator('.atlasPlanet.sealed').count(),19)
+      await press('Close')
       await page.goto(url+'wiki.html#guide-kingdoms')
       await page.getByRole('heading',{name:'The Kingdoms That Time Forgot',exact:true}).waitFor()
       await page.goto(url+'wiki.html#chief-mammoth')
       await page.getByRole('heading',{name:'The Frozen Mammoth',exact:true}).waitFor()
       assert.deepEqual(errors,[])
-      console.log('Verified fresh and legacy stories, choices, journal, defence and survey at',width)
+      console.log('Verified one campaign across new and imported saves, choices, journal, defence and survey at',width)
     }catch(error){
       await shot('error')
       console.error((await page.locator('body').innerText()).slice(-850))

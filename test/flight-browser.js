@@ -37,6 +37,7 @@ async function mount(touch){
     }
     const game=new Game(newGame(413))
     game.s.r=1
+    game.s.journey.step=(await import('./kingdoms.js')).engineStep
     game.s.progress[0].boss=true
     game.s.gear.warp=1
     game.s.inOrbit=true

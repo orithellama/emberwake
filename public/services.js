@@ -285,7 +285,7 @@ export function service(game, kind) {
       break
     case 'statue':
       menu('A courier in weathered bronze holds an empty ring. Beneath the moss you find a name. '+w.boss+'.',
-        ['Read the inscription',() => reply(game.p.boss ? w.victory : game.s.journey&&!Number.isInteger(game.s.frontier) ? 'Follow the story to awaken '+w.boss+'. Your current task is “'+game.goal()[0]+'”.' : 'Two seals hold the '+w.sigil+'. Seek the letter at '+w.village+', then visit the cave and the vault.')],
+        ['Read the inscription',() => reply(game.p.boss ? w.victory : !Number.isInteger(game.s.frontier) ? 'Follow the story to awaken '+w.boss+'. Your current task is “'+game.goal()[0]+'”.' : 'Two seals hold the '+w.sigil+'. Seek the letter at '+w.village+', then visit the cave and the vault.')],
         ['Show the sigil',() => {
           if (!game.p.boss) return reply('The empty ring waits for the '+w.sigil+'.')
           if (log.honor) return reply('The courier’s hand still points home.')

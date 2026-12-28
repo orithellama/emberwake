@@ -1,3 +1,4 @@
+import {engineStep} from '../public/kingdoms.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
@@ -83,6 +84,7 @@ test('all four capitals lead to the moon, its still pays once a day and the shut
     interact(g,g.zone.objects.find(o=>o.kind==='king'))
     station(g,'moon')
     assert.equal(g.s.inside,'')
+    g.s.journey.step=engineStep
     g.s.progress[0].boss=true
     g.s.gear.warp=1
     station(g,'moon')
@@ -122,6 +124,7 @@ test('board, use stations, return to a remote berth, and respawn in crew quarter
   assert.equal(panels.pop(),'departure')
   panels.length=0
   g.s.gear.warp=1
+  g.s.journey.step=engineStep
   g.s.progress[0].boss=true
   g.move(90,-45)
   const {x,y}=g.s

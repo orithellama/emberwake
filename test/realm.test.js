@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { Game,newGame } from '../public/game.js'
 import { goods,price,trade,realm,nearestSite,directive,incident,workTick,caravan,siteAction } from '../public/realms.js'
 import { buildEstate } from '../public/homestead.js'
+import { ratify } from '../public/charters.js'
+import { skillThreshold } from '../public/progression.js'
 import { practice,points,trades } from '../public/professions.js'
 import { findRare,rares } from '../public/scarcity.js'
 import { talk } from '../public/town.js'
@@ -120,10 +122,14 @@ test('events rotate, resolve once and preserve critical villages when the Reaver
 test('farm, storage, trade, armies and spaceport progress from a real house with independent payroll',()=>{
   const g=setup(),s=g.s,d=realm(s).d
   const order=(cmd,index)=>assert.equal(directive(g,cmd,index),'',cmd)
-  const plots=[['house',-190,-120],['well',110,-120],['garden',210,-120],['market',-190,-30],['forge',-90,-30],['bakery',110,-30],['inn',210,-30]]
-  Object.assign(s.workshop,{parts:20,planks:18,pilot:1,seed:1,rations:8})
+  const plots=[['house',-190,-120],['well',110,-120],['garden',210,-120],['market',-190,-30],['bakery',110,-30],['forge',-90,-30],['inn',210,-30]]
+  Object.assign(s.workshop,{parts:20,planks:18,pilot:1,seed:1,rations:24})
+  g.train('construction',skillThreshold(90))
+  s.bag.coin=400000
+  s.journey.rep.thorns=55
   assert.equal(g.domain().tier,0)
-  g.jump(-1,0,-190,-120)
+  g.jump(-1,0,0,-120)
+  assert.equal(ratify(g),'')
   for(const [name,x,y] of plots){
     Object.assign(s,{x,y})
     assert.equal(buildEstate(g,name),'')
@@ -135,29 +141,47 @@ test('farm, storage, trade, armies and spaceport progress from a real house with
       order('withdraw','ore')
       assert.equal(d.storage.ore,0)
     }
-    if(name==='garden'){
+    if(name==='garden')assert.equal(ratify(g),'')
+    if(name==='bakery'){
+      for(let i=0;i<10;i++)order('workers')
+      for(let slot=0;slot<2;slot++)order('assign',{slot,job:'grower'})
+      assert.equal(ratify(g),'')
       assert.equal(g.domain().tier,2)
-      order('depot');order('workers');order('route',0);order('stock')
-      order('barracks');order('guard')
+      order('depot');order('route',0);order('route',1);order('stock');order('stock')
+      for(let i=0;i<3;i++)workTick(s,90)
+      assert.equal(ratify(g),'')
     }
-    if(name==='forge'){assert.equal(g.domain().tier,3);order('wall')}
+    if(name==='forge'){
+      assert.equal(g.domain().tier,3)
+      order('wall');order('barracks');order('govern','guild')
+      for(let i=0;i<5;i++)order('guard')
+      assert.equal(ratify(g),'')
+    }
   }
   assert.equal(g.domain().tier,4)
-  order('keep');order('army')
+  order('keep')
+  for(let i=0;i<8;i++)order('army')
+  order('treaty')
+  g.jump(...g.goals.city)
+  order('recognition')
+  g.jump(-1,0,-190,-120)
+  assert.equal(ratify(g),'')
   assert.equal(g.domain().tier,5)
   assert.match(directive(g,'port'),/Starheart/)
   findRare(g,'vault');order('port');order('fleet')
   assert.equal(g.domain().tier,6)
   assert.equal(s.drops.starheart,0)
-  assert.equal(g.domain().defense,17)
+  assert.equal(g.domain().defense,43)
+  order('ledger');order('route',1)
+  realm(s).pact=realm(s).beat
   order('war');order('aid');order('treaty')
   assert.equal(realm(s).war,false)
   assert.ok(directive(g,'war'))
   s.minutes+=360;g.advanceWorld()
-  assert.equal(d.stock,5)
+  assert.equal(d.stock,4)
   assert.equal(d.treasury,0)
   workTick(s,90)
-  assert.equal(d.stock,4)
+  assert.equal(d.stock,3)
   assert.ok(d.treasury>0&&d.storage.ore>0)
   order('harvest');order('shear')
   const before=s.bag.coin+d.treasury

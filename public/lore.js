@@ -10,7 +10,7 @@ export const worlds = [
     village: 'Sporewick',
     boss: 'The Briar Stag',
     sigil: 'Seed Sigil',
-    angel: 'Nell left two locks on each guardian. Answer the cave shrine, then the dungeon shrine. Once both locks give way, your blade can free the sigil.',
+    angel: 'The antlers on the vault door are still green. The Stag wakes when you fit the cooling loop. Follow the child’s trail to Sporewick first.',
     villager: 'That long yellow scarf! There used to be a kid at each end of it. I kept a letter for you here in Sporewick.',
     merchant: 'The Briar Stag carries a spark strong enough to wake a warp drive. Bring it down, then open your crafting kit.',
     letter: {
@@ -30,7 +30,7 @@ export const worlds = [
       answer: 0,
       hint: 'Rain has to be first, and Seed has to be last.',
     },
-    victory: 'The stag sheds its iron antlers. Nestled in the moss is the Seed Sigil. You can craft a warp drive now. Moth’s first route leads down to Hell.',
+    victory: 'The stag sheds its iron antlers. Nestled in the moss is the Seed Sigil. You can craft a warp drive now. Moth’s first route leads to Cinderdeep.',
   },
   {
     name: 'Cinderdeep',
@@ -59,7 +59,7 @@ export const worlds = [
       answer: 1,
       hint: 'Take the smith’s weight away from 12. The two ingots must add up to what is left.',
     },
-    victory: 'The Maw opens one last time. Its glowing tongue is the Coal Sigil. A bright seam splits the smoke, tracing the way to Heaven.',
+    victory: 'The Maw opens one last time. Its glowing tongue is the Coal Sigil. Beyond the smoke, a drowned city sends a distress signal.',
   },
   {
     name: 'Highmere',
@@ -74,7 +74,7 @@ export const worlds = [
     letter: {
       title: 'A feather for a stamp',
       from: 'Nell, south pier of Heaven',
-      body: 'Moth only has one seat. I’ve sent her back to you and taken the long stairs down.\n\nEach sigil is a piece of a bell. Bring all four to Moth and we can fold the road home. I’ll put a little bell in every house so nobody gets left behind.',
+      body: 'Moth only has one seat. I’ve sent her back to you and taken the long stairs down.\n\nEach sigil is a piece of a bell. At the landing in the Hush, we’ll have to decide who controls the road home. I’ll put a little bell in every house so nobody gets left behind.',
     },
     cave: {
       prompt: 'I slip through a window without breaking it, show you the dust in the air and reach you before thunder. What am I?',
@@ -103,7 +103,7 @@ export const worlds = [
     letter: {
       title: 'Still here',
       from: 'Nell, 8 Lantern Lane, Lowbell',
-      body: 'I’m writing this in our kitchen. The kettle still whistles flat. There are thirty-one bells hung and ready.\n\nWhen the last guardian falls, go back to Moth. Ring for us. I’ve got my boots on and the whole town has been practicing the reply.',
+      body: 'I’m writing this in our kitchen. The kettle still whistles flat. There are thirty-one bells hung and ready.\n\nWhen the last guardian falls, meet me at the landing in the Hush. I’ve got my boots on and the whole town has been practicing the reply.',
     },
     cave: {
       prompt: 'I borrow your voice and give it right back. I know every word you know, but I can never speak first. What am I?',
@@ -117,11 +117,9 @@ export const worlds = [
       answer: 0,
       hint: 'Each time, double the lights you see and add one. Nell counted them all on the day of the fall.',
     },
-    victory: 'The Lantern Eater cracks like a clay pot. Seven years of stolen light spill out. The Bell Sigil rings twice. Take it back to Moth.',
+    victory: 'The Lantern Eater cracks like a clay pot. Seven years of stolen light spill out. The Bell Sigil rings twice. Nell waits at the landing in the Hush.',
   },
 ];
-
-export const ending = 'The four sigils fit around the crack in Moth’s bell. You tap twice.\n\nThirty-one bells answer. The sky folds like a letter, and Lowbell settles into the orchard, right where it used to be.\n\nNell steps out of the kitchen. You’re both taller now. For a terrible second you think the scarf won’t reach.\n\nThen she takes two steps closer.';
 
 export const relics = [
   { name: 'Brass thimble', description: 'A dent for every needle Nell bent knitting your scarf. She insists there were only three.' },

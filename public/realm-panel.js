@@ -13,7 +13,6 @@ import {courierPortrait} from './art/courier.js'
 const position=p=>p.i+', '+(-p.j)
 const clock=t=>'Day '+(Math.floor(t/1440)+1)+' · '+String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')
 const art=['ore','crown','portal','warp','book','moon','sword']
-const requirements=['Found a homestead in open wilderness.','Build 3 plots to found a village.','Build 5 plots for a town.','Build 7 plots and a city wall.','Raise a citadel to found a kingdom.','Build a spaceport and commission a fleet ship.','Send your fleet to trade among the stars.']
 const clockText=t=>Math.floor(t/60)+'h '+Math.floor(t%60)+'m'
 export function realmPanel(id,game,body,ui){
   const {el,action,row,show,close,build,launch}=ui
@@ -62,22 +61,20 @@ export function realmPanel(id,game,body,ui){
     say(a.war?'At war with '+a.rival+' · Front '+a.balance+' · Reach +42 to win.':
       a.pact>a.beat?'Truce with '+a.rival+' · '+(a.pact-a.beat)*3+'h left.':'The border with '+a.rival+' is quiet.')
     body.append(buttons(doOrder('Treaty · '+(d.keep?10:25)+' crowns','treaty'),a.war?doOrder('Send 3 ore','aid'):doOrder('Declare war','war'),a.war&&doOrder('March · 2 rations','march')))
-    if(s.journey){
-      if(d.keep){
-        const issue=recognitionIssue(s)
-        body.append(row('crown',d.recognized?'Sovereignty recognized':'Royal recognition',
-          d.recognized?'Sign the kingdom charter at home.':issue||'The court is ready to recognize your independence.',
-          !d.recognized&&buttons(pin(a.sites[0]),doOrder('Seek recognition','recognition'))))
-      }
-      title('Public works · Construction '+construction(s))
-      say('Bring supplies to each site to earn Construction XP and standing. Jobs reopen after 12 minutes of play.')
-      for(const [i,p] of a.sites.entries()){
-        const job=surveyWorks(s,i)
-        if(!job)continue
-        const here=p.i===s.i&&p.j===s.j&&!s.inside
-        body.append(row(p.focus,p.name+' · '+job.name,
-          job.wait||!p.health?job.issue:job.detail,buttons(here?!job.issue&&doOrder('Repair','repairs',i):pin(p))))
-      }
+    if(d.keep){
+      const issue=recognitionIssue(s)
+      body.append(row('crown',d.recognized?'Sovereignty recognized':'Royal recognition',
+        d.recognized?'Sign the kingdom charter at home.':issue||'The court is ready to recognize your independence.',
+        !d.recognized&&buttons(pin(a.sites[0]),doOrder('Seek recognition','recognition'))))
+    }
+    title('Public works · Construction '+construction(s))
+    say('Bring supplies to each site to earn Construction XP and standing. Jobs reopen after 12 minutes of play.')
+    for(const [i,p] of a.sites.entries()){
+      const job=surveyWorks(s,i)
+      if(!job)continue
+      const here=p.i===s.i&&p.j===s.j&&!s.inside
+      body.append(row(p.focus,p.name+' · '+job.name,
+        job.wait||!p.health?job.issue:job.detail,buttons(here?!job.issue&&doOrder('Repair','repairs',i):pin(p))))
     }
     title('Local markets')
     say('Send relief locally for 3 wood and 1 ore or remotely for 4 wood, 2 ore and 8 crowns. Trade routes ship wood from your depot.')
@@ -92,18 +89,16 @@ export function realmPanel(id,game,body,ui){
     const level=info.tier
     title(settlementStage(s)+' · '+(t?.plots.length||0)+(t?.plots.length===1?' plot · ':' plots · ')+d.treasury+' crowns')
     body.append(panorama(s,d,level))
-    if(s.journey){
-      const charter=nextCharter(s)
-      say('Construction '+construction(s)+' · Best standing '+standing(s)+' · '+d.exports+' deliveries')
-      if(charter)body.append(row('mail',charter.name+' · Construction '+charter.level+(charter.fee?' · '+charter.fee.toLocaleString('en-US')+' crowns':''),
-        [charter.terms,charter.issue].filter(Boolean).join(' '),buttons([charter.index===1?'Buy deed':'Ratify',()=>refresh(ratify(game)),true])))
-      else say(t?requirements[level]: 'Deed secured. Place your house in open wilderness.')
-      body.append(buttons(['Public works & diplomacy',go('council')]))
-    }else say(requirements[level])
+    const charter=nextCharter(s)
+    say('Construction '+construction(s)+' · Best standing '+standing(s)+' · '+d.exports+' deliveries')
+    if(charter)body.append(row('mail',charter.name+' · Construction '+charter.level+(charter.fee?' · '+charter.fee.toLocaleString('en-US')+' crowns':''),
+      [charter.terms,charter.issue].filter(Boolean).join(' '),buttons([charter.index===1?'Buy deed':'Ratify',()=>refresh(ratify(game)),true])))
+    else say(!t?'Deed secured. Place your house in open wilderness.':d.port&&d.fleet?'Send your fleet to trade among the stars.':charters.at(-1).terms)
+    body.append(buttons(['Public works & diplomacy',go('council')]))
     say('Morale '+d.morale+'% · Defense '+info.defense+' · Colonies '+info.colonies)
     body.append(buttons(['Build mode',build,true],['Manage town',go('estate')],t&&pin(t),['Professions',go('professions')]))
     if(!level)return
-    if(s.journey&&level>=3){
+    if(level>=3){
       title('Government')
       if(d.government){
         const gov=governments[d.government]
@@ -139,7 +134,7 @@ export function realmPanel(id,game,body,ui){
   if(id==='professions'){
     const heading=el('h3','','Workshop · '+s.bag.coin+' crowns')
     body.append(heading)
-    if(s.journey)body.append(row('house','Survival '+survival(s)+' · Construction '+construction(s),
+    body.append(row('house','Survival '+survival(s)+' · Construction '+construction(s),
       campingHint+' '+trainingHint,buttons(['Council',go('council')])))
     say('Train in the field. Each level 2 recipe makes supplies without awarding XP.')
     const bar=el('div','tabs')
@@ -220,7 +215,7 @@ export function realmPages(){
     ...[
       ['commerce','Local markets','coin','Supply, damaged districts, wars and your reputation set local prices. Buy surplus where the price is low. Sell at a settlement where demand is high. A caravan travels between districts.'],
       ['borders','Diplomacy and war','sword','Support your side with ore or soldiers. A treaty lasts 36 hours. Ruined settlements stop trading until you send relief. News reaches the dispatch board every three game hours.'],
-      ['civic','Settlement stages','house','Campaign charters progress from Camp through Homestead, Hamlet, Village, Town, City, Kingdom and Civilization. Land rights, government and commerce are local to each planet. Existing settlements retain their privileges. Legacy games follow the original rules. '+requirements.join(' ')],
+      ['civic','Settlement stages','house','Progress from Camp through Homestead, Hamlet, Village, Town, City, Kingdom and Civilization. Land rights, government and commerce are local to each planet. Open Domain to see the requirements for your next charter.'],
       ['works','Public works','wood',trainingHint+' Use Council to pin a district. Bring supplies there to earn crowns, Construction XP and three standing. Each district has a separate 12-minute cooldown in active play.'],
       ['government','Government','crown','A chartered town chooses one permanent government in Domain. '+Object.values(governments).map(g=>g.name+' · '+g.detail).join(' ')],
       ['sovereignty','Royal recognition','crown','Bring your city to 50 local or faction standing. Build the citadel, recruit eight soldiers and sign a treaty. Ask the court for recognition in Council at the capital, then sign the Kingdom charter at home. Keep a trade route open and stay at peace for an allied kingdom.'],

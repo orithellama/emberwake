@@ -2,33 +2,42 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {questEntries,storyEntries,trackQuest} from '../public/quest-log.js'
-import {intro,ending,worlds} from '../public/lore.js'
+import {intro,worlds} from '../public/lore.js'
+import {campaign,campaignTitle,engineStep,endings} from '../public/kingdoms.js'
 import {contract} from '../public/contracts.js'
 import {incident,realm} from '../public/realms.js'
 import {zoneKey} from '../public/world.js'
 
 const play=()=>new Game(newGame(413))
 const get=(g,id)=>questEntries(g).find(q=>q.id===id)
-test('quest log reflects real campaign flags, warp costs and trophies without changing progress',()=>{
+test('the single main quest follows chapter progress, warp costs and trophies, independent of side letters',()=>{
   const g=play(),before=structuredClone(g.s)
-  assert.deepEqual(get(g,'main').target,g.goals.village)
+  const main=get(g,'main')
+  assert.equal(main.title,campaignTitle)
+  assert.equal(main.objective,campaign[0].name)
+  assert.deepEqual(main.target,[0,0])
+  assert.deepEqual(main.steps[0],[campaign[0].name,false])
+  assert.deepEqual(main.steps[1],[null,false])
   assert.deepEqual(g.s,before)
-  for(const [key,next] of [['letter','cave'],['cave','dungeon'],['dungeon','dungeon']]){
-    g.p[key]=true
-    const q=get(g,'main')
-    assert.deepEqual(q.target,g.goals[next])
-    assert.ok(q.steps.some(([name,done])=>done))
-    assert.equal(q.objective,g.goal()[0])
-  }
+  Object.assign(g.p,{letter:true,cave:true,dungeon:true})
+  assert.deepEqual(get(g,'main'),main)
+  g.s.journey.step=1
+  assert.deepEqual(get(g,'main').target,g.goals.village)
+  assert.deepEqual(get(g,'main').steps[0],[campaign[0].name,true])
+  g.s.journey.step=engineStep-1
+  assert.deepEqual(get(g,'main').target,g.goals.dungeon)
+  assert.ok(get(g,'main').rewards.some(([,name])=>name===worlds[0].sigil))
+  g.s.journey.step=engineStep
   g.p.boss=true
   const q=get(g,'main')
-  assert.ok(q.craft)
   assert.match(q.detail,/Heartwood 0\/3/)
-  assert.ok(q.steps.every(([,done])=>done))
-  assert.ok(q.rewards.some(([,name])=>name===worlds[0].sigil))
+  assert.equal(q.craft,true)
   g.s.gear.warp=true
   assert.equal(get(g,'main').objective,g.goal()[0])
+  assert.equal(get(g,'main').craft,false)
+  g.s.journey.step=campaign.length
   g.s.ended=true
+  assert.ok(get(g,'main').steps.every(([,done])=>done))
   assert.equal(get(g,'main').target,null)
 })
 test('village journal uses accepted progress and follows the next errand destination',()=>{
@@ -75,20 +84,26 @@ test('royal leads and dispatch markers track the current case and incident seaso
   realm(g.s).last=ev.n
   assert.equal(get(g,'dispatch').target,null)
 })
-test('story chapters, letters and the epilogue reveal only earned text',()=>{
+test('realm lore and letters reveal the earned guardian history and the chosen campaign ending',()=>{
   const g=play()
   assert.equal(storyEntries(g)[0].detail,intro)
   for(const [r,w] of worlds.entries()){
     assert.equal(storyEntries(g,true)[r].status,'Sealed')
     assert.ok(!JSON.stringify(storyEntries(g,true)).includes(w.letter.body))
-    assert.notEqual(storyEntries(g)[r+1].detail,w.victory)
+    const guardian=campaign.find(e=>e.guardian&&e.world===r)
+    assert.notEqual(storyEntries(g)[r+1].detail,guardian.text)
     Object.assign(g.s.progress[r],{letter:true,boss:true})
+    g.s.journey.step=campaign.indexOf(guardian)+1
     assert.equal(storyEntries(g,true)[r].detail,w.letter.body)
-    assert.equal(storyEntries(g)[r+1].detail,w.victory)
+    assert.equal(storyEntries(g)[r+1].detail,guardian.text)
   }
-  assert.notEqual(storyEntries(g).at(-1).detail,ending)
+  assert.equal(storyEntries(g).at(-1).status,'Locked')
+  g.s.journey.step=campaign.length
   g.s.ended=true
-  assert.equal(storyEntries(g).at(-1).detail,ending)
+  for(const [id,[,ending]] of Object.entries(endings)){
+    g.s.journey.ending=id
+    assert.ok(storyEntries(g).at(-1).detail.startsWith(ending))
+  }
 })
 
 test('Fieldbook finds all eight unclaimed sites and never grants exploration or reveals unrecovered letter text',async()=>{

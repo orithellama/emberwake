@@ -72,7 +72,10 @@ async function connect(p){
   assert.ok(keys[0].startsWith('emberwake:co-op:'+seed+':'))
   if(p.key)assert.equal(keys[0],p.key,'Reconnection must use the existing pilot identity')
   p.key=keys[0]
-  assert.equal((await read(page,p.key)).seed,seed)
+  const joined=await read(page,p.key)
+  assert.equal(joined.seed,seed)
+  assert.equal(joined.journey.step,0)
+  assert.equal(joined.saga,undefined)
   assert.deepEqual(await read(page,solo),p.voyage)
 }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {Game,newGame} from '../public/game.js'
-import {mission} from '../public/saga.js'
+import {skillThreshold} from '../public/progression.js'
 
 for(const [engine,width,height] of [[chromium,1366,768],[webkit,740,360]]){
   const browser=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']}:{executablePath:process.env.WEBKIT})
@@ -11,13 +11,12 @@ for(const [engine,width,height] of [[chromium,1366,768],[webkit,740,360]]){
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
     page.setDefaultTimeout(7000)
-    const game=new Game({...newGame(413),saga:{active:true}})
-    game.p.letter=true
-    game.jump(...mission(game).pos)
+    const game=new Game(newGame(413))
     const {x,y}=game.target()
     Object.assign(game.s,{x,y:y+5})
-    Object.assign(game.s.bag,{ironbark:2,wood:8,ore:8,sunamber:3})
-    game.s.money.bloom=4
+    Object.assign(game.s.bag,{ironbark:2,wood:8,ore:20,sunamber:6,crystal:6})
+    game.s.skill.craft=skillThreshold(4)
+    game.s.money.bloom=12
     await page.addInitScript(state=>localStorage.setItem('emberwake:slot:1',JSON.stringify(state)),game.s)
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4281/')
     const click=b=>mobile?b.tap():b.click()
@@ -27,11 +26,11 @@ for(const [engine,width,height] of [[chromium,1366,768],[webkit,740,360]]){
     await click(page.getByText('Continue',{exact:true}))
     await page.evaluate(()=>document.fonts.ready)
     await page.keyboard.press('e')
-    await page.getByText('Trust the king',{exact:true}).waitFor()
+    await page.getByRole('heading',{name:'Nine days',exact:true}).waitFor()
     await shot('court')
-    await press('Follow the elf')
+    await press('Hide her in the mail · Thornbound')
     await press('Continue')
-    assert.equal((await read()).saga.banner,'thorns')
+    assert.equal((await read()).journey.choices.child,'hide')
     await page.keyboard.press('j')
     await page.locator('.logStage[data-mode=saga]').waitFor()
     await shot('journal')

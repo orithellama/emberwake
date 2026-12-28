@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
-import {Game,newCampaign} from '../public/game.js'
+import {Game,newGame} from '../public/game.js'
 import {guildQuests,guildRecipes} from '../public/guild-data.js'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']})
 try{
@@ -10,7 +10,7 @@ try{
     page.setDefaultTimeout(6000)
     const errors=[]
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
-    const g=new Game(newCampaign(413))
+    const g=new Game(newGame(413))
     g.s.workshop.cowhide=2
     g.s.bag.flower=2
     await page.addInitScript(s=>{

@@ -7,9 +7,8 @@ import {skillThreshold} from '../public/progression.js'
 import {directive,realm,workTick} from '../public/realms.js'
 import {alliedSettlement,campLock,nextCharter,ratify,settlementStage,surveyWorks} from '../public/charters.js'
 
-function pilot(legacy=false){
+function pilot(){
   const s=newGame(413)
-  if(!legacy)s.journey={}
   const g=new Game(s)
   Object.assign(s.bag,{wood:200,ore:200,coin:410000,flower:20})
   Object.assign(s.workshop,{parts:30,rations:50,planks:40})
@@ -128,19 +127,28 @@ test('a campaign kingdom needs a productive village, routes, government, army an
   assert.equal(settlementStage(s),'Kingdom')
 })
 
-test('an existing village retains its housing and services when joining the campaign',()=>{
-  const g=pilot(true)
+test('reloading a settlement preserves its charter without granting new rights for extra plots',()=>{
+  const g=pilot()
+  g.train('construction',skillThreshold(35))
+  assert.equal(ratify(g),'')
   plot(g,'house',-190,-120)
   plot(g,'well',110,-120)
   plot(g,'garden',210,-120)
-  assert.equal(settlementStage(g.s),'Village')
-  g.s.journey={}
-  const again=reload(g)
+  const home=reload(g)
+  assert.equal(settlementStage(home.s),'Homestead')
+  assert.match(estateReady(home,'market'),/Hamlet/)
+  home.s.journey.rep.thorns=15
+  assert.equal(ratify(home),'')
+  plot(home,'market',-190,-30)
+  plot(home,'bakery',110,-30)
+  assert.match(directive(home,'depot'),/requirements/)
+  for(let i=0;i<10;i++)assert.equal(directive(home,'workers'),'')
+  assert.equal(ratify(home),'')
+  const again=reload(home)
   assert.equal(settlementStage(again.s),'Village')
   assert.equal(again.domain().tier,2)
   assert.equal(directive(again,'depot'),'')
-  plot(again,'market',-190,-30)
-  plot(again,'bakery',110,-30)
+  plot(again,'forge',-90,-30)
   assert.equal(settlementStage(again.s),'Village')
   assert.equal(nextCharter(again.s).name,'Town')
 })

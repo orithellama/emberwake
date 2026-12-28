@@ -1,5 +1,5 @@
 import {available as countSupplies} from './harvests.js'
-import {onFrontier,enterPlanet,returnToOrbit,scanSites,biomes} from './frontier.js'
+import {onFrontier,enterPlanet,returnToOrbit,biomes} from './frontier.js'
 import {surveyPanel} from './survey-panel.js'
 import {dive} from './ocean.js'
 import {starwirePanel} from './starwire-panel.js'
@@ -32,7 +32,7 @@ import {runOf,floorStats,wardHint} from './delves.js'
 import {trialsPanel} from './trials-panel.js'
 import {questLog} from './quest-log.js'
 import {campaign,acts,currentChapter,driveLock} from './kingdoms.js'
-import {Game,newGame,newCampaign,expandWorld,recipes,nextXP,weapons} from './game.js'
+import {Game,newGame,expandWorld,recipes,nextXP,weapons} from './game.js'
 import {skillPanel} from './skill-panel.js'
 import {craftPanel,displayCase,panelEmblems} from './panels.js'
 import {areaName,distance} from './world.js'
@@ -86,7 +86,7 @@ function wiki(){
   link.target='_blank'
   return link
 }
-const randomWorld=()=>newCampaign(crypto.getRandomValues(new Uint32Array(1))[0])
+const randomWorld=()=>newGame(crypto.getRandomValues(new Uint32Array(1))[0])
 function prepareWorld(s){
   if(s.continent)return s
   try{
@@ -239,7 +239,7 @@ function hud(){
     label('#quest b','Dungeons · '+(game.zone.depth?'B'+game.zone.depth+'/5':'Vault'))
     label('#objective',run.scroll?'100% · Use scroll':run.paper?'100% · Find scroll':run.done?'100% · Rematch':(total-left)+'/'+total+' defeated · Dungeons')
   }else{
-  label('#quest b',pinned?s.pin.title||(s.pin.dispatch?'Dispatch':'Following pin'):s.journey?(acts[currentChapter(s)?.act]?.[0]||'The Last Bell'):onFrontier(s)?game.w.name+' · Survey '+scanSites(game).filter(a=>a.done).length+'/3':s.saga?.active?'The Broken Throne':'The Lost Letters')
+  label('#quest b',pinned?s.pin.title||(s.pin.dispatch?'Dispatch':'Following pin'):acts[currentChapter(s)?.act]?.[0]||'The Last Bell')
   label('#objective',pinned&&s.pin.dispatch&&game.isPinnedHere()?'Find the mint diamond':pinned?'Pin  ·  '+s.pin.i+', '+(-s.pin.j):game.goal()[0])
   }
   $('#bossBar').hidden=!boss
@@ -524,10 +524,9 @@ function departure(body,action){
   frame.append(stage,info)
   body.append(frame,buttons)
 }
-const titles={exchange:'Starwire Exchange',milestones:'Milestones',village:'Settlements',realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'The Lost Letters',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
+const titles={exchange:'Starwire Exchange',milestones:'Milestones',village:'Settlements',realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
 function openPanel(id){
   if(id==='menus')return showMenus()
-  if(onFrontier(game.s)&&!game.s.journey&&id==='journal')id='survey'
   const forge=id==='forge',wearing=id==='equipment'
   if(forge||wearing)id='armory'
   const s=game.s, w=game.w
@@ -546,8 +545,6 @@ function openPanel(id){
     surveyPanel(game,body,{el,action,openPanel,close,toast})
     body.prepend(activityBar(btn,openPanel))
   }
-  if(id==='jobs')questLog(game,body,'jobs',{btn,openPanel,close,toast,wiki})
-  if(id==='localLog')questLog(game,body,'journal',{btn,openPanel,close,toast,wiki})
   if(id==='departure')departure(body,action)
   if(id==='trade')counter(game,body,{btn,openPanel,close})
   if(id==='bank')bankPanel(game,body,{btn,el,openPanel})
@@ -598,7 +595,7 @@ function openPanel(id){
     craftPanel(game,body,{el,btn})
     panel.querySelector('header .close').before(btn('Guild quests',()=>openPanel('guild'),'returnMenu'))
   }
-  if(['journal','letters','controls','fieldbook'].includes(id))questLog(game,body,id,{btn,openPanel,close,toast,wiki})
+  if(['journal','localLog','jobs','letters','controls','fieldbook'].includes(id))questLog(game,body,id,{btn,openPanel,close,toast,wiki})
   if(id==='relics')displayCase(s,body,{el,btn})
   if(id==='map')mapPanel(game,body,close)
   if(id==='ship'){
@@ -733,7 +730,7 @@ function validate(s){
   const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)
   if(!obj(s)||!valid(s.seed,0,4294967295)||s.version!==1)throw Error()
   for(const [k,v] of Object.entries(newGame(0))){
-    if((k==='continent'||k==='xpCurve')&&s[k]===undefined)continue
+    if((k==='continent'||k==='xpCurve'||k==='journey')&&s[k]===undefined)continue
     if(typeof s[k]!==typeof v||typeof v==='number'&&(!Number.isFinite(s[k])||Math.abs(s[k])>1e10))throw Error()
   }
   if(!valid(s.r,0,3)||!valid(s.dir,0,3)||!valid(s.slot,0,6)||!valid(s.level,1,1e5)||!valid(s.gear?.blade,0,3))throw Error()

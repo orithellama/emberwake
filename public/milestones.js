@@ -18,29 +18,24 @@ export function milestoneEntries(s){
   }
   const first=s.progress[0],sigils=s.progress.filter(p=>p.boss).length
   const frontier=Number.isInteger(s.frontier)
-  const adventure=frontier&&!s.journey?'map':'journal',route=adventure==='map'?'World map':'Quest log'
+  const adventure='journal',route='Quest log'
   const next=worlds.find((w,i)=>!s.progress[i].boss)
   group='Story'
-  if(s.journey){
-    let offset=0
-    for(const [i,[name,,lead]] of acts.entries()){
-      const count=campaign.filter(e=>e.act===i).length
-      const hint=s.journey.step<offset?'Complete '+acts[i-1]?.[0]+' to begin.':campaign[s.journey.step]?.task
-      add('act-'+i,name,'book','letter',s.journey.step-offset,count,hint,lead,'journal','Story')
-      offset+=count
-    }
-    const a=s.journey.orders
-    add('orders','Five orders','crown','villager',a.steps.reduce((n,v)=>n+v,0),125,
-      'Accept a local case in Story. Complete its field work and report outdoors at the named district.',
-      'Every order has received your last report.','journal','Story')
-    add('blueprints','Under the roads','chest','letter',a.research,50,
-      'Finish two and five jobs in each case to reveal the caches. Track them in Story.',
-      'Every blueprint has been recovered.','journal','Story')
-  }else add('letter','First delivery','mail','letter',+!!first.letter,1,
-    'Follow the gold arrow to Sporewick in Bloomreach. Read Nell’s envelope outside the house.',
-    'You found Nell’s first letter in Sporewick. It’s safe in your postbag.',
-    first.letter?'letters':adventure,first.letter?'Letters':route,0)
-  const grounded=s.journey&&s.journey.step<engineStep
+  let offset=0
+  for(const [i,[name,,lead]] of acts.entries()){
+    const count=campaign.filter(e=>e.act===i).length
+    const hint=s.journey.step<offset?'Complete '+acts[i-1]?.[0]+' to begin.':campaign[s.journey.step]?.task
+    add('act-'+i,name,'book','letter',s.journey.step-offset,count,hint,lead,'journal','Story')
+    offset+=count
+  }
+  const a=s.journey.orders
+  add('orders','Five orders','crown','villager',a.steps.reduce((n,v)=>n+v,0),125,
+    'Accept a local case in Story. Complete its field work and report outdoors at the named district.',
+    'Every order has received your last report.','journal','Story')
+  add('blueprints','Under the roads','chest','letter',a.research,50,
+    'Finish two and five jobs in each case to reveal the caches. Track them in Story.',
+    'Every blueprint has been recovered.','journal','Story')
+  const grounded=s.journey.step<engineStep
   add('drive','Moth flies again','warp','ship',grounded?0:[first.boss,s.gear.warp].filter(Boolean).length,2,
     grounded?'Finish Act I in Bloomreach and recover the Seed Sigil.':first.boss?'Open Craft and repair the warp drive with 3 timber, 2 ore and 1 aether.':
       'Free the Briar Stag in Bloomreach to recover the Seed Sigil. Then repair the warp drive.',
@@ -54,8 +49,8 @@ export function milestoneEntries(s){
     next?'Recover the '+next.sigil+' on '+next.name+'. Follow the quest log to the guardian.':'',
     'You have freed every guardian on the four story worlds.',adventure,route,Math.min(sigils,worlds.length-1))
   add('lowbell','The last bell','sun','angel',+!!s.ended,1,
-    s.journey?'Finish all six acts and ring the bell at the landing on The Hush.':sigils===worlds.length?'Return to Moth in the Hush. Ring the bell at the helm.':'Recover the four guardian sigils. Then ring the bell aboard Moth.',
-    s.journey?endings[s.journey.ending]?.[1]:'Lowbell is home. Your voyage continues beyond the last gate.',adventure,route,3)
+    'Finish all six acts and ring the bell at the landing on The Hush.',
+    endings[s.journey.ending]?.[1],adventure,route,3)
 
   group='Skills'
   const trained=['wood','ore','gather'].filter(k=>skillLevel(s.skill[k])>=2)

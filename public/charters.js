@@ -26,26 +26,24 @@ export const standing=s=>Math.max(s.realms[s.r].rep,...Object.values(s.journey?.
 export const campingHint='Gain Survival from woodcutting, gathering, hunting and fishing.'
 export const trainingHint='Train Construction by harvesting trees and ore, placing structures and repairing public works in Council.'
 export function campLock(s,type){
-  if(!s.journey||type==='fire')return ''
+  if(type==='fire')return ''
   if(survival(s)<5)return 'Survival '+survival(s)+'/5 · Gather, hunt, fish or cut trees'
   if(!['camp','tent','snare'].includes(type)&&construction(s)<10)
     return 'Construction '+construction(s)+'/10 · Harvest timber and ore'
   return ''
 }
 
-// Old homesteads keep their existing rights even when the pilot opts in to
-// the campaign. An explicit charter always overrides a count of buildings.
+// Existing homesteads retain their rights. An explicit charter always overrides the plot count.
 export function charterLevel(s,r=s.r){
   const d=s.realms?.[r]?.d,t=s.estates?.[r]
   if(!d)return 0
-  if(s.journey&&Number.isInteger(d.charter))return d.charter
+  if(Number.isInteger(d.charter))return d.charter
   const n=t?.plots?.length||0
   return !n?0:d.port&&d.fleet?7:d.keep?6:n>=7&&d.wall?5:n>=5?4:n>=3?3:1
 }
-// A pilot can opt in without reloading. Snapshot preexisting rights before
-// a build or demolition changes the plot count used by legacy saves.
+// Record existing rights before the first change to the plot count.
 export function registerLand(s,r=s.r){
-  if(s.journey)s.realms[r].d.charter??=Math.min(6,charterLevel(s,r))
+  s.realms[r].d.charter??=Math.min(6,charterLevel(s,r))
 }
 export function settlementStage(s,r=s.r){
   if(!s.estates?.[r]?.plots?.length)return 'Camp'
@@ -58,7 +56,6 @@ export function alliedSettlement(s,r=s.r){
 }
 const openRoutes=a=>a.d.routes.filter(i=>a.sites[i]?.health>0).length
 export function plotLock(s,kind){
-  if(!s.journey)return ''
   const level=charterLevel(s)
   if(level>=(plotStages[kind]||1))return ''
   if(!level)return construction(s)<15?'Construction '+construction(s)+'/15 · Harvest timber and ore':'Buy a deed in Town · U'
@@ -67,7 +64,7 @@ export function plotLock(s,kind){
 
 export function nextCharter(s){
   const d=s.realms[s.r].d,t=s.estates?.[s.r],level=charterLevel(s),next=charters[level+1]
-  if(!s.journey||level>=6||(!t&&level))return null
+  if(level>=6||(!t&&level))return null
   const has=kind=>t?.plots.some(p=>p.kind===kind)
   const needs=[]
   if(construction(s)<next.level)needs.push('Construction '+construction(s)+'/'+next.level)
@@ -118,7 +115,7 @@ const terrain=new Set(['forest','meadow','wetlands','coast','highlands','desert'
 export const wilderness=z=>z.continent&&!z.inside&&terrain.has(z.type)
 export function recognitionIssue(s){
   const a=s.realms[s.r],d=a.d,p=a.sites[0]
-  if(!s.journey||!s.estates?.[s.r]||charterLevel(s)<5||!d.keep||d.army<8)return 'Raise a citadel and eight soldiers in your city.'
+  if(!s.estates?.[s.r]||charterLevel(s)<5||!d.keep||d.army<8)return 'Raise a citadel and eight soldiers in your city.'
   if(d.recognized)return 'The crown has already recognized you.'
   if(standing(s)<50)return 'Reach 50 standing with the realm or a faction.'
   if(a.war||a.pact<=a.beat)return 'Sign a peace treaty in Council.'
@@ -137,7 +134,7 @@ const repairs=[
 export function surveyWorks(s,i){
   if(!Number.isInteger(i))return null
   const p=s.realms[s.r].sites[i],project=repairs[i]
-  if(!p||!project||!s.journey)return null
+  if(!p||!project)return null
   const [name,cost]=project
   const reward=55+construction(s)**2
   const wait=Math.max(0,Math.ceil((p.repairedUntil-s.workMinutes)/2))

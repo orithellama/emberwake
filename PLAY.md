@@ -32,7 +32,7 @@ Press **J** and choose a page above the quest log. Use the wiki link in a quest 
 - **Dungeons** tracks ordinary vaults and five-floor buried roads. Kill every enemy including the final guardian. At 100%, use **Find scroll** on the last floor or pick up the glowing parchment yourself. It occupies no slot. **Use Scroll of Escape** returns you to the entrance. Collect the rest of your drops first.
 - **Full run** restores enemies and treasure chests. **Boss only** restores just the guardian. Both replace any unused scroll and leave first-time story rewards claimed. Only full runs count toward clear quests and best times.
 - **Twelve Thrones** opens its first quest at courier level 10. Finish each task in order and summon the ruler from a cleared story vault. Watch the boss bar for instructions, then press **F** to break each seal. Each win grants one shard and a 1 in 150 chance of a Mythic weapon on the ground. Trade 200 shards from that ruler for the weapon. Defeat all twelve and open Nell’s letter to claim The Last Word.
-- **Starfall Trials** includes Bellspark Forge, The Midnight Still and Boss Rush. Try eight layers solo, or connect with **P** to the same private Friends server. Add each other as friends, choose **Host party** or **Join party**, and have the host select **Start together**. Party play supports two to four players in the trials. The campaign and dungeon rematches remain solo.
+- **Starfall Trials** includes Bellspark Forge, The Midnight Still and Boss Rush. Try eight layers solo, or connect with **P** to the same private Friends server. Add each other as friends, choose **Host party** or **Join party**, and have the host select **Start together**. Party play supports two to four players in the trials. Each pilot progresses through the story and dungeon rematches independently.
 
 Click a drop to walk over and collect it, or press **E** nearby. Right-click or touch and hold for **Inspect** and **Pick up**. The arrows cycle through nearby drops. Press **B** and right-click a backpack slot to open its actions. You receive currency, quest credit and throne shards automatically. Harvested resources go into the backpack while there’s room.
 
@@ -40,12 +40,12 @@ Click a drop to walk over and collect it, or press **E** nearby. Right-click or 
 
 Head north from the ship through the green forest and fir slopes to Whitepine Reach. The dark elf woods lie to the west, the rainforest to the east and the dunes to the south. The passes bend differently with each world seed. Bring a light to the high passes and lower vaults.
 
-- **J → Story** opens *The Kingdoms That Time Forgot* on a new solo game. Speak to the child at Moth’s wreck. The gold arrow tracks the next encounter. A saved pin takes priority until you arrive or clear it. If you’re continuing a previous voyage, export a backup in Settings and choose **J → Story → New campaign** outdoors on Bloomreach to switch. This replaces the old plot and applies the new flight and charter requirements.
+- **J → Story** opens *The Kingdoms That Time Forgot*. Every pilot follows the same six acts in solo and Friends. Speak to the child at Moth’s wreck. The gold arrow tracks the next encounter. A saved pin takes priority until you arrive or clear it. Read the optional village letters for clues about Nell.
 - **Defend a post** by spending eight seconds in the gold circle per wave and clearing the attackers. Inspect the post after the last wave. For an infiltration, avoid the beams, cut power at the fuse box and reach the marked entrance within 12 seconds. A triggered alarm costs health and lasts three seconds.
 - **Read the clues** before using switches. A wrong switch resets the circuit. For expeditions, use the quarry or ruins entrance, clear enemies on each floor and take the north steps down. The journal shows the required basement level.
 - **Look for the opening** in each boss fight. Time a parry for a 1.4-second damage window. Stop the Stag’s healing by hitting its heart, avoid the Knight’s raised shield and use ranged attacks when the Dragon takes flight. After a field boss falls, inspect the story marker. A guardian inside Warden’s Gate advances the story on defeat.
 - **Earn standing** with the Golden Crown, Thornbound, Northern Clans, Black Lantern and Order of Ash. Decisions award 12 standing with one and cost 6 with a rival. At −15 expect another attacker. At +20 two allied orders can reduce enemy numbers during the last two acts.
-- **Choose a local case** in Story. Accept one commission, do the work on that planet and select **Report** in the requested district. Each case has five jobs. After jobs two and five, use **Track** to find a buried blueprint. An abandoned job loses its partial count.
+- **Choose a local case** in Story. Accept one commission, do the work on that planet and select **Report** in the requested district. Each of the 25 cases has five jobs. After jobs two and five, use **Track** to find a buried blueprint. An abandoned job loses its partial count.
 - **Ring the bell** at the landing on The Hush after defeating the Lantern Eater. For the fourth ending, restore a submerged city, recover five blueprints, establish an allied kingdom in Bloomreach and earn +20 standing with all five orders. You can delay the decision and return later.
 - **M → Biomes** helps you plan a route. Select a region for local materials. Use **Hunts** to look for likely habitats and **Caves** to plan a descent. A hunt marker can still be there after you clear the ground.
 - **C → Field gear** uses rare finds from the landscape. Try harvesting trees in the deep forest for Ironbark. **Planet relics** use three local exports, two aether, four star ore and four units of the local currency. Each relic gives you +5 damage and reduces damage taken by 2 on its home world.
@@ -145,7 +145,7 @@ Chop down a tree before clearing its stump. If you want the materials, pick up l
 
 ### From tent to town
 
-In the new campaign you can light a fire immediately. Reach Survival 5 through harvesting, hunting and fishing to build a tent or snare. Other camp gear requires Construction 10. Earn Construction experience by harvesting timber and ore, placing structures and repairing public works. Check **Town** for the requirements of your next charter.
+You can light a fire immediately. Reach Survival 5 through harvesting, hunting and fishing to build a tent or snare. Other camp gear requires Construction 10. Earn Construction experience by harvesting timber and ore, placing structures and repairing public works. Check **Town** for the requirements of your next charter.
 
 | Charter | Construction | Crowns | Requirements |
 | --- | ---: | ---: | --- |
@@ -224,7 +224,7 @@ Choose **Land** in orbit to descend over a survey world. Steer to dry ground and
 
 ### Trace the signal on Neon Meridian
 
-In the new campaign, complete **Burn the embargo** on Solar salt to unlock landing. In orbit, open the chart and find **Relay Zero**. Neon Meridian lies just east of the relay. Start at the landing pad, follow the feeder cable to Line Zero and tune the aerial in Gridspire. Harvest Wirewood, Circuit ferrite and Laser orchids. Look for Phase wire in the mines and Pulse credits in the local economy.
+Complete **Burn the embargo** on Solar salt to unlock landing. In orbit, open the chart and find **Relay Zero**. Neon Meridian lies just east of the relay. Start at the landing pad, follow the feeder cable to Line Zero and tune the aerial in Gridspire. Harvest Wirewood, Circuit ferrite and Laser orchids. Look for Phase wire in the mines and Pulse credits in the local economy.
 
 ### Dive on Coral Sea and Night Reef
 

@@ -286,7 +286,7 @@ export function placeCamp(game,type,x,y,flip=false){
   }
   for(const p of parts){
     game.xp(p.type==='fire'?15:9,p.type==='fire'?'fire':'craft')
-    game.train?.('construction',s.journey?(p.type==='fire'?6:18)*construction(s):p.type==='fire'?3:10)
+    game.train?.('construction',(p.type==='fire'?6:18)*construction(s))
     game.pop(p,plans[p.type].name,'#91ffcf')
   }
   invalidateStreets(z)

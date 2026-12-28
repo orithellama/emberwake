@@ -3,11 +3,15 @@ import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
 import { buildEstate, populateEstate, collectEstate, setReturn } from '../public/homestead.js'
 import { monsters, zoneKey } from '../public/world.js'
+import { buyDeed, resettle } from './estate-fixtures.js'
 
-function begin() {
+function begin(stage) {
   const g = new Game(newGame(413))
   Object.assign(g.s.bag,{wood:200,ore:100,coin:300})
-  g.jump(-1,0,-190,-120)
+  g.jump(-1,0,0,-120)
+  if(stage)resettle(g,stage)
+  else buyDeed(g)
+  g.s.x=-190
   return g
 }
 const plots = [
@@ -72,7 +76,7 @@ test('protected regions, water, interiors, plot collisions and missing supplies 
 })
 
 test('full settlement earns per building with a four-cycle cap, local collection and no duplicate payouts', () => {
-  const g = begin()
+  const g = begin('Town')
   for (let n=0;n<plots.length;n++) build(g,n)
   assert.equal(g.zone.objects.filter(o=>o.resident).length,10)
   assert.equal(new Set(structures(g).map(o=>o.id)).size,structures(g).length)

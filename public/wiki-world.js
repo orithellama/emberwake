@@ -4,6 +4,7 @@ import {charters,plotStages} from './charters.js'
 import {disciplines,tempo,wandPower} from './disciplines.js'
 import {nextXP,skillThreshold} from './progression.js'
 import { worlds } from './lore.js'
+import {campaign,engineStep,placeName} from './kingdoms.js'
 import { trophies } from './bosses.js'
 import { guardianStats } from './boss-roster.js'
 import { areaName, monsterHP } from './world.js'
@@ -193,7 +194,7 @@ function people(add){
   resident('nell','Nell',sprite('letter'),'Village letters and the fieldbook',
     'Your sister flew after Lowbell seven years ago. Her scarf, the bell and a trail of letters are your best clues to what happened.',{Letters:worlds.length,'Fieldbook fragments':8})
   resident('angel','Keeper of the gate',sprite('angel'),'Landing sites and town squares',
-    'A winged keeper recalls the last time Nell came through each realm. Ask for directions when the route through the shrines is unclear.',{Service:'Local story and hints'})
+    'A winged keeper recalls the last time Nell came through each realm. Talk to the keeper for local history and check J → Story for your next destination.',{Service:'Local story and hints'})
   resident('merchant','Market trader',sprite('villager',2),'Outdoor market stalls',
     'Stop at a stall before entering the vault to trade supplies. The nearest market is a short walk from the landing site.',{Service:'Trade',Currency:'Crowns'})
   resident('smith','Street smith',sprite('villager',2),'Urban forge fronts',
@@ -246,9 +247,9 @@ function buildingsAndFacilities(add){
     ['exchange','Lunar exchange','shrine','Vesper · Southeast plaza','Compare exchange rates, order forge stock or sign up for better prices. Your ship also has an exchange.','Regional currencies and Dark Matter'],
     ['fire','Campfire','fire','Settlements, landing sites and expedition floors 2 and 4','Stand within '+nightRules.shelter+' pixels to dispel night demons and crawlers. Ordinary monsters still attack. Rest for two hours to restore health, stamina and mana and set your checkpoint. Bring a fresh fish to cook.','2 heartwood · Firelight reaches up to '+nightRules.campGlow+' pixels'],
     ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to set the landing point for its region. From a safe place outdoors, open the map to teleport to a visited area. Waystones and Recall share the 24 real minute recharge.','28 XP on discovery'],
-    ['seal','Shrine seal','shrine','Echo Cavern and the Sealed Vault','Read the village letter before trying the first lock. Each wrong answer reveals a hint.','25 XP per seal'],
+    ['seal','Survey shrine seal','shrine','Survey planets · Caves and vaults','On a survey planet, find the local survey log in the village. Solve the cave shrine first and then the vault shrine to wake the local guardian. A wrong answer reveals a hint.','25 XP per seal'],
     ['chest','Treasure chest','chest','Wilderness, dungeons and landing sites','Inspect a chest to collect supplies and gear. A ship scanner improves each future haul. The three story chests in each realm also hold keepsakes.','7 crowns, 1 tonic, 1 aether and 12 XP before bonuses'],
-    ['homestead','Homestead','house','Open, dry wilderness','In the campaign, reach Construction 15 and buy a deed for 500 crowns. Press U to name your settlement. A house sets a return point and waystone. Each of the eleven plots supports two hires, up to twenty villagers.','6 local timber, 2 local ore and 10 crowns'],
+    ['homestead','Homestead','house','Open, dry wilderness','Reach Construction 15 and buy a deed for 500 crowns. Press U to name your settlement. A house sets a return point and waystone. Each of the eleven plots supports two hires, up to twenty villagers.','6 local timber, 2 local ore and 10 crowns'],
     ['garden','Homestead garden','garden','Home plot after building a well','Return to your settlement to gather produce. Each plot accrues one harvest every three minutes of active play and stores up to four.','2 sunleaf and 2 glowshrooms per harvest'],
   ]
   for(const [kind,plan] of Object.entries(townPlans)){
@@ -301,7 +302,7 @@ function geography(add){
       'From the fountain walk north for an audience with King Orren. The shuttle on the east side carries passengers to Vesper.',
       {Districts:'Northgate, Merchant Row, Bell Quarter and Hearth Ward',Waystone:'Plaza'},r)
     place('village-'+r,world.village,'house',world.name+' · Story village',
-      'Find Nell’s letter by a house off the main road. The post opens the first shrine. A neighbor also needs your help.',
+      'Look beside a house off the main road for a letter from Nell. Open J → Letters to read it again. A neighbor also needs your help.',
       {Letter:world.letter.title,Contract:['Pip','Orra','Kit','Rue'][r],Nearby:'West Orchard and East Farmlands'},r)
     place('expedition-'+r,mine(r),'dungeon',world.name+' · Quarries and ruins',
       'Descend five floors, clearing the monsters on each landing. Check the sides for a chest on every level. Look for an extra cache behind the sentinel.',
@@ -324,10 +325,10 @@ function geography(add){
     place(id,name,kind,'Wilderness encounter',text+' Solve the puzzle or use your training to earn another 10 crowns.',
       {Shortcut:label+' level 2',Reward:loot,Experience:'16 '+label+' XP',Fieldbook:'One stamp per type'})
   }
-  place('cave','Crystal Hollow','cave','First shrine on each story route',
-    'The arch opens into Echo Cavern. Visit after reading Nell’s village letter and look along the west wall for the keepsake chest.',{Interior:'Echo Cavern',Seal:'First'})
-  place('dungeon','Warden’s Gate','dungeon','Second shrine on each story route',
-    'The gateway leads to the Sealed Vault. The guardian waits by the second shrine. Before waking it, open the chest on the east side.',{Interior:'The Sealed Vault',Seal:'Second'})
+  place('cave','Crystal Hollow','cave','Caves in the four realms',
+    'The arch opens into Echo Cavern. Look along the west wall for the keepsake chest. Touch the shrine to check your current chapter.',{Interior:'Echo Cavern'})
+  place('dungeon','Warden’s Gate','dungeon','Vaults in the four realms',
+    'Follow J → Story until the chapter bearing the guardian’s name. Enter the vault to face it and look for the chest on the east side. Return for rematches through J → Dungeons.',{Interior:'The Sealed Vault'})
   place('ruins','Ruins','dungeon','Wild country',
     'The broken gate hides a five-floor expedition. The stairs ahead unlock when the last enemy on the floor falls.',{Depth:'B1 to B5',Surface:'Campfire and waystone'})
   place('quarry','Quarry','cave','Wild country',
@@ -428,7 +429,7 @@ function skillsAndMoves(add){
 
 function ships(add){
   add('ship-launch','Take off and land','Ships',sprite('ship',0),'Repaired ship · E → Take off or Menus → Take off',
-    'On a new solo voyage, finish Act I, including the cooling loop and the Briar Stag. Recover the Seed Sigil and craft the warp drive. Choose Board to explore the cabin or Take off to fly. Land on open, dry ground away from enemies. The map marks where you parked.',
+    'Finish Act I, including the cooling loop and the Briar Stag. Recover the Seed Sigil and craft the warp drive. Choose Board to explore the cabin or Take off to fly. Land on open, dry ground away from enemies. The map marks where you parked.',
     {Steer:'WASD, arrows or stick',Land:'E or Land',Ascend:'Space or Ascend','Remote launch':'Requires a warp core and safe ground'})
   add('ship-orbits','Campaign orbits','Ships',icon('warp'),'Take off → Ascend → Chart',
     'Fly to orbit to approach a planet or select Warp for an unlocked world. Check Chart → Locked for required chapters, sigils or equipment. A planet can be in reach before landing is allowed. To return, fly Home, descend to a hover and choose Land.',
@@ -463,12 +464,13 @@ function ships(add){
 
 function quests(add){
   const quest=(key,name,art,location,detail,stats,spoiler)=>add('quest-'+key,name,'Quests',art,location,detail,stats,spoiler)
-  quest('letters','The Lost Letters',sprite('letter'),'Moth’s landing site',
-    'In the classic campaign, trace Nell’s route through each realm. Start at the village, read her letter and follow the two seals to a guardian. Bring each sigil back to the ship.',
-    {Letters:worlds.length,Seals:2*worlds.length,Guardians:worlds.length,Journal:'Postbag'})
+  const letters=quest('letters','Nell’s village letters',sprite('letter'),'Optional collection · J → Letters',
+    'Nell left a letter beside a house in each of the four villages. Open your postbag to read her messages. Follow J → Story to awaken each realm’s guardian.',
+    {Letters:worlds.length,Villages:worlds.map(w=>w.village).join(' · ')})
+  letters.related=worlds.map((_,r)=>'letter-'+r)
   quest('drive','Repair the warp drive',icon('warp'),'Bloomreach · Crafting kit',
-    'Defeat the Briar Stag for the Seed Sigil, then craft Moth’s warp drive. Choose Take off beside the ship, ascend to orbit and select Warp to Cinderdeep on the chart.',
-    {Requires:worlds[0].sigil,Materials:'3 heartwood, 2 star ore and 1 aether',Destination:worlds[1].name})
+    'Fit the cooling loop beside Moth. Finish Act I by defeating the Briar Stag for the Seed Sigil. Craft Moth’s warp drive. Choose Take off beside the ship, ascend to orbit and select Warp to Cinderdeep on the chart.',
+    {Requires:'Chapter '+engineStep+' · '+worlds[0].sigil,'Cooling loop':'18 timber, 12 ore and 4 aether','Warp drive':'3 heartwood, 2 star ore and 1 aether',Destination:worlds[1].name})
   const jobs=[
     ['Pip','The fading address','Gather four glowshrooms and two sunleaf so Pip can read a waterlogged mailbag.','18 crowns and 2 star ore','Herbalism'],
     ['Orra','The spark patrol','After signing up, defeat four foes in any realm and return to report.','24 crowns and 2 tonics','Combat'],
@@ -478,10 +480,12 @@ function quests(add){
   worlds.forEach((w,r)=>{
     const [patron,title,request,reward,skill]=jobs[r]
     quest('job-'+r,title,sprite('villager',r,r),patron+' in '+w.village,request,{Reward:reward,Experience:'24 '+skill+' XP',Type:'Village contract'})
-    quest('seals-'+r,w.sigil+' route',sprite('shrine',r,r),w.name+' · '+w.village,
-      'Classic campaign · Read “'+w.letter.title+'” before approaching Echo Cavern. Solve the vault seal second, then face '+w.boss+'.',
-      {Guardian:w.boss,Prize:trophies[r].name,Clue:w.cave.hint},
-      'Cave answer — '+w.cave.options[w.cave.answer]+'. Vault answer — '+w.dungeon.options[w.dungeon.answer]+'.')
+    const i=campaign.findIndex(e=>e.guardian&&e.world===r)
+    const next=campaign[i+1]
+    const route=quest('guardian-'+r,w.sigil+' route',sprite('guardian',r,r),w.name+' · Warden’s Gate',
+      'Complete “'+campaign[i-1].name+'” to awaken '+w.boss+'. Enter the Sealed Vault and defeat the guardian to claim the '+w.sigil+'. '+(r===0?'Craft the warp drive before you leave Bloomreach.':'Open J → Story for the next destination.'),
+      {Chapter:i+1,Guardian:w.boss,Prize:trophies[r].name,Next:placeName(next.world)+' · '+next.name})
+    route.related=['kingdoms-chapter-'+i,'kingdoms-chapter-'+(i+1),'guardian-'+r,'sigil-'+r,'kingdoms-chapter-'+(i+2)]
   })
   quest('black-post','The Black Post',sprite('king'),'Capital · North road',
     'Accept King Orren’s seal. Ask Ives about the missing medicine and examine the archive. Follow the printer’s trail to Vesper. A witness decision changes which choices are available at court.',
@@ -513,6 +517,7 @@ export function worldPages(){
     const page={id,name,category,art,source,description,stats}
     if(spoiler)page.spoiler=spoiler
     pages.push(page)
+    return page
   }
   for(const populate of [creatures,surveyWildlife,people,buildingsAndFacilities,geography,gathering,skillsAndMoves,ships,quests])populate(add)
   for(const p of pages){

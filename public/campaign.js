@@ -4,6 +4,9 @@ import {moves} from './enemies.js'
 import {ingredientPlan} from './harvests.js'
 import {distance,monsters} from './world.js'
 import {pad} from './airfield.js'
+import {depthAt} from './caverns.js'
+import {terrainBlock,landscape} from './art/continents.js'
+import {occupiedBase} from './obstacles.js'
 import {trail} from './trail.js'
 import {alliedSettlement} from './charters.js'
 import {advanceOrder,initOrders,placeTreasure,readTreasure} from './orders.js'
@@ -37,8 +40,7 @@ function relief(a,e){
 const n=(v,limit)=>Number.isInteger(v)&&v>=0&&v<=limit?v:0
 export function initJourney(s){
   const a=s.journey
-  if(!a)return
-  if(typeof a!=='object'||Array.isArray(a))throw Error('Invalid story record')
+  if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Invalid story record')
   a.step=n(a.step,campaign.length)
   const e=currentChapter(s)
   a.count=n(a.count,e?.waves||e?.count||(e?.sequence?2:0))
@@ -125,7 +127,21 @@ function opposition(game,m,locate){
       hp,max:hp,phase:i,element:native.element,v:s.r,alert:game.time+30})
   }
 }
-export function stageChapter(game,locate){
+// Quest objects live outside the numbered generation stream. They are
+// re-created on arrival, so an ordinary chest or letter can never replace one.
+function locate(z,x,y){
+  for(let d=0;d<160;d+=10)for(let j=-d;j<=d;j+=10)for(let i=-d;i<=d;i+=10){
+    if(Math.max(Math.abs(i),Math.abs(j))!==d)continue
+    const a=x+i,b=y+j
+    if(Math.abs(a)>201||Math.abs(b)>140||occupiedBase(z,a,b,12))continue
+    if(z.cavern&&depthAt(z.cavern,a,b)<18)continue
+    if(!z.inside&&(terrainBlock(z,a,b)||landscape(z,a,b)==='water'))continue
+    if(z.objects.some(o=>!o.gone&&Math.hypot(o.x-a,o.y-b)<25))continue
+    return {x:a,y:b}
+  }
+  return {x:0,y:26}
+}
+export function stageChapter(game){
   const {s,zone:z}=game
   const m=chapter(game)
   const local=m&&here(game,m)&&inside(game,m.entry)
@@ -160,7 +176,6 @@ export function stageChapter(game,locate){
 
 export function charge(game,kind,data){
   const {s}=game
-  if(!s.journey)return
   advanceOrder(game,kind,data)
   const m=chapter(game)
   if(!m)return
@@ -216,13 +231,7 @@ function finish(game,m,value){
   a.count=0
   s.pin=null
   const next=currentChapter(s)
-  // The chapter before each temple opens its door. Replaying a legacy pilot
-  // never requires fighting an already cleared, permanently absent guardian.
-  if(next?.guardian){
-    const p=s.progress[next.world]
-    p.letter=p.cave=p.dungeon=true
-    if(p.boss)a.step++
-  }
+  if(next?.guardian)game.openStoryVault(next.world)
   const {xp,...items}=chapterReward(e)
   game.xp(xp)
   for(const [id,count] of Object.entries(items))game.gain(id,count)
@@ -337,7 +346,6 @@ export function tickChapter(game,dt){
 }
 export function paintChapter(game,g,ox,oy){
   const {s,zone:z}=game,e=currentChapter(s)
-  if(!s.journey)return
   const objectives=z.objects.filter(o=>(o.saga||o.cacheId)&&!o.gone)
   if(!objectives.length)return
   g.save()

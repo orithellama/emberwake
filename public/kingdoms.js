@@ -181,14 +181,14 @@ export const currentChapter=s=>s.journey&&campaign[s.journey.step]
 export const firstVisit=n=>campaign.findIndex(e=>e.world===n)
 export const engineStep=firstVisit(1)
 export function driveLock(s){
-  if(!s.journey)return ''
+  if(!s.journey)return 'Start the story at Moth’s wreck.'
   if(s.journey.step<engineStep)return 'Finish Act I · '+(campaign[s.journey.step]?.name||'Nine days')
   return s.progress[0].boss?'':'Recover the Seed Sigil in Bloomreach.'
 }
 export function routeLock(s,n){
-  if(!s.journey||n===0)return ''
+  if(n===0)return ''
   const start=firstVisit(n)
-  if(start<0||s.journey.step<start){
+  if(start<0||(s.journey?.step??0)<start){
     const e=campaign[start-1]
     return e?'Finish “'+e.name+'” on '+placeName(e.world)+'.':'Uncharted route.'
   }

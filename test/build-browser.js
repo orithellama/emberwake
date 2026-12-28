@@ -1,6 +1,7 @@
 import {chromium,webkit} from 'playwright'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {trainCamper} from './estate-fixtures.js'
 
 for(const [engine,width,height] of [[chromium,1366,768],[chromium,568,320],[chromium,390,844],[webkit,812,375]]){
   const mobile=width<900
@@ -24,6 +25,7 @@ for(const [engine,width,height] of [[chromium,1366,768],[chromium,568,320],[chro
       else await page.mouse.click(...point)
     }
     const game=new Game(newGame(21))
+    trainCamper(game)
     // A real chopped tree, with a rock next in line and enough to pay for both.
     const stump=game.zone.objects.find(o=>!o.gone&&o.kind==='tree'&&o.x===152)
     const rock=game.zone.objects.find(o=>!o.gone&&o.kind==='rock'&&o.x===68)

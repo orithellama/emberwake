@@ -1,3 +1,4 @@
+import {engineStep} from '../public/kingdoms.js'
 import {chromium} from 'playwright'
 import {newGame} from '../public/game.js'
 import {layout,generate} from '../public/world.js'
@@ -168,6 +169,7 @@ try{
   await page.keyboard.press('Escape')
   await page.getByText('Main menu',{exact:true}).click()
   const lunar=newGame(413)
+  lunar.journey.step=engineStep
   lunar.progress[0].boss=true
   lunar.gear.warp=1
   Object.assign(lunar,{i:a,j:b,x:189,y:63})
@@ -198,6 +200,7 @@ try{
   // can finish the tougher stag while the smoke test holds attack.
   Object.assign(arena,{i,j,inside:'dungeon',x:0,y:-6,level:99,hp:540,mastery:{sword:461000}})
   Object.assign(arena.progress[0],{letter:true,cave:true,dungeon:true})
+  arena.journey.step=engineStep-1
   arena.gear.blade=3
   await load(arena)
   await page.waitForSelector('#bossBar',{state:'visible'})

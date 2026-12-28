@@ -1,3 +1,4 @@
+import {campaign} from '../public/kingdoms.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {weather} from '../public/climate.js'
@@ -11,7 +12,7 @@ import {findCargo,localCargo} from '../public/cargo.js'
 import {tradeCargo,quoteCargo,cargoRoute} from '../public/imports.js'
 
 function pilot(seed=413){
-  const game=new Game(newGame(seed))
+  const game=new Game({...newGame(seed),journey:{step:campaign.length}})
   game.s.gear.warp=1
   game.s.progress[0].boss=true
   game.s.inOrbit=true

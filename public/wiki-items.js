@@ -6,6 +6,7 @@ import {fieldMaterials, mints, planetRecipes} from './regions.js'
 import { items, recipes, weapons, bladeRanks } from './game.js'
 import { plants, brews } from './botany.js'
 import { worlds, relics } from './lore.js'
+import {campaign} from './kingdoms.js'
 import { trophies } from './bosses.js'
 import { materials } from './gear.js'
 import { fishGuide, fishRarity, fishValue, dishes, fishByproduct } from './fishing.js'
@@ -34,16 +35,16 @@ const recipeNotes = {
     {Range:disciplines.bow[0].range+' px',Interval:disciplines.bow[0].delay+' s',Slot:7}],
   blade: ['Reheat your blade with star ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],
   shield: ['Fit a permanent plate of star ore under your coat. You can still carry a shield in your left hand. Its Guard bonus combines with the plate’s protection.',{Mitigation:'30%'}],
-  warp: ['A salvaged engine that carries your ship between realms. Guardians hold the sigils that open later routes.',{Requires:'Seed Sigil'}],
+  warp: ['Fit Moth’s cooling loop at the wreck and defeat the Briar Stag to finish Act I. Craft the drive to reach Cinderdeep. Check the chart for later chapter and equipment requirements.',{Requires:'Seed Sigil'}],
   boots: ['Light, leaf-lined boots that let a courier outrun the weather.',{Speed:'+24%'}],
 }
 const traits = {magic:'Magic',gun:'Gun damage',attack:'Melee damage',defense:'Defense'}
 const places = ['Landing site','Echo Cavern','Sealed Vault']
 const sigilUses = [
   'Enables the warp drive recipe and the route to Cinderdeep.',
-  'Opens the route to Highmere.',
-  'Opens the route to the Hush.',
-  'Completes the set. Bring all four pieces back to your ship.',
+  'Carry it to Highmere after the Ancient Dragon falls. Visit Brass caldera first to start Act III.',
+  'Carry it to the Hush after completing the night coach mission on Lantern moor.',
+  'Completes the set. Return to the landing site on the Hush to ring the last bell.',
 ]
 const namedTools = [
   ['axe','Axe','A short-handled axe for cutting heartwood. Hold the action button by a tree to keep swinging.',{Slot:2,Skill:'Woodcutting'}],
@@ -166,11 +167,12 @@ export function itemPages() {
   }
   for (const [r,w] of worlds.entries()) {
     const trophy = trophies[r]
-    add('sigil-'+r,w.sigil,'Treasures',sigilUses[r],{Realm:w.name,Guardian:w.boss,Collection:(r+1)+' / 4'},
-      pic(['sun','fire','feather','moon'][r]),'Read Nell’s letter, open the cave and dungeon seals, then defeat '+w.boss+'.')
+    const chapter=campaign.findIndex(e=>e.guardian&&e.world===r)+1
+    add('sigil-'+r,w.sigil,'Treasures',sigilUses[r],{Realm:w.name,Guardian:w.boss,Chapter:chapter,Collection:(r+1)+' / 4'},
+      pic(['sun','fire','feather','moon'][r]),'Follow J → Story to chapter '+chapter+'. Enter Warden’s Gate and defeat '+w.boss+'.')
     add('trophy-'+r,trophy.name,'Treasures',trophy.power,{Realm:w.name,Guardian:w.boss,Duration:'Permanent'},
       specimen('trophy',r),'Defeat '+w.boss+' in the Sealed Vault. The effect activates automatically.')
-    add('letter-'+r,w.letter.title,'Treasures','Nell’s letter awakens the first seal. Reread it in your Postbag.',
+    add('letter-'+r,w.letter.title,'Treasures','An optional letter from Nell’s mail route. Reread it in J → Letters.',
       {Realm:w.name,Sender:w.letter.from,Location:w.village},pic('mail'),'Find the envelope in '+w.village+'.')
   }
   for (const [id,name,icon,text,source] of caseItems) {

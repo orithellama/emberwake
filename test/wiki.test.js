@@ -15,6 +15,28 @@ import {mythicGear,thrones} from '../public/mythics.js'
 import {trialGuides,trialLayers,hitGoal} from '../public/trials.js'
 import {Game,newGame} from '../public/game.js'
 import {skillRows} from '../public/skill-panel.js'
+import {campaign,firstVisit} from '../public/kingdoms.js'
+import {branches} from '../public/orders.js'
+
+test('the wiki follows a single campaign and the same landing gates as the chart',()=>{
+  assert.equal(byId.get('guide-kingdoms').stats.Chapters,campaign.length)
+  assert.equal(byId.get('guide-five-orders').stats.Commissions,branches.length*5)
+  for(const p of catalogue){
+    assert.doesNotMatch(p.description+' '+p.source,/new campaign|classic campaign|the broken throne/i,p.id)
+  }
+  worlds.forEach((_,r)=>{
+    const p=byId.get('planet-'+r),step=firstVisit(r)
+    if(r)assert.ok(p.source.includes(campaign[step-1].name))
+    assert.ok(p.related.includes('kingdoms-chapter-'+(step+1)))
+    assert.equal(byId.get('sigil-'+r).stats.Chapter,byId.get('quest-guardian-'+r).stats.Chapter)
+  })
+  worldSurveys.forEach((_,i)=>{
+    const p=byId.get('space-survey-'+i),step=firstVisit(worlds.length+i)
+    assert.ok(p.source.includes(campaign[step-1].name))
+    assert.ok(p.related.includes('kingdoms-chapter-'+(step+1)))
+    if(['Mirror fen','Solar salt'].includes(p.name))assert.match(p.source,/gas mask/)
+  })
+})
 
 test('the training guide links every skill in character sheet order',()=>{
   const guide=byId.get('guide-skills')

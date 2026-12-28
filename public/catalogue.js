@@ -1,4 +1,6 @@
 import {campaignGuide} from './campaign-guide.js'
+import {campaign,firstVisit,placeName} from './kingdoms.js'
+import {biomes} from './frontier.js'
 import {bossGuide} from './boss-guide.js'
 import {companionPages} from './companions.js'
 import {disciplines,tempo} from './disciplines.js'
@@ -25,10 +27,10 @@ import {challengePages,mythicPage} from './wiki-challenges.js'
 import {guildPages,guildGearPage} from './wiki-guild.js'
 
 const notes = [
-  'Moth lands in a green coastal meadow between flowering orchards and a blue sea. On a new solo voyage, follow the gold arrow to the child beside the wreck. The road north leads to your first forge.',
+  'Moth lands in a green coastal meadow between flowering orchards and a blue sea. Follow the gold arrow to the child beside the wreck. The road north leads to your first forge.',
   'Fire runs between the foundries of Hell. Strong gravity cuts each roll short. Set a campfire near the vault and dodge the Iron Maw’s blazing cross on a diagonal.',
   'Heaven’s pools hang high above the old forges. The thin pull of the ground carries you farther with each dodge. Leave room to roll clear of the Heron’s falling stars.',
-  'Beyond the last bright gate, the inhabitants of the Hush read their coins by touch. Watch for lamps in the dark and bring the fourth sigil back to your ship.',
+  'Beyond the last bright gate, the inhabitants of the Hush read their coins by touch. Watch for lamps in the dark. After the Lantern Eater falls, return to the landing for the last bell.',
 ]
 const flightStats = state => {
   const g = gravityAt(state)
@@ -36,14 +38,23 @@ const flightStats = state => {
     'Pistol velocity':tempo(state,disciplines.gun[0]).speed+' px/s'}
 }
 
+function chapterGate(step) {
+  const gate=campaign[step-1]
+  return 'Finish chapter '+step+' · '+gate.name+' on '+placeName(gate.world)+'. '
+}
+function realmRoute(r) {
+  if(!r)return 'Begin at the wreck in the landing meadow at 0, 0.'
+  const requirement=r===1?'Craft the warp drive with the Seed Sigil. ':'Bring the '+worlds[r-1].sigil+' from '+worlds[r-1].name+'. '
+  return chapterGate(firstVisit(r))+requirement+'Ascend to orbit and select Warp to '+worlds[r].name+' on the chart.'
+}
+
 export function planetPages() {
   const pages = worlds.map((world,r) => ({
     id:'planet-'+r, name:world.name, category:'Planets', art:['planet',r],
     description:notes[r],
     stats:{Type:'Planet',Capital:world.town,Village:world.village,Guardian:world.boss,Currency:currencyNames[['bloom','hellfire','halo','darkGold'][r]],...flightStats({r})},
-    source:r ? 'Recover the '+worlds[r-1].sigil+' in '+worlds[r-1].name+'. In the new campaign, follow J → Story until this route opens. Ascend in your repaired ship and select Warp to '+world.name+' on the chart.' :
-      'Start a new voyage here. The first landing site is at 0, 0.',
-    related:['place-capital-'+r,'place-village-'+r,'guardian-'+r],
+    source:realmRoute(r),
+    related:['kingdoms-chapter-'+(firstVisit(r)+1),'place-capital-'+r,'place-village-'+r,'guardian-'+r],
   }))
   pages.push({
     id:'planet-vesper', name:'Vesper', category:'Planets', art:['planet',4],
@@ -131,7 +142,7 @@ export function guidePages() {
   const n=nightRules
   const time=minutes=>String(minutes/60).padStart(2,'0')+':00'
   add('start','Getting started & controls',['entity','hero',0,0],
-    'Walk north from Moth to find a town. Approach a door and interact to go inside. The shopkeeper waits at the back. Leave by the south door. On a new solo voyage, follow the gold arrow to the child at Moth’s wreck. Press J to read your orders.',
+    'Follow the gold arrow to the child at Moth’s wreck. Press J to read your orders. For supplies, walk north to town. Interact with a shop door, speak to the keeper at the back and leave through the south door.',
     {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or attack button',Menus:'N or grid',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
     'Press H for the field guide. Hold the action button by a tree to keep chopping. Gather two heartwood before nightfall.',
     ['guide-kingdoms','guide-menus','guide-skills','guide-night','guide-combat','quest-letters'])
@@ -210,8 +221,8 @@ export function guidePages() {
     'Check the wallet in a backpack, market or ship. Guardians, expedition caches and the Vesper still yield Dark Matter.',
     ['place-still','currency-darkMatter','station-money'])
   add('housing','Housing & town building',['entity','house',1,0],
-    'Press Z and select Village. Choose Manage or press U outdoors to name your home. In town, Pin wilderness marks a nearby region. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.',
-    {House:'6 timber · 2 ore · 10 crowns',Limit:'1 town per world','Town size':'Up to 11 plots',Income:'Every 3 minutes of active play',Storage:'4 deliveries per business'},
+    'Reach Construction 15 and buy a deed in open wilderness. Press Z and select Village. Choose Manage or press U outdoors to name your home. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.',
+    {Deed:'500 crowns',House:'6 timber · 2 ore · 10 crowns',Limit:'1 town per world','Town size':'Up to 11 plots',Income:'Every 3 minutes of active play',Storage:'4 deliveries per business'},
     'A well unlocks the garden and inn. A market unlocks the forge and Crown Bank. Use the teller to move items. Collect earnings in Ledger and dismantle dependent buildings before removing a parent plot. Walls follow the village perimeter. Removing the last house clears its waystone and pauses hires until you rebuild.',
     ['place-homestead','town-plot-bank','guide-villagers','guide-respawn','outdoor-building','guide-stable'])
   add('stable','Stable, foraging & saddlebags',['entity','companion-horse',0,0],
@@ -242,7 +253,7 @@ export function guidePages() {
   add('coop','Friends & co-op',['icon','portal'],
     'Have the host start a friends server with npm run friends. Open the host’s address, enter a pilot name and the private invitation, then send another player a friend request.',
     {Menu:'P or Menus → Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Online friends only'},
-    'The host can read chat. Messages clear on disconnect. Your co-op progress uses a separate local save. Leave the session to return to solo play.',
+    'The host can read chat. Messages clear on disconnect. You follow the same story as in solo play. Your chapters, decisions and gear stay in your own Friends save. Leave the session to return to solo play.',
     ['guide-trials','skill-heal','guide-saves'])
   add('saves','Settings & local saves',['icon','gear'],
     'Open the cog or press Esc to change sound, zoom or graphics. Progress saves locally in the current browser. Different devices, browsers, hosts and ports keep separate voyages.',
@@ -268,6 +279,12 @@ const featured = [
 function createCatalogue() {
   const pages = [...planetPages(),...guidePages(),...campaignGuide(),...bossGuide,...flightPages(),...worldPages(),...itemPages(),...rarePages(),...realmPages(),...professionPages(),...spacePages(),...adventurePages(),...buildPages(),...sharedPages(),...companionPages(),...Array.from({length:gearCount},(_,i)=>gearPage(i))]
   const lookup = new Map(pages.map(page=>[page.id,page]))
+  for(const [i,biome] of biomes.entries()){
+    const p=lookup.get('space-survey-'+i),step=firstVisit(worlds.length+i)
+    const kit=biome.theme==='Gas'?'Fit a gas mask in Ship → Kit. ':''
+    p.source=chapterGate(step)+kit+p.source
+    p.related=['kingdoms-chapter-'+(step+1),'space-kit']
+  }
   const adventures=[...guildPages(),...challengePages(lookup)]
   for(const p of adventures)lookup.set(p.id,p)
   pages.unshift(...adventures)

@@ -1,3 +1,4 @@
+import {engineStep} from '../public/kingdoms.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
@@ -13,7 +14,7 @@ test('neither the remote core nor a stale cabin or flight save can bypass repair
   assert.equal(s.inside,'')
   assert.equal(s.shipIndex,0)
   assert.ok(!s.inOrbit&&!s.respawn)
-  assert.match(launchIssue(g),/Repair/)
+  assert.match(launchIssue(g),/Finish Act I/)
   g.board()
   assert.equal(s.inside,'')
   s.inOrbit=true
@@ -23,6 +24,7 @@ test('neither the remote core nor a stale cabin or flight save can bypass repair
   Object.assign(s.bag,{wood:3,ore:2,crystal:1})
   g.craft('warp')
   assert.ok(!ready(s))
+  s.journey.step=engineStep
   s.progress[0].boss=true
   g.craft('warp')
   assert.ok(ready(s))
@@ -35,6 +37,7 @@ test('neither the remote core nor a stale cabin or flight save can bypass repair
 
 test('a new berth survives reload, clears the harbor and leaves space to board again',()=>{
   const g=new Game(newGame(413))
+  g.s.journey.step=engineStep
   g.s.gear.warp=1
   g.s.progress[0].boss=true
   assert.ok(launchIssue(g))
@@ -72,6 +75,7 @@ test('landing rejects water, seams, obstructed hatches and nearby enemies',()=>{
 test('warp requires the destination sigil and resumes at the right planet after interruption',()=>{
   const g=new Game(newGame(413)),s=g.s
   s.gear.warp=1
+  s.journey.step=engineStep
   s.progress[0].boss=true
   s.inOrbit=true
   const outbound=new Expedition(g,{ascent:true})

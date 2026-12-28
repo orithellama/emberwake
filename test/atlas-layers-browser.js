@@ -1,3 +1,4 @@
+import {campaign} from '../public/kingdoms.js'
 // Run against a local server. Each page owns a temporary browser profile.
 import {chromium,webkit} from 'playwright'
 import assert from 'node:assert/strict'
@@ -23,6 +24,7 @@ async function check(browser,width,height,state){
   const dangers=lairs(s.seed,s.r)
   s.changes[dangers[0].id]=1
   if(state!=='offline'){
+    s.journey.step=campaign.length
     s.gear.warp=1;s.progress[0].boss=true
     if(state!=='remote')Object.assign(s,{x:-94,y:-38})
   }
@@ -142,11 +144,11 @@ async function check(browser,width,height,state){
     await pick('realm1')
     assert.equal(await button('Take off & warp').count(),0)
   }else{
-    assert.match(await at('.atlasRouteNote').innerText(),/gas mask/)
+    if(state!=='offline')assert.match(await at('.atlasRouteNote').innerText(),/gas mask/)
     assert.match(await at('.atlasStatus').innerText(),/Locked/)
     if(state==='offline'){
       assert.equal(await button('Orbit only').count(),0)
-      assert.match(await at('.atlasRouteNote').innerText(),/warp drive/)
+      assert.match(await at('.atlasRouteNote').innerText(),/Finish Act I/)
     }else{
       assert.equal(await button('Orbit only').isDisabled(),state==='remote')
       await pick('realm1')

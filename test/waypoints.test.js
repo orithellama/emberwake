@@ -1,3 +1,4 @@
+import {engineStep} from '../public/kingdoms.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
@@ -64,6 +65,8 @@ test('each teleport revalidates realm access, combat, coordinates and the landin
   assert.equal(g.travel(target),false)
   s.progress[0].boss=true
   s.gear.warp=true
+  assert.equal(g.travel(target),false)
+  s.journey.step=engineStep
   assert.ok(exploredPlaces(s).some(p=>p.r===1&&p.type==='city'))
   g.cd=.1
   assert.match(travelBlock(g,target),/combat/)

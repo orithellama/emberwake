@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Game,newCampaign} from '../public/game.js'
+import {Game,newGame} from '../public/game.js'
 import {acceptGuild,deliveryIssue,finishGuild,guildAction,guildById,guildPoints,makeGuild,recipeById,solveGuild} from '../public/guild.js'
 import {guildQuests,guildRecipes,guildLabel} from '../public/guild-data.js'
 import {guildGear} from '../public/guild-gear.js'
@@ -11,7 +11,7 @@ import {trades} from '../public/professions.js'
 import {raw} from '../public/harvests.js'
 import {firstVisit} from '../public/kingdoms.js'
 
-const fresh=()=>new Game(newCampaign(413))
+const fresh=()=>new Game(newGame(413))
 const reload=g=>new Game(structuredClone(g.s))
 const home=g=>g.jump(0,0,0,-42)
 const seams=(g,key)=>g.zone.objects.filter(o=>o.guildOre===key)
