@@ -29,7 +29,8 @@ for(const [engine,width,height] of [[chromium,1366,768],[chromium,568,320],[chro
     // A real chopped tree, with a rock next in line and enough to pay for both.
     const stump=game.zone.objects.find(o=>!o.gone&&o.kind==='tree'&&o.x===152)
     const rock=game.zone.objects.find(o=>!o.gone&&o.kind==='rock'&&o.x===68)
-    game.s.changes[stump.id]=1
+    for(let hit=0;hit<stump.hardness;hit++){game.cd=0;game.gather(stump)}
+    assert.equal(stump.kind,'stump')
     Object.assign(game.s,{x:stump.x-32,y:stump.y})
     Object.assign(game.s.bag,{wood:7,flower:2,coin:8})
     await page.addInitScript(s=>{
@@ -116,7 +117,7 @@ for(const [engine,width,height] of [[chromium,1366,768],[chromium,568,320],[chro
     await aim(32,-5)
     await button('Pay 3').waitFor()
     assert.equal((await saved()).bag.coin,8)
-    assert.equal((await saved()).changes[stump.id],1)
+    assert.equal((await saved()).changes[stump.id].returnAt,game.s.huntTime+15*60)
     await page.screenshot({path:'test-results/build-clear-'+width+'.png'})
     await press('Pay 3')
     await mode.locator('.campPlace:disabled').waitFor()

@@ -50,7 +50,22 @@ Head north from the ship through the green forest and fir slopes to Whitepine Re
 - **M → Biomes** helps you plan a route. Select a region for local materials. Use **Hunts** to look for likely habitats and **Caves** to plan a descent. A hunt marker can still be there after you clear the ground.
 - **C → Field gear** uses rare finds from the landscape. Try harvesting trees in the deep forest for Ironbark. **Planet relics** use three local exports, two aether, four star ore and four units of the local currency. Each relic gives you +5 damage and reduces damage taken by 2 on its home world.
 
+### Gather the right material
+
+Read the action prompt before swinging. **Chop Ironbark** gives Ironbark for the entire harvest. **Chop Rainvine** gives Rainvine. Bonuses from skills, tools and field gear add to that same stack. For a recipe that needs ordinary Heartwood, look for **Chop Heartwood** or pick up a fallen log on Bloomreach.
+
+| Resource | Minutes of active play to return |
+| --- | ---: |
+| Sunleaf, other flowers and mushrooms | 10 |
+| Berry bushes | 11 |
+| Cacti, fallen logs and submarine seams | 12 |
+| Trees and land ore deposits, including guild copper and iron | 15 |
+
+Come back to the same spot. Step aside if you are standing on it. Each timer survives travel and saving. Paying to clear an obstacle in **Build → Clear land** permanently frees the ground.
+
 ### Find a training ground
+
+After five minutes of active play out of combat, your first recovery tick restores 1% of maximum HP, rounded to the nearest whole HP with a minimum of 1. You recover again every ten seconds. Pursuit, attacking a target, blocking a blow or taking damage restarts the five-minute wait. Gathering and swinging at empty air leave it running.
 
 The farther you go from the landing, the tougher the wildlife. Choose **M → Train** for a preview of health and estimated hits with your current weapon. Select a hunting ground and choose **Set pin**. Veteran ranks begin at distances of 8, 12, 18 and 26 map regions from (0, 0). Ordinary enemies return to their original spawning grounds after five minutes of active play. Move clear of the spawn first. Time spent paused or offline doesn't count.
 

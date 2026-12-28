@@ -6,6 +6,7 @@ import {surveys} from '../public/starfields.js'
 import {planetSeed} from '../public/frontier.js'
 import {frontierPacks,populateEcology,seams} from '../public/frontier-ecology.js'
 import {frontierSprite} from '../public/art/frontier-fauna.js'
+import {refreshHunt} from '../public/respawn.js'
 
 function visit(i){
   const s=newGame(planetSeed(413,i))
@@ -52,7 +53,14 @@ test('ore-rich worlds save partial pick strikes, grant local yields once and pre
     saved.gather(vein)
     assert.equal(saved.s.bag.ore,0)
     assert.equal(saved.s.bag['raw'+(4+saved.s.frontier)+'ore'],seam.yield)
-    assert.ok(reload(saved).zone.objects.find(e=>e.id===o.id).gone)
+    assert.equal(seam.mineral,saved.itemName('raw'+(4+saved.s.frontier)+'ore'))
+    const again=reload(saved)
+    const spent=again.zone.objects.find(e=>e.id===o.id)
+    assert.ok(spent.gone)
+    again.s.x=spent.x>0?-110:110
+    refreshHunt(again,900)
+    assert.equal(spent.gone,false)
+    assert.deepEqual([spent.x,spent.y,spent.cuts,spent.native],[o.x,o.y,0,seam])
   }
 })
 

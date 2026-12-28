@@ -39,7 +39,7 @@ export function fieldYield(z,o){
 
 const work=[
   ['meadow','Waxed canteen','potion','Thirst builds 25% slower.'],
-  ['forest','Bark splitter','axe','Gain one extra timber per tree.'],
+  ['forest','Bark splitter','axe','Gain one extra piece of the material named on each tree.'],
   ['rainforest','Vine sling','bow','Bows and crossbows deal 4 extra damage.'],
   ['elfwood','Nightlace focus','staff','Magic attacks deal 5 extra damage.'],
   ['tundra','Frostpine lining','fire','Raise your target temperature by 22 in the snow.'],
@@ -47,7 +47,7 @@ const work=[
   ['wetlands','Spore filter','potion','Recover 2 HP when you pick mushrooms.'],
   ['highlands','Flint edge','sword','Melee attacks deal 4 extra damage.'],
   ['coast','Tide regulator','fish','Oxygen consumption drops by 30% in deep caves and on Vesper.'],
-  ['badlands','Ember bearing','pick','Mine an extra unit of star ore per vein.'],
+  ['badlands','Ember bearing','pick','Gain one extra mineral from each wild vein.'],
   ['obsidian','Rift sights','gun','Guns deal 4 extra damage.'],
   ['sulfur','Vent baffles','shield','Halve vent damage and cool down in sulfur flats.']
 ]

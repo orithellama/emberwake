@@ -35,7 +35,9 @@ export function skiffMenu(game,fish){
 const roots=['Manta','Clamshell','Nacre','Nautilus','Arca','Pearl','Coral','Siren','Brine','Lucent','Orca','Gull']
 const ends=['Watch','Bay','Gardens','Reef','Gate','Haven','Sound','Reach']
 const flags={archive:1,seam:2,city:4,wreck:8,vault:16,rescue:32,home:32}
-const titles={archive:'Search archive',seam:'Drill seam',air:'Refill oxygen',wreck:'Enter wreck',vault:'Open vault'}
+const titles={archive:'Search archive',air:'Refill oxygen',wreck:'Enter wreck',vault:'Open vault'}
+const seamDelay=12*60
+const seamKey=site=>'ocean:'+site.key
 export function seabed(seed,i,j,night=(seed>>>24)===0xde){
   const key=i+','+j
   const rng=random(hash(seed,1601,i,j))
@@ -82,6 +84,7 @@ export class Dive{
     this.parked=null;this.suitAir=100
     this.job=null;this.paused=false
     this.night=this.s.frontier===14
+    this.ore=localIngredient(this.s,'ore')
     this.x=this.s.i*W+this.s.x
     this.y=this.s.j*H+this.s.y
     this.dir=1
@@ -141,6 +144,10 @@ export class Dive{
     return true
   }
   action(o){
+    if(o.kind==='seam'){
+      const t=this.seamWait(o)
+      return t?'Refills in '+floor(t/60)+':'+String(t%60).padStart(2,'0'):'Drill '+this.game.itemName(this.ore)
+    }
     if(o.kind==='rescue')return this.night?'Charge the lamp':'Free turtle'
     if(o.kind==='home')return this.night?'Light the beacon':'Release turtle'
     if(o.kind==='city')return 'Visit '+o.name
@@ -157,7 +164,13 @@ export class Dive{
     return c.sites.find(o=>o.kind===kind)
   }
   progress({key}){return this.s.ocean[key]&63}
-  complete(o){return !!(this.progress(o)&flags[o.kind])}
+  // City progression keeps the first drill forever. Only the seam itself
+  // has a cooldown, stored with this planet's other depleted nodes.
+  seamWait(o){
+    const due=this.s.changes[seamKey(o)]?.returnAt
+    return Number.isFinite(due)?max(0,Math.ceil(due-this.s.huntTime)):0
+  }
+  complete(o){return o.kind==='seam'?this.seamWait(o)>0:!!(this.progress(o)&flags[o.kind])}
   note(message){
     this.notice=message
     this.until=this.clock+2.6
@@ -189,6 +202,8 @@ export class Dive{
   }
   tick(dt,x,y){
     this.clock+=dt
+    // Surface simulation is suspended during a dive.
+    this.s.huntTime+=dt
     this.hit=max(0,this.hit-dt)
     const m=hypot(x,y)
     this.moving=m>.01
@@ -242,7 +257,10 @@ export class Dive{
     if((o.kind==='archive'||o.kind==='wreck')&&this.sub)return this.note('Narrow hatch · Leave sub to swim inside')
     if(o.kind==='seam'&&!this.sub)return this.note('High pressure · Bring a submarine')
     const flag=flags[o.kind]
-    if(record&flag)return this.note(o.kind==='city'?'City restored · Find another settlement':'Already completed')
+    if(this.complete(o)){
+      if(o.kind==='seam')return this.note(this.action(o))
+      return this.note(o.kind==='city'?'City restored · Find another settlement':'Already completed')
+    }
     if(o.kind==='city'&&(record&3)!==3){
       const need=['archive seal','seam crystal'].filter((_,i)=>!(record&1<<i))
       return this.note('Restore '+o.name+' · Missing '+need.join(' and '))
@@ -282,10 +300,11 @@ export class Dive{
       g.sound('loot')
       this.note('Archive seal recovered · '+o.name)
     }else if(o.kind==='seam'){
-      g.gain(localIngredient(g.s,'ore'),2)
+      this.s.changes[seamKey(o)]={returnAt:this.s.huntTime+seamDelay}
+      g.gain(this.ore,2)
       g.train('mining',18)
       g.sound('mine')
-      this.note('Seam crystal recovered · 2 '+g.itemName(localIngredient(g.s,'ore')))
+      this.note((record&flag?'':'Seam crystal recovered · ')+'+2 '+g.itemName(this.ore))
     }
     g.emit('save')
   }
@@ -350,7 +369,7 @@ export function dive(game,mode,done){
     const legend=run.night?'Night Reef':'Coral Sea'
     body.append(node('div','voyageInfo',legend+' · Dive paused · Choose a destination'),grid)
     const hints={
-      city:'Restore with seal + crystal',air:'Refill air tanks',archive:'Suit · Recover seal',seam:'Sub · Drill for crystal',
+      city:'Restore with seal + crystal',air:'Refill air tanks',archive:'Suit · Recover seal',seam:'Sub · 2 '+game.itemName(run.ore),
       wreck:'Suit · Recover vault chart',vault:run.revealed(run.city.sites[5])?'Claim treasure':'Ping sonar nearby',
       rescue:run.night?'Charge a lamp':'Suit · Cut the net',home:run.night?'Carry light here in 14s':'Guide the hatchling here'
     }
@@ -360,7 +379,8 @@ export function dive(game,mode,done){
       const img=siteArt(site,done,run.night),pic=node('canvas','')
       pic.width=img.width;pic.height=img.height
       pic.getContext('2d').drawImage(img,0,0)
-      opt.append(pic,node('span','',site.label),node('small','',done?'Completed':locked?'Find chart in wreck':hints[site.kind]))
+      const status=done?(site.kind==='seam'?run.action(site):'Completed'):locked?'Find chart in wreck':hints[site.kind]
+      opt.append(pic,node('span','',site.label),node('small','',status))
       opt.disabled=locked
       if(done)opt.classList.add('restored')
       opt.onclick=()=>{toggleChart();goal=site}

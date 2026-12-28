@@ -62,13 +62,17 @@ test('a partly cut tree from a denser save can still be finished exactly once',(
     loaded.cd=0
     loaded.gather(tree)
   }
-  assert.equal(loaded.s.bag.wood,3)
+  assert.equal(tree.specialty,'ironbark')
+  assert.equal(loaded.s.bag.ironbark,3)
+  assert.equal(loaded.s.bag.wood,0)
   assert.equal(loaded.s.chops[tree.id],undefined)
   const saved=new Game(structuredClone(loaded.s))
   const depleted=saved.zone.objects.find(o=>o.id===old.id)
   assert.ok(depleted.gone||depleted.kind==='stump')
+  if(depleted.gone)assert.equal(saved.s.changes[old.id],undefined)
   saved.gather(depleted)
-  assert.equal(saved.s.bag.wood,3)
+  assert.equal(saved.s.bag.ironbark,3)
+  assert.equal(saved.s.bag.wood,0)
 })
 
 test('planters, garden beds, fences and crate stacks stand separately on dry land',()=>{

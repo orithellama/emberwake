@@ -29,6 +29,8 @@ const underground=z=>z.inside==='cave'||z.inside==='dungeon'||z.depth>0
 const protective={fire:'mantle',frost:'cloak',spark:'suit'}
 const outfits={cloak:'Fleece cloak',mantle:'Heat mantle',suit:'Pressure suit',none:'Travel clothes'}
 const A=game=>game.s.adventure
+const recoveryDelay=300,recoveryInterval=10
+const recoveryAmount=max=>Math.max(1,Math.round(max/100))
 
 export function initAdventure(s){
   const old=s.adventure||{}
@@ -38,6 +40,7 @@ export function initAdventure(s){
     hunger:number(old.hunger,0),thirst:number(old.thirst,0),temperature:number(old.temperature,50),
     exhaustion:number(old.exhaustion,0),oxygen:number(old.oxygen,100),
     stamina:number(old.stamina,100),mana:number(old.mana,capacity,capacity),
+    recoveryIn:old.recoveryIn>0?number(old.recoveryIn,recoveryDelay,recoveryDelay):recoveryDelay,
     water:supplies('water',3,3),rations:supplies('rations',2,12),air:supplies('air',1,5),
     torch:number(old.torch,0,180),stealth:old.stealth===true,
     element:elements.includes(old.element)?old.element:'cycle',
@@ -54,6 +57,27 @@ export function initAdventure(s){
     a.generator={r:g.r,i:g.i,j:g.j,x:g.x,y:g.y,inside:g.inside}
   }
   return a
+}
+
+// Count simulation seconds only. Travel, sleeping and time away from the
+// game can advance the calendar, but never the natural healing countdown.
+export function engage(game){
+  A(game).recoveryIn=recoveryDelay
+  game.combatAt=game.time
+}
+export function recoverHealth(game,dt){
+  const {s}=game,a=A(game)
+  if(game.combatAt===game.time||game.fallen||game.victory||s.hp<=0||dt<=0)return
+  a.recoveryIn-=dt
+  if(a.recoveryIn>1e-8)return
+  const pulses=1+Math.floor((1e-8-a.recoveryIn)/recoveryInterval)
+  a.recoveryIn+=pulses*recoveryInterval
+  const max=game.max
+  const restored=Math.min(max-s.hp,pulses*recoveryAmount(max))
+  if(restored>0){
+    s.hp+=restored
+    game.pop(s,'+'+restored,'#91ffbf')
+  }
 }
 
 export function nourish(game,n=35){
@@ -487,6 +511,10 @@ export function adventurePanel(game,body,show,close){
       const trend=Math.round(climate(game,sheltered,forecast))
       const danger=crisis(a)
       group(danger||(sheltered?'Sheltered':forecast||'Field supplies'))
+      if(s.hp>0&&s.hp<game.max){
+        const wait=Math.ceil(a.recoveryIn),amount=Math.min(game.max-s.hp,recoveryAmount(game.max))
+        list.append(note('Next +'+amount+' HP after '+Math.floor(wait/60)+':'+String(wait%60).padStart(2,'0')+' out of combat'))
+      }
       if(bloodMoon(s))list.append(part('survivalNote low','Blood moon · Seek a settlement, fire or generator.'))
       const need=(id,pic,title,subtitle,description,actions,warning)=>{
         const value=a[id],status=id==='temperature'?Math.round(value)+'/100':pct(value)

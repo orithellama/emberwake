@@ -592,7 +592,7 @@ export class Expedition{
     if(!Number.isFinite(dt)||dt<=0)return
     const p=this.p,s=this.s
     dt=min(.12,dt)
-    p.clock+=dt;s.minutes+=dt*2;workTick(s,dt)
+    p.clock+=dt;s.minutes+=dt*2;s.huntTime=(s.huntTime||0)+dt;workTick(s,dt)
     this.immune-=dt;this.cool-=dt;this.recharge-=dt;this.shoot-=dt
     if(p.crew&&p.clock*2>=p.pay){
       const wages=this.wages

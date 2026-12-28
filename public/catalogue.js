@@ -213,7 +213,7 @@ export function guidePages() {
     ['trophy-0','trophy-1','trophy-2','trophy-3'])
   add('potions','Potions, food & healing',['icon','potion'],
     'Brew a tonic in Craft with two glowshrooms and one sunleaf. Drink it from quick slot 4. In a hurry, eat a raw glowshroom with slot 5. Tonics restore missing health. Meals can also relieve hunger at full health.',
-    {Tonic:'36 HP',Glowshroom:'14 HP','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 sunleaf'},
+    {Recovery:'After 5 minutes out of combat, regain 1% of max HP every 10 seconds, rounded to at least 1 HP. Hits and pursuit reset the wait.',Tonic:'36 HP',Glowshroom:'14 HP','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 sunleaf'},
     'Bring a fresh catch to a fire, cook it and open Fish → Meals to eat. At Cooking level 2 add a leaf and a mushroom for glow stew.',
     ['item-potion','recipe-potion','item-shroom','meal-4'])
   add('pack','Backpack & bank',['icon','bag'],

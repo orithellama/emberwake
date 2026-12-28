@@ -226,8 +226,8 @@ function mirrorFire(s,z){
 function changed(game,message,sound='mine'){
   game.sound(sound);game.emit('save');game.emit('toast',message)
 }
-// A harvested tree (1) still has a solid stump. A paid clearance (2)
-// removes its base as well, without changing any procedural object IDs.
+// Paid clearance overwrites the harvest timer and permanently removes
+// the base, without changing any procedural object IDs.
 export const CLEARED=2
 const obstacles={
   log:{name:'Fallen log',price:2,wood:true},

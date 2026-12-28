@@ -90,7 +90,7 @@ export function itemPages() {
   }
   for(const m of Object.values(fieldMaterials)){
     const upgrade=recipes.find(r=>r.biome===m.biome)
-    add('field-'+m.id,m.name,'Materials','Keep two for '+upgrade.title+'. '+upgrade.desc,
+    add('field-'+m.id,m.name,'Materials','Look for the glint and check the prompt for '+m.name+'. The full harvest goes into this stack. Keep two for '+upgrade.title+'. '+upgrade.desc,
       {Habitat:m.origin,Recipe:upgrade.title},specimen('field',m.id),m.source)
   }
   for (const r of recipes) {

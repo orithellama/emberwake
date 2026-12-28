@@ -5,16 +5,16 @@ import {storePrompt} from './stores.js'
 import {climateSample,terrains} from './geography.js'
 import {initJourney,chapter,chapterTarget,readChapter,stageChapter,chapterGoal,guardianFall,tickChapter,paintChapter} from './campaign.js'
 import {driveLock} from './kingdoms.js'
-import {prepareHunt,retire,refreshHunt} from './respawn.js'
+import {prepareHunt,retire,refreshHunt,trackHarvest} from './respawn.js'
 import {shapeCavern,tickCavern,clearGallery,readEcho,depthAt} from './caverns.js'
 import {tickVents} from './high-country.js'
 import {fieldAction} from './field-jobs.js'
 import {onFrontier,planetStory,returnToOrbit} from './frontier.js'
 import * as sea from './ocean.js'
-import {populateEcology,tickEcology} from './frontier-ecology.js'
+import {populateEcology,tickEcology,richVein} from './frontier-ecology.js'
 import {braceDamage} from './wildlife.js'
 import {raidKill} from './villages.js'
-import {raw,rawId,initHarvests,costPlan} from './harvests.js'
+import {raw,harvestStack,initHarvests,costPlan} from './harvests.js'
 import {dressCitizens,localVoice} from './cultures.js'
 import {initCargo,findCargo,cargo} from './cargo.js'
 import {attack,advanceShots,advanceBurns} from './combat.js'
@@ -278,13 +278,19 @@ export class Game{
         if(!inside&&s.continent&&!onFrontier(s)&&(resources.includes(o.kind)||o.kind==='peak')){
           o.habitat=terrains[climateSample(s.seed,s.r,i+o.x/W,j+o.y/H)&15]
         }
-        if(!inside&&resources.includes(o.kind))o.specialty=fieldYield(z,o)?.id
-        if(o.kind==='tree'||o.kind==='ore'){
+        if(o.kind==='rock'||o.kind==='ore')richVein(s,z,o)
+        if(!inside&&!o.native&&resources.includes(o.kind))o.specialty=fieldYield(z,o)?.id
+        if(o.kind==='tree'||o.kind==='ore'&&!o.native){
           o.hardness=o.kind==='ore'?3:4+((o.x^o.y^o.v^z.seed)&1)
           o.cuts=Math.max(0,Math.min(o.hardness-1,Number(s.chops[o.id])||0))
         }
         if(o.kind==='letter'&&this.p.letter)o.gone=true
         if(!s.changes[o.id])continue
+        if(!o.story&&resources.includes(o.kind)&&s.changes[o.id]!==CLEARED){
+          // Older seeds can have a harvested node omitted by today's density cap.
+          if(o.gone){delete s.changes[o.id];continue}
+          trackHarvest(s,z,o)
+        }
         if(o.kind==='chest')o.v=1
         else if(o.kind==='tree'&&s.changes[o.id]!==CLEARED)o.kind='stump'
         else o.gone=true
@@ -454,11 +460,10 @@ export class Game{
     if(o.kind==='pickup')return 'Pick up '+o.name+(o.count>1?' × '+o.count:'')
     if(o.merchant||o.kind==='market')return storePrompt(this,o)
     if(o.prompt)return o.prompt
-    if(o.guildOre)return 'Mine '+this.itemName(o.guildOre+'Ore')+' · '+o.cuts+' / '+o.hardness
-    const special=fieldYield(this.zone,o)
-    if(special)return special.name+(o.hardness?' · '+o.cuts+' / '+o.hardness:' · Gather')
-    if(o.kind==='ore')return 'Mine  ·  '+o.cuts+' / '+o.hardness
-    if(o.kind==='tree')return 'Chop  ·  '+o.cuts+' / '+o.hardness
+    if(resources.includes(o.kind)){
+      const verb={tree:'Chop',ore:'Mine',log:'Take'}[o.kind]||'Pick'
+      return verb+' '+this.itemName(harvestStack(this.s,o))+(o.hardness?' · '+o.cuts+' / '+o.hardness:'')
+    }
     if(o.doorway)return 'Enter '+titles[o.kind]
     if(o.exhibit)return 'Look closer'
     if(landmarks.includes(o.kind))return titles[o.kind]
@@ -469,11 +474,7 @@ export class Game{
     if(o.exit)return this.zone.depth>1?'Climb up':'Leave'
     if(o.deeper)return 'Descend'
     if(o.expedition)return 'Enter the depths'
-    if(resources.includes(o.kind)){
-      const id=rawId(this.s,o.kind)
-      if(raw[id]||o.kind==='bush'||o.kind==='cactus')return ({tree:'Chop ',ore:'Mine ',log:'Take '}[o.kind]||'Pick ')+this.itemName(id)
-    }
-    return ({tree:'Chop wood',rock:'',ore:'Mine ore',shroom:'Pick shrooms',flower:'Pick sunleaf',chest:o.v?'Inspect':'Open chest',sign:'Read sign',angel:'Talk',villager:o.merchant?'Trade':'Talk',market:'Trade',house:'Visit',tower:'Visit',dungeon:'Enter vault',cave:'Enter cave',letter:'Read letter',shrine:'Examine seal',fire:'Rest',log:'Take wood'})[o.kind]||'Inspect'
+    return ({rock:'',chest:o.v?'Inspect':'Open chest',sign:'Read sign',angel:'Talk',villager:o.merchant?'Trade':'Talk',market:'Trade',house:'Visit',tower:'Visit',dungeon:'Enter vault',cave:'Enter cave',letter:'Read letter',shrine:'Examine seal',fire:'Rest'})[o.kind]||'Inspect'
   }
   gesture(tool,target,ttl,special=false){
     const s=this.s,x=(target?.x??s.x)-s.x,y=(target?.y??s.y)-s.y
@@ -489,8 +490,8 @@ export class Game{
     const type=o.kind, s=this.s
     if(o.gone||!resources.includes(type)||this.zone.cavern&&!clearGallery(this.zone.cavern,s.x,s.y,o.x,o.y))return
     if(o.story)return
-    const base=harvestId(type,s.r),id=rawId(s,type)
-    if(!fitsPack(s,o.guildOre?{[o.guildOre+'Ore']:2}:{[id]:1}))return this.emit('toast',packFull)
+    const base=harvestId(type,s.r),id=harvestStack(s,o)
+    if(!fitsPack(s,{[id]:o.guildOre?2:1}))return this.emit('toast',packFull)
     if(type==='tree'||type==='ore'){
       if(this.cd>0)return
       this.cd=.39
@@ -524,18 +525,13 @@ export class Game{
     const aether=type==='ore'&&((o.x^o.y^this.zone.seed)&3)===0
     this.gain(id,amount)
     if(aether)this.gain('crystal',1)
-    const special=fieldYield(this.zone,o)
-    if(special){
-      this.gain(special.id,1)
-      this.pop({...o,y:o.y-30},'+1 '+special.name,special.color)
-    }
     if(type==='shroom'&&s.gear.kit_wetlands&&s.hp<this.max)this.heal(Math.min(2,this.max-s.hp))
     const exportItem=findCargo(s,o)
     if(exportItem){
       this.gain(exportItem.id,1)
       this.pop({...o,y:o.y-16},'+1 '+exportItem.name,exportItem.color)
     }
-    this.mark(o)
+    retire(this,o)
     if(type==='tree')o.kind='stump'
     else o.gone=true
     this.pop(o,'+'+amount+' '+this.itemName(id)+(aether?'  +1 Aether':'')+' '+(mineral&&s.drops.harvest%4===0?earnMoney(this,type):''));this.xp(8,skill)
@@ -832,7 +828,9 @@ export class Game{
     this.emit('toast','No safe landing ahead')
   }
   hit(enemy,damage,style,element,burn=false,special=false){
-    if(enemy.gone||!allowStrike(this,enemy,style,element,special))return
+    if(enemy.gone)return
+    adv.engage(this)
+    if(!allowStrike(this,enemy,style,element,special))return
     const s=this.s
     if(enemy.boss&&!this.p.dungeon)return this.emit('toast',!onFrontier(s)?'Guardian asleep · Follow J → Story':'Two seals protect this guardian')
     if(special)courtEvent(this,'special')
@@ -1093,6 +1091,9 @@ export class Game{
       const guard=e.boss||e.champion
       if(!guard){
         const hit=steer(this,e,dt)
+        // Evading a pursuing foe still counts as fighting. A nearby duel
+        // between factions does not put a bystander into combat.
+        if(!e.rival&&(e.alert>this.time||e.state==='windup'||e.state==='rush'))adv.engage(this)
         const move=e.crawler?crawlerAttack:e.native||moves[e.kind]
         // Only slimes hurt on contact. All other attacks can be crossed
         // safely during their warning and countered during recovery.
@@ -1100,10 +1101,14 @@ export class Game{
         if(damage&&(!z.cavern||clearGallery(z.cavern,e.x,e.y,s.x,s.y))&&this.takeHit(damage,e))return
         continue
       }
+      if(e.warning||e.charge||dist<=290)adv.engage(this)
       if(tickGuardian(this,e,dt))return
     }
+    adv.recoverHealth(this,dt)
   }
   takeHit(base,source){
+    // A parry or an invulnerability window still interrupts recovery.
+    if(base>0)adv.engage(this)
     if(this.hurt)return false
     base=adv.incoming(this,base,source)
     if(!base)return false

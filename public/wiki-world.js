@@ -21,7 +21,7 @@ import { frontierPacks, seams, cavePacks } from './frontier-ecology.js'
 import {wildlife,ranges} from './wildlife.js'
 import {roaming} from './roaming-species.js'
 import {champions,ranks} from './lairs.js'
-import {huntDelay} from './respawn.js'
+import {huntDelay,harvestMinutes} from './respawn.js'
 import { surveys } from './starfields.js'
 
 const sprite=(kind,v=0,r=0)=>['entity',kind,v,r]
@@ -52,7 +52,7 @@ function surveyWildlife(add){
     const spec=surveys[i],seam=seams[i]
     if(seam)add('node-seam-'+i,seam.name,'Gathering',sprite('seam',i),spec.type+' · Look for bright seams among the rocks.',
       'Strike four times with your pick. You can return to finish an exposed seam later. These deposits have a higher chance to yield the local trading material.',
-      {'Base yield':seam.yield+' star ore','Pick strikes':4,'Local material':'66% chance'})
+      {'Base yield':seam.yield+' '+seam.mineral,'Pick strikes':4,'Local material':'66% chance',Refill:harvestMinutes.ore+' minutes of play'})
     for(const [j,e] of pack.entries()){
       const stats={'Base HP':e.hp,Hit:e.damage,Attack:e.attack,Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s'}
       if(e.radius)stats.Radius=e.radius+' px'
@@ -280,7 +280,7 @@ function geography(add){
     {Reward:'One local export, two per deep floor',Limit:'Once per record'})
   add('place-dive','Sunken districts','Places',sprite('submerged',3),'Coral Sea and Night Reef · Dark blue water',
     'In orbit, fit a submarine under Ship → Kit. It includes a diving suit. Launch the skiff from shore and dive in deep blue water. Recover a seal from the flooded archive in your suit and a crystal from the seam in your sub. Take both to the city.',
-    {Chart:'M · Pause and choose a site',Hatch:'Q · Leave or board at the hull',Air:'Visit an oxygen garden',Reward:'26 crowns and 1 aether'})
+    {Chart:'M · Pause and choose a site',Hatch:'Q · Leave or board at the hull',Seam:'2 local ore every 12 minutes of play. City progress stays saved.',Air:'Visit an oxygen garden',Reward:'26 crowns and 1 aether'})
   add('place-submerged-vault','Sunken vault','Places',sprite('submerged',0),'Coral Sea and Night Reef · Wrecks',
     'Leave the submarine and enter the wreck in your suit. Read the chart, swim to the hidden vault and use sonar nearby. Open it before surfacing. The chart stays with you between dives.',
     {Sonar:'Space · Stun predators or reveal the vault',Reward:'14 crowns and 1 aether'})
@@ -356,7 +356,10 @@ function gathering(add){
     ['flower','Sunleaf flower','gather','1 sunleaf','Meadow, forest and landing sites','The bright petals mark a useful herb. Keep one for the bakery’s kitchen order or the royal archive.'],
   ]
   for(const [key,name,skill,yieldText,source,detail] of nodes){
-    add('node-'+key,name,'Gathering',sprite(key),source,detail,{Harvest:yieldText,Skill:skills[skill],Experience:'8 XP',Bonus:'Bonus yield starts at level 6'})
+    add('node-'+key,name,'Gathering',sprite(key),source,detail,{
+      'Bloomreach base':yieldText,Skill:skills[skill],Experience:'8 XP',Bonus:'Bonus yield starts at level 6',
+      Material:'Check the action prompt. A named specialty gets the full harvest, including tool bonuses.',
+      Return:harvestMinutes[key]+' minutes of play at the original spot. Paid land clearance is permanent.'})
   }
   add('node-water','Fishing water','Gathering',icon('fish'),'Shallow pools and shorelines',
     'Press E in quick succession by the shore or tap open water to cast up to three lines. Tap the rod nearby to reel it in early. Ditch rod in Backpack → Fish → Lines sacrifices the rod and catch. A replacement costs 2 heartwood and 1 star ore. After a bite, tap the rod or float or press E nearby to collect.',

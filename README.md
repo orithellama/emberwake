@@ -144,12 +144,14 @@ Open **Menus** with **N** or tap the grid. Press **L** for the Realm tabs coveri
 - **Town** opens with **U**. Name a settlement and build up to 11 plots per world. Add a market and a branch of Crown Bank. Hire villagers, assign jobs and feed them in **People**. Collect local deliveries and treasury income in **Ledger**. Walls and sentries defend against raids.
 - **Domain** takes a house through village, town, city, kingdom and civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the domain skyline and ledger.
 - **Professions** tracks 24 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
+- **Gathering** gives the material on the action prompt, including bonuses from tools and skills. Wild resources refill in place after 10–15 minutes of play. Paid land clearance is permanent.
 - **Fish → Journal** lists 120 species across 30 fishing grounds. At a fire, cook a meal, prepare rations or cut bait from the catch.
 - **Fish → Lines** manages three rods across all planets. Ditching a rod loses its catch. Craft a replacement in the same panel for 2 heartwood and 1 star ore.
 - **Journal → Field jobs** tracks a fish delivery and a local hunt on each of 20 worlds. Return to the village with your catch or report the hunt in the capital to collect crowns and XP.
 - **Companions → Stable** offers dogs, cats, eagles, owls, hares, dragonflies, horses and donkeys in towns and at your homestead. The first six gather different resources. Horses and donkeys carry 7 and 14 stacks respectively.
 - **Companions** lets you train a fox, ride a crown elk, hunt with a lynx, call a spirit, hatch a sky drake or assemble a mechanical beetle. Ask residents about their families. They remember favors and theft. Earn their trust to recruit them.
 - **Survival** shows your needs, protection, weapons and spells. Bring light into the depths and watch for blood moons. Time a parry to weaken a guardian. Chain fire and frost to break armor.
+- **Health** starts recovering after five minutes out of combat. Each ten-second interval restores 1% of maximum HP, with a minimum of 1 HP.
 
 Nearby residents follow daily routines. Distant populations, industry, supplies and conflicts update in batches every three game hours across four realms. Rest moves the calendar forward. Business deliveries, payroll and fishing require active play. Time stops when you quit.
 

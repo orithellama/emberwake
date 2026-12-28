@@ -48,12 +48,14 @@ const guides=[
     ['Defense','R guards and parries. V toggles sneaking. Low gravity slows projectile travel and attacks but lengthens dodges.']
   ]],
   ['Survival','heart','fire','Stay fed, hydrated and warm','Open Survival with X. Use Needs to drink water or prepare a restorative drink.',[
+    ['Recovery','After five minutes out of combat, recover 1% of max HP every 10 seconds, at least 1 HP. Enemy pursuit, attacks and damage restart the wait. Gathering is safe.'],
     ['Drink','Choose Survival → Needs → Water flask → Refill flask in town, aboard ship, in shallow water, in rain or near a generator. Water lowers thirst by 55. Ion fizz uses one drink and one aether to lower thirst by 80 and restore 35 mana.'],
     ['Night','Hunters appear after 12 seconds outside firelight from 20:00 to 05:00. Use slot 6 and two heartwood to light a fire.'],
     ['Shelter','Stay near a fire or return to town to banish hunters. Rain dims campfires. Rest at one to heal and save a checkpoint.']
   ]],
   ['Tools & fishing','fish','villager','Gather and cook supplies','Use quick slots 1–7 to change tools, heal or make camp.',[
-    ['Harvest','Hold E or the action button for four or five chops to fell a tree. You can also hold attack with an axe or pickaxe.'],
+    ['Harvest','Hold E or the action button for four or five chops to fell a tree. Check the name first. An Ironbark tree gives Ironbark, including extra pieces from your axe and skill.'],
+    ['Regrowth','Wild resources return to the same spot after 10–15 minutes of play. Step aside to let them grow. Paying to clear the land removes them permanently.'],
     ['Fish','Tap water or press E repeatedly by the shore to set up to three lines. You can walk away while they fish.'],
     ['Collect','Tap a rod or float to reel in early. Backpack → Fish → Lines shows ready catches. Ditch rod sacrifices the rod and its catch. Rebuild it for 2 heartwood and 1 star ore. After a bite, press E nearby and cook the catch by a campfire.']
   ]],

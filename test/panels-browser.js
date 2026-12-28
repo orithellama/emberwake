@@ -22,6 +22,7 @@ async function visit(browser,width,height){
     assert.deepEqual(over,[],name+' '+width+' '+JSON.stringify(over))
   }
   const state=new Game(newGame(21)).s
+  state.hp=12
   Object.assign(state.adventure,{thirst:95,mana:10})
   Object.assign(state.bag,{wood:9,ore:12,flower:2})
   await page.addInitScript(s=>{if(!location.hash)localStorage.setItem('emberwake:slot:1',JSON.stringify(s))},state)
@@ -74,6 +75,7 @@ async function visit(browser,width,height){
   await press('Close')
   await click(at('#player'))
   await press('Survival')
+  await page.getByText(/Next \+1 HP after \d:\d\d out of combat/).waitFor()
   await click(at('.panelChoice[data-entry=thirst]'))
   await check('survival')
   await press('Drink water −55')

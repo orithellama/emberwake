@@ -1,4 +1,5 @@
 import {roamingPack} from './roaming-species.js'
+import {raw,rawId} from './harvests.js'
 import {distance,hash,monsters,region,W,H} from './world.js'
 import {moves} from './enemies.js'
 import {wards} from './districts.js'
@@ -100,20 +101,27 @@ for(const [i,pack] of frontierPacks.entries())for(const [j,species] of pack.entr
   species.damage=Math.round(species.damage*1.12)
 }
 
+function seam(frontier,color,shade,amount){
+  const mineral=raw[rawId({frontier},'ore')].name
+  return {name:mineral+' vein',mineral,color,shade,yield:amount}
+}
 export const seams={
-  3:{name:'Brass vein',color:'#ffbb58',shade:'#bc492c',yield:4},
-  4:{name:'Opal vein',color:'#ecb2ff',shade:'#9347ba',yield:5},
-  8:{name:'Ivory vein',color:'#bafdff',shade:'#2e88d1',yield:6}
+  3:seam(3,'#ffbb58','#bc492c',4),
+  4:seam(4,'#ecb2ff','#9347ba',5),
+  8:seam(8,'#bafdff','#2e88d1',6)
 }
 
-function richVein(game,z,o,seam){
+// Resolve rich rocks before applying saved harvests so they reload as ore.
+export function richVein(s,z,o){
+  const seam=seams[s.frontier]
+  if(!seam||z.cabin||z.moon||z.shop||o.story||o.incident||o.nightborn)return
   // Rock and ore have the same collision base. These compact deposits
   // fit even the shorter rock art, preserving the road and shore margins.
   if(o.kind==='rock'&&hash(z.seed,o.x,o.y,90)%3===0)return
   o.kind='ore'
   o.native=seam
   o.hardness=4
-  o.cuts=Math.min(3,Math.max(0,Number(game.s.chops[o.id])||0))
+  o.cuts=Math.min(3,Math.max(0,Number(s.chops[o.id])||0))
 }
 
 export function habitat(z){
@@ -161,7 +169,7 @@ export function trainingGrounds(s){
 }
 
 export function populateEcology(game,z){
-  const f=game.s.frontier,survey=Number.isInteger(f)
+  const survey=Number.isInteger(game.s.frontier)
   if(z.cabin||z.moon||z.shop)return
   const residents=habitat(z)
   const lair=residents[0]?.lair&&lairAt(z)
@@ -181,7 +189,6 @@ export function populateEcology(game,z){
   let index=0
   for(const o of z.objects){
     if(o.incident||o.boss||o.champion||o.story||o.nightborn)continue
-    if(seams[f]&&(o.kind==='rock'||o.kind==='ore'))richVein(game,z,o,seams[f])
     if(!monsters.includes(o.kind))continue
     if(specialist&&!index){
       index++

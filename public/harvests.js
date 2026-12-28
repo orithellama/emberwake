@@ -48,6 +48,8 @@ export function rawId(s,node){
   const id='raw'+planetIndex(s)+(node==='log'?'tree':node)
   return raw[id]?id:harvestId(node,s.r)
 }
+// A marked specialty takes the full yield, including tool and skill bonuses.
+export const harvestStack=(s,o)=>o.guildOre?o.guildOre+'Ore':o.specialty||rawId(s,o.kind)
 export function localIngredient(s,base){
   return ['wood','ore','flower','shroom'].includes(base)?rawId(s,base==='wood'?'tree':base):base
 }

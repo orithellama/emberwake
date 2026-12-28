@@ -46,12 +46,18 @@ test('a regional harvest grants a stack and crafting spends it once',()=>{
       if(++n===2)break
     }
   }
-  assert.equal(stacks(s).find(e=>e.id==='ironbark').count,2)
+  assert.equal(stacks(s).find(e=>e.id==='ironbark').count,6)
+  assert.equal(s.bag.wood,0)
   const recipe=fieldRecipes.find(r=>r.biome==='forest')
-  s.bag.ore=5
+  s.bag.ore=recipe.cost.ore
+  game.craft(recipe.id)
+  assert.equal(s.bag.ironbark,6,'ironbark cannot stand in for ordinary timber')
+  s.bag.wood=recipe.cost.wood
   game.craft(recipe.id)
   assert.equal(s.gear[recipe.id],1)
-  assert.equal(s.bag.ironbark,0)
+  assert.equal(s.bag.ironbark,4)
+  assert.equal(s.bag.wood,0)
+  assert.equal(s.bag.ore,0)
   const after={...s.bag}
   game.craft(recipe.id)
   assert.deepEqual(s.bag,after)

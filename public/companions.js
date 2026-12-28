@@ -7,7 +7,7 @@ import {wards} from './districts.js'
 import {weather} from './climate.js'
 import {bridgeHeight} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
-import {rawId,raw,costPlan,ingredientPlan} from './harvests.js'
+import {harvestStack,raw,costPlan,ingredientPlan} from './harvests.js'
 import {cargoArt} from './cargo.js'
 import {adjustStack,capacity,fitsPack,knownStack,packFull,stacks} from './pack.js'
 import {itemArt} from './pack-art.js'
@@ -310,7 +310,7 @@ function help(g,o){
     for(const obj of g.zone.objects){
       if(obj.gone||obj.story||obj.relief||obj.saga||!spec.finds.includes(obj.kind))continue
       const d=distance(obj,s)
-      if(d<closest&&fitsPack(s,{[rawId(s,obj.kind)]:1})){item=obj;closest=d}
+      if(d<closest&&fitsPack(s,{[harvestStack(s,obj)]:1})){item=obj;closest=d}
     }
     if(!item||!g.canRest()||!g.canRest(g.zone,item))return false
     // Gathering immediately saves the harvest. Save the helper's expense in

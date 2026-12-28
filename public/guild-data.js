@@ -85,7 +85,7 @@ const arrive=(site,world=0)=>{
   return step('arrive',(enter?'Enter ':'Reach ')+dest.name,'Use the map on '+guildWorld(world)+' to reach the '+site+'. '+(enter?'Go inside.':'Stay outdoors.')+' If already there, leave and return.',1,'',dest)
 }
 const herd=count=>step('cow','Hunt pasture cows','Go one region east from the Bloomreach landing to (1, 0). Attack the spotted cows with Space. Press E to pick up each hide from the ground. They return after five active minutes.',count,'',place(0,'pasture'))
-const mine=(key,count)=>step('mine','Break '+key+' seams','On Bloomreach, go one region '+(key==='copper'?'west to (−1, 0) for orange':'south to (0, −1) for silver')+' seams. Press E three times per seam. Two ore per seam. Seams return after five active minutes.',count,key,place(0,key))
+const mine=(key,count)=>step('mine','Break '+key+' seams','On Bloomreach, go one region '+(key==='copper'?'west to (−1, 0) for orange':'south to (0, −1) for silver')+' seams. Press E three times per seam. Two ore per seam. Seams return after 15 minutes of play.',count,key,place(0,key))
 const catchFish=(count,world=0)=>step('catch','Land fish on '+guildWorld(world),'Wade into water and press E to cast. Return to a bobbing float and press E to collect the catch. Keep a backpack slot open.',count,'',{world})
 const cook=count=>step('cook','Cook fish at a fire','Stand beside a fire and cook a catch in Fishing & cooking. Any recipe counts.',count)
 const puzzle=(text,guide,options,answer)=>({...step('solve',text,guide),options,answer})

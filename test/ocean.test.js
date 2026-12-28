@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Game,newGame} from '../public/game.js'
 import {canSail,afloat,Dive,seabed} from '../public/ocean.js'
+import {refreshHunt} from '../public/respawn.js'
 import {W,generate,region} from '../public/world.js'
 import {planetSeed,equipment} from '../public/frontier.js'
 import {Expedition} from '../public/space.js'
@@ -136,6 +137,56 @@ function approach(run,kind){
   run.y=site.y
   return site
 }
+test('seams refill after 12 active minutes across dives and saves without resetting the city',()=>{
+  for(const index of [0,14]){
+    const g=sailor(index),d=new Dive(g,'sub'),ore=index?'raw18ore':'raw4ore'
+    const before=g.s.bag[ore],coins=g.s.bag.coin
+    const seam=approach(d,'seam')
+    assert.equal(d.action(seam),'Drill '+g.itemName(ore))
+    d.use()
+    assert.equal(d.action(seam),'Refills in 12:00')
+    d.use()
+    assert.equal(g.s.bag[ore],before+2)
+    approach(d,'archive');d.hatch();d.use()
+    approach(d,'city');d.use()
+    assert.equal(d.progress(seam),7)
+    d.tick(15,0,0)
+    g.s.minutes+=1440 // Sleeping through midnight cannot bypass the cooldown.
+    const loaded=new Game(structuredClone(g.s))
+    refreshHunt(loaded,704)
+    const re=new Dive(loaded,'sub'),mine=approach(re,'seam')
+    assert.ok(re.complete(mine))
+    assert.equal(re.action(mine),'Refills in 0:01')
+    re.use()
+    assert.equal(re.s.bag[ore],before+2)
+    re.tick(1,0,0)
+    assert.ok(!re.complete(mine))
+    assert.equal(re.progress(mine),7)
+    re.use();re.use()
+    assert.equal(re.s.bag[ore],before+4)
+    assert.ok(re.complete(mine))
+    approach(re,'city');re.use()
+    assert.equal(re.s.bag.coin,coins+26)
+  }
+})
+
+test('legacy restored cities allow drilling again and adjacent sectors cool down separately',()=>{
+  const d=new Dive(sailor(0),'sub'),first=approach(d,'seam')
+  d.s.ocean[first.key]=63
+  assert.ok(!d.complete(first))
+  d.use()
+  assert.equal(d.progress(first),63)
+  d.x+=W
+  d.tick(1,0,0)
+  const second=approach(d,'seam')
+  assert.notEqual(first.key,second.key)
+  assert.ok(!d.complete(second))
+  d.use()
+  assert.equal(d.seamWait(first),719)
+  assert.equal(d.seamWait(second),720)
+  assert.equal(d.progress(second),2)
+})
+
 test('the parked sub must be reached to reboard and air tanks cannot be reset at the hatch',()=>{
   const d=new Dive(sailor(0),'sub')
   d.air=60

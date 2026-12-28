@@ -71,7 +71,8 @@ test('ore seams save partial cuts, respawn once, and the guild takes both bars a
     hit(b);hit(b);hit(b)
     assert.equal(g.s.workshop[key+'Ore'],4)
     g.s.x=0;g.s.y=0
-    refreshHunt(g,299)
+    for(const o of [a,b])assert.equal(g.s.changes[o.id].returnAt,g.s.huntTime+900)
+    refreshHunt(g,899)
     assert.equal(seams(g,key).filter(o=>o.gone).length,2)
     refreshHunt(g,1)
     assert.equal(seams(g,key).filter(o=>o.gone||o.cuts!==0).length,0)

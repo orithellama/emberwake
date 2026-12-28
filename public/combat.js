@@ -2,7 +2,7 @@ import {mythicFor} from './mythics.js'
 import {applyDamage} from './delves.js'
 import {activeTool,selected,tempo,disciplines,specialMove,preparedSpell} from './disciplines.js'
 import {distance,monsters} from './world.js'
-import {target,spend,colors} from './adventure.js'
+import {target,spend,colors,engage} from './adventure.js'
 import {ignites} from './gear.js'
 import {clearGallery} from './caverns.js'
 
@@ -43,6 +43,8 @@ export function attack(game,preferred,special=false,quickCast=false){
       game.pop(s,'−'+cost+' HP','#ff698b')
     }
     if(!spend(game,tool,special,art))return
+    // Start combat on release, even if the target dodges the projectile.
+    engage(game)
   }
   game.cd=special?Math.max(game.cd,.4):delay
   const grip=gathering?(s.slot===1?'axe':'pick'):tool
@@ -175,6 +177,7 @@ export function advanceBurns(game,dt){
     burn.remaining-=dt
     while(burn.next<=1e-8&&!e.gone){
       burn.next++
+      engage(game)
       const loss=applyDamage(game,e,burn.power||5)
       if(loss)game.pop(e,'−'+loss,'#ff9252',true)
       if(e.hp<=0)game.defeat(e)

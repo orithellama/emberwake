@@ -105,10 +105,17 @@ test('40 additional jobs use local harvests, revisitable letters and mutually ex
     const item=rawId(g.s,d.node)
     const [,,project,message]=fieldJobs(g)
     titles.add(project.title);titles.add(message.title)
-    const harvest=g.zone.objects.filter(o=>o.kind===d.node&&!o.gone)
-    for(const o of harvest.slice(0,3)){
-      for(let n=0;n<(o.hardness||1);n++){g.cd=0;g.gather(o)}
+    const needed=2+i%2
+    let gathered=0
+    for(let x=0;x<6&&gathered<needed;x++){
+      g.jump(x,0)
+      for(const o of g.zone.objects){
+        if(o.gone||o.story||o.specialty||o.guildOre||o.kind!==d.node)continue
+        for(let n=0;n<(o.hardness||1);n++){g.cd=0;g.gather(o)}
+        if(++gathered===needed)break
+      }
     }
+    assert.ok(g.s.bag[item]>=needed,item)
     const archive=i%2?'dungeon':'cave'
     const enter=()=>g.jump(...g.goals[archive],0,85,archive)
     enter()
@@ -116,7 +123,7 @@ test('40 additional jobs use local harvests, revisitable letters and mutually ex
     g.jump(...g.goals.village)
     const initial=g.s.bag[item]
     assert.ok(finishFieldJob(g,project.id),project.title)
-    assert.equal(g.s.bag[item],initial-2-i%2)
+    assert.equal(g.s.bag[item],initial-needed)
     assert.ok(!finishFieldJob(g,project.id))
     const choose=dialogue(g)
     talk(g,residents(g.zone)[0])
