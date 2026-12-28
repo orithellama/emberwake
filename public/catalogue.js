@@ -2,7 +2,7 @@ import {campaignGuide} from './campaign-guide.js'
 import {bossGuide} from './boss-guide.js'
 import {companionPages} from './companions.js'
 import {disciplines,tempo} from './disciplines.js'
-import {professionPages} from './professions.js'
+import {professionPages,trades} from './professions.js'
 import {skillThreshold,manaGrowth} from './progression.js'
 import {realmPages} from './realm-panel.js'
 import {spacePages} from './space.js'
@@ -25,7 +25,7 @@ import {challengePages,mythicPage} from './wiki-challenges.js'
 import {guildPages,guildGearPage} from './wiki-guild.js'
 
 const notes = [
-  'Moth lands in a green coastal meadow between flowering orchards and a blue sea. Follow the road north for your first forge, or take the gold arrow to the village and look for Nell’s envelope.',
+  'Moth lands in a green coastal meadow between flowering orchards and a blue sea. On a new solo voyage, follow the gold arrow to the child beside the wreck. The road north leads to your first forge.',
   'Fire runs between the foundries of Hell. Strong gravity cuts each roll short. Set a campfire near the vault and dodge the Iron Maw’s blazing cross on a diagonal.',
   'Heaven’s pools hang high above the old forges. The thin pull of the ground carries you farther with each dodge. Leave room to roll clear of the Heron’s falling stars.',
   'Beyond the last bright gate, the inhabitants of the Hush read their coins by touch. Watch for lamps in the dark and bring the fourth sigil back to your ship.',
@@ -41,7 +41,7 @@ export function planetPages() {
     id:'planet-'+r, name:world.name, category:'Planets', art:['planet',r],
     description:notes[r],
     stats:{Type:'Planet',Capital:world.town,Village:world.village,Guardian:world.boss,Currency:currencyNames[['bloom','hellfire','halo','darkGold'][r]],...flightStats({r})},
-    source:r ? 'Recover the '+worlds[r-1].sigil+' in '+worlds[r-1].name+'. Take off in your repaired ship, ascend to orbit and select Warp to '+world.name+' on the chart.' :
+    source:r ? 'Recover the '+worlds[r-1].sigil+' in '+worlds[r-1].name+'. In the new campaign, follow J → Story until this route opens. Ascend in your repaired ship and select Warp to '+world.name+' on the chart.' :
       'Start a new voyage here. The first landing site is at 0, 0.',
     related:['place-capital-'+r,'place-village-'+r,'guardian-'+r],
   }))
@@ -134,15 +134,26 @@ export function guidePages() {
     'Walk north from Moth to find a town. Approach a door and interact to go inside. The shopkeeper waits at the back. Leave by the south door. On a new solo voyage, follow the gold arrow to the child at Moth’s wreck. Press J to read your orders.',
     {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or attack button',Menus:'N or grid',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
     'Press H for the field guide. Hold the action button by a tree to keep chopping. Gather two heartwood before nightfall.',
-    ['guide-menus','guide-night','guide-combat','quest-letters'])
+    ['guide-kingdoms','guide-menus','guide-skills','guide-night','guide-combat','quest-letters'])
   add('menus','Menus & shortcuts',['icon','menus'],
     'Press N or tap the grid to open Menus. You can jump from one panel to another or choose Back to return. Press Esc to close a panel.',
     {Inventory:'B Items · G Gear · C Craft · Wallet',Character:'K Skills · Y Fighting book · X Survival · Companions',
-      Journal:'J Quest log · Letters · Fieldbook · Relics',Activities:'Professions · Fish · Forge · Z Build mode',
-      Realm:'L Dispatch · U Town · Domain · Council',Travel:'M World map · Ships · Ship upgrades · Take off',
+      Journal:'J Quest log · Story · Guild quests · Dungeons · Twelve Thrones · Starfall Trials · Letters · Fieldbook',Activities:'Professions · Fish · Forge · Z Build mode',
+      Realm:'L Dispatch · Villages · Starwire · U Town · Domain · Council',Travel:'M World map · Ships · Ship upgrades · Take off',
       System:'H Guide · P Friends · Esc Settings'},
     'The backpack also has tabs for Gear, Craft, Fish and Wallet. To trade at a shop or use Crown Bank, visit the building in person.',
-    ['guide-pack','guide-gear','guide-housing','ship-moth','guide-coop'])
+    ['guide-skills','guide-pack','guide-gear','guide-housing','ship-moth','guide-coop'])
+  const refs={Combat:[],Gathering:[],Artisan:[],Advanced:[]}
+  for(const t of trades)refs[t.group].push([t.name,'profession-'+t.id])
+  refs.Combat.push(['Combat','skill-combat'])
+  refs.Artisan.push(['Crafting','skill-craft'],['Firemaking','skill-fire'])
+  pages.push({
+    id:'guide-skills',name:'Skills and training',category:'Guides',art:['icon','book'],
+    description:'Press K or tap your portrait to see your XP and next unlock. Expand a group below and choose a skill for training tips. Mining ore also trains Engineering. Aether finds train Enchanting.',
+    stats:{Skills:Object.values(refs).flat().length,Levels:'1–99','Level 2':skillThreshold(2)+' XP','Courier level':'Advances separately'},
+    refs,source:'At level 2 each of the '+trades.length+' professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. Combat, Crafting and Firemaking unlock actions at landmarks.',
+    related:['skill-level','guide-guilds','guide-trials','guide-combat','guide-menus']
+  })
   add('night','Day and night',['icon','moon'],
     'Watch the clock under the region name. After sunset, keep a fire close or head for the lights of a settlement. The first light of dawn banishes the night hunters.',
     {Sunset:time(n.dusk)+'–'+time(n.hunt),Danger:time(n.hunt)+'–'+time(n.dawn),Dawn:time(n.dawn)+'–'+time(n.sunrise),Clock:'2 game minutes per second','Full day':'12 minutes of play'},
@@ -240,7 +251,7 @@ export function guidePages() {
     ['guide-mobile','guide-coop'])
   add('mobile','Move to mobile',['icon','compass'],
     'On the computer, run npm start and open its local solo address. Connect both devices to the same trusted Wi-Fi. In Settings choose Move to mobile, tick Include a copy of world and choose Create link.',
-    {Transfer:'One-time save copy','Claim window':'5 minutes',Network:'Local Wi-Fi over HTTP',Progress:'Separate after copying'},
+    {Transfer:'One-time save copy','Claim window':'5 minutes',Network:'Local Wi-Fi over HTTP needs the computer running',Progress:'Separate after copying',Offline:'Install from trusted HTTPS and open the Home Screen app online. Wait for Bring a save to confirm that the solo game and wiki are ready offline.'},
     'Scan the QR code. On iPhone, tap Copy for app if you included a save. In Safari, use Share → Add to Home Screen and leave Open as Web App on. Launch Emberwake and paste the link in Bring a save. Choose Load here to play in Safari instead. Keep the link private and the computer running. Choose Stop sharing when finished.',
     ['guide-saves','guide-start'])
   return pages
@@ -250,7 +261,7 @@ export function guidePages() {
 // the full index. The order of the forge's numeric IDs stays stable.
 const featured = [
   'guide-guilds','guide-trials','guide-thrones',
-  'guide-kingdoms','guide-five-orders','guide-landing-weather',
+  'guide-kingdoms','guide-five-orders','guide-skills','guide-landing-weather',
   'planet-0','guardian-0','place-palace','ship-moth','gear-1999','person-angel',
   'fish-11','place-inn','currency-darkMatter','planet-vesper','creature-slime','place-homestead',
 ]

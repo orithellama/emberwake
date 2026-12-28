@@ -194,9 +194,11 @@ Each planet offers four field jobs. Press **J** and choose **Field jobs**. On su
 
 ### Train your skills
 
-Press **K** or tap your portrait. Choose a skill to see its field activities and next unlock. For example, six complete tree harvests earn the 48 Woodcutting XP needed for **Split timber**. Break ore veins for Mining and Engineering. An aether find also trains Enchanting. Search unexplored regions to train Astronomy and travel with a fed Tinker beetle to train Robotics.
+Press **K** or tap your portrait. Choose one of 27 skills to see its field activities and next unlock. Each goes up to level 99. Search the wiki for **Skills and training** to browse all four groups.
 
-The 24 professions each unlock a recipe at level 2. **Workshop** spends supplies and game time on the displayed output. Making workshop supplies earns no XP.
+Six complete tree harvests earn the 48 Woodcutting XP needed for **Split timber**. Break ore veins for Mining and Engineering. An aether find also trains Enchanting. Search unexplored regions to train Astronomy and travel with a fed Tinker beetle to train Robotics.
+
+At level 2, each of the 24 professions unlocks a supply recipe in **Menus → Professions**. These cost supplies and game time and grant no XP. Recipes in **J → Guild quests → Workshop** award the listed skill XP. The three remaining skills, Combat, Crafting and Firemaking, unlock actions at landmarks.
 
 ### Refill your water flask
 
@@ -208,7 +210,7 @@ Open **Survival → Needs → Water flask** and press **Refill flask**. It fills
 - **Upgrade the fleet.** Open **Menus → Ship upgrades** or visit Engineering in the cabin. All ships share your blink engine, medbay, salvage scanner, warp core, hull plating, pulse cannons, ion thrusters and mining laser. Each module has three tiers. The wiki lists their costs.
 - **Repair Moth.** Finish the 21 chapters of Act I. Fit the cooling loop at Moth for 18 timber, 12 ore and 4 aether. Recover the Seed Sigil from the Briar Stag. Use **Craft** to build a warp drive with 3 heartwood, 2 star ore and 1 aether. Press **E** beside the ship and choose **Board** for the cabin or **Take off** for flight. You can also use **Menus → Take off** near the ship. A warp core lets you launch remotely from safe ground.
 - **Fly over land.** Steer with **WASD**, the arrow keys or the stick. Press **E** or tap **Land** on dry ground with space for the hull and hatch, away from enemies. Your map marks where you parked. Press **Space** or tap **Ascend** to leave the atmosphere.
-- **Visit the next story world.** Open **Chart** in orbit. **Fly to orbit** approaches a world. Choose **Warp** on Cinderdeep to continue Nell’s story. Each later route needs the previous world’s sigil.
+- **Visit the next story world.** Open **Chart** in orbit. **Fly to orbit** approaches a world. Choose **Warp** on Cinderdeep to continue Nell’s story. Later landings can require story progress, a guardian’s sigil or special equipment. Check **Chart → Locked** before setting out.
 - **Fight pirates.** Steer with **WASD**, hold **Space** to shoot and press **Shift** to dash. On a phone use the stick, **Fire** and **Dash**. Disable all three pirate ships to board the flagship. Cross both relays and collect the treasure.
 - **Explore deep space.** Use **Chart** for autopilot, **Ship** for crew, repairs and fleet orders, and **E** to dock. Long routes automatically enter cruise. For manual cruise, steer and hold **Shift** or **Boost** for 1.25 seconds. Check the fuel estimate before setting out. One aether refines into 35 fuel. The rescue tug returns you to Copper Ring.
 - **Earn free service.** Register at one of 13 distant outposts. Land on its neighboring planet, sample soil, inspect a fossil and align the telescope. Return to that outpost and file your survey to earn 32 crowns in the inner systems or 58 crowns and one star glass farther out. The station will refuel and repair your ship for free.
@@ -222,7 +224,7 @@ Choose **Land** in orbit to descend over a survey world. Steer to dry ground and
 
 ### Trace the signal on Neon Meridian
 
-In orbit, open the chart and find **Relay Zero**. Neon Meridian lies just east of the relay. Start at the landing pad, follow the feeder cable to Line Zero and tune the aerial in Gridspire. Harvest Wirewood, Circuit ferrite and Laser orchids. Look for Phase wire in the mines and Pulse credits in the local economy.
+In the new campaign, complete **Burn the embargo** on Solar salt to unlock landing. In orbit, open the chart and find **Relay Zero**. Neon Meridian lies just east of the relay. Start at the landing pad, follow the feeder cable to Line Zero and tune the aerial in Gridspire. Harvest Wirewood, Circuit ferrite and Laser orchids. Look for Phase wire in the mines and Pulse credits in the local economy.
 
 ### Dive on Coral Sea and Night Reef
 

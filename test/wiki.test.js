@@ -13,6 +13,17 @@ import {guildRecipes,guildQuests,guildSupplies,guildLabel,guildSkill} from '../p
 import {guildGear} from '../public/guild-gear.js'
 import {mythicGear,thrones} from '../public/mythics.js'
 import {trialGuides,trialLayers,hitGoal} from '../public/trials.js'
+import {Game,newGame} from '../public/game.js'
+import {skillRows} from '../public/skill-panel.js'
+
+test('the training guide links every skill in character sheet order',()=>{
+  const guide=byId.get('guide-skills')
+  const rows=skillRows(new Game(newGame(413)).s)
+  assert.equal(guide.stats.Skills,rows.length)
+  assert.deepEqual(Object.entries(guide.refs).flatMap(([group,links])=>
+    links.map(([name,id])=>[group,name,id])),rows.map(t=>
+      [t.group,t.name,(t.action?'profession-':'skill-')+t.id]))
+})
 
 test('ranged practice, item and mastery pages agree on the live reach of each starter weapon',()=>{
   for(const key of ['bow','gun','staff']){

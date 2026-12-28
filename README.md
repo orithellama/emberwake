@@ -1,26 +1,50 @@
 # Emberwake · The Lost Letters
 
-[Download v2.2.2](https://github.com/orithellama/emberwake/releases/tag/v2.2.2) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
+
+Emberwake is a pixel-art RPG for desktop and mobile browsers. Play the solo story at your own pace or join friends on a private server. The features below are in [the latest source](#play). The [v2.2.2 download](https://github.com/orithellama/emberwake/releases/tag/v2.2.2) is an earlier build.
 
 ![A courier in the green meadows of Bloomreach](docs/images/bloomreach.png)
 
-A local-first adventure built with Three.js, native-resolution pixel art and Web Audio. You play a courier following the trail of your missing sister Nell. The old mailship has returned without her. Somewhere inside its broken bell, you hear two knocks.
+## What you can do
+
+| Activity | How it plays |
+| --- | --- |
+| [Story and quests](PLAY.md#quests-dungeons-and-loot) | Follow 82 chapters across 20 worlds. Defend villages, sneak past patrols and influence five orders. Discover four endings, 40 guild quests and 25 order commissions. |
+| [Exploration](PLAY.md#explore-bloomreach) | Track hunts through mountain mist, explore caves and dive to sunken cities. Mark places on the map and teleport to explored destinations every 24 minutes. |
+| [Combat](PLAY.md#learn-a-spell-or-weapon) | Parry a heavy hit, roll out of danger or chain spells. Mix swords, shields, guns, bows, crossbows, wands and staffs with 60 spells across ten schools. |
+| [Dungeons and bosses](PLAY.md#quests-dungeons-and-loot) | Replay a vault, descend five floors or challenge just the boss. Clear every enemy for a Scroll of Escape. Break the Twelve Thrones’ seals with specials to hunt 13 Mythic weapons. |
+| [Loot and crafting](PLAY.md#quests-dungeons-and-loot) | Inspect drops before taking them. Tan cowhides for ranger armor, forge gear or salvage spares. Expand your pack from 28 to 70 slots and bank valuables in town. |
+| [Survival and fishing](PLAY.md#fishing-and-field-jobs) | Manage hunger, thirst, temperature and oxygen. Set three lines, catch 120 species, cook over a fire and shelter from night hunters. |
+| [Settlements](PLAY.md#from-tent-to-town) | Pitch a tent or earn a deed. Place buildings, hire villagers, assign jobs, grow food and defend your walls. Govern a kingdom, levy taxes and negotiate peace. |
+| [Companions](PLAY.md#travel-with-a-companion) | Tame wildlife, recruit residents or hatch a sky drake. Send pets to gather supplies and carry spare stacks in horse or donkey saddlebags. |
+| [Trade](PLAY.md#starwire-exchange) | Sell gear at general stores, visit specialist shops and place orders with local traders on each planet’s Starwire Exchange. Haul scarce goods between worlds for a profit. |
+| [Spaceflight](PLAY.md#fly-a-ship) | Repair Moth to unlock flight. Pilot seven ships, upgrade eight systems, mine asteroids, board pirate ships, survey planets and found colonies. |
+| [Starfall Trials](PLAY.md#quests-dungeons-and-loot) | Chase solo or party highscores across eight layers each of Bellspark Forge, The Midnight Still and Boss Rush. Bring two to four players on a private server. |
+| [Private co-op](#play-with-friends) | Up to 16 pilots can connect. Enter the shared Frontier for building, trade, guilds, raids and opt-in PvP. Campaigns and dungeon rematches stay solo. |
+
+## All 27 skills
+
+Open **Skills** with **K** or tap your portrait. Each skill levels from 1 to 99 through play. Your courier level advances separately.
+
+| Group | Skills |
+| --- | --- |
+| Combat | Swordsmanship, Archery, Magic, Defense, Stealth, Summoning, Combat |
+| Gathering | Woodcutting, Mining, Fishing, Farming, Hunting, Herbalism |
+| Artisan | Smithing, Alchemy, Cooking, Construction, Tailoring, Enchanting, Crafting, Firemaking |
+| Advanced | Engineering, Piloting, Robotics, Archaeology, Astronomy, Diplomacy |
+
+Mining an ore vein also trains Engineering. Finding aether trains Enchanting. Each of the 24 professions unlocks a supply recipe at level 2. Combat, Crafting and Firemaking unlock field actions. [How training works](PLAY.md#train-your-skills)
 
 ## The Kingdoms That Time Forgot
 
-Seven years after Lowbell vanished, a child climbs out of Moth’s wreck with a loaf of bread that’s still warm. She thinks she’s been gone nine days.
-
-New solo voyages follow 82 chapters across 20 worlds. Open **J → Story** to follow the next objective, work for the five orders or revisit your decisions. Protect a village, slip past searchlights, trace stolen time through Neon Meridian and choose what becomes of the roads between planets. The galaxy chart marks your current destination with a star.
+In a new solo voyage, follow the gold arrow to the child beside Moth. Open **J → Story** to follow the next objective, work for the five orders or revisit your decisions. The galaxy chart marks your current destination with a star.
 
 Existing voyages keep their original campaign. To switch one, stand outdoors on Bloomreach and choose **J → Story → New campaign**. This replaces your current story and locks flight and settlement upgrades until earned. Your gear, holdings, sigils and discoveries carry over. Export a copy in Settings to preserve the old plot. Private co-op keeps its original progression.
 
 Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. Read the [exploration and training guide](PLAY.md#explore-bloomreach).
-
-## Guild quests and the Twelve Thrones
-
-Press **J** to choose from 40 guild quests, replay dungeons or pursue the twelve rulers and their Mythic weapons. Fight through a vault or all five floors of a buried road to earn a Scroll of Escape. Right-click a drop or touch and hold to inspect it before picking it up. The illustrated wiki lists the steps, material costs, skill requirements, boss counters and drop rates.
-
-**Starfall Trials** has three eight-layer minigames with solo and party highscores. A private Friends host supports crews of two to four. Read the [quest and loot guide](PLAY.md#quests-dungeons-and-loot) for controls and replay rules.
 
 ## Play
 
@@ -33,11 +57,13 @@ npm start
 
 Open [the local game](http://127.0.0.1:4281/). The server binds to this computer by default. If you have the portable ZIP with the runtime files included, unzip it and run `node server.js` directly. No build, third-party account or API key is required. All game assets are served locally.
 
-Select **Wiki** on the title screen, or open [the local illustrated guide](http://127.0.0.1:4281/wiki.html). Search by item name, material or effect. Filter equipment by slot or rarity, bookmark favorites, and reveal puzzle answers only when you want them.
+Select **Wiki** on the title screen or open the [local illustrated guide](http://127.0.0.1:4281/wiki.html). Find [skill training](http://127.0.0.1:4281/wiki.html#guide-skills), quest checklists, material costs, boss tactics and drop rates. Filter equipment by slot or rarity, bookmark favorites and reveal puzzle answers when you want them.
 
 For a phone, join the same trusted Wi-Fi and select **Move to mobile → Create link** on the host computer. Scan the QR code and play in landscape. You can include a single-use copy of your solo save. Claim it within five minutes. Keep the computer running. The original and copy progress separately. Close access with **Stop sharing**.
 
-**On iPhone**, open the link in Safari and tap **Share → Add to Home Screen**. Leave **Open as Web App** on if shown, then tap **Add**. Use the Emberwake icon to launch without the Safari toolbar. If you included a save, tap **Copy for app** before installing and use **Bring a save** in the app. See [the phone guide](PLAY.md#move-to-mobile) for offline play and backups.
+**On iPhone**, open the link in Safari. If you included a save, tap **Copy for app** first. Choose **Share → Add to Home Screen**, leave **Open as Web App** on if shown and tap **Add**. Launch Emberwake from its icon and use **Bring a save** to import your copy.
+
+The local Wi-Fi link requires the host computer. For offline solo play and wiki access, install from a trusted HTTPS site and wait for **Bring a save** to confirm the download. See [the phone guide](PLAY.md#move-to-mobile) for backups.
 
 To serve solo play on all network adapters manually, stop the default server and run
 
@@ -47,15 +73,12 @@ npm start -- --lan
 
 Open the LAN address printed in the terminal. The phone layout is landscape, with a rotated view if the device remains portrait. Fullscreen and orientation lock depend on browser support. You can also use a different port, for example `PORT=4282 npm start -- --lan` on macOS or Linux. LAN mode serves the game to devices that can reach that port. It does not share save files.
 
-## In the current source checkout
-
-The download above is the published v2.2.2 release. Run the source checkout to try the updates below.
+## Player menu and equipment
 
 - **Open your player menu.** Press **B** for your pack. The left rail switches between your pack, equipment, fighting book, crafting, skills, quests, milestones and realm. **N** opens the full directory.
 - **Trade in town.** A general store buys every carried stack, including spare weapons. Specialist stock varies by settlement. **L → Starwire** opens that world’s exchange. Orders match against local NPC traders and stay in your save.
-- **Find Neon Meridian.** After repairing Moth, ascend and look east of Relay Zero on the chart. Trace the lost transmission from Gridspire through the underground rail line.
+- **Find Neon Meridian.** In the new campaign, finish *Burn the embargo* on Solar salt to unlock landing. Look east of Relay Zero on the chart. Trace the lost transmission from Gridspire through the underground rail line.
 - **Choose a side.** Open **L → Villages** to check food, defenses and local trade needs. Defend settlements from bandits or attack outlying hamlets. A sealed letter in each world lets you decide who learns the truth.
-
 - **Find a screen.** Press **N** or tap the **Menus** grid, including from an open panel. Pick a destination such as **Ships**, **Professions** or **Companions**. The backpack keeps five tabs across the top for Items, Gear, Craft, Fish and Wallet.
 - **Follow a quest.** Press **J** to see the next objective, direction, rewards and story chapters. Track a quest or use the Fieldbook to find eight missing letter fragments. Press **H** for the illustrated Field guide and **K** to check XP and unlocks.
 - **Pack for the trip.** Press **B** to inspect items beside a 28-slot grid. Upgraded packs scroll in groups of seven while the selected item stays in view. Identical items stack. Worn gear takes no backpack space. Six upgrades add seven slots each, up to 70. Preview what you’ll recover before salvaging a spare. You can also drop one item or a stack, then tap the loot or press **E** to recover it. Excess rewards land at your feet.
@@ -67,6 +90,9 @@ The download above is the published v2.2.2 release. Run the source checkout to t
 - **Hunt the night crawler.** Dodge its marked slam or parry just before impact. Each kill has a 1 in 1,000 chance to drop one of four legendary Fire of the Night weapons. These require courier level 8 and burn targets for four seconds.
 
 Levels take more XP, enemies have more health and tameable wildlife is rarer. Regional fruits and herbs have distinct uses. In **Survival → Needs**, drink water or mix a flask drink with one aether for Ion fizz to restore mana and hydration.
+
+<details>
+<summary>Earlier releases, screenshots and gameplay notes</summary>
 
 ## [v2.2.2 · The Book of Magic](docs/releases/v2.2.2.md)
 
@@ -129,6 +155,8 @@ Once you repair Moth, fly over the terrain and land in a clearing, or ascend to 
 
 All 20 planets stream terrain as you explore. Survey worlds have their own settlements, wildlife, climate, gravity and trade goods. Camps, checkpoints, fishing lines, dropped items and saved places belong to the planet where you left them. Your backpack, skills and bank travel with you.
 
+</details>
+
 ## First trip
 
 1. Follow the gold arrow to the child beside the wreck. Press **E** or tap the child and decide who should protect her. **J** shows what your decision meant to the five orders.
@@ -151,7 +179,7 @@ Each world seed places the four story landmarks at different bearings and distan
 
 Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Find regional money in chests, from every fourth timber or ore harvest, and from kills. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
 
-- **Make a home.** Head into open country with 6 heartwood, 2 star ore and 10 crowns. Use **Menus → Town** to place a house, set a return point and expand up to ten buildings on each planet. Collect production from the ledger.
+- **Make a home.** In the new campaign, reach Construction 15 and buy a 500-crown deed in open country. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → Town**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
 - **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. Slot 6 makes a campfire for 2 heartwood. Ordinary enemies remain dangerous.
 - **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Repair Moth before taking the shuttle to Vesper. Your decisions determine the ending and its daily reward.
 - **Explore the ship.** Press **E** near your repaired ship and choose **Board**. Visit the hold, exchange currency or sleep in your bunk to set a checkpoint.
@@ -175,7 +203,7 @@ Press **Space** or tap **Ascend** to enter orbit. Open **Chart** for routes and 
 
 Long plotted flights accelerate automatically. For manual cruise, steer and hold **Shift** or **Boost** for 1.25 seconds. Register at a remote outpost and survey its neighboring planet. File all three readings back at that station to earn crowns and unlock free repairs and fuel there.
 
-Select **Locked** or **Unlocked** on the chart to filter by landing access. You can approach a locked planet in orbit. Select it to see which sigil or equipment you need. Fit a mask in **Ship → Kit** for the gas worlds. The same menu sells diving suits and submarines. On a survey world, press **J** or tap the quest tracker to mark and scan the landing pad, cave entrance and capital.
+Select **Locked** or **Unlocked** on the chart to filter by landing access. You can approach a locked planet in orbit. Select it to see which story chapter, sigil or equipment you need. Fit a mask in **Ship → Kit** for the gas worlds. The same menu sells diving suits and submarines. On a survey world, press **J** or tap the quest tracker to mark and scan the landing pad, cave entrance and capital.
 
 To try a trade run, buy Orchard amber for 4 crowns at a Bloomreach market under **Planet cargo**. Open **Chart → Trade routes**. Cinderdeep pays 8 crowns per unit while its order is open. The chart ranks buyers by the value of the requested cargo in your backpack before travel costs. Every planet has one local export and one high-demand import. See [the pilot guide](PLAY.md#planetary-trade) for trading limits and a second route.
 
@@ -203,6 +231,8 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 | All menus | N | Menus grid |
 | Walk | Click ground, WASD or arrows | Tap ground or left thumbstick |
 | Interact, fish or gather | Click a target or E | Tap a target or context prompt |
+| Inspect a drop | Right-click | Touch and hold |
+| Open backpack item actions | Right-click a slot | Tap a slot |
 | Attack | Click an enemy or hold Space | Tap an enemy or hold attack |
 | Fighting book | Y | Fighting book |
 | Guard and parry | R | Shield |
@@ -231,7 +261,7 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 A mint pin takes priority over the story arrow and clears when you arrive. Use **M → Places → Save here** to name a favorite spot. From safe ground outdoors, teleport to an explored area, visited town or saved spot on an unlocked planet. Lit waystones set a landing point. Recall returns you to the ship. Map travel and Recall share a **24-minute cooldown** that runs even while the game is closed. The short-range movement skill on **T** recharges separately.
 
-The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,204 equipment designs, including 480 wands, 480 crossbows and the four crawler drops. Compare gear bonuses, spell costs and attack timings across all four realms and Vesper. Ship designs share your fleet upgrades.
+The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,228 equipment designs, including guild gear, the four crawler drops and all 13 Mythics. Compare gear bonuses, spell costs and attack timings across all four realms and Vesper.
 
 | Guardian | Permanent trophy |
 | --- | --- |
@@ -270,6 +300,8 @@ There is no active cloud sync. An optional, unapplied Supabase schema lives in `
 Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter. Ultra uses a 3× output with additional glow. High and Ultra use adaptive graphics by default. Choose **Fixed** in Settings to keep the selected detail level or use Low for slower devices. On browsers without WebGL2 the game can draw sprites with Canvas 2D and omit the GPU filters.
 
 ## Development
+
+The game uses Three.js, native-resolution pixel art and Web Audio. The static build includes the solo game and wiki.
 
 - `public/build-editor.js` handles placement for camps in `public/build.js` and villages in `public/homestead.js`. `public/path.js` and `public/fishing.js` handle click routes and lines.
 - `public/realms.js`, `public/professions.js`, `public/companions.js` and `public/adventure.js` manage towns, training, followers and survival.

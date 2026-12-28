@@ -428,10 +428,10 @@ function skillsAndMoves(add){
 
 function ships(add){
   add('ship-launch','Take off and land','Ships',sprite('ship',0),'Repaired ship · E → Take off or Menus → Take off',
-    'Recover the Seed Sigil and craft the warp drive. Choose Board to explore the cabin or Take off to fly over the terrain. Find open, dry ground away from enemies to land. The map marks where you parked.',
+    'On a new solo voyage, finish Act I, including the cooling loop and the Briar Stag. Recover the Seed Sigil and craft the warp drive. Choose Board to explore the cabin or Take off to fly. Land on open, dry ground away from enemies. The map marks where you parked.',
     {Steer:'WASD, arrows or stick',Land:'E or Land',Ascend:'Space or Ascend','Remote launch':'Requires a warp core and safe ground'})
   add('ship-orbits','Campaign orbits','Ships',icon('warp'),'Take off → Ascend → Chart',
-    'Fly to any campaign orbit or select Warp to travel to an unlocked story world. Each guardian’s sigil opens the next route. To return to the ground, fly Home, descend to a hover and choose Land.',
+    'Fly to orbit to approach a planet or select Warp for an unlocked world. Check Chart → Locked for required chapters, sigils or equipment. A planet can be in reach before landing is allowed. To return, fly Home, descend to a hover and choose Land.',
     {Worlds:worlds.map(o=>o.name).join(', '),'First route':'Bloomreach to Cinderdeep',Chart:'M in orbit',Home:'Autopilot to your current world'})
   shipModels.forEach(({name,role,coin,crystal,description},i)=>{
     const price=i?coin.toLocaleString('en-US')+' crowns and '+crystal+' aether':'Your starting ship'
@@ -439,7 +439,7 @@ function ships(add){
       {Class:role,Cost:price,'Hull bonus':hullBonusText(shipModels[i]),Upgrades:'Shared across the fleet. Hull and module percentages add together.'})
   })
   const stationGuides={
-    helm:['compass','Choose a destination on the Galaxy chart or take off and ascend to orbit. A repaired drive and the previous guardian’s sigil unlock each story route.'],
+    helm:['compass','Choose a destination on the Galaxy chart or take off and ascend to orbit. Repair the drive first. Follow J → Story to open new routes and check the chart for landing requirements.'],
     upgrades:['hammer','Fit eight shared modules, each with three tiers. Improve blink range, health, chest loot and field travel, or tune hull plating, pulse cannons, ion thrusters and the mining laser.'],
     money:['coin','Exchange crowns for regional money and Dark Matter. Compare buying and selling rates before placing an order.'],
     bunk:['heart','Sleep for four hours to recover all HP and make the cabin your return point on this planet.'],
