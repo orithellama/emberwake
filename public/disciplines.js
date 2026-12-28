@@ -1,4 +1,5 @@
 import {mythicFor} from './mythics.js'
+import {capMana,drawnStyle,drawStyle,wieldingWand} from './gear.js'
 import {gravityAt} from './orbit.js'
 import {rank} from './professions.js'
 
@@ -223,7 +224,7 @@ export function selected(s,tool=activeTool(s)){
 export function initDisciplines(s){
   // Persist only known, unlocked IDs. Older saves inherit the original kit.
   s.arts=Object.fromEntries(Object.keys(disciplines).map(tool=>[tool,selected(s,tool).id]))
-  if(s.slot===6&&!hasRangedWeapon(s))s.slot=0
+  if(s.slot===6&&!hasRangedWeapon(s)){s.slot=0;capMana(s)}
   const saved=s.fighting
   s.fighting={spell:'',special:'',skill:'teleport'}
   for(const slot of Object.keys(s.fighting))bindMove(s,slot,saved?.[slot])
@@ -251,7 +252,7 @@ export function specialMove(s){
   const art=unlocked(s,tool,id)
   if(art)return {tool,art}
   const active=s.slot===6&&hasRangedWeapon(s)?'bow':s.style
-  const base=selected(s,active),weapon=mythicFor(s,active)
+  const base=selected(s,active),weapon=drawnStyle(s)===active&&mythicFor(s,active)
   if(!weapon)return {tool:active,art:base}
   // An explicitly bound special still wins. Auto follows the held relic.
   const i=weapon.id-7204
@@ -269,14 +270,13 @@ export function equipArt(s,tool,id){
   if(!s.arts)initDisciplines(s)
   s.arts[tool]=id
   // A bow uses its own quick slot. Switching back restores the main weapon.
-  s.slot=tool==='bow'?6:0
-  if(tool!=='bow')s.style=tool
+  drawStyle(s,tool)
   return true
 }
 export const wandPower=.85
 export const wandWindup=.8
 export function tempo(s,entry){
   const gravity=gravityAt(s)??1
-  const windup=entry.school && s.armory?.equipped?.wand!=null ? wandWindup : 1
+  const windup=entry.school&&wieldingWand(s)?wandWindup:1
   return {delay:Math.round(1000*entry.delay*windup/gravity**.08)/1000,speed:Math.round(entry.speed*gravity**.2)}
 }

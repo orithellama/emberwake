@@ -12,7 +12,7 @@ import {trophies} from './bosses.js'
 
 export const panelEmblems={
   departure:'warp',milestones:'relic',village:'house',exchange:'coin',
-  craft:'hammer',relics:'relic',realm:'crown',domain:'house',council:'mail',professions:'book',adventure:'heart',
+  craft:'hammer',relics:'relic',realm:'crown',dispatch:'mail',domain:'hammer',council:'sword',professions:'book',adventure:'heart',
   companions:'feather',fish:'fish',hangar:'warp',money:'coin',estate:'house',loadout:'shield',upgrades:'gear',
   settings:'gear',mobile:'compass',friends:'portal',dialog:'book',encounter:'compass'
 }

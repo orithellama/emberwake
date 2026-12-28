@@ -22,7 +22,7 @@ for(const [engine,width,height] of [[chromium,1260,780],[webkit,812,375]]){
     await page.getByText('Continue',{exact:true}).click()
     await page.evaluate(()=>document.fonts.ready)
     await page.keyboard.press('l')
-    await page.getByText('Villages',{exact:true}).click()
+    await page.getByRole('button',{name:'Local villages',exact:true}).click()
     const panel=page.locator('#panel')
     await panel.getByText('Raid village',{exact:true}).waitFor()
     assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.querySelector('.body').scrollWidth<=e.querySelector('.body').clientWidth+1),true)

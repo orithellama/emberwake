@@ -1,4 +1,4 @@
-import {conflict,gearInfo,gearMana,gearRequirement,guardStamina,maxMana,previewGear,statNames,stats,weaponStyle} from './gear.js'
+import {conflict,drawnStyle,gearInfo,gearMana,gearRequirement,guardStamina,maxMana,previewGear,statNames,stats} from './gear.js'
 import {wandPower,wandWindup} from './disciplines.js'
 import {oxygenDrain} from './adventure.js'
 
@@ -13,7 +13,8 @@ export function loadoutStats(s,tool){
 // holding a staff should compare it with the gun the player has ready.
 export function gearChanges(s,item){
   const id=conflict(s,item),current=id==null?null:gearInfo(id)
-  const next=previewGear(s,item),before=loadoutStats(s,weaponStyle(next)),after=loadoutStats(next)
+  const next=previewGear(s,item),tool=drawnStyle(next)
+  const before=loadoutStats(s,tool),after=loadoutStats(next)
   const changes=[]
   function add(name,from,to,unit='',lowerBetter=false){
     if(from===to||id===item.id)return
@@ -25,8 +26,8 @@ export function gearChanges(s,item){
   }
   // Locked items can be previewed. Isolate their mana bonus from future
   // level gains so the comparison only counts what the item contributes.
-  const mana=maxMana(s)
-  add('Max mana',mana,mana+gearMana(next)-gearMana(s))
+  const mana=maxMana(s,tool)
+  add('Max mana',mana,mana+gearMana(next)-gearMana(s,tool))
   add('Guard cost',guardStamina(s),guardStamina(next),'',true)
   add('Air / min',Math.round(60*oxygenDrain(s)),Math.round(60*oxygenDrain(next)),'',true)
   const wandFactor=(state,n)=>state.armory.equipped.wand!=null?Math.round(n*100):100

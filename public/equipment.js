@@ -3,7 +3,7 @@ import {actor} from './art/actors.js'
 import {heroPose} from './art/motion.js'
 import {gearArt} from './wiki-art.js'
 import {compareGear,loadoutStats} from './gear-comparison.js'
-import {bonuses,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,gearMana,rightHand,weaponStyle,weaponStyles,weaponTool,tiers,handNotes} from './gear.js'
+import {bonuses,drawnStyle,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,rightHand,weaponStyle,weaponStyles,weaponTool,tiers,handNotes} from './gear.js'
 import {hasRangedWeapon} from './disciplines.js'
 import {capacity,packUpgrades,stacks,upgradePack} from './pack.js'
 
@@ -24,7 +24,7 @@ const hints={
   shield:handNotes.shield,
   charm:'Wear a necklace to gain its enchanted bonuses.',
   band:'A wristband improves melee attacks.',ring:'A ring improves magic attacks.',
-  axe:'A better axe brings in more heartwood.',pick:'A better pickaxe brings in more ore.'
+  axe:'A better axe brings in more timber.',pick:'A better pickaxe brings in more ore.'
 }
 const node=(tag,cls,text='')=>{
   const el=document.createElement(tag)
@@ -48,7 +48,7 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
     const weapons=id==='weapon',selected=weapons?equippedWeapon(s,tool):null
     const active=weapons?selected?.id:current(id)
     const available=tool!=='bow'||hasRangedWeapon(s)
-    const drawn=activeTool===tool&&s.slot!==1&&s.slot!==2
+    const drawn=drawnStyle(s)===tool
     const profile=btn('',()=>{direction=(direction+1)%4;preview()},'wearProfile')
     profile.setAttribute('aria-label','Rotate character')
     profile.title='Rotate character'
@@ -93,7 +93,7 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       cell.setAttribute('aria-label',name+' slot')
       cell.setAttribute('aria-description',cell.title)
       cell.setAttribute('aria-pressed',String(weapons&&tool===style))
-      cell.setAttribute('aria-current',String(activeTool===style))
+      cell.setAttribute('aria-current',String(drawnStyle(s)===style))
       if(gear){
         cell.classList.add('filled')
         cell.style.setProperty('--edge',tiers[gear.tier].color)
@@ -125,8 +125,11 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
     }
     const choices=s.armory.owned.map(o=>gearInfo(o.id)).filter(g=>weapons?rightHand.includes(g.slot)&&weaponTool(g.slot)===tool:g.slot===id)
     choices.sort((a,b)=>Number(b.id===active)-Number(a.id===active)||b.tier-a.tier||a.level-b.level)
-    const totals=bonuses(loadoutStats(s,tool),gearMana(s))
-    if(totals)scroll.append(node('div','wearStats',(weapons&&!drawn?'When active · ':'')+totals))
+    // Inspecting a saved weapon never changes the totals. Its own bonuses
+    // and comparisons stay on its card until the player draws it.
+    const totals=bonuses(loadoutStats(s))
+    const held=families[drawnStyle(s)]||(s.slot===1?'Axe':'Pickaxe')
+    scroll.append(node('div','wearStats','Active gear · '+held+' · '+(totals||'No bonuses')))
     const hint=weapons?handNotes[selected?.slot]||hints[tool]:hints[id]
     if(!choices.length){
       scroll.append(node('strong','',weapons&&available?'Standard weapon':'Empty slot'),node('div','wearNote',hint||'This armor protects you from incoming attacks.'),
@@ -157,7 +160,7 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       scroll.append(b)
     }
     if(choices.length&&hint)scroll.append(node('div','wearNote',hint))
-    if(weapons)scroll.append(node('div','wearNote','Q cycles weapon styles. The active weapon adds combat stats. Your highest weapon Magic bonus adds mana.'))
+    if(weapons)scroll.append(node('div','wearNote','Q cycles weapon styles. Only the active weapon adds stats and mana. Switching back never refills spent mana.'))
     if(magic&&weapons&&tool==='staff')actions.append(btn((selected?.type||'Staff')+' spell',magic,'action'))
     else actions.append(btn('Forge',()=>openPanel('forge'),'action'))
     if(back)actions.append(btn('Open armory',()=>openPanel('armory'),'action primary'))

@@ -252,7 +252,7 @@ function hud(){
     label('#quest b','Dungeons · '+(game.zone.depth?'B'+game.zone.depth+'/5':'Vault'))
     label('#objective',run.scroll?'100% · Use scroll':run.paper?'100% · Find scroll':run.done?'100% · Rematch':(total-left)+'/'+total+' defeated · Dungeons')
   }else{
-  label('#quest b',pinned?s.pin.title||(s.pin.dispatch?'Dispatch':'Following pin'):acts[currentChapter(s)?.act]?.[0]||'The Last Bell')
+  label('#quest b',pinned?s.pin.title||(s.pin.dispatch?'World event':'Following pin'):acts[currentChapter(s)?.act]?.[0]||'The Last Bell')
   label('#objective',pinned&&s.pin.dispatch&&game.isPinnedHere()?'Find the mint diamond':pinned?'Pin  ·  '+s.pin.i+', '+(-s.pin.j):game.goal()[0])
   }
   $('#bossBar').hidden=!boss
@@ -542,8 +542,8 @@ function departure(body,action){
   frame.append(stage,info)
   body.append(frame,buttons)
 }
-const titles={exchange:'Starwire Exchange',milestones:'Milestones',village:'Settlements',realm:'Realm',professions:'Professions',domain:'My domain',adventure:'Survival',council:'War & trade',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'Town & respawn',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
-function openPanel(id){
+const titles={exchange:'Starwire Exchange',milestones:'Milestones',village:'Local villages',realm:'Realm',dispatch:'World reports',professions:'Professions',domain:'Settlement growth',adventure:'Survival',council:'War & aid',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'My settlement',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
+function openPanel(id,realmPage=0){
   if(id==='menus')return showMenus()
   const forge=id==='forge',wearing=id==='equipment'
   if(forge||wearing)id='armory'
@@ -552,7 +552,10 @@ function openPanel(id){
   const action=(label,fn,main=false)=>btn(label,fn,main?'action primary':'action')
   const inventory=[['inventory','Items'],['armory','Gear'],['craft','Craft'],['fish','Fish'],['money','Wallet']]
   if(id!=='craft'&&inventory.some(([k])=>k===id))tabs(body,inventory)
-  if(['realm','village','exchange','estate','domain','council'].includes(id))tabs(body,[['realm','Dispatch'],['village','Villages'],['exchange','Starwire'],['estate','Town'],['domain','Domain'],['council','Council']])
+  if(['dispatch','village','exchange','estate','domain','council'].includes(id)){
+    const back=describe(btn('‹ Realm',()=>openPanel('realm'),'returnMenu realmBack'),'Back to Realm')
+    panel.querySelector('header .close').before(back)
+  }
   if(id==='guild')guildPanel(game,body,{el,btn,openPanel,close,toast})
   if(id==='dungeons'||id==='thrones')delvePanel(game,body,id,{el,btn,openPanel,close})
   if(id==='trials')trialsPanel({game,body,party,el,btn,action,openPanel,save})
@@ -567,7 +570,7 @@ function openPanel(id){
   if(id==='trade')counter(game,body,{btn,openPanel,close})
   if(id==='bank')bankPanel(game,body,{btn,el,openPanel})
   if(id==='grimoire')grimoire(game,body,{btn,close,openPanel})
-  if(['realm','domain','council','professions'].includes(id))realmPanel(id,game,body,{el,row,action,show:openPanel,close,build,launch})
+  if(['realm','dispatch','domain','council','professions'].includes(id))realmPanel(id,game,body,{el,row,action,show:openPanel,close,build},realmPage)
   if(id==='companions')mates.companionPanel(game,body,()=>openPanel('companions'),close)
   if(id==='adventure')adventurePanel(game,body,()=>openPanel('adventure'),close)
   if(id==='inventory'||id==='armory')packPanel(game,body,{btn,el,openPanel,close},id==='armory',forge,wearing)

@@ -162,7 +162,7 @@ export function guidePages() {
     'Press N or tap the grid to open Menus. You can jump from one panel to another or choose Back to return. Press Esc to close a panel.',
     {Inventory:'B Items · G Gear · C Craft · Wallet',Character:'K Skills · Y Fighting book · X Survival · Companions',
       Journal:'J Quest log · Story · Guild quests · Dungeons · Twelve Thrones · Starfall Trials · Letters · Fieldbook',Activities:'Professions · Fish · Forge · Z Build mode',
-      Realm:'L Dispatch · Villages · Starwire · U Town · Domain · Council',Travel:'M World map · Ships · Ship upgrades · Take off',
+      Realm:'L Realm overview · U My settlement · Growth · War & aid',Travel:'M World map · Ships · Ship upgrades · Take off',
       System:'H Guide · P Friends · Esc Settings'},
     'The backpack also has tabs for Gear, Craft, Fish and Wallet. To trade at a shop or use Crown Bank, visit the building in person.',
     ['guide-skills','guide-pack','guide-gear','guide-housing','ship-moth','guide-coop'])
@@ -225,7 +225,7 @@ export function guidePages() {
   add('gear','Gear, forging & drops',['gear',1999],
     'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. Switch to Outfits for 15 sets across Mage, Ranger, Knight, Gunner and Astronaut. The preview compares the selected piece to your current loadout. Green values show gains, red values show losses. Check the Courier and skill requirements before you forge. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
     {Designs:gearCount,'Gear types':slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
-    'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Save one sword, one gun, a wand or staff and a bow or crossbow. The mint diamond marks your active weapon. Each attack uses its own style’s bonuses. Only the strongest weapon Magic bonus adds to max mana. Your shield stays on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
+    'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Save one sword, one gun, a wand or staff and a bow or crossbow. The mint diamond marks your active weapon. Only the active weapon contributes stats and max mana. Excess mana is lost if the cap falls. Switching back does not restore it. Your shield stays on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
     ['gear-7237','guide-thrones','guide-guilds','guide-loot','place-forge','guide-money','guide-combat'])
   add('money','Wallet & exchange',['specimen','currency','bloom'],
     'Every fourth timber or ore harvest and every fourth kill earns local currency. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
@@ -233,7 +233,7 @@ export function guidePages() {
     'Check the wallet in a backpack, market or ship. Guardians, expedition caches and the Vesper still yield Dark Matter.',
     ['place-still','currency-darkMatter','station-money'])
   add('housing','Housing & town building',['entity','house',1,0],
-    'Reach Construction 15 and buy a deed in open wilderness. Press Z and select Village. Choose Manage or press U outdoors to name your home. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.',
+    'Reach Construction 15 and press U in open wilderness to buy a deed and name your home. Press Z and select Settlement for permanent buildings. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.',
     {Deed:'500 crowns',House:'6 timber · 2 ore · 10 crowns',Limit:'1 town per world','Town size':'Up to 11 plots',Income:'Every 3 minutes of active play',Storage:'4 deliveries per business'},
     'A well unlocks the garden and inn. A market unlocks the forge and Crown Bank. Use the teller to move items. Collect earnings in Ledger and dismantle dependent buildings before removing a parent plot. Walls follow the village perimeter. Removing the last house clears its waystone and pauses hires until you rebuild.',
     ['place-homestead','town-plot-bank','guide-villagers','guide-respawn','outdoor-building','guide-stable'])
@@ -243,18 +243,18 @@ export function guidePages() {
     'Choose your active horse or donkey in Party and open Saddlebags. Select Backpack to store items or the mount’s name to take them back. Equipped gear stays on you. Each mount keeps its own cargo while at home. A helper needs energy, a safe path and backpack room.',
     ['companion-horse','companion-donkey','companion-dog','companion-cat','companion-eagle','companion-owl','companion-hare','companion-dragonfly'])
   add('villagers','Hiring villagers & assigning jobs',['entity','villager',2,0],
-    'Build a house. At home, open Town → People to hire your first miner. Select a job beside a name, or interact with a hired villager in the street. Jobs persist across trips and saves. Each pair or unpaired gatherer delivers one unit of their local material per shift.',
+    'Build a house. At home, open My settlement → People to hire your first miner. Select a job beside a name, or interact with a hired villager in the street. Jobs persist across trips and saves. Each pair or unpaired gatherer delivers one unit of their local material per shift.',
     {Hiring:'8 crowns once','Crew limit':'2 per plot, up to 20',Shift:'90 seconds of active play',Miner:'Local ore',Woodcutter:'Local timber',Herbalist:'Local flowers',Grower:'2 meals for the pantry',Sentry:'+3 defense against raids'},
-    'Collect in Town → Ledger. Each material stops accumulating at 40. Business income follows a separate three-minute clock. Sleeping advances neither clock.',
+    'Collect in My settlement → Ledger. Each material stops accumulating at 40. Business income follows a separate three-minute clock. Sleeping advances neither clock.',
     ['guide-housing','guide-happiness','domain-wall','town-plot-bank'])
   add('happiness','Happiness, food & defense',['icon','shield'],
     'Villagers share one meal per three workers each shift, rounded up. Growers cook before everyone eats. Trade two mushrooms for four meals in People. A well, garden and inn each give one extra happiness point after a meal. At less than 30% happiness, only growers and sentries keep working.',
     {Pantry:'60 meals',Fed:'+2 happiness plus amenities',Hungry:'−9 happiness',Walls:'+12 defense','Low taxes':'0–10% improves morale','High taxes':'Above 20% hurts morale'},
-    'Build City walls from Town or Domain. Wall sections leave gates and paths clear. A raid that breaches your defenses costs ten happiness points and can drain your treasury. Post sentries or hire guards from the barracks.',
+    'Build City walls from My settlement or Growth → Projects. Wall sections leave gates and paths clear. A raid that breaches your defenses costs ten happiness points and can drain your treasury. Post sentries or hire guards from the barracks.',
     ['guide-villagers','domain-wall','domain-barracks','civic-civic'])
   add('respawn','Respawn & checkpoints',['entity','shrine',0,0],
-    'A fall returns you to a safe point in your current realm with full health and your belongings. Use Town → Respawn to select home, a crafted camp or the ship landing.',
-    {Town:'U',Camp:'Quick slot 6',Bunk:'4 hours of rest',Home:'8 hours of rest'},
+    'A fall returns you to a safe point in your current realm with full health and your belongings. Use My settlement → Respawn to select home, a crafted camp or the ship landing.',
+    {Settlement:'U',Camp:'Quick slot 6',Bunk:'4 hours of rest',Home:'8 hours of rest'},
     'Resting at a fire or sleeping in the cabin changes your checkpoint. A checkpoint in another realm defaults to the current landing site.',
     ['station-bunk','guide-housing','guide-shelter'])
   add('maps','Maps, gravity & fast travel',['icon','map'],

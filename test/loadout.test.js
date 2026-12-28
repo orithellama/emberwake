@@ -200,10 +200,57 @@ test('shots retain the weapon used at release through a mid-flight swap in eithe
   }
 })
 
-test('a prepared spell cast while holding a sword can deliver a lethal burn and credit a single kill',()=>{
+test('a prepared spell cast while holding a sword cannot draw damage or burn from a readied staff',()=>{
   const {g,s,foe}=armed('staff')
   assert.ok(bindMove(s,'spell','air'))
+  const staffDamage=g.damageFor('staff',preparedSpell(s))
   assert.ok(equipArt(s,'sword','sword'))
+  const plain=g.damageFor('staff',preparedSpell(s))
+  assert.ok(plain<staffDamage)
+  g.cast()
+  advanceShots(g,.1)
+  assert.equal(foe.hp,999-plain)
+  assert.equal(foe.burn,undefined)
+  assert.equal(s.style,'sword')
+})
+
+test('a quick spell uses armor, but neither a slotted wand nor the held firearm’s Magic affix',()=>{
+  const {g,s,foe}=encounter()
+  const gun=42,wand=6244,shield=3566
+  s.armory.owned=[gun,wand,shield].map(id=>({id,count:1}))
+  assert.ok(bindMove(s,'spell','air'))
+  const spell=preparedSpell(s),plain=g.damageFor('staff',spell)
+  assert.ok(equip(g,shield))
+  const armored=g.damageFor('staff',spell)
+  assert.ok(armored>plain)
+  assert.ok(equip(g,wand))
+  assert.ok(equip(g,gun))
+  g.cast()
+  assert.equal(g.cd,spell.delay)
+  assert.equal(g.fx.find(f=>f.shot).shot.cue.wand,false)
+  advanceShots(g,.1)
+  assert.equal(foe.hp,999-armored)
+  assert.equal(s.style,'gun')
+})
+
+test('bound specials do not draw an inactive weapon or inherit its damage and burn',()=>{
+  const {g,s,foe}=armed('gun')
+  assert.ok(bindMove(s,'special','gun'))
+  const {art}=specialMove(s)
+  const armedShot=g.damageFor('gun',art)
+  assert.ok(g.selectStyle('sword'))
+  const shot=g.damageFor('gun',art)
+  assert.ok(shot<armedShot)
+  g.special()
+  advanceShots(g,.2)
+  assert.equal(foe.hp,999-Math.round(shot*art.mult))
+  assert.equal(foe.burn,undefined)
+  assert.equal(s.style,'sword')
+})
+
+test('a prepared spell with an active Night staff can deliver a lethal burn and credit a single kill',()=>{
+  const {g,s,foe}=armed('staff')
+  assert.ok(bindMove(s,'spell','air'))
   foe.hp=g.damageFor('staff',preparedSpell(s))+5
   const coins=s.bag.coin
   g.cast()

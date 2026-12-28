@@ -151,7 +151,7 @@ export function grimoire(game,body,{btn,close,openPanel}){
       if(style==='staff'&&slot==='weapon'){
         const hand=equippedWeapon(s,'staff')
         option(hand?gearArt(hand):focus.toLowerCase(),focus,(hand?.name||focus+' spell')+' · '+selected(s,'staff').name,tool==='staff'&&s.slot===0,()=>{
-          s.style='staff';s.slot=0;update()
+          equipArt(s,'staff',selected(s,'staff').id);update()
         })
         continue
       }

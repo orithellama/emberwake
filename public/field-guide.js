@@ -61,7 +61,7 @@ const guides=[
   ]],
   ['Gear & skills','bag','chest','Manage your backpack','B opens Items, Gear, Craft, Fish and Wallet. C opens crafting directly.',[
     ['Pack','Identical items stack. Worn gear takes no space. Use Upgrade to expand from 28 to 70 slots in six steps. The first costs 260 crowns at level 3.'],
-    ['Equip','Open G → Equipped. Tap the courier to rotate. Ready one weapon per style. The mint diamond marks the weapon in your right hand. Menus → Relics shows your keepsakes and guardian powers.'],
+    ['Equip','Open G → Equipped. Tap the courier to rotate. Ready one weapon per style. Only the weapon marked by the mint diamond contributes stats and max mana. Menus → Relics shows your keepsakes and guardian powers.'],
     ['Outfits','G → Forge → Outfits previews 15 sets. Choose a role, set and piece. Check the green gains, red losses and skill level before forging. Wear pieces separately or combine sets.'],
     ['Storage','Salvage spare gear or drop it. To store items, find the gold coin on the map and visit Crown Bank in any city or village.'],
     ['Trade','Compare offers at striped market stalls. Specialists pay more for matching gear. Check the trader’s purse, then choose Sell → Negotiate to ask for more.'],
@@ -70,7 +70,7 @@ const guides=[
   ['Map & towns','map','shrine','Find a route home','Open M to set a pin. In Places, name and save exact spots or search explored towns.',[
     ['Teleport','Travel from safe ground to a visited region. Recall returns you to your ship. Both share a 24 minute recharge that runs while you are away.'],
     ['Crossings','Wade in shallow water. Follow deep channels to a bridge.'],
-    ['Building','Choose Menus → Build mode or press Z to set up camp. Press U for town building and checkpoints. L opens Dispatch, Town, Domain and Council.'],
+    ['Building','Press L to build a camp or start a permanent settlement. Growth shows the path to a city. Press U to manage your land or choose where to respawn.'],
     ['Expeditions','Look for quarries and ruins outside the city. Defeat every foe on each of five floors. Collect the Scroll of Escape for a 100% clear and use it in J → Dungeons to return to the entrance.']
   ]],
   ['Spaceflight','warp','ship','Repair Moth and take off','Complete Act I and recover the Seed Sigil from the Briar Stag. Craft a warp drive with 3 heartwood, 2 star ore and 1 aether. Press E near Moth and choose Board for the cabin or Take off for flight.',[

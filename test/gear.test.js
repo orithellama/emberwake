@@ -159,7 +159,7 @@ test('body pieces forge, protect their own slots, and survive a save alongside t
   }
 })
 
-test('Q draws each saved weapon with only its own bonuses, preserving shield, spells and mana', () => {
+test('Q draws each weapon with only its own bonuses and never restores spent mana', () => {
   const g = setup(), s = g.s, a = s.armory
   s.level = 10
   s.mastery = {sword:4000,gun:4000,staff:4000}
@@ -188,7 +188,7 @@ test('Q draws each saved weapon with only its own bonuses, preserving shield, sp
     assert.equal(equippedWeapon(s),weapon)
     assert.deepEqual(a.equipped,worn)
     assert.deepEqual([s.arts,s.fighting],kit)
-    assert.equal(maxMana(s),mana)
+    assert.equal(maxMana(s),mana+2*(weapon.bonus.magic||0))
     assert.equal(s.adventure.mana,mana)
     const [key,n]=Object.entries(weapon.bonus)[0]
     assert.deepEqual(stats(s),{...base,[key]:base[key]+n})
@@ -213,7 +213,7 @@ test('a locked bow is skipped, then a crossbow unlocks the fourth Q slot and sha
   assert.ok(equip(g,gun.id))
   assert.ok(equip(g,wand.id))
   const cap=maxMana(s)
-  assert.equal(cap,127+2*Math.max(gun.bonus.magic,wand.bonus.magic))
+  assert.equal(cap,127+2*wand.bonus.magic)
   assert.ok(g.changeStyle())
   assert.equal(s.style,'sword')
   assert.ok(equip(g,crossbow.id))

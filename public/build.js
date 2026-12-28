@@ -44,8 +44,8 @@ const saved=new WeakMap()
 
 export function buildPages(){
   return [{id:'outdoor-building',name:'Build mode',category:'Guides',art:['icon','hammer'],
-    description:'Press Z outdoors. Pick Camp for travel gear or Village for permanent buildings. Quick camp pitches a tent and lights a fire for 7 timber and 2 flowers. In the campaign, campfires are always available. Tents and snares need Survival 5. Chests, racks and benches also need Construction 10. '+campingHint,
-    source:'Tap a site or use Find spot, then confirm with Place. Drag to pan in Village. Choose Move, select a structure and tap a destination. Move here is free. Dismantle returns half the timber and ore, rounded down. Check the refund before confirming.',
+    description:'Press Z outdoors. Pick Camp for travel gear or Settlement for permanent buildings. Quick camp pitches a tent and lights a fire for 7 timber and 2 flowers. In the campaign, campfires are always available. Tents and snares need Survival 5. Chests, racks and benches also need Construction 10. '+campingHint,
+    source:'Tap a site or use Find spot, then confirm with Place. Drag to pan in Settlement. Choose Move, select a structure and tap a destination. Move here is free. Dismantle returns half the timber and ore, rounded down. Check the refund before confirming.',
     stats:{Aim:'WASD or arrows',Plan:'Number keys',Mode:'V',Move:'M',Turn:'R','Find spot':'F',Confirm:'Enter or Place',Dismantle:'X','Clear land':'C',Exit:'Done, Esc or Z'},
     related:['clear-land','guide-housing']},
     {id:'clear-land',name:'Clear land · Stumps, stones & logs',category:'Guides',art:['entity','rock',0,0],

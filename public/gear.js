@@ -156,6 +156,10 @@ export function gearInfo(id) {
 }
 
 export const weaponStyle = s => s.slot === 6 ? 'bow' : weaponStyles.includes(s.style) ? s.style : 'sword'
+// The quick bar remembers the selected style while an axe or pick is drawn.
+// Readied weapons stay assigned but contribute nothing until drawn.
+export const drawnStyle = s => s.slot===1||s.slot===2?'':weaponStyle(s)
+export const wieldingWand = s => drawnStyle(s)==='staff'&&s.armory?.equipped?.wand!=null
 export function equippedWeapon(s,tool=weaponStyle(s)) {
   const equipped = s.armory?.equipped
   if (!equipped) return
@@ -214,6 +218,7 @@ export function crawlerLoot(s,roll=Math.random,drop){
   return weapon
 }
 export function ignites(s,tool){
+  if(tool!==drawnStyle(s))return false
   const id=s.armory.equipped[tool]
   return validId(id)&&gearInfo(id).nightfire===true&&s.level>=gearInfo(id).level
 }
@@ -242,26 +247,35 @@ export function dropGear(s, source, drop) {
   return loot.join(' · ')
 }
 
-// Quick spells share a single reserve. Switching hands neither drains
-// mana nor stacks the Magic bonuses of four weapons.
-export function gearMana(s){
-  let magic=0,weapon=0
+// Match the combat sheet. Callers may preview a different style, without
+// touching the actual selection or granting the previewed bonus.
+export function gearMana(s,tool=drawnStyle(s)){
+  let magic=0
   const worn=s.armory?.equipped
   for(const slot in worn){
+    if(rightHand.includes(slot)&&weaponTool(slot)!==tool)continue
     const item=gearInfo(worn[slot])
-    if(item.level>s.level)continue
-    if(rightHand.includes(slot))weapon=Math.max(weapon,item.bonus.magic||0)
-    else magic+=item.bonus.magic||0
+    if(item.level<=s.level)magic+=item.bonus.magic||0
   }
-  return (magic+weapon)*manaGrowth.gear
+  return magic*manaGrowth.gear
 }
-export function maxMana(s){
+export function maxMana(s,tool){
   const magic=skillLevel(s.mastery?.staff||0)
-  return manaGrowth.base+((s.level||1)-1)*manaGrowth.courier+(magic-1)*manaGrowth.magic+gearMana(s)
+  return manaGrowth.base+((s.level||1)-1)*manaGrowth.courier+(magic-1)*manaGrowth.magic+gearMana(s,tool)
+}
+// A larger reserve is not a refill. Clamp on every switch, even when a
+// menu or a second input prevents the normal regeneration tick running.
+export function capMana(s){
+  if(s.adventure)s.adventure.mana=Math.min(s.adventure.mana,maxMana(s))
+}
+export function drawStyle(s,tool){
+  s.slot=tool==='bow'?6:0
+  if(tool!=='bow')s.style=tool
+  capMana(s)
 }
 export const guardStamina=s=>s.armory?.equipped?.shield!=null?10:14
 
-export function stats(s, tool = weaponStyle(s)) {
+export function stats(s, tool = drawnStyle(s)) {
   const result = { attack: 0, defense: 0, magic: 0, gun: 0, bow: 0, wood: 0, ore: 0 }
   for (const id of Object.values(s.armory?.equipped ?? {})) {
     const item = gearInfo(id)
@@ -363,7 +377,7 @@ export function equip(game, id) {
   const wearing = s.armory.equipped[item.slot] === id
   changeLoadout(s,item,wearing)
   // Apply the final loadout once. Swapping gear never restores spent mana.
-  if(s.adventure)s.adventure.mana=Math.min(s.adventure.mana,maxMana(s))
+  capMana(s)
   game.sound('loot')
   return commit(game, (wearing ? 'Removed · ' : 'Equipped · ') + item.name)
 }

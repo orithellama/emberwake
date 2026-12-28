@@ -19,7 +19,8 @@ Press **N** or tap the **Menus** grid on the toolbar. You can open it from a pan
 | --- | --- |
 | **B** or **Backpack** | Items, Gear, Craft, Fish and Wallet |
 | **K** or **Menus → Skills** | Skill levels, XP and unlocks |
-| **L** or **Menus → Dispatch** | Dispatch, Villages, Starwire, Town, Domain and Council |
+| **L** or **Menus → Realm overview** | Build a camp, manage land, visit local villages, open Starwire or pin a world event |
+| **U** or **Menus → My settlement** | Buy a deed, place buildings, manage residents and set a respawn point |
 | **J** or **Journal** | Quest log, Story, Letters, Fieldbook, Guide and Wiki |
 | **Menus → Relics** | Collected keepsakes and permanent guardian powers |
 | **P** or **Menus → Friends** | Private servers, friends and messages |
@@ -84,7 +85,7 @@ Press **Y** or tap **Fighting book**. The book opens on **Setup**. To try Air da
 
 Open **G → Equipped**. Pick **Melee**, **Gun**, **Magic** or **Ranged**, then equip a weapon. A staff and a wand share the Magic slot. A bow and a crossbow share Ranged. A mint diamond marks the active weapon. Assigned weapons stay out of the backpack. Replacing one returns it to the pack.
 
-Press **Q** or tap the weapon icon to cycle Melee → Gun → Magic → Ranged. The first three use starter weapons until you equip better ones. Ranged joins the cycle when you have a bow or crossbow. Slot **7** draws it directly. Each attack uses its own style’s equipment. The strongest Magic bonus among your four weapons counts once toward maximum mana, so changing weapons keeps your mana steady.
+Press **Q** or tap the weapon icon to cycle Melee → Gun → Magic → Ranged. The first three use starter weapons until you equip better ones. Ranged joins the cycle when you have a bow or crossbow. Slot **7** draws it directly. Only the active weapon adds stats and max mana. Armor and accessories keep their bonuses. A quick spell cast while holding a gun gets no staff or wand bonus. Switching to a lower mana cap trims excess mana. Switching back never refills it.
 
 Use **Y** to choose techniques for your weapons. Each has a different **F** special. The book shows timing at your current gravity and base damage before enemy resistance, armor and temporary combat effects. Projectiles deal damage when they arrive. Low gravity slows them down. Check **Wiki** to compare worlds.
 
@@ -131,7 +132,7 @@ Choose **Starwire** at a market or **L → Starwire** in the player menu. Browse
 2. Placing an order sets aside the crowns or items. A matching offer can fill immediately up to the quantity shown. Traders refresh every three game hours for one game day.
 3. Return to that world and open **Orders**. Collect a filled order or cancel the outstanding quantity to take the proceeds and the unused balance. If the pack is full, the exchange holds the goods until you make room.
 
-Each world keeps six order slots and the last eight receipts. **L → Villages** shows different local needs, wall repairs and raids. Sell an import there for local currency.
+Each world keeps six order slots and the last eight receipts. **L → Local villages** shows different local needs, wall repairs and raids. Sell an import there for local currency.
 
 ## Roads, rivers and campfires
 
@@ -148,12 +149,12 @@ Before upgrading an existing world, use **Settings → Export** for a backup. Wh
 
 1. Tap water or press **E** on the bank to set a line. Repeat up to three times. The rods stay behind. A bite waits for you, even across a save. Check **Backpack → Fish → Lines** and click a ready rod to collect it.
 2. Press **Z** outdoors. **Quick camp → Find spot → Place** pitches a tent and lights a fire for 7 timber and 2 flowers. It sets your checkpoint and closes the toolbar. For individual structures, use **Done**, **Esc** or **Z** to finish.
-3. Press **L** to pin an event in **Dispatch**. Visit **Town** to set a return point, **Council** for trade and conflict or **Domain** to improve a settlement. Choose **Menus → Professions** for workshops or **Menus → Companions** to tame, recruit, train and ride.
+3. Press **L** to pin a world event or read **Reports**. Choose **Set respawn** for return points, **War & aid** for repairs, trade and conflict or **Growth** for settlement upgrades. Choose **Menus → Professions** for workshops or **Menus → Companions** to tame, recruit, train and ride.
 4. Use **X** for Survival, **R** for a timed guard and **V** to sneak. Choose an element in Spells. Hit with another element within four seconds to trigger a reaction.
 
 ### Place, move and dismantle
 
-Press **Z** outdoors. Use **Camp** for travel gear or **Village** for a settlement. Pick a plan and click or tap the spot where its base should sit. **Find spot** suggests an open site. Review the preview and confirm with **Place**. In Village, drag the map to see the rest of the area. **Manage** opens the Town menu.
+Press **Z** outdoors. Use **Camp** for travel gear or **Settlement** for permanent buildings. Pick a plan and click or tap the spot where its base should sit. **Find spot** suggests an open site. Review the preview and confirm with **Place**. In Settlement, drag the map to see the rest of the area. **Manage** opens **My settlement**.
 
 - **Move** selects a structure. Tap another one or use **Next target**, choose its destination, then confirm with **Move here**. Moving is free. Chests keep their contents, businesses keep their production timers and a bound checkpoint follows its structure.
 - **Dismantle** shows the return before you confirm **Pack up** for camp gear or **Remove** for a village building. You recover half the timber and ore rounded down, plus stored chest contents. Collect any outstanding business income in **Ledger** and dismantle dependent buildings first.
@@ -168,7 +169,7 @@ Chop down a tree before clearing its stump. If you want the materials, pick up l
 
 ### From tent to town
 
-You can light a fire immediately. Reach Survival 5 through harvesting, hunting and fishing to build a tent or snare. Other camp gear requires Construction 10. Earn Construction experience by harvesting timber and ore, placing structures and repairing public works. Check **Town** for the requirements of your next charter.
+You can light a fire immediately. Reach Survival 5 through harvesting, hunting and fishing to build a tent or snare. Other camp gear requires Construction 10. Earn Construction experience by harvesting timber and ore, placing structures and repairing public works. Check **L → Growth** for the requirements of your next charter. A camp is optional. Village and City are stages of the same settlement. When you meet the requirements, choose **My settlement → Plans → Upgrade** at home.
 
 | Charter | Construction | Crowns | Requirements |
 | --- | ---: | ---: | --- |
@@ -179,9 +180,9 @@ You can light a fire immediately. Reach Survival 5 through harvesting, hunting a
 | City | 70 | 250,000 | Walls, government and five guards |
 | Kingdom | 90 | — | Citadel, eight soldiers, an active route and recognition at the capital during a treaty with 50 standing |
 
-In open wilderness press **U**, or choose **Village → Manage** from the building toolbar. If you’re still in town, choose **Pin wilderness** to mark a nearby region. Enter a name and preview a house for 6 timber, 2 ore and 10 crowns. Choose its site and confirm with **Place** to register the waystone. Advance to Village to unlock the **Crown Bank** plan. Visit its teller to use your shared vault.
+In open wilderness press **U**, or choose **Settlement → Manage** from the building toolbar. If you’re still in town, choose **Pin wilderness** to mark a nearby region. Enter a name and preview a house for 6 timber, 2 ore and 10 crowns. Choose its site and confirm with **Place** to register the waystone. Advance to Village to unlock the **Crown Bank** plan. Visit its teller to use your shared vault.
 
-In **Town → People**, hire villagers for 8 crowns each. Choose a job beside each name. A grower makes two meals every 90 seconds of play, enough for six hires. Without food, happiness falls. Miners, woodcutters and herbalists stop delivering below 30%. Assign sentries and build walls to help protect the treasury. Open **Ledger** at home to collect materials and business income.
+In **My settlement → People**, hire villagers for 8 crowns each. Choose a job beside each name. A grower makes two meals every 90 seconds of play, enough for six hires. Without food, happiness falls. Miners, woodcutters and herbalists stop delivering below 30%. Assign sentries and build walls to help protect the treasury. Open **Ledger** at home to collect materials and business income.
 
 ### Travel with a companion
 

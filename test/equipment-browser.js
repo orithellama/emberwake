@@ -92,7 +92,7 @@ async function check(browser,width,height){
   assert.deepEqual(w.armory.equipped,{shield,staff,crossbow})
   await use(at('.wearActions button:has-text("Fighting book")'))
   await press('Magic')
-  await at('.rankLabel:has-text("100 / 108 MP")').waitFor()
+  await at('.rankLabel:has-text("100 / 104 MP")').waitFor()
   await shot('magic')
   await press('Ranging')
   await at('.artPage:has-text("Pinning shot")').waitFor()
@@ -150,6 +150,7 @@ async function check(browser,width,height){
     assert.equal(await ready(tool).getAttribute('aria-current'),'true')
   }
   await use(ready('sword'))
+  assert.equal(await at('.wearStats').innerText(),'Active gear · Ranged · Bow +19')
   await shot('four-weapons')
   const board=at('.wearBoard')
   assert.ok(await board.evaluate(el=>{
@@ -160,6 +161,7 @@ async function check(browser,width,height){
   }),'All four weapon slots must fit without overlapping armor and portrait')
   assert.equal(await ready('bow').getAttribute('aria-current'),'true')
   await press('Use Melee')
+  assert.equal(await at('.wearStats').innerText(),'Active gear · Melee · Melee +18')
   assert.deepEqual((await saved()).armory.equipped,weapons)
   await press('Close')
   await page.reload()
@@ -170,7 +172,7 @@ async function check(browser,width,height){
     const id=String(weapons[tool])
     await at('#switch[data-gear="'+id+'"]').waitFor()
     assert.equal(await at('#hotbar .slot.active').getAttribute('data-gear'),id)
-    assert.match(await at('#mana b').innerText(),/\/ 171 MP$/)
+    assert.match(await at('#mana b').innerText(),tool==='staff'?/\/ 171 MP$/:/\/ 133 MP$/)
     const state=await saved()
     assert.equal(state.slot===6?'bow':state.style,tool)
     assert.deepEqual(state.armory.equipped,weapons)

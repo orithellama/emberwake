@@ -171,7 +171,7 @@ test('staffs and wands have separate listings, shields explain guarding and cros
   assert.equal(arc['Wand power'],'0.85× base')
   assert.match(arc[worlds[0].name],/0.63 s staff · 0.504 s wand/)
   for(const spell of disciplines.staff){
-    const moon={r:0,inside:'moon'}
+    const moon={r:0,inside:'moon',style:'staff',slot:0}
     const staff=tempo(moon,spell),wand=tempo({...moon,armory:{equipped:{wand:6244}}},spell)
     assert.equal(byId.get('art-'+spell.id).stats.Vesper,staff.delay+' s staff · '+wand.delay+' s wand · '+staff.speed+' px/s')
   }

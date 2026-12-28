@@ -24,7 +24,7 @@ export const construction=s=>rank(s,'construction')
 export const survival=s=>skillLevel(['woodcutting','herbalism','hunting','fishing'].reduce((n,k)=>n+points(s,k),0))
 export const standing=s=>Math.max(s.realms[s.r].rep,...Object.values(s.journey?.rep||{}).filter(Number.isFinite))
 export const campingHint='Gain Survival from woodcutting, gathering, hunting and fishing.'
-export const trainingHint='Train Construction by harvesting trees and ore, placing structures and repairing public works in Council.'
+export const trainingHint='Train Construction by harvesting trees and ore, placing structures and repairing districts in War & aid → Public works.'
 export function campLock(s,type){
   if(type==='fire')return ''
   if(survival(s)<5)return 'Survival '+survival(s)+'/5 · Gather, hunt, fish or cut trees'
@@ -58,8 +58,8 @@ const openRoutes=a=>a.d.routes.filter(i=>a.sites[i]?.health>0).length
 export function plotLock(s,kind){
   const level=charterLevel(s)
   if(level>=(plotStages[kind]||1))return ''
-  if(!level)return construction(s)<15?'Construction '+construction(s)+'/15 · Harvest timber and ore':'Buy a deed in Town · U'
-  return 'Needs '+charters[plotStages[kind]].name+' charter · Town'
+  if(!level)return construction(s)<15?'Construction '+construction(s)+'/15 · Harvest timber and ore':'Buy a deed in My settlement · U'
+  return 'Needs '+charters[plotStages[kind]].name+' charter · My settlement'
 }
 
 export function nextCharter(s){
@@ -118,7 +118,7 @@ export function recognitionIssue(s){
   if(!s.estates?.[s.r]||charterLevel(s)<5||!d.keep||d.army<8)return 'Raise a citadel and eight soldiers in your city.'
   if(d.recognized)return 'The crown has already recognized you.'
   if(standing(s)<50)return 'Reach 50 standing with the realm or a faction.'
-  if(a.war||a.pact<=a.beat)return 'Sign a peace treaty in Council.'
+  if(a.war||a.pact<=a.beat)return 'Sign a treaty in War & aid → War & peace.'
   if(s.inside||s.i!==p.i||s.j!==p.j)return 'Visit '+p.name+' square.'
   return ''
 }

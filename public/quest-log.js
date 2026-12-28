@@ -83,7 +83,7 @@ function dispatchEntry({s}){
   eventSteps.push(['Interact with the mint diamond',event.done])
   return {id:'dispatch',title:event.name,type:'Realm event',art:eventArt[event.kind],picture:'chest',
       status:event.done?'Complete':Math.floor(left/60)+'h '+left%60+'m left',done:event.done,
-      objective:event.done?'Dispatch resolved':'Reach the marked site',detail:event.desc,steps:eventSteps,
+      objective:event.done?'World event resolved':'Reach the marked site',detail:event.desc,steps:eventSteps,
       target:event.done?null:[event.i,event.j],season:event.n,
       rewards:[...rewards(incidentPrize(event.kind)),['star','28 XP'],['crown','+9 standing']]}
 }

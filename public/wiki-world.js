@@ -237,7 +237,7 @@ function buildingsAndFacilities(add){
   const facilities=[
     ['market','General store','market','Town stalls, fairs and caravans','Use Sell to trade any carried stack, including spare weapons. Unequip a worn piece first. Compare offers at specialist shops. Choose Negotiate to ask for a better price. Each trader’s purse and specialist stock refresh at midnight.','Crowns'],
     ['starwire','Starwire Exchange','market','Realm → Starwire','Place a buy or sell order in a settlement. Local traders check offers every three game hours. Collect here within the same world to receive goods, proceeds and refunds. Unfilled offers expire after one game day.','Six orders per world · Crowns'],
-    ['settlements','Village ledger','house','Realm → Villages','Learn the history of the local kingdom. Check each settlement’s food, trade needs and walls. Protect the villagers from bandits or raid an outlying hamlet.','Local currency and standing'],
+    ['settlements','Village ledger','house','Realm → Local villages','Learn the history of the local kingdom. Check each settlement’s food, trade needs and walls. Protect the villagers from bandits or raid an outlying hamlet.','Local currency and standing'],
     ['palace','Royal palace','palace','North side of the capital','The king holds court at the end of the north road. Look left for the archive and right for Captain Ives.','The Black Post'],
     ['archive','Royal archive','relay','Left of the palace','Bring the captain’s key. Mix a solvent over the ledger to reveal the accounts hidden under its ink.','2 glowshrooms and 1 sunleaf'],
     ['shuttle','Lunar shuttle','shuttle','East of the capital square','Take the public shuttle to Vesper after repairing your ship. A return flight leaves from the southern platform.','Warp drive repaired'],
@@ -256,8 +256,8 @@ function buildingsAndFacilities(add){
     const [timber,ore,crowns]=plan.cost
     const requires=kind==='house'?'Dry wilderness':townPlans[plan.needs||'house'].name
     const yieldText=Object.entries(plan.yield||{}).map(([k,n])=>n+' '+({coin:'crowns',flower:'local flowers',shroom:'local mushrooms',ore:'local ore',potion:'tonic',crystal:'aether'})[k]).join(' · ')
-    add('town-plot-'+kind,plan.name+' · Town plot','Places',sprite(kind),'Build mode → Village · Requires '+requires,
-      plan.help+(yieldText?' Collect up to four deliveries in Town → Ledger.':''),
+    add('town-plot-'+kind,plan.name+' · Town plot','Places',sprite(kind),'Build mode → Settlement · Requires '+requires,
+      plan.help+(yieldText?' Collect up to four deliveries in My settlement → Ledger.':''),
       {Campaign:plotStages[kind]===1?'Land deed':charters[plotStages[kind]].name+' charter',Timber:timber,Ore:ore,Crowns:crowns,...(yieldText?{'Every 3 minutes':yieldText}:{})})
   }
   for(const [id,name,kind,where,text,note] of facilities)add('place-'+id,name,'Places',sprite(kind,id==='still'?1:0),where,text,{Details:note})
@@ -406,7 +406,7 @@ function skillsAndMoves(add){
       for(const [r,w] of [...worlds,{name:'Vesper'}].entries()){
         const location=r===worlds.length?{r:0,inside:'moon'}:{r}
         const {speed,delay}=tempo(location,entry)
-        const timing=entry.school?delay+' s staff · '+tempo({...location,armory:{equipped:{wand:6244}}},entry).delay+' s wand':delay+' s per attack'
+        const timing=entry.school?delay+' s staff · '+tempo({...location,style:'staff',slot:0,armory:{equipped:{wand:6244}}},entry).delay+' s wand':delay+' s per attack'
         travel[w.name]=timing+(speed?' · '+speed+' px/s':'')
       }
       add('art-'+entry.id,entry.name,'Skills',icon(entry.icon),source,entry.detail+' '+entry.special+' · '+entry.effect,{

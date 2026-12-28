@@ -63,7 +63,7 @@ try{
   await page.getByText('Wallet',{exact:true}).click()
   await shot(page,'wallet')
   await page.keyboard.press('n')
-  await page.getByText('Town',{exact:true}).click()
+  await page.getByRole('button',{name:'My settlement',exact:true}).click()
   await shot(page,'town')
   await page.keyboard.press('n')
   await page.getByText('Craft',{exact:true}).click()

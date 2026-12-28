@@ -12,7 +12,7 @@ import { fitsPack,packFull } from './pack.js'
 import { directive,realm,works } from './realms.js'
 import { jobs,employee,hireLimit,mealsNeeded,countJob } from './household.js'
 import { dressCitizens } from './cultures.js'
-import { registerLand,construction,survival,nextCharter,ratify,plotLock,settlementStage,wilderness,trainingHint } from './charters.js'
+import { registerLand,construction,nextCharter,ratify,plotLock,settlementStage,wilderness } from './charters.js'
 
 // Income accrues per plot. A shop built just before payday starts its own clock.
 const plans = {
@@ -508,8 +508,8 @@ const labels = obj => Object.entries(obj).map(([k,n])=>n+' '+(raw[k]?.name||unit
 const art = (kind,r) => ['house','market'].includes(kind) ? scenery(kind,r%3,r) : townscape(kind,r)
 const tabs = new WeakMap(), focusHire = new WeakMap()
 
-export function resetTownTab(game){
-  tabs.delete(game)
+export function resetTownTab(game,page='Build'){
+  tabs.set(game,page)
   focusHire.delete(game)
 }
 
@@ -579,16 +579,19 @@ function staffPanel(game,body,local,run){
 
 export function estatePanel(game,body,show,close,build){
   const {s}=game,town=estates(s)[s.r],local=atTown(s,town),d=realm(s).d
-  const page=tabs.get(game)||'Build'
+  const page=!town&&tabs.get(game)!=='Respawn'?'Build':tabs.get(game)||'Build'
+  const charter=nextCharter(s)
   const nav=el('div','tabs townTabs')
   function visit(label){tabs.set(game,label);show()}
-  for(const label of ['Build','People','Ledger','Respawn']){
-    const b=el('button',page===label?'current':'',label)
+  for(const label of town?['Build','People','Ledger','Respawn']:['Build','Respawn']){
+    const b=el('button',page===label?'current':'',label==='Build'?(charter?.index===1?'Land deed':'Plans'):label)
     b.onclick=()=>visit(label)
     nav.append(b)
   }
+  nav.append(button('Growth',()=>game.emit('panel','domain')))
   const quick=button('Build mode',()=>build({village:true}),true)
   quick.prepend(icon('house'))
+  quick.disabled=!!s.inside
   nav.append(quick)
   const content=el('div','townContent')
   body.append(nav,content)
@@ -627,33 +630,47 @@ export function estatePanel(game,body,show,close,build){
   banner.append(art('house',s.r),summary)
   if(town){
     summary.append(el('b','',town.name+' · '+title(game)),
-      el('small','',town.plots.length+' plots · '+d.workers+' hired · '+town.i+', '+(-town.j)))
+      el('small','',town.plots.length+(town.plots.length===1?' plot':' plots')+' · '+d.workers+' hired · '+town.i+', '+(-town.j)))
     const stats=el('div','townStats')
     stats.append(el('b','',d.morale+'% happy'),el('span','',game.domain().defense+' defense'))
     banner.append(stats)
     if(!local)banner.append(pin(town,'home'))
   }else{
-    summary.append(el('b','','Found a settlement'),el('small','',
-      'Survival '+survival(s)+' · Construction '+construction(s)+' · A house gives you a waystone.'))
+    summary.append(el('b','',charter?'Start a settlement':'Place your first house'),el('small','',
+      charter?'A camp is optional. Buy land, place a house, then grow your settlement.':
+        'Deed owned · Name your settlement and preview a house. Your front door becomes a waystone.'))
     if(!wilderness(game.zone)&&!s.inside){
       const site=nearestWilderness(s)
       if(site)banner.append(pin(site,'wilderness'))
     }
   }
   body.append(banner,feedback)
-  const charter=nextCharter(s)
   if(page==='Build'&&charter){
     const deed=charter.index===1,where=deed?!wilderness(game.zone):!local||s.inside
-    const pay=button(deed?'Buy deed':'Ratify',()=>result(ratify(game)),true)
-    pay.disabled=!!(charter.issue||where)
+    const pay=button(deed?'Buy deed':'Upgrade',()=>result(ratify(game)),true)
+    pay.disabled=!!(charter.issue||where||!game.canRest())
+    if(deed){
+      const intro=el('section','deedSteps')
+      intro.append(el('h3','','1 · Buy a land deed'))
+      for(const [done,name,explanation] of [
+        [construction(s)>=charter.level,'Construction '+construction(s)+' / '+charter.level,'Fell trees, mine ore or repair public works.'],
+        [s.bag.coin>=charter.fee,s.bag.coin.toLocaleString('en-US')+' / '+charter.fee+' crowns','Sell supplies or complete repair jobs.'],
+        [!where,'Open wilderness',where?'Leave towns and landmarks. Look for open ground.':'This area is suitable.']
+      ]){
+        const line=el('div',done?'met':'')
+        line.append(el('b','',done?'✓':'◇'),el('strong','',name),el('span','',explanation))
+        intro.append(line)
+      }
+      const actions=el('div','actions')
+      actions.append(pay,button('Public works',()=>game.emit('panel','council')))
+      intro.append(actions,el('h3','','2 · Place a house'),el('small','','After buying the deed, choose a name and a site. A house costs '+labels(ingredientPlan(s,estateCost('house')))+'.'))
+      body.append(intro)
+      if(!game.canRest())feedback.textContent='Leave combat to buy the deed.'
+      return
+    }
     const bill=charter.fee?' · '+charter.fee.toLocaleString('en-US')+' crowns':''
-    body.append(row(icon('mail'),charter.name+bill,
-      [charter.terms,charter.issue&&charter.issue+'.',deed?trainingHint:''].filter(Boolean).join(' '),pay))
-    if(deed)return
-  }
-  if(!town&&page!=='Build'){
-    body.append(button('Plan a house',()=>visit('Build'),true))
-    return
+    body.append(row(icon('mail'),'Next · '+charter.name+bill,
+      [charter.terms,charter.issue&&'Still needed · '+charter.issue,where?'Return home and step outside to sign.':!game.canRest()?'Leave combat to sign.':''].filter(Boolean).join(' '),pay))
   }
   if(page==='People')return staffPanel(game,body,local,run)
   if(page==='Ledger'){
@@ -693,8 +710,8 @@ export function estatePanel(game,body,show,close,build){
     return
   }
   const tools=el('div','townTools'),name=el('input')
-  name.setAttribute('aria-label','Village name')
-  name.placeholder='Village name (optional)'
+  name.setAttribute('aria-label','Settlement name')
+  name.placeholder='Settlement name (optional)'
   name.maxLength=24
   name.value=town?.name||''
   tools.append(name)
@@ -731,7 +748,7 @@ export function estatePanel(game,body,show,close,build){
     list.append(row(townscape('fence',s.r,4),walls.name,'Follows your buildings. Preview the refund for the entire perimeter.',
       button('Dismantle walls',()=>build({village:true,walls:true}))))
   }
-  const availablePlans=Object.entries(plans).filter(([kind])=>!has(town,kind))
+  const availablePlans=Object.entries(plans).filter(([kind])=>town?!has(town,kind):kind==='house')
   availablePlans.sort(([a],[b])=>Number(ready(town,b))-Number(ready(town,a)))
   for(const [kind,plan] of availablePlans){
     const bill=estateCost(kind)
@@ -740,6 +757,6 @@ export function estatePanel(game,body,show,close,build){
       build({village:true,kind,name:name.value})
     })
   }
-  if(!list.children.length)body.append(el('p','','All plots complete. Open Domain to manage trade, farming and armies.'))
+  if(!list.children.length)body.append(el('p','','All plots complete. Open Growth to manage trade, farming and armies.'))
   else body.append(el('small','','Preview a plan, choose a site, then confirm with Place. Open Build mode to move or dismantle your buildings.'))
 }

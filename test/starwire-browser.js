@@ -31,7 +31,8 @@ for(const [engine,width,height] of [[chromium,1366,768],[webkit,812,375],[chromi
     }
     await check('milestones')
     await go('realm')
-    await press(panel.getByText('Starwire',{exact:true}))
+    await check('realm-home')
+    await press(panel.getByRole('button',{name:'Starwire',exact:true}))
     await panel.locator('.wireListing').first().waitFor()
     await check('starwire')
     await press(panel.getByText('Place buy order',{exact:true}))
@@ -39,7 +40,7 @@ for(const [engine,width,height] of [[chromium,1366,768],[webkit,812,375],[chromi
     await page.reload()
     await press(page.getByText('Continue',{exact:true}))
     await page.keyboard.press('l')
-    await press(panel.getByText('Starwire',{exact:true}))
+    await press(panel.getByRole('button',{name:'Starwire',exact:true}))
     await press(panel.getByText('Collect',{exact:true}))
     await press(panel.locator('.wireMode').filter({hasText:'Sell'}))
     await press(panel.locator('.wireListing').filter({hasText:'Heartwood'}))

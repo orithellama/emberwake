@@ -47,7 +47,7 @@ import {W,H,layout,areaName,generate,zoneKey,distance,monsters,isThreat,resource
 import {footprint} from './art/footprints.js'
 import {walkable,surfaceAt} from './art/terrain.js'
 import {contract} from './contracts.js'
-import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,weaponStyles,weaponStyle,equippedWeapon} from './gear.js'
+import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon} from './gear.js'
 import {initPack,settlePack,packFull,fitsPack,populateLoot,placeLoot,takeLoot} from './pack.js'
 import {talk,roam} from './town.js'
 import {trophies} from './bosses.js'
@@ -747,11 +747,11 @@ export class Game{
   }
   hot(slot,activate=false,mushroom){
     const s=this.s
-    if(slot<=2){s.slot=slot;if(activate)this.attack();return}
+    if(slot<=2){s.slot=slot;capMana(s);if(activate)this.attack();return}
     if(slot===5){this.craft('fire');return}
     if(slot===6){
       if(!hasRangedWeapon(s))return this.emit('panel','craft')
-      s.slot=slot;return
+      drawStyle(s,'bow');return
     }
     const id=slot===3?'potion':raw[mushroom]?.base==='shroom'?mushroom:Object.keys(costPlan(s,{shroom:1}))[0]
     if(s.hp>=this.max&&(slot===3||!s.adventure.hunger))return this.emit('toast','Health is full')
@@ -763,11 +763,14 @@ export class Game{
   special(){attack(this,null,true)}
   cast(){attack(this,null,false,true)}
   damageFor(tool,art,gathering=false){
-    const strength=tool==='staff'&&this.s.armory.equipped.wand!=null ? wandPower : 1
+    const strength=tool==='staff'&&wieldingWand(this.s)?wandPower:1
     return Math.max(1,Math.round(this.damage(tool,tool==='bow',gathering)*art.power*strength))
   }
   damage(style,bow=false,gathering=this.s.slot===1||this.s.slot===2){
-    const s=this.s,b=stats(s,gathering?'':bow?'bow':style),bonus=skillLevel(s.mastery[bow?'gun':style])-1
+    // A shortcut can cast another style without drawing its weapon. In
+    // that case retain worn armor and tools, but no weapon's affixes.
+    const s=this.s,tool=bow?'bow':style
+    const b=stats(s,!gathering&&drawnStyle(s)===tool?tool:''),bonus=skillLevel(s.mastery[bow?'gun':style])-1
     const runes=Math.min(s.workshop.rune,4+masterySteps(s.professions.enchanting))
     const boost=(this.blessing?.attack||0)+runes+2*masterySteps(s.skill.combat)+(attuned(s)?5:0)+
       (gathering?0:bow?(s.gear.kit_rainforest?4:0):style==='gun'?(s.gear.kit_obsidian?4:0):style==='staff'?(s.gear.kit_elfwood?5:0):(s.gear.kit_highlands?4:0))
@@ -783,8 +786,7 @@ export class Game{
   selectStyle(tool){
     const s=this.s
     if(!weaponStyles.includes(tool)||tool==='bow'&&!hasRangedWeapon(s))return false
-    s.slot=tool==='bow'?6:0
-    if(tool!=='bow')s.style=tool
+    drawStyle(s,tool)
     const art=selected(s),hand=equippedWeapon(s)
     this.emit('toast',(hand?hand.name+' · ':'')+art.name+' · '+art.cost+(tool==='staff'?' mana':' stamina'))
     this.sound('ui');this.emit('save')

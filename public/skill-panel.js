@@ -24,8 +24,8 @@ const activities={
   alchemy:'craft',craft:'craft',fire:'craft',diplomacy:'council',archaeology:'relics',
 }
 const links={grimoire:'Fighting book',adventure:'Survival',upgrades:'Ship upgrades',hangar:'Hangar',
-  fish:'Fishing',forge:'Forge',estate:'Town',domain:'Domain',companions:'Companions',
-  map:'Map',craft:'Crafting',council:'Council',relics:'Keepsakes'}
+  fish:'Fishing',forge:'Forge',estate:'My settlement',domain:'Growth',companions:'Companions',
+  map:'Map',craft:'Crafting',council:'War & aid',relics:'Keepsakes'}
 const rewardIcon=m=>m.gear?gearArt(m.gear):icon(m.art)
 const format=n=>n.toLocaleString('en-US')
 

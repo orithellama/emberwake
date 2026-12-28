@@ -123,7 +123,7 @@ export function counter(game,body,{btn,openPanel,close},service){
     }
     const links=node('div','shopLinks')
     links.append(btn('Wallet',()=>openPanel('money'),'shopLink'),btn('Imports',()=>openPanel('village'),'shopLink'),
-      btn('Starwire',()=>openPanel('exchange'),'shopLink'),btn('Council',()=>openPanel('council'),'shopLink'))
+      btn('Starwire',()=>openPanel('exchange'),'shopLink'),btn('War & aid',()=>openPanel('council',2),'shopLink'))
     shelf.append(links)
   }
   function switchShop(key){

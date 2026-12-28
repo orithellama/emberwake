@@ -3,7 +3,7 @@ import {applyDamage} from './delves.js'
 import {activeTool,selected,tempo,disciplines,specialMove,preparedSpell} from './disciplines.js'
 import {distance,monsters} from './world.js'
 import {target,spend,colors,engage} from './adventure.js'
-import {ignites} from './gear.js'
+import {drawnStyle,ignites,wieldingWand} from './gear.js'
 import {clearGallery} from './caverns.js'
 
 const byDistance=origin=>(a,b)=>distance(a,origin)-distance(b,origin)
@@ -22,7 +22,7 @@ export function attack(game,preferred,special=false,quickCast=false){
   const tool=quickCast?'staff':move?.tool||activeTool(s)
   const art=quickCast?preparedSpell(s):move?.art||(gathering?disciplines.sword[0]:selected(s,tool))
   if(!art)return game.emit('toast','Prepare a spell in the fighting book')
-  const weapon=!gathering&&mythicFor(s,tool)
+  const weapon=drawnStyle(s)===tool&&mythicFor(s,tool)
   const relic=weapon?weapon.id-7204:-1
   const range=special?art.radius:art.range*(relic===3?2:1)
   const near=game.zone.objects.filter(o=>!o.gone&&distance(o,s)<range+(!special&&o.boss?10:0)).sort(byDistance(s))
@@ -58,7 +58,7 @@ export function attack(game,preferred,special=false,quickCast=false){
   // Keep a cast's sound with its projectile. The player can change their
   // weapon or prepared spell while the previous shot is still travelling.
   const cue={combat:gathering?grip:art.school||art.id,rank:art.rank||1,
-    wand:tool==='staff'&&s.armory?.equipped?.wand!=null,special}
+    wand:tool==='staff'&&wieldingWand(s),special}
   const cast={relic,tool,art,element,cue,color:burn&&!art.school?'#ff773d':color,speed,special,burn,heal:special?art.specialHeal:art.heal}
   let damage=game.damageFor(tool,art,gathering)
   if(enemy&&!special&&(relic===11||relic===12)){

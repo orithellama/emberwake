@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame,nextXP} from '../public/game.js'
 import {skillThreshold} from '../public/progression.js'
-import {design,equip,gearInfo,maxMana,nightWeapons,slots} from '../public/gear.js'
+import {design,equip,gearInfo,maxMana,nightWeapons,slots,stats} from '../public/gear.js'
+import {equipArt} from '../public/disciplines.js'
 import {rest,spend,supply,tickAdventure} from '../public/adventure.js'
 import {usePlant} from '../public/botany.js'
 
@@ -21,7 +22,7 @@ test('Courier and Magic levels grow the pool independently',()=>{
   assert.equal(s.adventure.mana,43)
 })
 
-test('only worn Magic contributes, even off the casting slot, and swaps cannot refill mana',()=>{
+test('only active weapon Magic and worn accessories contribute, and swaps cannot refill mana',()=>{
   const g=new Game(newGame(10)),s=g.s,a=s.adventure
   s.level=8
   const staff=nightWeapons.find(w=>w.slot==='staff')
@@ -33,8 +34,15 @@ test('only worn Magic contributes, even off the casting slot, and swaps cannot r
   assert.ok(equip(g,staff.id))
   assert.equal(a.mana,47)
   const withRing=121+2*ring.bonus.magic
-  s.slot=6
   assert.equal(maxMana(s),withRing+2*staff.bonus.magic)
+  s.gear.bow=1
+  rest(g)
+  g.hot(6)
+  assert.equal(maxMana(s),withRing)
+  assert.equal(a.mana,withRing)
+  g.hot(0)
+  assert.equal(maxMana(s),withRing+2*staff.bonus.magic)
+  assert.equal(a.mana,withRing)
   rest(g)
   assert.ok(equip(g,wand.id))
   assert.equal(a.mana,withRing+2*wand.bonus.magic)
@@ -63,6 +71,40 @@ test('spells, regeneration, food, drinks and rest use the expanded pool',()=>{
   a.mana=149
   tickAdventure(g,1)
   assert.equal(a.mana,150)
+})
+
+test('switching back before a game tick cannot refill MP or borrow another weapon’s Magic',()=>{
+  const g=new Game(newGame(10)),s=g.s,a=s.adventure
+  s.level=8
+  const staff=nightWeapons.find(w=>w.slot==='staff')
+  const gun=gearInfo(design(0,slots.findIndex(o=>o.id==='gun'),0,2))
+  const shield=gearInfo(design(0,slots.findIndex(o=>o.id==='shield'),0,0))
+  s.armory.owned=[shield,gun,staff].map(({id})=>({id,count:1}))
+  for(const item of [shield,gun,staff])assert.ok(equip(g,item.id))
+  rest(g)
+  const base=121+2*shield.bonus.magic,high=base+2*staff.bonus.magic
+  assert.equal(a.mana,high)
+  assert.ok(equipArt(s,'gun','gun'))
+  const low=base+2*gun.bonus.magic
+  assert.equal(a.mana,low)
+  assert.equal(maxMana(s),low)
+  assert.equal(stats(s).magic,shield.bonus.magic+gun.bonus.magic)
+  assert.ok(equipArt(s,'staff','staff'))
+  assert.equal(maxMana(s),high)
+  assert.equal(a.mana,low)
+  for(const tool of [1,2]){
+    rest(g)
+    g.hot(tool)
+    assert.equal(maxMana(s),base)
+    assert.equal(a.mana,base)
+    assert.equal(stats(s).magic,shield.bonus.magic)
+    g.hot(0)
+    assert.equal(maxMana(s),high)
+    assert.equal(a.mana,base)
+  }
+  rest(g)
+  const stale={...structuredClone(s),style:'gun'}
+  assert.equal(new Game(stale).s.adventure.mana,low)
 })
 
 test('loading preserves mana above 100 and clamps excess after validating equipment',()=>{

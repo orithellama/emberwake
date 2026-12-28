@@ -80,12 +80,12 @@ Open the LAN address printed in the terminal. The phone layout is landscape, wit
 - **Open your player menu.** Press **B** for your pack. The left rail switches between your pack, equipment, fighting book, crafting, skills, quests, milestones and realm. **N** opens the full directory.
 - **Trade in town.** A general store buys every carried stack, including spare weapons. Specialists pay more for matching gear. Negotiate with Diplomacy and watch each shop’s daily budget. **L → Starwire** opens that world’s exchange. Orders match against local NPC traders and stay in your save.
 - **Find Neon Meridian.** Finish *Burn the embargo* on Solar salt to unlock landing. Look east of Relay Zero on the chart. Trace the lost transmission from Gridspire through the underground rail line.
-- **Choose a side.** Open **L → Villages** to check food, defenses and local trade needs. Defend settlements from bandits or attack outlying hamlets. A sealed letter in each world lets you decide who learns the truth.
+- **Choose a side.** Open **L → Local villages** to check food, defenses and local trade needs. Defend settlements from bandits or attack outlying hamlets. A sealed letter in each world lets you decide who learns the truth.
 - **Find a screen.** Press **N** or tap the **Menus** grid, including from an open panel. Pick a destination such as **Ships**, **Professions** or **Companions**. The backpack keeps five tabs across the top for Items, Gear, Craft, Fish and Wallet.
 - **Follow a quest.** Press **J** to see the next objective, direction, rewards and story chapters. Track a quest or use the Fieldbook to find eight missing letter fragments. Press **H** for the illustrated Field guide and **K** to check XP and unlocks.
 - **Pack for the trip.** Press **B** to inspect items beside a 28-slot grid. Slots stay square and the grid scrolls while the selected item stays in view. Identical items stack. Worn gear takes no backpack space. Six upgrades add seven slots each, up to 70. Preview what you’ll recover before salvaging a spare. You can also drop one item or a stack, then tap the loot or press **E** to recover it. Excess rewards land at your feet.
 - **Use Crown Bank.** Look for a gold coin on the map. Enter the branch and speak to the teller or open a wall vault to deposit and withdraw items. Branches across all realms share one vault.
-- **Dress your courier.** Choose **G → Equipped** or **Y → Setup → Equipment**. Tap your courier to rotate the preview. Save a sword, gun, staff or wand, and bow or crossbow in four slots. **Q** cycles the available weapons while your shield stays equipped. A shield adds defense and cuts the cost of guarding from 14 stamina to 10. You can still wear Starplate.
+- **Dress your courier.** Choose **G → Equipped** or **Y → Setup → Equipment**. Tap your courier to rotate the preview. Save a sword, gun, staff or wand, and bow or crossbow in four slots. **Q** cycles the available weapons while your shield stays equipped. Only the active weapon adds stats and max mana. A shield adds defense and cuts the cost of guarding from 14 stamina to 10. You can still wear Starplate.
 - **Choose a staff or wand.** At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. Swapping between the two keeps your normal spell and your quick spell. Choose **Y → Magic** to set them separately.
 - **Try a crossbow.** Forge one in **G → Forge** or find one as loot. Equip it to fire heavy bolts and pin a target for two seconds with Pinning shot. At Archery 6 you can also use the Iron crossbow technique with your Comet bow.
 - **Choose your fighting style.** Press **Y** to compare nine weapon techniques and 60 spells across ten schools. Each school has six Magic ranks. Prepare a spell for **8** and a special for **F** independently of your weapon. Lightning branches between enemies, Thunder also stuns, and higher Hell spells set foes alight.
@@ -136,13 +136,13 @@ Open the map and start moving it while the land fills in around your position. T
 | --- | --- |
 | ![Positioning a trail tent on clear ground](docs/images/building.png) | ![Moth at Copper Ring](docs/images/orbit.png) |
 
-Open **Menus** with **N** or tap the grid. Press **L** for the Realm tabs covering Dispatch, Town, Domain and Council.
+Open **Menus** with **N** or tap the grid. Press **L** for **Realm**. Build a temporary camp or start a permanent settlement. **Local villages** opens neighboring communities and **Starwire** opens the planetary exchange.
 
-- **Dispatch** marks a timed encounter on your map. Follow the mint diamond to the marker. An unresolved breach can disrupt markets, and the Orchard Reaver can destroy a settlement.
-- **Council** tracks trade, wars and truces. Watch prices change as local stocks run down. Merchants transport cargo between settlements. Send relief or dispatch your own army.
-- **Build mode** opens with **Z**. Choose **Camp** for a tent, fire and equipment or **Village** for permanent buildings. Tap to preview a location or use **Find spot**, then confirm with **Place**. Drag to pan in Village. **Move** relocates your structures for free. **Dismantle** recovers half the timber and ore, rounded down. **Clear land** lets you remove individual stumps, rocks, fallen logs and ordinary ore deposits for crowns. Select a target to see the cost before paying. **Done**, **Esc** and **Z** close the toolbar.
-- **Town** opens with **U**. Name a settlement and build up to 11 plots per world. Add a market and a branch of Crown Bank. Hire villagers, assign jobs and feed them in **People**. Collect local deliveries and treasury income in **Ledger**. Walls and sentries defend against raids.
-- **Domain** takes a house through village, town, city, kingdom and civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the domain skyline and ledger.
+- Pin the **World event** to mark a timed encounter on your map. Open **Reports** for recent news. Follow the mint diamond to the marker. An unresolved breach can disrupt markets, and the Orchard Reaver can destroy a settlement.
+- **War & aid** offers public repair jobs, diplomacy, trade routes and relief. Watch prices change as local stocks run down. Merchants transport cargo between settlements. Send relief or dispatch your own army.
+- **Build mode** opens with **Z**. Choose **Camp** for a tent, fire and equipment or **Settlement** for permanent buildings. Tap to preview a location or use **Find spot**, then confirm with **Place**. Drag to pan in Settlement. **Move** relocates your structures for free. **Dismantle** recovers half the timber and ore, rounded down. **Clear land** lets you remove individual stumps, rocks, fallen logs and ordinary ore deposits for crowns. Select a target to see the cost before paying. **Done**, **Esc** and **Z** close the toolbar.
+- **My settlement** opens with **U**. Name a settlement and build up to 11 plots per world. Add a market and a branch of Crown Bank. Hire villagers, assign jobs and feed them in **People**. Collect local deliveries and treasury income in **Ledger**. Walls and sentries defend against raids.
+- **Growth** shows the requirements for each stage from homestead to civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the skyline and ledger.
 - **Professions** tracks 24 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
 - **Gathering** gives the material on the action prompt, including bonuses from tools and skills. Wild resources refill in place after 10–15 minutes of play. Paid land clearance is permanent.
 - **Fish → Journal** lists 120 species across 30 fishing grounds. At a fire, cook a meal, prepare rations or cut bait from the catch.
@@ -183,7 +183,7 @@ Each world seed places the four story landmarks at different bearings and distan
 
 Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Find regional money in chests, from every fourth timber or ore harvest, and from kills. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
 
-- **Make a home.** Reach Construction 15 and buy a 500-crown deed in open country. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → Town**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
+- **Make a home.** Reach Construction 15 and buy a 500-crown deed in open country. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → My settlement**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
 - **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. Slot 6 makes a campfire for 2 heartwood. Ordinary enemies remain dangerous.
 - **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Repair Moth before taking the shuttle to Vesper. Your decisions determine the ending and its daily reward.
 - **Explore the ship.** Press **E** near your repaired ship and choose **Board**. Visit the hold, exchange currency or sleep in your bunk to set a checkpoint.
@@ -241,7 +241,7 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 | Fighting book | Y | Fighting book |
 | Guard and parry | R | Shield |
 | Survival and stealth | X and V | Menus → Survival |
-| Events and settlements | L | Menus → Dispatch, Town, Domain or Council |
+| Events and settlements | L | Menus → Realm overview |
 | Professions and companions | N | Menus → Professions or Companions |
 | Build a camp or village | Z | Menus → Build mode |
 | Change fighting style | Q | Weapon icon |
@@ -259,7 +259,7 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 | Land or ascend while hovering | E or Space | Land or Ascend |
 | Orbit chart, ship systems and docking | M, B and E | Chart, Ship and context prompt |
 | Cruise in space | Hold Shift while steering | Hold Boost while steering |
-| Town and return points | U | Menus → Town |
+| Settlement and return points | U | Menus → My settlement |
 | Friends and chat | P | Menus → Friends |
 | Settings and pause | Esc | Cog |
 

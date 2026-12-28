@@ -1,9 +1,9 @@
 import {ingredientPlan,localYield} from './harvests.js'
 import {W,H} from './world.js'
 import {vessel} from './flight.js'
-import {ready} from './airfield.js'
+import {realmHome,visitSettlement} from './realm-home.js'
 import {realm,incident,incidentHP,price,stages,works,directive,incidents,caravan} from './realms.js'
-import {campingHint,charters,construction,governments,nextCharter,ratify,recognitionIssue,settlementStage,standing,surveyWorks,survival,trainingHint} from './charters.js'
+import {campingHint,charters,charterLevel,construction,governments,nextCharter,recognitionIssue,settlementStage,standing,surveyWorks,survival,trainingHint} from './charters.js'
 import {groups,trades,practice,progress,label,describe,workshopBatches,batchRecipe} from './professions.js'
 import {icon} from './art/icons.js'
 import {scenery} from './art/scenery.js'
@@ -14,8 +14,8 @@ const position=p=>p.i+', '+(-p.j)
 const clock=t=>'Day '+(Math.floor(t/1440)+1)+' · '+String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')
 const art=['ore','crown','portal','warp','book','moon','sword']
 const clockText=t=>Math.floor(t/60)+'h '+Math.floor(t%60)+'m'
-export function realmPanel(id,game,body,ui){
-  const {el,action,row,show,close,build,launch}=ui
+export function realmPanel(id,game,body,ui,page=0){
+  const {el,action,row,show,close}=ui
   const {s}=game,a=realm(s),d=a.d,t=s.estates[s.r],info=game.domain(),ev=incident(s)
   const buttons=(...list)=>{
     const node=el('div','actions')
@@ -34,70 +34,126 @@ export function realmPanel(id,game,body,ui){
       return
     }
     const y=body.scrollTop
-    show(id)
-    document.querySelector('#panel .body').scrollTop=y
+    body.replaceChildren()
+    realmPanel(id,game,body,ui,page)
+    body.scrollTop=y
   }
   const doOrder=(text,cmd,index)=>[text,()=>refresh(directive(game,cmd,index))]
   body.classList.add('realms')
-  if(id==='realm'){
+  function subnav(...pages){
+    const nav=el('nav','tabs realmTabs')
+    pages.forEach((name,i)=>{
+      const b=action(name,()=>{
+        body.replaceChildren()
+        realmPanel(id,game,body,ui,i)
+        body.scrollTop=0
+      })
+      if(i===page){b.className='current';b.setAttribute('aria-current','page')}
+      nav.append(b)
+    })
+    body.append(nav)
+  }
+  if(id==='realm'||id==='dispatch'){
     const ribbon=el('div','dispatch')
     const mark=el('div','dispatchArt')
     mark.append(icon(art[ev.kind]))
     const heading=el('div')
-    heading.append(el('div','dispatchTime',ev.done?'RESOLVED':clockText(ev.ends-s.minutes)+' left · '+position(ev)),
+    heading.append(el('div','dispatchTime',ev.done?'World event · Resolved':'World event · '+clockText(ev.ends-s.minutes)+' left'),
       el('strong','',ev.name),el('div','desc',ev.desc))
     ribbon.append(mark,heading)
-    if(!ev.done)ribbon.append(action(...pin(ev)))
-    body.append(ribbon,buttons(['Build mode',build,true],[ready(s)?'Take off':'Repair ship',launch]))
+    ribbon.append(buttons(!ev.done&&pin(ev),id==='realm'&&['Reports',go('dispatch')]))
+    if(id==='realm')return realmHome(game,body,ui,ribbon)
+    body.append(ribbon)
     title(a.name+' · '+(a.war?'At war':'At peace')+' · '+a.rep+' standing')
     const c=caravan(s)
     if(c)body.append(row('bag','Merchant caravan',c.from.name+' → '+c.to.name+' · '+Math.floor(c.progress*100)+'% of route',buttons(pin({i:Math.round(c.x/W),j:Math.round(c.y/H)}))))
-    body.append(buttons(doOrder('Pass 3 hours · 1 workshop ration','wait')))
+    say('Time passes across the planet. Waiting advances events and trade by three game hours.')
+    body.append(buttons(doOrder('Wait 3 hours · 1 ration','wait'),['War & aid',go('council')],['Ship & travel',go('departure')]))
     title('Town reports · '+a.sites.reduce((n,p)=>n+p.pop,0)+' residents')
     for(const report of a.news)body.append(row('mail',report.line,clock(report.at)))
   }
   if(id==='council'){
-    title(a.name+' · '+a.rep+' standing')
-    say(a.war?'At war with '+a.rival+' · Front '+a.balance+' · Reach +42 to win.':
-      a.pact>a.beat?'Truce with '+a.rival+' · '+(a.pact-a.beat)*3+'h left.':'The border with '+a.rival+' is quiet.')
-    body.append(buttons(doOrder('Treaty · '+(d.keep?10:25)+' crowns','treaty'),a.war?doOrder('Send 3 ore','aid'):doOrder('Declare war','war'),a.war&&doOrder('March · 2 rations','march')))
-    if(d.keep){
-      const issue=recognitionIssue(s)
-      body.append(row('crown',d.recognized?'Sovereignty recognized':'Royal recognition',
-        d.recognized?'Sign the kingdom charter at home.':issue||'The court is ready to recognize your independence.',
-        !d.recognized&&buttons(pin(a.sites[0]),doOrder('Seek recognition','recognition'))))
+    subnav('Public works','War & peace','Trade & relief')
+    if(page===0){
+      title('Public works · Construction '+construction(s))
+      say('Pin a job and bring supplies to the site. Return here to repair it for Construction XP and standing. Jobs reopen after 12 minutes of play.')
+      for(const [i,p] of a.sites.entries()){
+        const job=surveyWorks(s,i)
+        if(!job)continue
+        const here=p.i===s.i&&p.j===s.j&&!s.inside
+        body.append(row(p.focus,p.name+' · '+job.name,
+          job.wait||!p.health?job.issue:job.detail,buttons(here?!job.issue&&doOrder('Repair','repairs',i):pin(p))))
+      }
+      return
     }
-    title('Public works · Construction '+construction(s))
-    say('Bring supplies to each site to earn Construction XP and standing. Jobs reopen after 12 minutes of play.')
-    for(const [i,p] of a.sites.entries()){
-      const job=surveyWorks(s,i)
-      if(!job)continue
-      const here=p.i===s.i&&p.j===s.j&&!s.inside
-      body.append(row(p.focus,p.name+' · '+job.name,
-        job.wait||!p.health?job.issue:job.detail,buttons(here?!job.issue&&doOrder('Repair','repairs',i):pin(p))))
+    if(page===1){
+      title(a.name+' · '+a.rep+' standing')
+      say(a.war?'At war with '+a.rival+' · Front '+a.balance+' · Reach +42 to win.':
+        a.pact>a.beat?'Truce with '+a.rival+' · '+(a.pact-a.beat)*3+'h left.':'The border with '+a.rival+' is quiet.')
+      say('A treaty ends the war for 36 game hours. Aid advances the front. Marching costs one soldier.')
+      body.append(buttons(doOrder('Treaty · '+(d.keep?10:25)+' crowns','treaty'),a.war?doOrder('Send 3 ore','aid'):doOrder('Declare war','war'),a.war&&doOrder('March · 2 rations','march')))
+      if(d.keep){
+        const issue=recognitionIssue(s)
+        body.append(row('crown',d.recognized?'Sovereignty recognized':'Royal recognition',
+          d.recognized?'Sign the kingdom charter at home.':issue||'The court is ready to recognize your independence.',
+          !d.recognized&&buttons(pin(a.sites[0]),doOrder('Seek recognition','recognition'))))
+      }
+      return
     }
-    title('Local markets')
+    title('Trade routes & relief')
     say('Send relief locally for 3 wood and 1 ore or remotely for 4 wood, 2 ore and 8 crowns. Trade routes ship wood from your depot.')
     for(const [i,p] of a.sites.entries()){
       const q=price(s,p.focus,p)
       body.append(row(p.focus,p.name+' · '+(p.health?p.pop+' people · '+p.health+'% condition':'In ruins'),
         label(p.focus)+' × '+p.stock[p.focus]+' · Buy '+q.buy+' · Sell '+q.sell,
-        buttons(pin(p),doOrder('Relief','relief',i),d.depot&&doOrder(d.routes.includes(i)?'End route':'Route · 9','route',i))))
+        buttons(pin(p),doOrder('Relief','relief',i),d.depot&&doOrder(d.routes.includes(i)?'End route':'Route · 9 crowns','route',i))))
     }
   }
   if(id==='domain'){
     const level=info.tier
-    title(settlementStage(s)+' · '+(t?.plots.length||0)+(t?.plots.length===1?' plot · ':' plots · ')+d.treasury+' crowns')
-    body.append(panorama(s,d,level))
-    const charter=nextCharter(s)
-    say('Construction '+construction(s)+' · Best standing '+standing(s)+' · '+d.exports+' deliveries')
-    if(charter)body.append(row('mail',charter.name+' · Construction '+charter.level+(charter.fee?' · '+charter.fee.toLocaleString('en-US')+' crowns':''),
-      [charter.terms,charter.issue].filter(Boolean).join(' '),buttons([charter.index===1?'Buy deed':'Ratify',()=>refresh(ratify(game)),true])))
-    else say(!t?'Deed secured. Place your house in open wilderness.':d.port&&d.fleet?'Send your fleet to trade among the stars.':charters.at(-1).terms)
-    body.append(buttons(['Public works & diplomacy',go('council')]))
-    say('Morale '+d.morale+'% · Defense '+info.defense+' · Colonies '+info.colonies)
-    body.append(buttons(['Build mode',build,true],['Manage town',go('estate')],t&&pin(t),['Professions',go('professions')]))
-    if(!level)return
+    if(t)subnav('Stages','Projects','Management')
+    if(!page||!t){
+      const charter=nextCharter(s),current=charterLevel(s)
+      const home=t?t.name+' · '+settlementStage(s):current?'Deed secured':'Starting a settlement'
+      title(home)
+      body.append(panorama(s,d,level))
+      const next=charter?charter.name:!t?'First house':d.port&&d.fleet?'Civilization reached':'Civilization'
+      const route=el('div','growthNext')
+      const goal=!t&&current?'Name your home and place a house outdoors in the wilderness.':
+        charter?[charter.terms,charter.issue?'Still needed · '+charter.issue:'Ready to sign outdoors '+(t?'at home.':'in open wilderness.')].join(' '):
+        d.port&&d.fleet?'Send your fleet to trade among the stars.':charters.at(-1).terms
+      route.append(el('strong','',d.port&&d.fleet?next:'Next · '+next),el('div','',goal),
+        buttons([t?'Manage settlement':current?'Plan first house':'Start settlement',()=>visitSettlement(game),true],
+          ['Public works',go('council')],t&&pin(t)))
+      body.append(route)
+      title('Settlement stages')
+      say('One permanent settlement per planet. A camp is optional. Choose Upgrade in My settlement → Plans when you meet the requirements.')
+      const path=el('ol','growthPath')
+      for(const [i,c] of charters.entries()){
+        if(!i)continue
+        const achieved=i<=current&&!!t||i===7&&d.port&&d.fleet
+        const upcoming=charter?.index===i||!t&&current&&i===1||i===7&&current===6&&!achieved
+        const step=el('li',achieved?'reached':upcoming?'upcoming':'')
+        const terms=el('div')
+        terms.append(el('strong','',c.name),el('small','',c.terms))
+        const fee=c.fee?c.fee.toLocaleString('en-US')+' crowns':''
+        step.append(el('b','',achieved?'✓':String(i)),terms,el('span','',achieved?'Reached':!t&&current&&i===1?'Deed owned':
+          [c.level&&'Construction '+c.level,fee].filter(Boolean).join(' · ')))
+        path.append(step)
+      }
+      body.append(path)
+      return
+    }
+    if(page===1){
+      title('Settlement projects')
+      say('Commission these upgrades outdoors at home. To place shops and homes, open My settlement.')
+      for(const w of works)body.append(row(w.art,w.name+' · '+stages[w.requires],w.detail+(d[w.id]?'':' '+describe(ingredientPlan(s,w.cost))+(w.id==='port'?' · 1 Starheart':'')),
+        d[w.id]?el('span','complete','Built'):level<w.requires?el('span','desc','Needs '+stages[w.requires]):buttons(doOrder('Build',w.id))))
+      return
+    }
+    title(t.name+' · '+d.treasury+' crowns in treasury')
+    say('Morale '+d.morale+'% · Defense '+info.defense+' · '+d.exports+' deliveries · Best standing '+standing(s))
+    body.append(buttons(['Manage settlement',()=>visitSettlement(game)],['War & aid',go('council')],pin(t)))
     if(level>=3){
       title('Government')
       if(d.government){
@@ -111,20 +167,17 @@ export function realmPanel(id,game,body,ui){
     }
     title('Household')
     say('Payroll and deliveries run every 90 seconds of active play. Sleep advances the calendar only.')
-    body.append(buttons(doOrder('Collect stores','ledger'),doOrder('Tax · '+d.tax+'%','tax'),d.depot&&doOrder('Load 5 wood · '+d.stock+' in transit','stock'),d.depot&&['Routes',go('council')]))
+    body.append(buttons(doOrder('Collect stores','ledger'),doOrder('Tax · '+d.tax+'%','tax'),d.depot&&doOrder('Load 5 wood · '+d.stock+' in transit','stock'),d.depot&&['Trade routes',()=>show('council',2)]))
     if(d.farm)body.append(row('flower','Cropland',d.crop?(s.minutes>=d.crop?'Ready to harvest':clockText(d.crop-s.minutes)+' to harvest'):'Plant a seed from the Farming workshop.',
       buttons(d.crop?doOrder('Harvest','harvest'):doOrder('Plant','sow'))))
     for(const [k,name,desc,active] of [
       ['cattle','Cattle','8 crowns and 2 rations',d.barn],
-      ['workers','Villagers','8 crowns · Assign jobs in Town → People',level>=1],
+      ['workers','Villagers','8 crowns · Assign jobs in My settlement → People',level>=1],
       ['guard','Guards','10 crowns and 1 ore',d.barracks],
       ['army','Soldiers','14 crowns and 2 rations',d.keep],
       ['fleet','Fleet ships','30 crowns, 1 pilot and 3 parts',d.port]
     ])if(active)body.append(row(k==='fleet'?'warp':k==='cattle'?'shroom':'sword',name+' × '+d[k],desc,
       buttons(doOrder('Add',k),k==='cattle'&&doOrder('Tend herd','shear'))))
-    title('Civic works')
-    for(const w of works)body.append(row(w.art,w.name+' · '+stages[w.requires],w.detail+(d[w.id]?'':' '+describe(ingredientPlan(s,w.cost))+(w.id==='port'?' · 1 Starheart':'')),
-      d[w.id]?el('span','complete','Built'):buttons(doOrder('Build',w.id))))
     title('Local stores')
     for(const [k,n] of Object.entries(d.storage)){
       const item=Object.keys(localYield(s,{[k]:1}))[0]
@@ -135,7 +188,7 @@ export function realmPanel(id,game,body,ui){
     const heading=el('h3','','Workshop · '+s.bag.coin+' crowns')
     body.append(heading)
     body.append(row('house','Survival '+survival(s)+' · Construction '+construction(s),
-      campingHint+' '+trainingHint,buttons(['Council',go('council')])))
+      campingHint+' '+trainingHint,buttons(['Public works',go('council')])))
     say('Train in the field. Each level 2 recipe makes supplies without awarding XP.')
     const bar=el('div','tabs')
     body.append(bar)
@@ -218,21 +271,21 @@ export function realmPages(){
   return [
     ...charters.slice(1).map(c=>({id:'charter-'+c.name.toLowerCase(),name:c.name+' charter',category:'Guides',art:['icon','house'],
       description:c.terms,stats:{...(c.level?{Construction:c.level}:{}),Fee:c.fee?c.fee.toLocaleString('en-US')+' crowns':'None'},
-      source:'In the campaign, open Town or Domain. Buy your deed in the wilderness and sign each later charter outdoors at home. '+trainingHint})),
+      source:'Open My settlement with U. Buy your deed in the wilderness and sign each later charter outdoors at home. '+trainingHint})),
     ...incidents.map(([name,,description],i)=>({id:'incident-'+i,name,category:'Quests',art:['icon',art[i]],description,
       stats:{Interval:'12 game hours',Standing:'+9',...([2,3,6].includes(i)?{'Enemy HP by realm':[0,1,2,3].map(r=>incidentHP(i,r)).join(' / ')}:{})},
-      source:'Open Menus → Dispatch or press L. Pin the incident and reach its marker before the deadline.'})),
+      source:'Press L and find the world event below your land. Pin the incident and reach its marker before the deadline.'})),
     ...works.map(w=>({id:'domain-'+w.id,name:w.name,category:'Places',art:['icon',w.art],description:w.detail,
-      stats:{Stage:stages[w.requires],Cost:describe(w.cost)+(w.id==='port'?' · 1 Starheart':'')},source:'Menus → Domain. Stand outdoors at your homestead to commission civic works.'})),
+      stats:{Stage:stages[w.requires],Cost:describe(w.cost)+(w.id==='port'?' · 1 Starheart':'')},source:'Growth → Projects. Stand outdoors at your homestead to commission civic works.'})),
     ...[
       ['commerce','Local markets','coin','Supply, damaged districts, wars and your reputation set local prices. Buy surplus where the price is low. Sell at a settlement where demand is high. A caravan travels between districts.'],
       ['borders','Diplomacy and war','sword','Support your side with ore or soldiers. A treaty lasts 36 hours. Ruined settlements stop trading until you send relief. News reaches the dispatch board every three game hours.'],
-      ['civic','Settlement stages','house','Progress from Camp through Homestead, Hamlet, Village, Town, City, Kingdom and Civilization. Land rights, government and commerce are local to each planet. Open Domain to see the requirements for your next charter.'],
-      ['works','Public works','wood',trainingHint+' Use Council to pin a district. Bring supplies there to earn crowns, Construction XP and three standing. Each district has a separate 12-minute cooldown in active play.'],
-      ['government','Government','crown','A chartered town chooses one permanent government in Domain. '+Object.values(governments).map(g=>g.name+' · '+g.detail).join(' ')],
-      ['sovereignty','Royal recognition','crown','Bring your city to 50 local or faction standing. Build the citadel, recruit eight soldiers and sign a treaty. Ask the court for recognition in Council at the capital, then sign the Kingdom charter at home. Keep a trade route open and stay at peace for an allied kingdom.'],
+      ['civic','Settlement stages','house','Camps are optional. A permanent settlement grows from Homestead through Hamlet, Village, Town, City, Kingdom and Civilization. Land rights, government and commerce are local to each planet. Open Growth to see the requirements for your next charter.'],
+      ['works','Public works','wood',trainingHint+' Open War & aid → Public works to pin a district. Bring supplies there to earn crowns, Construction XP and three standing. Each district has a separate 12-minute cooldown in active play.'],
+      ['government','Government','crown','A chartered town chooses one permanent government in Growth → Management. '+Object.values(governments).map(g=>g.name+' · '+g.detail).join(' ')],
+      ['sovereignty','Royal recognition','crown','Bring your city to 50 local or faction standing. Build the citadel, recruit eight soldiers and sign a treaty. Ask the court for recognition in War & aid → War & peace at the capital, then sign the Kingdom charter at home. Keep a trade route open and stay at peace for an allied kingdom.'],
       ['trust','Trust and betrayal','mail','Visit residents on separate days. Gifts improve local standing and two favors let you hire a companion. Stealing breaks trust. Repay the victim to make amends.']
     ].map(([id,name,k,description])=>({id:'civic-'+id,name,category:'Guides',art:['icon',k],description,stats:{Menu:'Menus · N'},
-      source:id==='trust'?'Speak to a resident, then open Menus → Companions to manage your recruits.':id==='civic'?'Choose Menus → Domain to see the next settlement stage.':'Choose Menus → Council for regional prices, relief and diplomacy.'}))
+      source:id==='trust'?'Speak to a resident, then open Menus → Companions to manage your recruits.':id==='civic'?'Choose Menus → Growth to see the next settlement stage.':'Choose Menus → War & aid for regional prices, relief and diplomacy.'}))
   ]
 }

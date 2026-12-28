@@ -267,10 +267,10 @@ export function startBuild(game,view,{village:villageMode=false,kind,name,walls}
   const header=el('div','campHeader'),bar=el('div','campPlans frame')
   const tray=el('div','campTray'),title=el('span','campTitle'),cost=el('span','campCost')
   const turn=()=>{m.flip=!m.flip;m.message='';m.confirmed=null}
-  const camp=control('Camp',()=>switchMode(m,false)),town=control('Village',()=>switchMode(m,true))
+  const camp=control('Camp',()=>switchMode(m,false)),town=control('Settlement',()=>switchMode(m,true))
   const rotate=control('Turn',turn)
   const manage=control('Manage',()=>{endBuild();game.emit('panel','estate')})
-  manage.title='Name your village, build walls and manage residents'
+  manage.title='Buy land, name your settlement and manage residents'
   const move=control('Move',()=>setTool(m,'move')),remove=control('Dismantle',()=>setTool(m,'pack'))
   const clear=control('Clear land',()=>setTool(m,'clear'),'campClear')
   clear.title='Remove stumps, rocks, ore and logs for crowns (C)'

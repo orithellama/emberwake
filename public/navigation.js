@@ -14,7 +14,7 @@ const groups=[
   ['Activities',[
     ['professions','Professions','axe'],['fish','Fish','fish'],['forge','Forge','pick'],['build','Build mode','house']]],
   ['Realm',[
-    ['realm','Dispatch','crown','L'],['estate','Town','house','U'],['domain','Domain','helmet'],['council','Council','sword']]],
+    ['realm','Realm overview','crown','L'],['estate','My settlement','house','U'],['domain','Growth','hammer'],['council','War & aid','sword']]],
   ['Travel',[
     ['map','World map','map','M'],['hangar','Ships','pilot'],['upgrades','Ship upgrades','gear'],['launch','Take off','warp']]],
 ]
@@ -65,7 +65,7 @@ const sections=[
   ['skills','Skills','star',['professions','adventure','companions']],
   ['journal','Quests','book',['letters','jobs','localLog','controls','fieldbook','survey','thrones','dungeons','trials','guild']],
   ['milestones','Milestones','relic',['relics']],
-  ['realm','Realm','crown',['village','exchange','council','domain','estate']]
+  ['realm','Realm','crown',['village','exchange','council','domain','estate','dispatch']]
 ]
 export function attachRail(panel,id,s,{el,btn,openPanel}){
   const active=sections.find(([key,,,others])=>id===key||others.includes(id))
