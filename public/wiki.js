@@ -1,3 +1,4 @@
+import './dropdowns.js'
 import {drawPlanet} from './art/planet.js'
 import {globe} from './space.js'
 import { catalogue, categories, byId, slots, gearGroups, gearLabels, gearIcons, rarities, questSeries, questTiers, seriesOf, searchCatalogue } from './catalogue.js'
@@ -140,8 +141,7 @@ function action(text,fn,cls='') {
   btn.onclick=fn
   return btn
 }
-const compact = matchMedia('(max-width:1040px)')
-const sheet = $('#sheet')
+const reading=$('#reading')
 const categoriesList = ['All',...categories]
 const storageKey='emberwake:wiki:favorites'
 let saved = new Set()
@@ -160,6 +160,15 @@ function load() {
     slot:pick('slot',slots),rarity:pick('rarity',rarities),material:pick('material',materials.map(m=>m.name)),page:params.get('page') || 1}
   $('#query').value=state.q
   render()
+  const {y,cardId,expanded}=history.state||{}
+  if(selected){
+    const sections=reading.querySelectorAll('details')
+    for(const i of expanded||[])if(sections[i])sections[i].open=true
+    $('#title').focus({preventScroll:true})
+  }else if(cardId){
+    Array.from(document.querySelectorAll('.card')).find(a=>a.dataset.id===cardId)?.focus({preventScroll:true})
+  }
+  window.scrollTo(0,y||0)
 }
 function locationFor(id) {
   const p=new URLSearchParams()
@@ -167,6 +176,7 @@ function locationFor(id) {
   return location.pathname+(p.size?'?'+p:'')+(id?'#'+id:'')
 }
 function change(data,replace=false,scroll=false) {
+  if(selected)window.scrollTo(0,0)
   selected=null
   state={...state,page:1,...data}
   history[replace?'replaceState':'pushState']({},'',locationFor())
@@ -212,9 +222,16 @@ function gearNavigation() {
   picker.onchange=()=>chooseCategory('Gear',picker.value)
 }
 function pickEntry(p) {
+  // Remember the row (or expanded reference list) to return to. Related
+  // entries share one route back to the original filtered grid.
+  const depth=selected?history.state?.depth:0
+  const expanded=Array.from(reading.querySelectorAll('details')).flatMap((d,i)=>d.open?[i]:[])
+  history.replaceState({...history.state,y:window.scrollY,cardId:selected?null:p.id,expanded},'')
   selected=p
-  history.pushState({opened:true},'',locationFor(p.id))
+  history.pushState({depth:depth==null?null:depth+1},'',locationFor(p.id))
   detail()
+  window.scrollTo(0,0)
+  $('#title').focus({preventScroll:true})
 }
 function link(p,cls,text='') {
   const a=node('a',cls,text)
@@ -307,22 +324,15 @@ function walkthrough(p) {
 }
 
 function detail() {
-  const p=selected || (!compact.matches && results.entries[0])
-  for(const a of document.querySelectorAll('.card')) {
-    if(a.dataset.id===p?.id)a.setAttribute('aria-current','true')
-    else a.removeAttribute('aria-current')
-  }
-  const reading=$('#reading')
+  const p=selected
+  $('.layout').hidden=$('.banner').hidden=!!p
+  reading.hidden=!p
+  $('.skip').href=p?'#reading':'#results'
+  $('.skip').textContent=p?'Skip to entry':'Skip to entries'
   reading.replaceChildren()
-  sheet.replaceChildren()
-  if(!p) {
-    if(sheet.open)sheet.close()
-    document.title='Emberwake Wiki · The courier’s field guide'
-    return
-  }
-  document.title=selected?p.name+' · Emberwake Wiki':'Emberwake Wiki · The courier’s field guide'
+  document.title=p?p.name+' · Emberwake Wiki':'Emberwake Wiki · The courier’s field guide'
+  if(!p)return
   const article=node('article','article'),hero=node('div','hero')
-  if(p.steps)article.classList.add('walk')
   accent(article,p)
   const stars=canvas(156,86,'stars')
   const g=stars.getContext('2d')
@@ -333,30 +343,27 @@ function detail() {
     if(i%11===0){g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)}
   }
   const nav=node('div','articleNav')
+  const back=action('‹ Back to results',returnToResults,'back')
   const mark=action('',()=>{
     if(saved.has(p.id))saved.delete(p.id)
     else saved.add(p.id)
     try {localStorage.setItem(storageKey,JSON.stringify([...saved]))} catch {}
-    if(state.category==='Saved' && !saved.has(p.id)) {
-      selected=null
-      history.replaceState({},'',locationFor())
-    }
-    render()
-    $('.articleNav .tool')?.focus({preventScroll:true})
+    updateStar()
   },'tool')
-  mark.append(icon('star'))
-  mark.title=saved.has(p.id)?'Remove from saved':'Save entry'
-  mark.setAttribute('aria-label',mark.title)
-  mark.setAttribute('aria-pressed',String(saved.has(p.id)))
-  nav.append(mark)
-  if(compact.matches) {
-    const dismiss=action('×',hideSheet,'tool')
-    dismiss.setAttribute('aria-label','Close entry')
-    nav.append(dismiss)
+  function updateStar(){
+    const active=saved.has(p.id)
+    mark.title=active?'Remove from saved':'Save entry'
+    mark.setAttribute('aria-label',mark.title)
+    mark.setAttribute('aria-pressed',String(active))
+    mark.replaceChildren(icon('star'),node('span','',active?'Saved':'Save'))
+    $('#saved strong').textContent=saved.size
   }
-  hero.append(stars,illustration(p,true),nav)
-  const title=node('h2','',p.name)
+  updateStar()
+  nav.append(back,mark)
+  hero.append(stars,illustration(p,true))
+  const title=node('h1','',p.name)
   title.id='title'
+  title.tabIndex=-1
   const stats=node('dl')
   for(const [key,value] of Object.entries(p.stats)) stats.append(node('dt','',key),node('dd','',value))
   for(const [label,rows] of Object.entries(p.refs||{})){
@@ -384,14 +391,20 @@ function detail() {
       steps.scrollIntoView({block:'start'})
     },'jumpSteps'))
   }
-  article.append(hero,tag,title,node('p','',p.description))
+  const intro=node('div','intro'),summary=node('div','summary')
+  summary.append(tag,title,node('p','',p.description))
+  intro.append(hero,summary)
+  const content=node('div','entryBody'),facts=node('div','facts'),notes=node('div','notes')
+  content.append(facts,notes)
+  article.append(intro,content)
   if(p.browse) {
     const {category,series,label}=p.browse
     const browse=action(label+' ›',()=>chooseCategory(category,'',series),'browse')
-    article.append(browse)
+    summary.append(browse)
   }
-  article.append(stats,source)
-  if(steps)article.append(steps)
+  facts.append(stats)
+  notes.append(source)
+  if(steps)facts.append(steps)
   if(p.table) {
     const table=node('table')
     table.createCaption().textContent=p.table.title
@@ -402,40 +415,40 @@ function detail() {
       const row=body.insertRow()
       for(const field of fields)row.insertCell().textContent=field
     }
-    article.append(table)
+    facts.append(table)
   }
   if(p.history){
     const voices=node('details')
     voices.append(node('summary','','Word on the street'),node('p','',p.rumor))
     const historyNote=node('details')
     historyNote.append(node('summary','','The Bell Network'),node('p','',p.history))
-    article.append(voices,historyNote)
+    facts.append(voices,historyNote)
   }
   if(p.spoiler) {
     const extra=node('details')
     extra.append(node('summary','','Reveal spoilers'),node('p','',p.spoiler))
-    article.append(extra)
+    facts.append(extra)
   }
   if(p.related) {
     const related=node('section','related')
     related.append(node('h3','','Related entries'))
-    for(const id of p.related)if(byId.has(id))related.append(link(byId.get(id),'',byId.get(id).name+' ›'))
-    article.append(related)
+    for(const id of p.related){
+      const entry=byId.get(id)
+      if(!entry)continue
+      const row=link(entry,'')
+      row.append(illustration(entry),node('span','',entry.name),node('span','','›'))
+      related.append(row)
+    }
+    notes.append(related)
   }
-  if(compact.matches) {
-    sheet.append(article)
-    if(!sheet.open)sheet.showModal()
-    sheet.scrollTop=0
-  }else{
-    if(sheet.open)sheet.close()
-    reading.append(article)
-    reading.scrollTop=0
-  }
+  reading.append(nav,article)
 }
-function hideSheet() {
-  selected=null
+function returnToResults(){
+  if(history.state?.depth)return history.go(-history.state.depth)
+  // A bookmarked entry (or a link from the game) has no prior wiki grid.
   history.replaceState({},'',locationFor())
-  detail()
+  load()
+  $('#results').focus({preventScroll:true})
 }
 function render() {
   results = searchCatalogue({...state,saved})
@@ -459,6 +472,8 @@ function render() {
   $('#tier').hidden=state.series!=='Guild'
   $('#tier').value=state.tier
   $('.layout').classList.toggle('readingGuides',category==='Quests'||category==='Minigames')
+  detail()
+  if(selected)return
   const grid=$('#grid')
   grid.replaceChildren(...results.entries.map(card))
   if(!results.count) {
@@ -472,7 +487,6 @@ function render() {
     grid.append(empty)
   }
   document.querySelectorAll('.pagination').forEach(paginate)
-  detail()
 }
 function start() {
   logo($('#logo'))
@@ -509,14 +523,22 @@ function start() {
   $('#saved').onclick=()=>chooseCategory(state.category==='Saved'?'All':'Saved')
   $('#query').oninput=e=>change({q:e.target.value},true)
   window.addEventListener('keydown',e=>{
-    if(e.key==='/'&&!sheet.open&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target!==$('#query')) {
+    if(e.key==='Escape'&&selected&&!e.repeat)return returnToResults()
+    if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target!==$('#query')) {
       e.preventDefault()
+      if(selected)change({page:state.page})
       $('#query').focus()
     }
   })
-  sheet.oncancel=e=>{e.preventDefault();hideSheet()}
-  sheet.onclick=e=>{if(e.target===sheet)hideSheet()}
-  compact.onchange=detail
+  // Entry hashes identify pages, not scroll targets. Keep in-page skip
+  // navigation from replacing the current entry URL.
+  $('.skip').onclick=e=>{
+    e.preventDefault()
+    const target=selected?$('#title'):$('#results')
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'start'})
+  }
+  history.scrollRestoration='manual'
   window.addEventListener('popstate',load)
   load()
 }

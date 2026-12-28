@@ -1,8 +1,10 @@
 import {shoals} from './fish-species.js'
 import {disciplines} from './disciplines.js'
-import {raw} from './harvests.js'
+import {raw,harvestCatalogue} from './harvests.js'
+import {seams} from './frontier-ecology.js'
 import {refinement} from './refining.js'
-import {nativeCrops,growingZones,cropRecipe} from './nursery.js'
+import {nativeCrops,growingZones,cropRecipe,waterCost} from './nursery.js'
+import {harvestMinutes} from './respawn.js'
 import {workshopItems} from './professions.js'
 import {cargo, localCargo} from './cargo.js'
 import {fieldMaterials, mints, planetRecipes} from './regions.js'
@@ -17,15 +19,34 @@ import { currencyNames, currencyLabel, traders, rates } from './currency.js'
 
 // The offline reference has no active planet. Look up each crop in its
 // native nursery so companion trees retain their own grain and recipe.
-const crops=new Map(growingZones.flatMap((_,index)=>[...nativeCrops(index<4?{r:index}:{frontier:index-4})]))
+const world=index=>index<4?{r:index}:{frontier:index-4}
+const homePage=index=>index===20?'planet-vesper':index<4?'planet-'+index:'space-survey-'+(index-4)
+const crops=new Map(growingZones.flatMap((_,index)=>[...nativeCrops(world(index))]))
+// Use a sheltered sky to get the normal cost without a random rain discount.
+const drinks=growingZones.map((_,index)=>waterCost({...world(index),inside:'cabin'}))
 function cropStats(id){
   const crop=crops.get(id)
   if(!crop)return {}
   const r=cropRecipe(crop),tree=crop.node==='tree'
+  const water=drinks[crop.index]
   return {'Craft → Nature':crop.zone+' · '+r.property,
+    'Plant here':'1 '+crop.name+' · '+water+' flask drink'+(water===1?'':'s')+' per cycle',
     'Growing time':crop.minutes/60+' game hours',
     'Per bed':(tree?'1 piece · 24':'2 pieces · 12')+' Farming XP',
-    [r.name]:'Crafting '+r.level+' · '+r.amount+' × '+crop.name+' → '+r.quantity+' × '+workshopItems[r.output][0]}
+    [r.name]:'Crafting '+r.level+' · '+r.amount+' × '+crop.name+' → '+r.quantity+' × '+workshopItems[r.output][0],
+    Processing:'12 Crafting XP per batch on '+localCargo(world(crop.index)).origin}
+}
+
+// The Harvests collection tracks timber and ore. Wild plants scale with
+// Herbalism instead. Bed harvests have their own fixed yields and clock.
+function wildStats({node,name,index}){
+  const minutes=kind=>harvestMinutes[kind]+' min of play'
+  if(index===20&&node==='tree')return {Harvest:'1 '+name+' per log',Return:minutes('log'),Experience:'8 Woodcutting XP'}
+  if(node==='tree')return {Harvest:'1 '+name+' per tree or log',Strikes:'4–5 per tree · 1 action per log',Return:'Tree · '+minutes('tree')+' / Log · '+minutes('log'),
+    Experience:'8–15 Woodcutting XP per tree · 8 per log'}
+  if(node==='ore')return {Harvest:'1 '+name+' per vein',Strikes:seams[index-4]?4:3,Return:minutes('ore'),Experience:'8–15 Mining XP'}
+  if(index===20)return {Habitat:'No wild patch or growing bed on Vesper'}
+  return {Harvest:'1–4 per patch · +1 at Herbalism 6, 11 and 16',Return:minutes(node),Experience:'8 Herbalism XP'}
 }
 
 function refineStats(id){
@@ -38,24 +59,24 @@ function refineStats(id){
 
 export const supplies = {
   wood: [4,'Split heartwood holds a warm coal all night. Save some for a campfire before a long expedition.',
-    'Fell a Heartwood tree or pick up a Heartwood log in Bloomreach’s Petal meadows. Check the name on the action prompt.',{Tree:'1 Heartwood',Log:'1 Heartwood',Skill:'Woodcutting',...refineStats('wood')}],
+    'Fell a Heartwood tree or pick up a Heartwood log in Bloomreach’s Petal meadows. Check the name on the action prompt.',refineStats('wood')],
   ore: [9,'A silver vein runs through each piece. Smiths use it for tools, starplate and ship parts.',
-    'Mine blue crystal deposits in Bloomreach’s hills and caves, or buy at a market.',{Deposit:'1 Star ore in three strikes',Skill:'Mining',...refineStats('ore')}],
+    'Mine blue crystal deposits in Bloomreach’s hills and caves, or buy at a market.',refineStats('ore')],
   crystal: [16,'A bright shard of condensed starlight. Keep one for the warp drive and another for the forge.',
     'Select Star ore or another refinable ore in Backpack → Refine → Refine one. Also found in chests, from the daily library riddle and from guardians.',{'Refining ore':'25%',Guardian:3}],
   shroom: [4,'Soft caps that glow through a coat pocket. Eat one in a pinch or save two for a tonic.',
-    'Gather clusters in the wild, grow them in a garden or buy them at market.',{Healing:'14 HP',Cluster:'1 base','Default slot':5}],
+    'Gather wild clusters on Bloomreach, grow a bed or collect the town Garden’s deliveries.',{Healing:'14 HP',Hunger:'−20',Exhaustion:'−5','Default slot':5}],
   flower: [5,'These leaves hold the heat of the afternoon. Mix one into glow stew or bring one to a chapel to heal.',
-    'Gather small flowers in meadows and forests. Gardens produce sunleaf every three minutes of active play.',{Plant:'1 base',Skill:'Herbalism'}],
+    'Gather in Bloomreach’s meadows and forests. Its town Garden also produces two Sunleaf and two Glowshrooms every three minutes of active play.',{}],
   potion: [14,'A corked bottle of concentrated mushroom broth. A quick drink can turn a losing fight.',
     'Brew a tonic, open chests, buy one at market or defeat every seventh foe.',{Healing:'36 HP','Default slot':4}],
   manaPotion: [20,'Aether gives the blue infusion its glow. Drink from your backpack or a quick slot. At full mana you keep the bottle.',
     'Buy at a general store or brew in Craft → Camp with one Aether and two Sunleaf or other native flowers.',{Mana:'40% of maximum MP, rounded up',Limit:'Missing mana'}],
 }
 const recipeNotes = {
-  ...Object.fromEntries(brews.map(r=>[r.id,['Steep local produce with one glowshroom to preserve the healing broth without sunleaf.',{Output:'1 tonic'}]])),
+  ...Object.fromEntries(brews.map(r=>[r.id,['Steep local produce with one mushroom to make a tonic without flowers. This recipe always makes one dose.',{Output:'1 tonic'}]])),
   potion: ['Brew a portable dose from two bright caps and a leaf. Add one dose at Crafting levels 10, 25, 50, 75 and 99.',{Output:'1–6 tonics'}],
-  manaPotion: ['Steep two flowers in aether. Native flowers from different worlds can share a batch.',{Output:'1 mana potion',Alchemy:'15 XP'}],
+  manaPotion: ['Steep two flowers in aether. Native flowers from different worlds can share a batch.',{Output:'1 mana potion'}],
   fire: ['A camp restores health and sets a return point. Rest there to cook fresh fish. A new fire replaces your earlier one in the same area.',
     {Healing:'Full',Rest:'120 minutes, down to 45 at Firemaking 99','Default slot':6}],
   bow: ['Loose arrows of light without carrying ammunition. Bows, crossbows and pistols train Archery. At Archery 6, the Comet bow can use the Iron crossbow technique.',
@@ -93,49 +114,78 @@ const caseItems = [
 ]
 const pic = icon => ['icon',icon]
 const specimen = (type,id) => ['specimen',type,id]
-const staples={wood:'wood (any type)',ore:'ordinary ore'}
-const price = cost => Object.entries(cost).map(([k,n])=>n+' '+(staples[k]||items[k]||fieldMaterials[k]?.name||cargo[k]?.name||k).toLowerCase()).join(' · ')
+const staples={wood:'wood (any type)',ore:'ordinary ore',flower:'flower',shroom:'edible mushroom'}
+const price = cost => Object.entries(cost).map(([k,n])=>n+' × '+(staples[k]||items[k]||fieldMaterials[k]?.name||cargo[k]?.name||k)).join(' · ')
+const ingredientPage=id=>fieldMaterials[id]?'field-'+id:cargo[id]?'space-cargo-'+id:raw[id]?'native-'+id:'item-'+id
+const recipePage=r=>'recipe-'+r.id.replaceAll('_','-')
+
+function harvestLinks(id,node){
+  const crop=crops.get(id),plan=refinement(id),base=raw[id]?.base||id
+  const links=[]
+  if(crop)links.push('guide-nature','guide-processing','workshop-'+cropRecipe(crop).output,'profession-farming','adventure-needs')
+  if(plan){
+    links.push('guide-refining','guide-harvesting',plan.metal.replace('metal:','material-'))
+    if(plan.cargo)links.push('space-cargo-'+plan.cargo.id)
+    if(plan.node==='ore')links.push('item-crystal')
+  }
+  if(base==='flower')links.push('recipe-manaPotion')
+  if(base==='flower'||base==='shroom')links.push('recipe-potion','meal-4')
+  for(const r of brews)if(Object.hasOwn(r.cost,base))links.push(recipePage(r))
+  const index=crop?.index??raw[id]?.index
+  if(index!=null)links.push(homePage(index))
+  if(index!==20||plan)links.push('node-'+(index===20&&node==='tree'?'log':node))
+  return links
+}
 
 // The wiki reads the same tables as the game. It can also be generated by
 // Node without a running game, an active save or any browser globals.
 export function itemPages() {
   const pages = []
-  function add(id,name,category,description,stats,art,source) {
-    const related=[]
-    if(id==='item-manaPotion')related.push('recipe-manaPotion','guide-potions')
-    if(id==='recipe-manaPotion')related.push('item-manaPotion','item-crystal','item-flower')
-    if(stats['Craft → Nature'])related.push('guide-nature','guide-processing')
-    if(stats['Refine one'])related.push('guide-refining','guide-harvesting')
-    pages.push({id,name,category,description,stats,art,source,...(related.length?{related}:{})})
+  function add(id,name,category,description,stats,art,source,related=[],refs) {
+    pages.push({id,name,category,description,stats,art,source,...(related.length?{related}:{}),...(refs?{refs}:{})})
   }
   for (const [id,[buy,description,source,details]] of Object.entries(supplies)) {
-    add('item-'+id,items[id],'Supplies',description,{...details,...cropStats(id),'Base value':buy+' crowns',Market:'Varies with local stock and relations'},
-      pic(id),source)
+    const node=id==='ore'?{index:0,node:'ore',name:items.ore}:crops.get(id)
+    const links=node?harvestLinks(id,node.node):id==='crystal'?['guide-refining','item-ore','recipe-manaPotion']:
+      ['recipe-'+id,'guide-potions','guide-hotbar',...(id==='potion'?brews.map(recipePage):['adventure-stamina','adventure-ionFizz'])]
+    add('item-'+id,items[id],'Supplies',description,{...details,...(node?wildStats(node):{}),...cropStats(id),'Base value':buy+' crowns',Market:'Varies with local stock and relations'},
+      pic(id),source,links)
   }
   for (const [id,plant] of Object.entries(plants)) {
     const brew=brews.find(r=>Object.hasOwn(r.cost,id))
     add('item-'+id,plant.name,'Supplies',plant.description,
-      {Harvest:'1 base',Skill:'Herbalism',Use:'Backpack',Recipe:brew.title,...cropStats(id)},pic(plant.icon),plant.source)
+      {...wildStats(crops.get(id)),Use:'Backpack',Recipe:brew.title,...cropStats(id)},pic(plant.icon),plant.source,harvestLinks(id,crops.get(id).node))
   }
   for(const m of Object.values(raw)){
     if(fieldMaterials[m.id])continue // These tree species already have field-kit pages.
     const stock=m.node==='tree'||m.node==='ore'
-    add('native-'+m.id,m.name,'Materials','Use in recipes, take to a workshop or export to a foreign village.'+(stock?' Select the stack in Backpack → Refine to see its forge material.':''),
-      {Origin:m.origin,'Can replace':items[m.base]||plants[m.base].name,...cropStats(m.id),...(stock?{Harvest:'1 '+m.name,...refineStats(m.id)}:{})},specimen('raw',m.id),m.source)
+    const use=stock?'Select the stack in Backpack → Refine to see its forge material.':
+      m.node==='flower'?'Use in place of Sunleaf when brewing a tonic or mana potion.':
+      m.node==='shroom'?'Eat from the backpack to restore up to 14 HP and reduce hunger by 20 and exhaustion by 5. You can also brew tonics.':
+      plants[m.base].description
+    const source=m.index===20&&!stock?'Vesper has loose lattice logs and lunar nickel veins. Bring plants from another world.':m.source
+    add('native-'+m.id,m.name,'Materials',use,
+      {Origin:m.origin,'Recipe use':staples[m.base]||items[m.base],...wildStats(m),...cropStats(m.id),...refineStats(m.id)},
+      specimen('raw',m.id),source,harvestLinks(m.id,m.node))
   }
   for(const m of Object.values(fieldMaterials)){
     const upgrade=recipes.find(r=>r.biome===m.biome)
     const timber=raw[m.id]
     const usage=timber?'This timber also works in recipes that accept any wood. ':m.node==='ore'?'Keep this specialty ore for crafting. It cannot be refined. ':'Look for the glint and check the action prompt. '
     add('field-'+m.id,m.name,'Materials',usage+'Keep two for '+upgrade.title+'. '+upgrade.desc,
-      {Habitat:m.origin,Recipe:upgrade.title,...cropStats(m.id),...(timber||m.node==='ore'?{Harvest:'1 '+m.name,...refineStats(m.id)}:{})},
-      specimen('field',m.id),timber?.source||m.source)
+      {Habitat:m.origin,Recipe:upgrade.title,...wildStats(m),...cropStats(m.id),...refineStats(m.id)},
+      specimen('field',m.id),timber?.source||m.source,[recipePage(upgrade),...harvestLinks(m.id,m.node)])
   }
   for (const r of recipes) {
     const [text,stats] = recipeNotes[r.id]||[r.desc,{Collection:r.group,...(r.fee?{Fee:r.fee+' '+currencyLabel(r.mint)}:{})}]
-    const skill = r.id === 'fire' ? 'Firemaking' : 'Crafting'
-    add('recipe-'+r.id.replaceAll('_','-'),r.title,'Crafting',text,{Ingredients:price(r.cost),...(r.craft?{'Crafting level':r.craft}:{}),...stats,Experience:'15 '+skill+' XP'},
-      pic(r.icon),'Backpack → Craft. '+r.desc)
+    const category=r.group||(r.id==='fire'||r.output?'Camp':'Equipment')
+    const skill=r.output?'Alchemy':r.id==='warp'?'Engineering':'Smithing'
+    const xp=r.id==='fire'?'15 Firemaking XP':'15 Crafting XP · 15 '+skill+' XP'
+    const links=Object.keys(r.cost).map(ingredientPage)
+    if(r.output)links.push('item-'+r.output,'guide-potions','guide-hotbar')
+    if(r.planet!=null)links.push(homePage(r.planet),'currency-'+r.mint)
+    add(recipePage(r),r.title,'Crafting',text,{Ingredients:price(r.cost),...(r.craft?{'Crafting level':r.craft}:{}),...stats,Experience:xp},
+      pic(r.icon),'Backpack → Craft → '+category+'. '+(text===r.desc?'Select '+r.title+'.':r.desc),links)
   }
   for (const [i,name] of weapons.entries()) {
     const previous = i ? weapons[i-1] : ''
@@ -175,8 +225,11 @@ export function itemPages() {
   for (const [i,m] of materials.entries()) {
     const region = worlds[Math.floor(i/3)].name
     const action = ['In your backpack, refine timber from','In your backpack, refine ordinary ore from','Defeat monsters and guardians in'][i%3]
+    const sources=harvestCatalogue.filter(h=>refinement(h.id)?.metal==='metal:'+i)
+      .map(h=>[h.name+' · '+h.origin,ingredientPage(h.id)])
     add('material-'+i,m.name,'Materials',m.lore,{Realm:region,Trait:traits[m.trait],Use:'Menus → Forge'},
-      specimen('material',i),action+' '+region+'. Also found in chests and matching forge crates.')
+      specimen('material',i),action+' '+region+'. Also found in chests and matching forge crates.',
+      sources.length?['guide-refining']:[],sources.length?{'Refine one of':sources}:undefined)
   }
 
   add('fishing-line','Handline','Fishing','Tap a rod or float to reel in a waiting line. Ditch rod in Backpack → Fish → Lines permanently discards the rod and any catch from anywhere. Choose Craft replacement to regain one rod. After a bite, return and tap the rod or float or press E nearby. The catch waits until there is room in your pack.',

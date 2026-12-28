@@ -1,6 +1,6 @@
 {
   "name": "emberwake",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "description": "A procedurally generated pixel RPG with optional private co-op among the stars.",
@@ -20,6 +20,7 @@
     "friends": "node server.js --friends",
     "dev": "node server.js",
     "build": "node scripts/build.js",
+    "docs:wiki": "node scripts/wiki-docs.js",
     "preview": "node server.js --dist",
     "package": "npm run build && node scripts/package.js",
     "test": "node --test test/*.test.js",

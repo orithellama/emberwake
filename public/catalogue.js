@@ -2,14 +2,15 @@ import {rarityOrder} from './heirlooms.js'
 import {regalia} from './regalia.js'
 import {campaignGuide} from './campaign-guide.js'
 import {campaign,firstVisit,placeName} from './kingdoms.js'
-import {biomes} from './frontier.js'
+import {weatherPages} from './wiki-weather.js'
 import {bossGuide} from './boss-guide.js'
+import {combatPages,outfitBonus} from './wiki-combat.js'
 import {companionPages} from './companions.js'
 import {disciplines,tempo} from './disciplines.js'
 import {professionPages,trades} from './professions.js'
 import {skillThreshold,manaGrowth} from './progression.js'
 import {realmPages} from './realm-panel.js'
-import {spacePages} from './space.js'
+import {travelPages} from './wiki-travel.js'
 import {sharedPages} from './shared.js'
 import {adventurePages} from './adventure.js'
 import {buildPages} from './build.js'
@@ -19,7 +20,7 @@ import { culture, relayHistory } from './cultures.js'
 import { cargo } from './cargo.js'
 import { gravityAt, walkingSpeed, dodgeTime } from './orbit.js'
 import { currencyNames } from './currency.js'
-import { gearCount, gearInfo, materials, tiers, forgeSkills, wearable, rightHand, handNotes, salvageYield } from './gear.js'
+import { gearCount, gearInfo, materials, tiers, forgeSkills, wearable, rightHand, handNotes, salvageYield, attackInterval, weaponTool } from './gear.js'
 import { itemPages } from './wiki-items.js'
 import { worldPages } from './wiki-world.js'
 import { flightPages } from './dogfight.js'
@@ -56,13 +57,13 @@ export function planetPages() {
     description:notes[r],
     stats:{Type:'Planet',Capital:world.town,Village:world.village,Guardian:world.boss,Currency:currencyNames[['bloom','hellfire','halo','darkGold'][r]],...flightStats({r})},
     source:realmRoute(r),
-    related:['kingdoms-chapter-'+(firstVisit(r)+1),'place-capital-'+r,'place-village-'+r,'guardian-'+r],
+    related:['kingdoms-chapter-'+(firstVisit(r)+1),'place-capital-'+r,'place-village-'+r,'guardian-'+r,'weather-'+r,'guide-travel'],
   }))
   pages.push({
     id:'planet-vesper', name:'Vesper', category:'Planets', art:['planet',4],
     description:'A city of glass spires on a low-gravity moon. Find Oona west of the plaza, collect Dark Matter at the northwest still and tune the signal relay in the northeast.',
     stats:{Type:'Moon',Currency:currencyNames.darkMatter,'Vacuum still':'1 vial per game day per realm',...flightStats({r:0,inside:'moon'})},
-    source:'Repair your warp drive, then take the lunar shuttle east of the square in any capital. The shuttle south of the plaza returns to that capital.',
+    source:'Repair your warp drive, then take the lunar shuttle east of the square in a story world’s capital. The shuttle south of the plaza returns to that capital.',
     related:['person-lunar','place-relay','currency-darkMatter'],
   })
   return pages
@@ -73,7 +74,11 @@ const handGuides = {staff:'guide-casting',wand:'guide-casting',shield:'recipe-sh
 function gearPage(id) {
   const g = gearInfo(id), mat = materials[g.material], realm = worlds[g.realm].name
   const lines = {}
-  if(rightHand.includes(g.slot))lines.Hand='Right'
+  if(rightHand.includes(g.slot)){
+    lines.Hand='Right'
+    lines['Weapon slot']={sword:'Melee',gun:'Gun',staff:'Magic',bow:'Ranged'}[weaponTool(g.slot)]
+    lines['Attack interval']=Math.round(100*attackInterval(g))+'% of technique time'
+  }
   if(g.slot==='shield')lines.Hand='Left'
   for (const [k,v] of Object.entries(g.bonus)) lines[stats[k]] = '+'+(k==='defense'? Math.round(v*100)+'%' : v)
   if(g.bonus.magic)lines['Max mana']='+'+g.bonus.magic*manaGrowth.gear
@@ -86,7 +91,7 @@ function gearPage(id) {
     stats:{Slot:g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,
       [g.skill+' level']:g.need,Source:'Drop only'},
     source:g.source+' Each design has equal odds. Take the glowing drop to record it in your Collection.',
-    related:['guide-combat','guide-gear','guide-loot']
+    related:['guide-elites','guide-training','guide-gear','guide-loot']
   }
   if(g.nightfire)return {
     id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],
@@ -97,27 +102,29 @@ function gearPage(id) {
     related:['creature-night-crawler','guide-combat','guide-gear','guide-loot']
   }
   const {cost:stock,coin:coins,crystal:aether}=tiers[g.tier]
+  lines['Smithing XP']=16+g.tier*8
   const bill = stock+' '+mat.name+' · '+coins+' crowns'+(aether ? ' · '+aether+' aether' : '')+Object.entries(rareCost(g.tier)).map(([id,n])=>' · '+n+' '+rares[id].name).join('')
   const set=regalia[g.uniform]
   if(set){
     const oxygen=set.style==='space'&&g.slot==='armor'?' Slows air consumption on Vesper and floors B3–B5. The pressure suit gives the same air bonus and the two do not stack.':''
     return {id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],
       description:set.lore+oxygen+(handNotes[g.slot]?' '+handNotes[g.slot]:''),
-      stats:{Outfit:set.name,Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,
+      stats:{Outfit:set.name,'Helmet + torso + legs':outfitBonus(set.style),Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,
         [g.skill+' level']:g.need,Material:mat.name,...lines,Forge:bill,'Forge levels':forgeSkills(tiers[g.tier])||'Courier '+g.level,
         Salvage:salvageYield(g)+' '+mat.name,'Crafting XP':12+g.tier*6},
       source:'G → Forge → Outfits → '+set.label+' → '+set.name+' → '+g.type+'. Each piece is forged separately. Wear at Courier '+g.level+' and '+g.skill+' '+g.need+'.',
-      related:[...set.pieces.map((_,i)=>'gear-'+(id-id%4+i)).filter(key=>key!=='gear-'+id),'guide-gear','profession-'+g.skill.toLowerCase(),'material-'+g.material]}
+      related:[...set.pieces.map((_,i)=>'gear-'+(id-id%4+i)).filter(key=>key!=='gear-'+id),'guide-outfits','guide-gear','profession-'+g.skill.toLowerCase(),'material-'+g.material]}
   }
   const use=handNotes[g.slot]
   const related=['material-'+g.material,'planet-'+g.realm,'place-forge']
   if(handGuides[g.slot])related.unshift(handGuides[g.slot])
+  if(rightHand.includes(g.slot))related.push('guide-loadout','guide-techniques')
   if(g.bonus.wood||g.bonus.ore)related.push('guide-harvesting')
   if(g.slot==='shield')related.unshift('adventure-guard')
   return {
     id:'gear-'+id, name:g.name, category:'Gear', art:['gear',id], description:use?use+' '+mat.lore:mat.lore,
     stats:{...(tiers[g.tier].smith?{'Forge levels':forgeSkills(tiers[g.tier])}:{}),Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,Forge:bill,'Crafting XP':12+g.tier*6},
-    source:'Choose '+mat.name+' in Menus → Forge. Equipment from '+realm+' can also drop from enemies or chests there.',
+    source:'Choose '+mat.name+' in Menus → Forge. Also found in chests'+(g.material%3===2?' and enemy drops':'')+' on '+realm+'.',
     related,
   }
 }
@@ -173,7 +180,7 @@ export function guidePages() {
       Necromancer:'Magic restores 4% of direct damage as HP.',Paladin:'Sword grants 6% resistance.',Assassin:'Sword grants 5% critical and 3% dodge.',Gunslinger:'Gun grants 6% accuracy and 4 damage.',Hawkeye:'Bow grants 4% accuracy and 5% critical.',
       'Matching helmet, torso and legs':'Mage +6 damage · Knight +5% resistance · Ranger +5% accuracy and +2% dodge · Gunner +5% critical · Astronaut +3% resistance and +3% dodge'},
     'Wear a title under Awards. Each of the 27 skills grants a cape at level 99. Your cape and colors stay with you across worlds.',
-    ['guide-skills','guide-gear','guide-combat','guide-harvesting'])
+    ['guide-skills','guide-gear','guide-outfits','guide-training','guide-combat','guide-harvesting'])
   add('harvesting','Wood, ore & the harvest log',['icon','axe'],
     'Check the name above the action button. Each tree, fallen log or ore vein gives one piece of that material. Look for Ironbark in the Deep forest, Rainvine in the Orchid jungle and Frostpine in Whitepine Reach. Pick up loose logs for quick campfire fuel.',
     {'Tree or vein':'8 base XP on the last strike. Guild copper and iron start at 12 XP.',Log:'8 Woodcutting XP',
@@ -223,11 +230,6 @@ export function guidePages() {
       'Highway ambush':'Catch a travelling merchant on open ground. Choose Caravan in their shop. Fight the attackers for 42 crowns and 4 standing, or the escorts for 85 crowns and −9 standing. One contract per day.'},
     'Keep an eye out for extra lost couriers in the wilderness. The coach moves while you travel. Reopen the Fieldbook for its latest position.',
     ['guide-night','rare-resin','rare-pearl','rare-starheart'])
-  add('hotbar','Custom hotbar',['icon','editBar'],
-    'Tap the pencil next to the eight slots, right-click a shortcut or hold it on a touchscreen. Select a number, then choose an item, action, weapon, spell or menu. Picking a numbered action swaps the two slots.',
-    {'Default 1–3':'Main weapon · Axe · Pickaxe','Default 4–6':'Tonic · Mushroom · Campfire','Default 7–8':'Bow or crossbow · Quick spell',Items:'Shows remaining supplies',Spells:'Unlocked spells share your attack cooldown',Reset:'Restores the original shortcuts'},
-    'Quick spell follows the Fighting book. Assign a named spell to cast it independently. Assigning a weapon draws whatever you have equipped for that style. Your layout stays with your saved courier.',
-    ['guide-menus','guide-combat','guide-potions','item-manaPotion','recipe-manaPotion'])
   add('menus','Menus & shortcuts',['icon','menus'],
     'Press N or tap the grid to open Menus. You can jump from one panel to another or choose Back to return. Press Esc to close a panel.',
     {Inventory:'B Items · G Gear · C Craft · Wallet',Character:'K Skills · Y Fighting book · X Survival · Companions',
@@ -257,21 +259,7 @@ export function guidePages() {
     {Fuel:'2 pieces of any wood',Protection:n.shelter+' px','Maximum glow':n.campGlow+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
     'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.',
     ['recipe-fire','creature-night-demon','creature-night-crawler','guide-respawn'])
-  add('combat','Weapons & special powers',['icon','sword'],
-    'Open the fighting book with Y. Use Setup → Equipment to change your gear. Magic has ten schools with six ranks each. Choose your main spell, prepare a quick spell (8 by default) and select a special from any unlocked discipline. Follow weapon makes F change with your weapon. Q cycles your saved Melee, Gun, Magic and Ranged weapons. The bow shortcut defaults to 7. Low gravity slows projectiles.',
-    {Special:'F · 20 stamina or 24 mana','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Movement:'T · Teleport, Roll or Jump',Teleport:'4 seconds, 2 after Highmere',Roll:'20 stamina · 2.5 seconds',Jump:'24 stamina · 4 seconds · stuns nearby foes on landing'},
-    'Direct hits earn 3 mastery XP plus 1 XP per 4 damage to elites, 5 to veterans and bosses or 12 to other native creatures with at least 100 HP. Overkill and wounds earn no bonus. Reach level 2 with '+skillThreshold(2)+' XP. Critical strikes deal 1.5× base damage. Sword criticals cause bleeding for three seconds. Specials ignore evasion. Check your character for accuracy, critical and dodge chances.',
-    ['skill-sword','skill-gun','guide-casting','guide-reach','art-firewave','art-bow','art-crossbow','guide-powers'])
-  add('reach','Training at range',['icon','bow'],
-    'Bows, guns and spells now reach 24 pixels farther, including specials. Choose an attack in the fighting book (Y), then tap a foe to walk into range and keep attacking. Or face a foe and hold Space. In caves, line up a clear shot past pillars.',
-    {'Comet bow':disciplines.bow[0].range+' px','Pulse pistol':disciplines.gun[0].range+' px','Arc staff':disciplines.staff[0].range+' px'},
-    'Each school has a casting symbol. Count the lights around it to read the rank. Try Earth spike to stun a charging foe, then switch to Spark to arc lightning between nearby enemies. A red ! warns of enemies eight or more combat levels above you. Draw a staff or wand and get close to reveal elemental weaknesses. A matching spell deals 40% more damage. Striking with the same element as your enemy deals 28% less.',
-    ['guide-combat','guide-casting','art-earth','art-spark','art-longbow'])
-  add('casting','Staff or wand?',['icon','wand'],
-    'At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. If your staff hits for 100, your wand hits for 85. Compare their timing on each spell page.',
-    {'Staff interval':'100%','Wand interval':'80%','Staff damage':'100%','Wand damage':'85%',Hand:'Right',Training:'Magic'},
-    'Open G → Forge to make either weapon. Equip it in your right hand and keep a shield on the left. Swapping weapons keeps your normal spell and quick spell. Choose both in Y → Magic.',
-    ['item-staff','skill-staff','art-staff','guide-gear'])
+  pages.push(...combatPages())
   add('counter','Buying and selling',['icon','coin'],
     'Select a square to inspect its price and quantity. General stores buy any spare stack. Specialists pay more for their trade. Compare a sword at the weaponsmith or a wand at the arcane shop. Each trader has a separate purse. Buying refills it, selling spends it and midnight resets it.',
     {Max:'Largest trade both sides can afford',Prices:'Stock, local conditions, reputation and Diplomacy',Payment:'Crowns',Bargaining:'Trade routes at Diplomacy 5, Guild contacts at 25 and Royal broker at 60'},
@@ -281,11 +269,14 @@ export function guidePages() {
     {'Keen edge':'+3 attack at the forge','Bell ward':'+10% defense at the chapel','Moon bun':'+15% speed at the bakery',Duration:'2 game hours'},
     'Check the timer beneath the clock. Find the four guardian powers in Menus → Relics.',
     ['trophy-0','trophy-1','trophy-2','trophy-3'])
-  add('potions','Potions, food & healing',['icon','potion'],
-    'In Craft → Camp, mix two glowshrooms and one sunleaf for a tonic or one aether and two flowers for a mana potion. General stores sell both drinks. Use the backpack or assign them to quick slots. The default bar puts tonics on 4 and glowshrooms on 5.',
-    {Recovery:'After 5 minutes out of combat, regain 1% of max HP every 10 seconds, rounded to at least 1 HP. Hits and pursuit reset the wait.',Tonic:'36 HP','Mana potion':'40% of max MP',Glowshroom:'14 HP','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 sunleaf'},
-    'Bring a fresh catch to a fire, cook it and open Fish → Meals to eat. At Cooking level 2 add a leaf and a mushroom for glow stew.',
-    ['item-manaPotion','recipe-manaPotion','item-potion','recipe-potion','item-shroom','meal-4'])
+  add('potions','Health tonics, mana potions & food',['icon','potion'],
+    'Brew drinks in Craft → Camp or buy them at a general store. Use a bottle in the backpack or pin it with the pencil beside your hotbar. Choose Items → Mana potion to keep a refill ready.',
+    {'Health tonic':'36 HP · 2 mushrooms + 1 flower · default key 4','Mana potion':'40% of max MP, rounded up · 1 aether + 2 flowers',
+      'Ion fizz':'35 MP and −80 thirst · 1 flask drink + 1 aether · requires thirst',
+      Mushroom:'14 HP and −20 hunger · default key 5','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 flower',
+      Recovery:'After 5 minutes out of combat, regain 1% of max HP every 10 seconds, rounded to at least 1 HP. Hits and pursuit reset the wait.'},
+    'Native flowers and mushrooms can share a recipe. Equip your magic weapon before drinking a mana potion if it raises your maximum MP. A full mana bar leaves the bottle untouched.',
+    ['guide-hotbar','guide-casting','item-manaPotion','recipe-manaPotion','adventure-ionFizz','item-potion','recipe-potion','item-shroom','meal-4'])
   add('pack','Backpack & bank',['icon','bag'],
     'Open the backpack with B. Each distinct design or ingredient takes one slot. Equipped gear stays on your character. Only spare copies stack in the bag. Wallet balances and permanent upgrades use no slots. Choose Upgrade to expand your pack.',
     {Start:'28 slots',...Object.fromEntries(packUpgrades.map(({level,coin,name},i)=>
@@ -293,10 +284,10 @@ export function guidePages() {
     'Deposit and withdraw inside a bank. Enemy drops land on the ground. Press E nearby or tap a drop to pick it up. Right-click or touch and hold to inspect it.',
     ['guide-loot','guide-gear','guide-combat','guide-refining'])
   add('gear','Gear, forging & drops',['gear',1999],
-    'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. Switch to Outfits for 15 sets across Mage, Ranger, Knight, Gunner and Astronaut. The preview compares the selected piece to your current loadout. Green values show gains, red values show losses. Check the Courier and skill requirements before you forge. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
-    {Designs:gearCount,'Gear types':slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
-    'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Save one sword, one gun, a wand or staff and a bow or crossbow. The mint diamond marks your active weapon. Only the active weapon contributes stats and max mana. Excess mana is lost if the cap falls. Open Collection to track your finds. Elites wear a glowing diamond. Ironhide absorbs damage during windup, Bloodfang steals health, Fleetfoot dodges attacks and Wardens rally allies. Hunt them for Ancient and Celestial gear. Your shield stays on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
-    ['gear-7288','gear-7292','gear-7237','guide-thrones','guide-guilds','guide-refining','guide-loot','place-forge','guide-money','guide-combat'])
+    'Open G → Forge and choose a material, equipment type, rarity and engraving. The preview compares the design with your current gear. Green shows gains and red shows losses. Check your Courier level, required skills and total cost before forging. Epic and Legendary designs need rare components.',
+    {Designs:gearCount,'Gear types':slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,Outfits:regalia.length,'Gear defense cap':'45%'},
+    'In G → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Inspect a spare in your pack to see exactly what salvaging one copy returns. You can also drop it intact or deposit it at a bank.',
+    ['guide-loadout','guide-outfits','guide-elites','guide-thrones','guide-guilds','guide-refining','guide-loot','place-forge','guide-money','guide-combat'])
   add('money','Wallet & exchange',['specimen','currency','bloom'],
     'Earn local currency every fourth time you fell a tree or mine a vein outside the guild. Every fourth kill pays too. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
     {Mints:5,'Lot sizes':'1, 5 or 10','Trader seal':'Better selling rates','Crate bonus':'+50% with a seal'},
@@ -354,19 +345,14 @@ export function guidePages() {
 // the full index. The order of the forge's numeric IDs stays stable.
 const featured = [
   'guide-guilds','guide-trials','guide-thrones',
+  'guide-harvesting','guide-combat','guide-travel','guide-weather','guide-hotbar',
   'guide-kingdoms','guide-five-orders','guide-skills','guide-landing-weather',
   'planet-0','guardian-0','place-palace','ship-moth','gear-1999','person-angel',
   'fish-11','place-inn','currency-darkMatter','planet-vesper','creature-slime','place-homestead',
 ]
 function createCatalogue() {
-  const pages = [...planetPages(),...guidePages(),...campaignGuide(),...bossGuide,...flightPages(),...worldPages(),...itemPages(),...rarePages(),...realmPages(),...professionPages(),...spacePages(),...adventurePages(),...buildPages(),...sharedPages(),...companionPages(),...Array.from({length:gearCount},(_,i)=>gearPage(i))]
+  const pages = [...planetPages(),...guidePages(),...campaignGuide(),...bossGuide,...flightPages(),...worldPages(),...itemPages(),...rarePages(),...realmPages(),...professionPages(),...travelPages(),...weatherPages(),...adventurePages(),...buildPages(),...sharedPages(),...companionPages(),...Array.from({length:gearCount},(_,i)=>gearPage(i))]
   const lookup = new Map(pages.map(page=>[page.id,page]))
-  for(const [i,biome] of biomes.entries()){
-    const p=lookup.get('space-survey-'+i),step=firstVisit(worlds.length+i)
-    const kit=biome.theme==='Gas'?'Fit a gas mask in Ship → Kit. ':''
-    p.source=chapterGate(step)+kit+p.source
-    p.related=['kingdoms-chapter-'+(step+1),'space-kit']
-  }
   const adventures=[...guildPages(),...challengePages(lookup)]
   for(const p of adventures)lookup.set(p.id,p)
   pages.unshift(...adventures)

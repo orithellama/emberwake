@@ -28,7 +28,7 @@ export function campaignGuide(){
       {Navigation:'M · World map',Routes:'Chart in orbit',Journal:'J · Story',
         Forecast:'Check Survival → Needs → Weather for the next two forecasts and storm times. Skies update at 03:00, 09:00, 15:00 and 21:00. Six game hours take three minutes of play. Resting advances the clock.',
         Climate:'A single pressure system crosses the planet. Bloomreach meadows see 30% rain, 24% wind, 8% mist and 38% clear skies. Rainforest gets 68% rain. High slopes get passing snow and blizzards. Wind strength and precipitation vary within each forecast.',
-        Travel:'Catch rain in your flask or water a bed. Watch for dust in the dunes, cinders near volcanic vents, solar flares on Solar salt and ion storms on Neon Meridian. A distant flash is safe. Leave the marked circle to avoid a direct hit.'},[root,'guide-start'],'Guides')
+        Travel:'Catch rain in your flask or water a bed. Watch for dust in the dunes, cinders near volcanic vents, solar flares on Solar salt and ion storms on Neon Meridian. A distant flash is safe. Leave the marked circle to avoid a direct hit.'},['guide-weather','guide-travel',root,'guide-start'],'Guides')
   ]
   for(const [i,[title,levels,lead]] of acts.entries()){
     const rows=campaign.filter(e=>e.act===i)

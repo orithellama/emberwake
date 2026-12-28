@@ -4,6 +4,7 @@ import {climateSample,terrains} from './geography.js'
 // The clock and the world seed are sufficient to reconstruct the sky. A watch
 // lasts three minutes of active play, including in a save made mid-storm.
 export const forecastMinutes=360
+export const stormChance=32
 export const forecastWatch=s=>Math.floor((s.minutes+180)/forecastMinutes)
 const watchStart=s=>forecastWatch(s)*forecastMinutes-180
 export const forecastAge=s=>s.minutes-watchStart(s)
@@ -62,6 +63,18 @@ function region(s,biome){
   const realm=campaign[s.r]
   return survey[s.frontier]||realm?.[biome]||realm?.default||meadow
 }
+// The field guide reports the same integer roll bands as the simulation.
+export function forecastOdds(index,biome){
+  const profile=region(index<campaign.length?{r:index}:{frontier:index-campaign.length},biome)
+  let previous=0
+  const chances={}
+  for(const {sky,end} of profile.bands){
+    chances[sky]=end-previous
+    previous=end
+  }
+  chances.clear=100-previous
+  return {chances,storms:{...profile.storms}}
+}
 function skyFor(s,profile,watch){
   if(s.inside)return 'cave'
   if(planet(s)===0&&watch<2&&(profile===meadow||profile===woods))return 'clear'
@@ -115,7 +128,7 @@ function sample(s,profile,watch,sec,opacity){
   // Storms occupy just the middle of a minority of eligible forecasts.
   // Even a stormy watch has a long lead-in and a quiet tail.
   const start=34+(key>>>12)%46, duration=34+(key>>>21)%28
-  const hazard=(key%100)<32?profile.storms[sky]||'':''
+  const hazard=(key%100)<stormChance?profile.storms[sky]||'':''
   const storm=hazard&&sec>=start&&sec<start+duration?hazard:''
   const surge=hazard?smooth((sec-start+19)/23)*smooth((start+duration+19-sec)/23):0
   const mild=.2+(hash(key,832)%42)*.01

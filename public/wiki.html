@@ -10,8 +10,9 @@
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="preload" href="./jersey.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./wiki.css">
+  <link rel="stylesheet" href="./dropdowns.css">
 </head>
-<body>
+<body class="wiki">
   <a class="skip" href="#results">Skip to entries</a>
   <header>
     <div class="top wrap">
@@ -54,12 +55,11 @@
         <div id="grid"><p>Opening the field guide…</p></div>
         <nav class="pagination full" aria-label="More results"></nav>
       </section>
-      <aside id="reading" aria-label="Entry details"></aside>
     </div>
+    <section id="reading" aria-labelledby="title" hidden></section>
     <noscript>Enable JavaScript to browse the illustrated index.</noscript>
   </main>
   <footer class="wrap"><span>Emberwake · The Lost Letters</span><a href="./index.html">Return to game</a></footer>
-  <dialog id="sheet" aria-labelledby="title"></dialog>
   <script type="module" src="./wiki.js"></script>
 </body>
 </html>

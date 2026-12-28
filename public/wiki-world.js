@@ -8,13 +8,14 @@ import { worlds } from './lore.js'
 import {campaign,engineStep,placeName} from './kingdoms.js'
 import { trophies } from './bosses.js'
 import { guardianStats } from './boss-roster.js'
+import {guardianTactics} from './boss-guide.js'
 import { areaName, monsterHP } from './world.js'
 import { titles } from './districts.js'
 import { shipNames, shipModels, hullBonusText } from './flight.js'
 import { currencyNames } from './currency.js'
 import { stations } from './orbit.js'
 import { upgradePaths } from './upgrades.js'
-import { items, skills } from './game.js'
+import { items, recipes, skills } from './game.js'
 import { nightRules, crawlerHP } from './night.js'
 import { crawlerAttack, moves } from './enemies.js'
 import { bloomEnemies } from './bloomreach-enemies.js'
@@ -172,14 +173,15 @@ function creatures(add){
       const location=sentinel?mine(r)+' · B5':'The Sealed Vault'
       const strategy=sentinel?'Clear the final expedition floor to claim its cache.':'Follow the story in the quest book to wake this guardian.'
       const bonus=r*2+(sentinel?2:0)
-      const stats={Difficulty:sentinel?'Elite sentinel':'Realm guardian',HP:boss.hp,
+      const stats={Difficulty:sentinel?'Elite sentinel':'Realm guardian',HP:boss.hp,...guardianTactics(boss),
         Attack:boss.moves.join(' → '),Contact:0,Blast:boss.damage+bonus,Warning:'1.15 s, then 1.05 s in phase II and 0.92 s in phase III',
         Interval:'3.75 s, then 2.9 s below 68% HP and 2.25 s below 33% HP',
         Loot:'An Eclipse pearl, three units of forging material and one Rare or better gear drop.',
-        Reward:Math.floor(boss.hp/25)+' crowns, 180 Hunting XP and '+Math.round(boss.hp/10)+' Combat XP. '+(sentinel?'The vault cache pays separately.':world.sigil+', three aether and '+t.name)}
+        Reward:Math.floor(boss.hp/25)+' crowns, 180 Hunting XP and '+Math.round(boss.hp/10)+' Combat XP. '+(sentinel?'The vault cache pays separately.':'First victory also earns '+world.sigil+', three aether and '+t.name+'.')}
       if(!sentinel)stats.Power=t.power
-      add((sentinel?'sentinel-':'guardian-')+r,boss.name,'Creatures',sprite(sentinel?'sentinel':'guardian',r,r),world.name+' · '+location,
-        strategy+' '+boss.cue+' Shatter armor with a parry counter or combine a frost spell with fire.',stats)
+      const page=add((sentinel?'sentinel-':'guardian-')+r,boss.name,'Creatures',sprite(sentinel?'sentinel':'guardian',r,r),world.name+' · '+location,
+        strategy+' '+boss.cue,stats)
+      page.related=['planet-'+r,'adventure-guard','guide-reactions','guide-dungeons','treasure-scroll-escape','guide-elites']
     }
   })
 }
@@ -260,7 +262,7 @@ function buildingsAndFacilities(add){
   for(const [kind,plan] of Object.entries(townPlans)){
     const [timber,ore,crowns]=plan.cost
     const requires=kind==='house'?'Dry wilderness':townPlans[plan.needs||'house'].name
-    const yieldText=Object.entries(plan.yield||{}).map(([k,n])=>n+' '+({coin:'crowns',flower:'local flowers',shroom:'local mushrooms',ore:'local ore',potion:'tonic',crystal:'aether'})[k]).join(' · ')
+    const yieldText=Object.entries(plan.yield||{}).map(([k,n])=>n+' '+({coin:n===1?'crown':'crowns',flower:n===1?'local flower':'local flowers',shroom:n===1?'local mushroom':'local mushrooms',ore:'local ore',potion:n===1?'tonic':'tonics',crystal:'aether'})[k]).join(' · ')
     add('town-plot-'+kind,plan.name+' · Town plot','Places',sprite(kind),'Build mode → Settlement · Requires '+requires,
       plan.help+(yieldText?' Collect up to four deliveries in My settlement → Ledger.':''),
       {Campaign:plotStages[kind]===1?'Land deed':charters[plotStages[kind]].name+' charter',Timber:timber,Ore:ore,Crowns:crowns,...(yieldText?{'Every 3 minutes':yieldText}:{})})
@@ -285,16 +287,16 @@ function geography(add){
     {Reward:'One local export, two per deep floor',Limit:'Once per record'})
   add('place-dive','Sunken districts','Places',sprite('submerged',3),'Coral Sea and Night Reef · Dark blue water',
     'In orbit, fit a submarine under Ship → Kit. It includes a diving suit. Launch the skiff from shore and dive in deep blue water. Recover a seal from the flooded archive in your suit and a crystal from the seam in your sub. Take both to the city.',
-    {Chart:'M · Pause and choose a site',Hatch:'Q · Leave or board at the hull',Seam:'1 local ore every 12 minutes of play. City progress stays saved.',Air:'Visit an oxygen garden',Reward:'26 crowns and 1 aether'})
+    {Chart:'M · Pause and choose a site',Hatch:'Q · Leave or board at the hull',Seam:'1 local ore every 12 minutes of play. City progress stays saved.',Air:'Visit an oxygen garden',Reward:'26 crowns, 1 aether and 28 Engineering XP'}).related=['guide-ocean','space-kit','place-submerged-vault']
   add('place-submerged-vault','Sunken vault','Places',sprite('submerged',0),'Coral Sea and Night Reef · Wrecks',
     'Leave the submarine and enter the wreck in your suit. Read the chart, swim to the hidden vault and use sonar nearby. Open it before surfacing. The chart stays with you between dives.',
-    {Sonar:'Space · Stun predators or reveal the vault',Reward:'14 crowns and 1 aether'})
+    {Sonar:'Space · Stun predators or reveal the vault',Reward:'14 crowns, 1 aether and 28 Archaeology XP'}).related=['guide-ocean','place-dive']
   add('place-turtle','Turtle nursery','Places',sprite('submerged',1),'Coral Sea · Turtle rescue',
     'Cut the net in your diving suit. Swim slowly to the nursery and wait for the hatchling before releasing it. Stay in the water until the escort is complete.',
-    {Reward:'1 reef pearl',Skill:'Fishing'})
+    {Reward:'1 reef pearl',Skill:'24 Fishing XP'}).related=['guide-ocean','space-survey-0','space-cargo-reefpearl']
   add('place-beacon','Dark lighthouse','Places',sprite('submerged',2),'Night Reef · Tidal dynamo',
     'Locate the lighthouse on the dive chart before taking a charge from the tidal dynamo. Carry the light to the tower. If the lamp goes out, return to the dynamo for a fresh charge.',
-    {Timer:'14 seconds',Reward:'1 abyss pearl',Skill:'Engineering'})
+    {Timer:'14 seconds',Reward:'1 abyss pearl',Skill:'24 Engineering XP'}).related=['guide-ocean','space-survey-14','space-cargo-abysspearl']
   const place=(id,name,kind,where,text,stats,r=0)=>add('place-'+id,name,'Places',sprite(kind,r,r),where,text,stats)
   place('harbor','Landing site','ship','Center of each chart',
     'Moth starts northwest of the crossing. Look northeast for the keepsake chest and south for the inn and bakery. After landing elsewhere, use the Ship marker on your map to find your berth.',{Coordinates:'0, 0',Waystone:'Already lit'})
@@ -386,7 +388,8 @@ function skillsAndMoves(add){
   }
   for(const [id,[image,detail,xp,perk]] of Object.entries(methods)){
     const name=skills[id]||{fish:'Fishing',cooking:'Cooking'}[id]
-    add('skill-'+id,name,'Skills',icon(image),'Menus → Skills · K',detail,{Training:xp,'Level 2':perk,'XP thresholds':thresholds})
+    const page=add('skill-'+id,name,'Skills',icon(image),'Menus → Skills · K',detail,{Training:xp,'Level 2':perk,'XP thresholds':thresholds})
+    if(id==='combat')page.related=['guide-training','guide-elites','guide-combat','guide-courier']
   }
   const styles=[
     ['sword','Swordsmanship','Face the target before you swing. Sneak up behind an unaware foe for a backstab, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
@@ -395,9 +398,10 @@ function skillsAndMoves(add){
   ]
   for(const [id,name,detail] of styles){
     const {special,range,delay,radius,limit,cost,mult}=disciplines[id][0]
-    add('skill-'+id,name,'Skills',icon(id),'Starting weapon at 1 g · Fighting book',detail,{
-      Mastery:'3 XP per damaging hit','XP thresholds':thresholds,Cost:cost+(id==='staff'?' mana':' stamina'),Reach:range+' px',Interval:delay+' s',Special:special,
+    const page=add('skill-'+id,name,'Skills',icon(id),'Starting weapon at 1 g · Fighting book',detail,{
+      Mastery:'3 XP per direct hit. Bonus XP depends on HP removed and target type. See Combat training.','XP thresholds':thresholds,Cost:cost+(id==='staff'?' mana':' stamina'),Reach:range+' px',Interval:delay+' s',Special:special,
       Radius:radius+' px',Targets:limit,Damage:mult+'× on special',Cooldown:'5 seconds, 2.5 with a tier 3 warp core'})
+    page.related=['guide-training','guide-techniques','guide-loadout','art-'+id,...(id==='gun'?['art-bow','art-crossbow']:[])]
   }
   for(const [tool,arts] of Object.entries(disciplines)){
     const skill={sword:'Swordsmanship',staff:'Magic',gun:'Archery',bow:'Archery'}[tool]
@@ -415,10 +419,12 @@ function skillsAndMoves(add){
         const timing=entry.school?delay+' s staff · '+tempo({...location,style:'staff',slot:0,armory:{equipped:{wand:6244}}},entry).delay+' s wand':delay+' s per attack'
         travel[w.name]=timing+(speed?' · '+speed+' px/s':'')
       }
-      add('art-'+entry.id,entry.name,'Skills',icon(entry.icon),source,entry.detail+' '+entry.special+' · '+entry.effect,{
+      const page=add('art-'+entry.id,entry.name,'Skills',icon(entry.icon),source,entry.detail+' '+entry.special+' · '+entry.effect,{
         Unlock:(crossbow?'Crossbow equipped or ':'')+skillThreshold(entry.level)+' '+skill+' XP',Cost:entry.cost+resource,Reach:entry.range+' px',...power,
         Special:entry.special+' · '+(tool==='staff'?24:20)+resource,'Special damage':entry.mult+'× normal per target',
         'Special reach':entry.radius+' px · '+entry.limit+' targets',...travel})
+      page.related=['guide-techniques','guide-hotbar','skill-'+(tool==='bow'?'gun':tool)]
+      if(entry.school)page.related.push('guide-casting','guide-reactions','guide-potions')
     }
   }
   add('skill-blink','Blink','Skills',icon('portal'),'Movement ability',
@@ -438,11 +444,15 @@ function skillsAndMoves(add){
 
 function ships(add){
   add('ship-launch','Take off and land','Ships',sprite('ship',0),'Repaired ship · E → Take off or Menus → Take off',
-    'Finish Act I, including the cooling loop and the Briar Stag. Recover the Seed Sigil and craft the warp drive. Choose Board to explore the cabin or Take off to fly. Land on open, dry ground away from enemies. The map marks where you parked.',
-    {Steer:'WASD, arrows or stick',Land:'E or Land',Ascend:'Space or Ascend','Remote launch':'Requires a warp core and safe ground'})
+    'Finish Act I, recover the Seed Sigil and craft the warp drive. Select a ship you own and leave combat. Choose Board for the cabin or Take off to fly over the terrain. The Ship marker on the map follows your parking spot.',
+    {Steer:'WASD, arrows or stick',Land:'E or Land',Ascend:'Space or Ascend',
+      'Blocked landing':'Find a dry clearing with room for the hull and a path out of the hatch to the south. Keep enemies at least 70 px away.',
+      'Remote launch':'Fit the first warp core upgrade. Step outdoors and leave combat.'})
+    .related=['quest-drive','upgrade-core','ship-orbits','guide-travel','guide-maps']
   add('ship-orbits','Campaign orbits','Ships',icon('warp'),'Take off → Ascend → Chart',
-    'Fly to orbit to approach a planet or select Warp for an unlocked world. Check Chart → Locked for required chapters, sigils or equipment. A planet can be in reach before landing is allowed. To return, fly Home, descend to a hover and choose Land.',
-    {Worlds:worlds.map(o=>o.name).join(', '),'First route':'Bloomreach to Cinderdeep',Chart:'M in orbit',Home:'Autopilot to your current world'})
+    'Select Warp to travel directly to another unlocked story world. To choose your landing site, select Fly to orbit and press E to descend at the planet. Survey worlds use Land. Check Chart → Locked for chapters, sigils and equipment.',
+    {Worlds:worlds.map(o=>o.name).join(', '),'First route':'Bloomreach to Cinderdeep',Chart:'M in orbit',Home:'Autopilot to your current story world'})
+    .related=['guide-travel','guide-survey','space-kit','space-cruise','space-engine']
   shipModels.forEach(({name,role,coin,crystal,description},i)=>{
     const price=i?coin.toLocaleString('en-US')+' crowns and '+crystal+' aether':'Your starting ship'
     add('ship-'+name.toLowerCase(),name,'Ships',sprite('ship',i),'Menus → Ships · Select a hull, then View cabin to look inside. You can switch between owned ships for free.',description,
@@ -477,9 +487,13 @@ function quests(add){
     'Nell left a letter beside a house in each of the four villages. Open your postbag to read her messages. Follow J → Story to awaken each realm’s guardian.',
     {Letters:worlds.length,Villages:worlds.map(w=>w.village).join(' · ')})
   letters.related=worlds.map((_,r)=>'letter-'+r)
-  quest('drive','Repair the warp drive',icon('warp'),'Bloomreach · Crafting kit',
+  const loop=campaign.slice(0,engineStep).find(e=>e.cost).cost
+  const drive=recipes.find(r=>r.id==='warp').cost
+  quest('drive','Repair the warp drive',icon('warp'),'Bloomreach · Backpack → Craft',
     'Fit the cooling loop beside Moth. Finish Act I by defeating the Briar Stag for the Seed Sigil. Craft Moth’s warp drive. Choose Take off beside the ship, ascend to orbit and select Warp to Cinderdeep on the chart.',
-    {Requires:'Chapter '+engineStep+' · '+worlds[0].sigil,'Cooling loop':'18 timber, 12 ore and 4 aether','Warp drive':'3 wood, 2 ordinary ore and 1 aether',Destination:worlds[1].name})
+    {Requires:'Chapter '+engineStep+' · '+worlds[0].sigil,'Cooling loop':loop.wood+' timber, '+loop.ore+' ore and '+loop.crystal+' aether',
+      'Warp drive':drive.wood+' wood, '+drive.ore+' ordinary ore and '+drive.crystal+' aether',Destination:worlds[1].name})
+    .related=['kingdoms-chapter-'+engineStep,'recipe-warp','ship-launch','guide-travel','planet-1']
   const jobs=[
     ['Pip','The fading address','Gather four glowshrooms and two sunleaf so Pip can read a waterlogged mailbag.','18 crowns and 2 star ore','Herbalism'],
     ['Orra','The spark patrol','After signing up, defeat four foes in any realm and return to report.','24 crowns and 2 tonics','Combat'],

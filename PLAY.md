@@ -1,6 +1,6 @@
 # Play Emberwake
 
-[Download Emberwake v3.0.0](https://github.com/orithellama/emberwake/releases/download/v3.0.0/Emberwake-v3.0.0.zip). You need Node.js 22 or newer. The ZIP includes the game, its runtime libraries, the font and the illustrated wiki.
+[Download Emberwake v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip). You need Node.js 22 or newer. The ZIP includes the game, its runtime libraries, the font and the illustrated wiki.
 
 1. Extract the entire ZIP.
 2. Open a terminal in the extracted `Emberwake` folder, next to `server.js`.
@@ -8,6 +8,14 @@
 4. Visit [http://127.0.0.1:4281](http://127.0.0.1:4281/) and choose **Create courier** or **New Game**.
 
 Click or tap the ground to walk. Select a person, door, chest, tree, ore vein or enemy to approach and act automatically. Move manually to stop. Walk north from the ship to visit town. Use **WASD** or the arrow keys to move. Press **E** to interact, **Space** to attack, **J** for the journal and **M** for the map. **H** opens the full field guide.
+
+## Browse the wiki
+
+Open **Wiki** on the title screen or **J → Wiki** in the journal. Press **/** to search. Pick a category and use the dropdowns to narrow gear by type, rarity or material, or filter quests by series and difficulty.
+
+Open a card to read its full page. Use **Save** for a favorite and follow related entries for materials, tactics or routes. **Back to results** or **Esc** restores your filters, page and position. Your browser’s Back button retraces individual entries. Quest checklists are personal bookmarks and do not advance your courier.
+
+The [player wiki](docs/wiki/README.md) also works as a set of text guides in the ZIP. You can look up [crops](docs/wiki/Harvesting.md), [attacks](docs/wiki/Combat.md), [landing requirements](docs/wiki/Travel.md) or [local weather](docs/wiki/Weather.md) without starting the game.
 
 ## Find a menu
 
@@ -316,7 +324,7 @@ Each planet offers four field jobs. Press **J** and choose **Field jobs**. On su
 
 Press **K** or tap your portrait. Choose one of 27 skills to see field activities and every XP threshold from level 1 to 99. Choose **Unlocks only** to browse rewards or **My level** to return to your progress. Search the wiki for **Skills and training** to browse all four groups.
 
-Direct hits on veteran enemies and bosses earn one extra weapon skill XP per five damage dealt. Burns and excess damage after a kill do not count.
+Direct hits give **3 weapon skill XP**. Bows, crossbows and guns train Archery. Earn an extra point for every 4 HP removed from elites, 5 from bosses, lair keepers or veterans, or 12 from other native creatures with at least 100 maximum HP. The bonus counts whole groups per hit. Overkill and damage over time give no bonus. For example, a 60 HP hit on an elite earns 18 XP.
 
 At 8 XP each, six trees or logs earn the 48 Woodcutting XP for **Split timber**. Ordinary veins grant 8 Mining XP, guild copper and iron grant 12, and both also train Engineering. On a tree or vein, the last strike earns up to 7 additional XP. Swing timing and yield stay fixed. Logs always give 8 XP.
 
@@ -341,7 +349,7 @@ Open **Survival → Needs → Water flask** and press **Refill flask**. It fills
 - **Visit the next story world.** Open **Chart** in orbit. **Fly to orbit** approaches a world. Choose **Warp** on Cinderdeep to continue Nell’s story. Later landings can require story progress, a guardian’s sigil or special equipment. Check **Chart → Locked** before setting out.
 - **Fight pirates.** Steer with **WASD**, hold **Space** to shoot and press **Shift** to dash. On a phone use the stick, **Fire** and **Dash**. Disable all three pirate ships to board the flagship. Cross both relays and collect the treasure.
 - **Explore deep space.** Use **Chart** for autopilot, **Ship** for crew, repairs and fleet orders, and **E** to dock. Long routes automatically enter cruise. For manual cruise, steer and hold **Shift** or **Boost** for 1.25 seconds. Check the fuel estimate before setting out. One aether refines into 35 fuel. The rescue tug returns you to Copper Ring.
-- **Earn free service.** Register at one of 13 distant outposts. Land on its neighboring planet, sample soil, inspect a fossil and align the telescope. Return to that outpost and file your survey to earn 32 crowns in the inner systems or 58 crowns and one star glass farther out. The station will refuel and repair your ship for free.
+- **Earn free service.** Register at one of 13 distant outposts. Land on its neighboring planet and open **J → Quest log → Planet survey**. Take the three local readings outdoors at the original landing region (0, 0), the cave entrance and the capital. The three worlds near Copper Ring have no outpost contracts. Return to the matching outpost and file your survey to earn 32 crowns in the inner systems or 58 crowns and one star glass farther out. The station will refuel and repair your ship for free.
 - **Come home.** In orbit, choose **Home** to fly back to your current campaign world. Use **Descend** to hover above the terrain and **Land** to continue on foot.
 
 ## Survey worlds

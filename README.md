@@ -1,6 +1,6 @@
 # Emberwake · The Lost Letters
 
-[Download v3.0.0](https://github.com/orithellama/emberwake/releases/download/v3.0.0/Emberwake-v3.0.0.zip) · [Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Download v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) · [Player wiki](docs/wiki/README.md) · [Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
 
@@ -10,7 +10,9 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s tr
 
 ## What you can do
 
-[Version 3.0.0 · Beyond the Quay](docs/releases/v3.0.0.md) adds native crops and forestry, courier customization, elite hunts, settlement politics, first contact on 16 planets and a persistent co-op expedition.
+[Version 3.1.0 · Changing Skies](docs/releases/v3.1.0.md) brings local forecasts, storm warnings, mana potions and eight customizable shortcuts. The illustrated wiki now opens each entry on its own page. [See the previous release](docs/releases/v3.0.0.md) for the introduction of native crops, elite hunts and first contact.
+
+**Read the player wiki on GitHub** · [Harvesting and crafting](docs/wiki/Harvesting.md) · [Combat and gear](docs/wiki/Combat.md) · [Planets and travel](docs/wiki/Travel.md) · [Weather](docs/wiki/Weather.md) · [Settlements and trade](docs/wiki/Settlements.md) · [Quests and skills](docs/wiki/Adventure.md)
 
 | Activity | How it plays |
 | --- | --- |
@@ -20,7 +22,7 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s tr
 | [Exploration](PLAY.md#explore-bloomreach) | Track hunts through mountain mist, explore caves and dive to sunken cities. Mark places on the map and teleport to explored destinations every 24 minutes. |
 | [Combat](PLAY.md#learn-a-spell-or-weapon) | Watch for windups, counter flanking packs, exploit weaknesses and inflict bleeding, poison, frost or burns. Mix swords, shields, guns, bows, crossbows, wands and staffs with 60 spells across ten schools. |
 | [Dungeons and bosses](PLAY.md#quests-dungeons-and-loot) | Replay a vault, descend five floors or challenge just the boss. Clear every enemy for a Scroll of Escape. Break the Twelve Thrones’ seals with specials to hunt 13 Mythic weapons. |
-| [Gathering and farming](docs/nature.md) | Track 69 kinds of timber and 29 ores in your harvest log. Grow 147 native species across 20 planets. Turn cuttings into supplies or refine timber and ore for the forge. |
+| [Gathering and farming](docs/nature.md) | Track 68 standing tree species, Vesper lattice logs and 29 ores in your harvest log. Grow 147 native species across 20 planets. Turn cuttings into supplies or refine timber and ore for the forge. |
 | [Loot and crafting](PLAY.md#quests-dungeons-and-loot) | Inspect drops and hunt four Ancient artifacts and four Celestial weapons. Tan cowhides for ranger armor, forge gear or salvage spares. Expand your pack from 28 to 70 slots and bank valuables in town. |
 | [Survival and fishing](PLAY.md#fishing-and-field-jobs) | Manage hunger, thirst, temperature and oxygen. Set three lines, catch 120 species, cook over a fire and shelter from night hunters. |
 | [Settlements](PLAY.md#from-tent-to-town) | Pitch a tent or earn a deed. Place buildings, hire villagers, assign jobs, grow food and defend your walls. Encourage immigration, treat fever, build roads, post patrols, collect taxes, survive sieges and expand your kingdom. |
@@ -67,7 +69,7 @@ See the [nature guide](docs/nature.md) for habitats, growth times and recipes.
 
 ## Play
 
-[Download Emberwake v3.0.0](https://github.com/orithellama/emberwake/releases/download/v3.0.0/Emberwake-v3.0.0.zip) and extract the entire ZIP. With Node.js 22 or newer installed, run `node server.js` inside the extracted `Emberwake` folder. The portable version includes its dependencies.
+[Download Emberwake v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) and extract the entire ZIP. With Node.js 22 or newer installed, run `node server.js` inside the extracted `Emberwake` folder. The portable version includes its dependencies.
 
 If you’re working from a source checkout, use Node.js 22 or newer and npm.
 
@@ -78,7 +80,7 @@ npm start
 
 Open [the local game](http://127.0.0.1:4281/). The server binds to this computer by default. No build, third-party account or API key is required. All game assets are served locally.
 
-Select **Wiki** on the title screen or open the [local illustrated guide](http://127.0.0.1:4281/wiki.html). Find [skill training](http://127.0.0.1:4281/wiki.html#guide-skills), quest checklists, material costs, boss tactics and drop rates. Filter equipment by slot or rarity, bookmark favorites and reveal puzzle answers when you want them.
+Select **Wiki** on the title screen or open the [local illustrated guide](http://127.0.0.1:4281/wiki.html). Find [skill training](http://127.0.0.1:4281/wiki.html#guide-skills), quest checklists, material costs, boss tactics and drop rates. Use the same dropdowns as in the game to filter equipment by slot, material or rarity. Select any card to open its full page. Choose **Save** to bookmark it. **Back to results** or **Esc** returns to your place in the results, even after you follow related entries. [Preview a wiki page](docs/images/wiki-entry.png)
 
 For a phone, join the same trusted Wi-Fi and select **Move to mobile → Create link** on the host computer. Scan the QR code and play in landscape. You can include a single-use copy of your solo save. Claim it within five minutes. Keep the computer running. The original and copy progress separately. Close access with **Stop sharing**.
 
@@ -230,7 +232,7 @@ Press **Space** or tap **Ascend** to enter orbit. Open **Chart** for routes and 
 
 Long plotted flights accelerate automatically. For manual cruise, steer and hold **Shift** or **Boost** for 1.25 seconds. Register at a remote outpost and survey its neighboring planet. File all three readings back at that station to earn crowns and unlock free repairs and fuel there.
 
-Select **Locked** or **Unlocked** on the chart to filter by landing access. You can approach a locked planet in orbit. Select it to see which story chapter, sigil or equipment you need. Fit a mask in **Ship → Kit** for the gas worlds. The same menu sells diving suits and submarines. On a survey world, press **J** or tap the quest tracker to mark and scan the landing pad, cave entrance and capital.
+Select **Locked** or **Unlocked** on the chart to filter by landing access. You can approach a locked planet in orbit. Select it to see which story chapter, sigil or equipment you need. Fit a mask in **Ship → Kit** for the gas worlds. The same menu sells diving suits and submarines. On a survey world, open **J → Quest log → Planet survey** to mark and scan the original landing pad, cave entrance and capital. [Check landing requirements by act](docs/wiki/Travel.md).
 
 To try a trade run, buy Orchard amber for 4 crowns at a Bloomreach market under **Planet cargo**. Open **Chart → Trade routes**. Cinderdeep pays 8 crowns per unit while its order is open. The chart ranks buyers by the value of the requested cargo in your backpack before travel costs. Every planet has one local export and one high-demand import. See [the pilot guide](PLAY.md#planetary-trade) for trading limits and a second route.
 
@@ -293,7 +295,7 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 A mint pin takes priority over the story arrow and clears when you arrive. Use **M → Places → Save here** to name a favorite spot. From safe ground outdoors, teleport to an explored area, visited town or saved spot on an unlocked planet. Lit waystones set a landing point. Recall returns you to the ship. Map travel and Recall share a **24-minute cooldown** that runs even while the game is closed. The short-range movement skill on **T** recharges separately.
 
-The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,296 equipment designs, including 60 outfit pieces, guild gear, the four crawler drops and all 13 Mythics. Compare gear bonuses, spell costs and attack timings across all four realms and Vesper.
+The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,296 equipment designs, including 60 outfit pieces, guild gear, the four crawler drops and all 13 Mythics. Compare gear bonuses, spell costs and attack timings. The planetary guides cover the four story worlds, 16 survey worlds and the moon Vesper.
 
 | Guardian | Permanent trophy |
 | --- | --- |
@@ -346,11 +348,14 @@ The game uses Three.js, native-resolution pixel art and Web Audio. The static bu
 - `public/space.js` runs the outer system. `public/frontier.js` handles survey access and local saves. The root `frontier.js` is the shared simulation served by `party.js`.
 - `public/timber.js` and `public/harvests.js` match habitats to resources. `public/nursery.js` handles beds and species recipes. `public/refining.js` turns raw materials into forge stock.
 - `public/cargo.js` defines regional materials, `public/imports.js` handles market orders and `public/ocean.js` runs underwater exploration.
+- `public/forecast.js` supplies local forecasts to the weather simulation and the wiki. `public/adventure.js` applies exposure, shelter and storm strikes.
 - `public/world.js`, `public/districts.js` and `public/art/continents.js` generate and populate the world.
 - `public/game.js`, `public/enemies.js` and `public/bosses.js` run simulation, combat and progression.
 - `public/kingdoms.js` defines the story chapters and route requirements. `public/campaign.js` stages encounters and `public/orders.js` handles faction commissions.
 - `public/town.js`, `public/services.js`, `public/wilds.js`, `public/contracts.js` and `public/lore.js` hold dialogue, quests and town services.
 - `public/view.js`, `public/art/`, `public/maps.js` and `public/sound.js` render the game, map and soundscape.
+
+Run `npm run docs:wiki` after editing the game data or illustrated guides. It rebuilds [the GitHub wiki pages](docs/wiki/README.md) from the same catalogue. The test suite checks for stale pages and broken links.
 
 Run `npm test` for the Node tests. For browser tests, install dev dependencies with `npm ci`, run `npx playwright install chromium`, start the local server and run `npm run test:browser` in a second terminal. The runner accepts a `CHROMIUM` executable path and a `GAME_URL` override. It uses isolated test profiles and writes screenshots under `test-results/`.
 

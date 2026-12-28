@@ -1,8 +1,9 @@
 import {itemArt} from './pack-art.js'
 
-// The select remains the labelled, focusable control. Render its choices above
-// the scrolling panel, inside the same rotated coordinate system as the game.
-const world=document.getElementById('world')
+// The select remains the labelled, focusable control. The game rotates on
+// portrait phones. The wiki scrolls normally so it uses viewport coordinates.
+const game=document.getElementById('world')
+const world=game||document.body
 const fieldFor=target=>target.closest?.('select:not([multiple]):not(:disabled)')
 const nameOf=field=>field.getAttribute('aria-label')||field.labels?.[0]?.firstChild?.textContent||''
 let open
@@ -46,15 +47,16 @@ function highlight(index,scroll=true){
 }
 
 function position(field,list){
-  const r=field.getBoundingClientRect(),bounds=world.getBoundingClientRect()
-  const rotated=matchMedia('(orientation:portrait) and (pointer:coarse)').matches
+  const frame=game||document.documentElement
+  const r=field.getBoundingClientRect(),bounds=game?.getBoundingClientRect()||{top:0,left:0}
+  const rotated=game&&matchMedia('(orientation:portrait) and (pointer:coarse)').matches
   const x=rotated?r.top-bounds.top:r.left-bounds.left
   const y=rotated?bounds.right-r.right:r.top-bounds.top
   const width=rotated?r.height:r.width,height=rotated?r.width:r.height
-  const gap=6,edge=12,below=world.clientHeight-y-height-gap-edge,above=y-gap-edge
+  const gap=6,edge=12,below=frame.clientHeight-y-height-gap-edge,above=y-gap-edge
   list.style.fontSize=Math.max(17,parseFloat(getComputedStyle(field).fontSize))+'px'
-  list.style.width=Math.min(world.clientWidth-2*edge,Math.max(width,188))+'px'
-  list.style.left=Math.max(edge,Math.min(world.clientWidth-edge-list.offsetWidth,x))+'px'
+  list.style.width=Math.min(frame.clientWidth-2*edge,Math.max(width,188))+'px'
+  list.style.left=Math.max(edge,Math.min(frame.clientWidth-edge-list.offsetWidth,x))+'px'
   const up=below<list.offsetHeight&&above>below
   list.style.maxHeight=Math.min(list.offsetHeight,up?above:below)+'px'
   list.style.top=(up?y-gap-list.offsetHeight:y+height+gap)+'px'
@@ -68,6 +70,12 @@ function show(field){
   list.setAttribute('role','listbox')
   list.setAttribute('aria-label',nameOf(field))
   const rows=Array.from(field.options,(option,i)=>{
+    if(option.parentElement.tagName==='OPTGROUP'&&!option.previousElementSibling){
+      const heading=document.createElement('div')
+      heading.className='choiceGroup'
+      heading.textContent=option.parentElement.label
+      list.append(heading)
+    }
     const row=document.createElement('div')
     row.id='gameChoice-'+i
     row.setAttribute('role','option')
