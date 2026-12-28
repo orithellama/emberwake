@@ -4,6 +4,12 @@ import {surveys} from './starfields.js'
 import {W,H,biomeAt} from './world.js'
 import {mapMaterial,waterKind} from './art/continents.js'
 
+// Bloomreach and several survey planets share palette 0. Only the home
+// world uses the new meadow tint. Survey colors retain their original base.
+export const bloomreach=z=>z.r===0&&!Number.isInteger(z.frontier)
+export const meadowGreen='#86bd61'
+export const biomeInk=(z,info)=>bloomreach(z)&&info.id==='meadow'?'#b8e77c':info.color
+
 const mapColors={
   rainforest:'#4baf52',elfwood:'#76509a',obsidian:'#513b58',sulfur:'#c29139',
   grass:['#d86677','#ad533c','#a0b590','#69558a'],
@@ -23,14 +29,16 @@ for(const [kind,shallow,deep] of [
   mapColors[kind]=[shallow,...mapColors.water.slice(1)]
   mapColors['deep-'+kind]=[deep,...mapColors.deep.slice(1)]
 }
-const inks=[0,1,2,3].map(r=>Object.fromEntries(Object.entries(mapColors).map(([k,c])=>{
-  const hex=Array.isArray(c)?c[r]:c
+function ramp(hex){
   const n=parseInt(hex.slice(1),16)
-  return [k,Array.from({length:5},(_,i)=>{
+  return Array.from({length:5},(_,i)=>{
     const v=(i-2)*6
     return [n>>16,(n>>8)&255,n&255].map(t=>Math.max(0,Math.min(255,t+v)))
-  })]
-})))
+  })
+}
+const inks=[0,1,2,3].map(r=>Object.fromEntries(Object.entries(mapColors).map(([k,c])=>
+  [k,ramp(Array.isArray(c)?c[r]:c)])))
+const meadowInks={...inks[0],grass:ramp(meadowGreen)}
 
 // The preview uses broad biome colors while the exact sample lattice fills in.
 // It has the same bounds as the final tile so labels and hit areas never shift.
@@ -42,15 +50,16 @@ const planetInks=biomes.map(({tint},index)=>{
       row.map(c=>c.map((v,ch)=>Math.round(v*.45+rgb[ch]*.55))):row]))
 })
 const floors={rainforest:'rainforest',elfwood:'elfwood',obsidian:'obsidian',sulfur:'sulfur',meadow:'grass',forest:'moss',desert:'sand',wetlands:'moss',highlands:'gravel',coast:'grass',badlands:'ash',tundra:'snow'}
-const gradients=inks.map(()=>[])
+const gradients=new Map([...inks,meadowInks].map(p=>[p,[]]))
+const realmInks=z=>bloomreach(z)?meadowInks:inks[z.r]
 function climateColor(z,code,level){
-  const ramps=inks[z.r]
+  const ramps=realmInks(z)
   const color=(b,i)=>ramps[floors[terrains[b]]||'grass'][i]
   const weight=code>>>8
   const p=code&15,q=code>>4&15
   if(!weight)return color(p,level)
   const key=code*5+level
-  return gradients[z.r][key]??=color(p,level).map((v,c)=>Math.round((v*(14-weight)+color(q,level)[c]*weight)/14))
+  return gradients.get(ramps)[key]??=color(p,level).map((v,c)=>Math.round((v*(14-weight)+color(q,level)[c]*weight)/14))
 }
 export function previewColor(z,u=0,v=0){
   return Number.isInteger(z.frontier)?planetInks[z.frontier][floors[z.biome]||'grass'][2]:
@@ -62,7 +71,7 @@ export function previewColor(z,u=0,v=0){
 const terrainMarks={highlands:1,tundra:2,forest:3,elfwood:4,rainforest:5}
 const narrow=new Set(['dirt','sand','road','stone','wood'])
 export function sampleRows(z,n,m,tile,start=0,end=m){
-  const palette=planetInks[z.frontier]||inks[z.r]
+  const palette=planetInks[z.frontier]||realmInks(z)
   const local=Number.isInteger(z.frontier)?z.biome||biomeAt(z.worldSeed,z.r,z.i,z.j,z.frontier):null
   const markOffset=n*m*4
   for(let y=start;y<end;y++)for(let x=0;x<n;x++){

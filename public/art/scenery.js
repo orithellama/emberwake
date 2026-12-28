@@ -14,10 +14,10 @@ const leaf = [
 // The orchard has cooler mature crowns, mint saplings and silver-tipped
 // fruit trees. Keep these tints shared across standing and falling poses.
 const orchard = [
-  leaf[0],
-  ['#2b2245','#383663','#365583','#3c7ea5','#51abc4','#82ced9','#bdebe7','#fffbe5'],
-  ['#282543','#24445b','#166669','#258a7e','#3bb495','#7ed99e','#b3eeaa','#fffaba'],
-  ['#2b234a','#413367','#3e557e','#347f96','#47a995','#72cbaa','#c1f2ca','#fff2bb']
+  ['#202537','#253f46','#245847','#28744a','#439953','#77c25e','#b5df77','#fff5bd'],
+  ['#23283d','#263c50','#245360','#206d63','#27876d','#42ad74','#8ed580','#eaf7ba'],
+  ['#24243c','#2b414a','#2a634a','#398548','#62aa4d','#90cf58','#d3e67c','#fffab6'],
+  ['#292538','#323e4d','#33554a','#466d43','#5d9145','#83b547','#b7d95b','#fff3a5']
 ]
 const stone = ['#39253f','#5b3952','#885066','#b16b71','#e49a79','#ffd090']
 const roofs = [gem, ['#512d52','#813354','#b64153','#dc6253','#ffa961','#ffdf97'],

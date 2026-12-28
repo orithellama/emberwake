@@ -4,9 +4,9 @@ import {biomes} from '../frontier.js'
 // longitude and the terminator stays fixed relative to the sun.
 const {min,max,round,floor,sqrt,asin,PI}=Math
 const ramps=[
-  // Deep sea, shelf, shallows, coast, three land tones, snow, clouds,
+  // Deep sea, shelf, shallows, coast, sand, three land tones, snow, clouds,
   // atmosphere, night, inhabited lights.
-  '124375 176093 2396ae 67dccb fadd97 6cbd82 3d9a76 306969 f1da95 fefbe1 64ecfa 211d47 ffd273',
+  '103e94 1967bf 228eca 52d5e2 decd83 80c958 3da659 23774d e5f7ff ffffff 95dfff 101e44 ffd273',
   '592550 8d3449 cc4937 fd7c31 ffd364 c0523b 8f3446 602539 45223c ffbc75 ff7738 251531 ff823b',
   '3952ae 427fd1 64b4e4 92eeee ffe2b6 a8bce9 8c88d1 bfafee f9faf9 fff4ed 94f7ff 28224b ffe691',
   '261745 3d256e 713995 b254b6 f58bd5 6b3c96 473183 2f215a b68ac2 e9bdf6 d67afb 130f2c 84f6ff',
@@ -55,7 +55,7 @@ function geography(seed,r){
     air[i]=color(palette[10],palette[9],i/30,round(i*i*.82))
     for(let j=0;j<palette.length;j++){
       const c=palette[j]
-      tones[i*16+j]=i<=12?color(palette[11],c,.12+i*.073):color(c,0xfffbd0,(i-12)*.12)
+      tones[i*16+j]=i<=12?color(palette[11],c,.12+i*.073):color(c,r===0?0xe3f8ff:0xfffbd0,(i-12)*.12)
     }
   }
   let n=(seed+Math.imul(r+1,0x45d9f3b))>>>0
@@ -74,14 +74,24 @@ function geography(seed,r){
     const j=y*W+x,lat=Math.abs(y-H/2)/128
     const hills=noise(x+21,y+76,8),fine=noise(x,y,4)
     const h=noise(x,y+55,64)*.74+noise(x,y,32)*.41+noise(x,y,16)*.29+hills*.16+fine*.09+random()*.036
-    const d=theme==='Gas'?.18*Math.sin(y*.26+hills*3)+.12*(h-.5):h-threshold
+    let d=theme==='Gas'?.18*Math.sin(y*.26+hills*3)+.12*(h-.5):h-threshold
+    if(r===0){
+      // Broad continents under the seeded coast noise. Integer harmonics
+      // keep the land continuous as the rotating globe wraps in longitude.
+      const lon=x*2*PI/W
+      d=(h-.86)*.61+.151*Math.sin(3*lon+y*.031)+.069*Math.cos(5*lon-y*.058)-.046
+    }
     let c=d<-.145?0:d<-.068?1:d<-.028?2:d<0?3:d<.019?4:d<.124?5:d<.235?6:d<.34?7:8
     if(r===1&&Math.abs(d)<.034)c=Math.abs(d)<.011?4:3
-    if((r===0||r===2||r===5)&&lat+hills*.18>(r===5?.57:.84))c=8
+    if(r===0){
+      // Reserve the snow tone for polar ice and high-latitude mountains.
+      if(c===8&&lat<.52)c=7
+      if(lat+hills*.15>(c>=5?.75:.83))c=8
+    }else if((r===2||r===5)&&lat+hills*.18>(r===5?.57:.84))c=8
     if(c>=4&&c<8&&fine>.51&&random()<(c===4?.16:.024))c|=16
     if(theme==='Cyberpunk'&&c>=4&&(x%32===0||y%48===0||(x-y)%64===0))c|=16
     map[j]=c
-    const row=y*2+noise(x,y,16)*14+hills*10
+    const row=y*2+noise(x,y,16)*14+hills*10+(r===0?22*Math.sin(x*6*PI/W+y*.017):0)
     const mist=noise(x+84,row,32)*.65+noise(x+70,row,16)*.25+fine*.19
     cloud[j]=mist>.768?2:mist>.703?1:0
   }

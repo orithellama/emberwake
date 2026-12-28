@@ -24,7 +24,7 @@ const extraDyes=[
 const moisture=[0,.03,-.19,.25,-.11,.36,-.16,-.02,.21,.05,-.13,-.09]
 const uplift=[0,0,-.08,-.2,.26,-.1,.19,.07,-.1,0,.2,.08]
 const colors=[
-  '903855 b9445b d45368 e35d72 eb6875 f4787b ff9987 ffd29b', // rose meadow
+  '903855 b9445b d45368 e35d72 eb6875 f4787b ff9987 ffd29b', // warm meadow base for other worlds
   '2e3b52 395065 346b72 3c837b 479980 68af88 93cc90 e1e79b', // woodland
   '95505a b56a55 d58a5d eba764 f9bd72 ffcd84 ffde9c fff1bc', // dunes
   '244257 315665 386c6f 4d8075 659278 8aa883 bccb86 f6dc92', // reed beds
@@ -64,7 +64,19 @@ const soils=[
   '251b41 6a3a80 e093ee','74473a d89840 fff29a','142944 1f577a 78e3db',
   '141b41 40366e 8271bc'
 ].map(list=>list.split(' ').map(v=>parseInt(v,16)))
+// Only Bloomreach uses these spring greens. Other worlds mix the base
+// colors above into their own terrain, including survey planet palettes.
+const bloom={
+  0:'254c48 357151 519258 73ad57 89be5f a3cb69 c7e17d e9f596', // meadow
+  9:'77534c 95684e b8875b d6a76d e7bf80 f4d399 f9e2ae fff5d0', // dirt tracks
+  10:'916452 b78959 d0a268 ecc383 f5d699 ffe6b0 fff1cc fffbe4', // sand
+  14:'204844 305e47 457e50 59985b 6bae64 89c674 a9d988 d2eb97', // lawns
+  18:'202035 343043 514351 695759 876f62 a79071 cfb386 ffe4a5', // stone
+  28:'22403e 335843 48744d 669150 87ae54 a6cc67 cede81 fdf7ae'  // turf on ledges
+}
+for(const key in bloom)bloom[key]=bloom[key].split(' ').map(hex=>parseInt(hex,16))
 const tints=[0,6,7,13].map((r,realm)=>colors.flatMap((ramp,row)=>ramp.map((a,i)=>{
+  if(realm===0&&bloom[row])return blend(bloom[row][i],0,0)
   const weight=row<8?[0,.53,.44,.60][realm]:[0,.23,.15,.45][realm]
   return row===8?blend(seas[realm][i],0,0):blend(a,colors[r][i],weight)
 })))
@@ -120,7 +132,7 @@ const deep=1<<15,wall=1<<23
 // The same fourteen-step snow line that tints the ground also settles
 // on the trail. Keep the compressed tracks a little darker than the banks.
 const packedSnow='685276 725f84 806f96 9284aa a492b0 bfb2c8 d9d3e6 ece9f1'.split(' ')
-const trailColors=Array.from({length:15},(_,i)=>colors[9].map((color,k)=>blend(color,parseInt(packedSnow[k],16),i/14)))
+const trailColors=Array.from({length:15},(_,i)=>bloom[9].map((color,k)=>blend(color,parseInt(packedSnow[k],16),i/14)))
 
 function hash(seed,x,y){
   let k=Math.imul(x,0x1f123bb5)^Math.imul(y,0x7f4a7c15)^seed
@@ -620,7 +632,8 @@ function decorate(f,pixels,surface,left,top,paths){
   const light=blend(0xffedb5,0,0)
   const orange=blend(0xffad48,0,0)
   const violet=blend(0xf792ca,0,0)
-  const accents=[light,orange,violet,palette[7]]
+  const spring=!f.realm&&f.painted
+  const accents=spring?[blend(0xfffce0,0,0),blend(0xffdb54,0,0),blend(0xa89df6,0,0),light]:[light,orange,violet,palette[7]]
   let sourceRamp=0
   function dot(x,y,c){
     if(x<0||x>=W||y<0||y>=H)return
@@ -686,6 +699,22 @@ function decorate(f,pixels,surface,left,top,paths){
           line(x,y,1+(n&3),palette[ramp+2]);dot(x+4,y-1,lit)
           if(n&16){line(x-2,y-1,2,lit);dot(x,y+3,palette[ramp+2])}
         }else{
+          // Tiny wildflowers grow in loose drifts. Keep forageable plants
+          // larger and more saturated than the decoration around them.
+          if(spring&&ramp===0){
+            const patch=hash(f.seed+215,Math.floor(wx/38),Math.floor(wy/32))
+            if(patch%4===0){
+              const petal=accents[(patch>>9)&3]
+              for(let j=0;j<2+(n>>14&1);j++){
+                const u=x+j*4-4,v=y+((n>>(j*3))&7)-3
+                line(u-1,v+3,3,dark);dot(u,v+2,dark)
+                dot(u+1,v+1,lit);line(u-1,v,3,petal)
+                dot(u,v-1,petal);dot(u,v,orange);dot(u,v+1,petal)
+              }
+            }else if(r===30)sprig(x,y,dark,lit,3)
+            else line(x,y,2,lit)
+            continue
+          }
           const petal=accents[n>>11&3]
           for(let j=0;j<1+(n>>16&3);j++){
             const u=x+(j*5%9)-3,v=y+((n>>(j+9))&7)-4

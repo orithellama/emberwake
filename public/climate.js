@@ -76,7 +76,7 @@ const grains = Array.from({ length: 256 }, () => ({
   x: rand(), y: rand(), depth: rand(), phase: rand() * 6.2832, turn: rand(),
 }))
 const petals = [
-  ['#ffd4c0', '#fc8795', '#cf516f', '#9bf4cb'],
+  ['#fffbe1', '#f5df7f', '#a3da6b', '#c7f7b6'],
   ['#ffd276', '#f79855', '#ab4764', '#b5a2a3'],
   ['#fff8ce', '#f8d375', '#bb8dc8', '#cff5ff'],
   ['#e7bffc', '#b984db', '#6f60af', '#a8ebee'],

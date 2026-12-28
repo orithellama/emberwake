@@ -3,6 +3,7 @@ import {vessel,shipNames} from './flight.js'
 import {icon} from './art/icons.js'
 import {extent} from './starfields.js'
 import {biomes} from './frontier.js'
+import {drawPlanet} from './art/planet.js'
 import {cargoRoute} from './imports.js'
 
 const {abs,cos,floor,hypot,max,min,round,sin}=Math
@@ -297,6 +298,10 @@ const paints=[
 ]
 export function planet(o,seed){
   const c=canvas(57,43),g=c.getContext('2d'),i=o.index
+  if(o.kind==='realm'&&i===0){
+    drawPlanet(g,28,21,18,0,0,seed)
+    return c
+  }
   let palette=paints[o.kind==='realm'?i:o.palette??(i+2)%4]||paints[0]
   if(o.kind==='planet'){
     const rgb=biomes[i].tint.match(/[\da-f]{2}/gi).map(hex=>parseInt(hex,16))

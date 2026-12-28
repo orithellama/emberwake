@@ -47,7 +47,7 @@ test('bridges, banks and packed streets reproduce the seeded harbors, capitals, 
   // Cinderdeep's foundry plaza, Highmere's paving, and Hush rune paths across
   // dry and flooded stretches of a wetland with a lake spilling into a river.
   const cases=[
-    [0,0,0,18954715],
+    [0,0,0,351888216],
     [1,6,2,885648291],
     [2,2,-4,1661938613],
     [3,13112,-4515,-788434182],
@@ -61,6 +61,23 @@ test('bridges, banks and packed streets reproduce the seeded harbors, capitals, 
     assert.equal(value,expected,z.type)
   }
   assert.equal(uploads(),cases.length)
+})
+
+test('Bloomreach starts on green meadow grass across seeds',t=>{
+  canvas(t)
+  for(const seed of [13,413,780]){
+    const z=generate(seed,0,0,0,'',true,landscape)
+    const {pixels}=continent(z),surface=surfacePalette(z)
+    let grass=0,green=0
+    for(let i=0;i<pixels.length;i++){
+      if(surface[i]>=8)continue
+      grass++
+      const rgb=pixels[i],r=rgb&255,g=rgb>>8&255,b=rgb>>16&255
+      if(g>r+12&&g>b+12)green++
+    }
+    assert.ok(grass>W*H/4)
+    assert.ok(green>grass*.9)
+  }
 })
 
 test('snow roads and the borough gate leave a walkable verge before the projected cliff',t=>{

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {drawPlanet,drawAscent} from '../public/art/ascent.js'
+import {planet} from '../public/space-chart.js'
 
 function context(canvas){
   const calls=[]
@@ -51,6 +52,25 @@ test('planets are seeded, rotate through a fixed terminator and crop to the view
   const n=g.calls.length
   drawPlanet(g,-800,-800,60)
   assert.equal(g.calls.length,n)
+})
+
+test('Bloomreach has blue seas, green continents and white ice in orbit and on the chart',()=>{
+  const g=context({width:120,height:120})
+  for(const seed of [413,42,780]){
+    drawPlanet(g,60,60,45,0,0,seed)
+    const chart=planet({kind:'realm',index:0},seed).getContext('2d')
+    for(const pixels of [g.pixels,chart.pixels]){
+      let sea=0,land=0,ice=0
+      for(const pixel of pixels){
+        if((pixel>>>24)!==255)continue
+        const r=pixel&255,g=pixel>>8&255,b=pixel>>16&255
+        if(b>g+30&&b>r+50)sea++
+        if(g>r+20&&g>b+15)land++
+        if(Math.min(r,g,b)>210)ice++
+      }
+      assert.ok(sea>pixels.length*.08&&land>pixels.length*.08&&ice>pixels.length*.01,seed)
+    }
+  }
 })
 
 test('the hull lifts off its ground anchor, retracts gear and centers at the flight scale on both routes',()=>{

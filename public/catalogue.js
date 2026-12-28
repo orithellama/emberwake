@@ -25,7 +25,7 @@ import {challengePages,mythicPage} from './wiki-challenges.js'
 import {guildPages,guildGearPage} from './wiki-guild.js'
 
 const notes = [
-  'Moth lands beside the rose meadows of an orchard world. Follow the road north for your first forge, or take the gold arrow to the village and look for Nell’s envelope.',
+  'Moth lands in a green coastal meadow between flowering orchards and a blue sea. Follow the road north for your first forge, or take the gold arrow to the village and look for Nell’s envelope.',
   'Fire runs between the foundries of Hell. Strong gravity cuts each roll short. Set a campfire near the vault and dodge the Iron Maw’s blazing cross on a diagonal.',
   'Heaven’s pools hang high above the old forges. The thin pull of the ground carries you farther with each dodge. Leave room to roll clear of the Heron’s falling stars.',
   'Beyond the last bright gate, the inhabitants of the Hush read their coins by touch. Watch for lamps in the dark and bring the fourth sigil back to your ship.',

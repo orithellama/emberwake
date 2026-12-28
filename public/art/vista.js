@@ -37,9 +37,10 @@ export function vista(kind,realm=0,night=false){
   const rand=n=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>8)%n
   const dark=night||['graveyard','camp','observatory','dungeon'].includes(kind)||realm===3
   const sand=kind==='oasis'||realm===1,water=['fishing','shipwreck','oasis'].includes(kind)
-  const sky=dark?['#211934','#463065','#814f87','#f19694']:realm===2?
+  const meadow=!realm&&!dark&&!sand
+  const sky=meadow?['#3961a1','#519ecd','#89d6e3','#fff4c9']:dark?['#211934','#463065','#814f87','#f19694']:realm===2?
     ['#453e79','#7294c8','#75d8da','#fff4be']:['#462d61','#a85276','#fa8869','#ffd895']
-  const ground=dark?['#392443','#5e385a','#986179']:sand?['#9f5055','#df7652','#ffbd68']:['#793453','#bd5363','#ff946e']
+  const ground=meadow?['#39704c','#80b754','#e3c080']:dark?['#392443','#5e385a','#986179']:sand?['#9f5055','#df7652','#ffbd68']:['#793453','#bd5363','#ff946e']
   const g=c.createLinearGradient(0,0,0,66)
   sky.forEach((col,i)=>g.addColorStop(i/3,col))
   rect(0,0,160,108,g)
@@ -54,10 +55,10 @@ export function vista(kind,realm=0,night=false){
   if(dark){oval(x-6,29,3,4,'#95d9d8');oval(x,34,3,2,'#abe4da');oval(x+5,22,3,2,'#abe4da')}
   for(let i=0;i<14;i++){
     const x=rand(172)-24,y=25+rand(27),w=6+rand(27)
-    rect(x,y,w,1,'#ffe0be99');rect(x+4,y-2,w*.45,2,'#f297ae66')
+    rect(x,y,w,1,meadow?'#fff6dfbd':'#ffe0be99');rect(x+4,y-2,w*.45,2,meadow?'#cee7ed88':'#f297ae66')
   }
   for(let layer=0;layer<3;layer++){
-    const color=(dark?['#684475','#432857','#291c40']:['#b65875','#733e69','#41294e'])[layer]
+    const color=(meadow?['#589399','#387670','#275044']:dark?['#684475','#432857','#291c40']:['#b65875','#733e69','#41294e'])[layer]
     for(let x=0;x<160;x++){
       const y=48+layer*10+10*Math.cos(x*.09+layer*4)+4*Math.sin(x*.24+layer)
       rect(x,y,1,90,color)

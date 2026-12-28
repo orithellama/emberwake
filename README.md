@@ -2,7 +2,7 @@
 
 [Download v2.2.2](https://github.com/orithellama/emberwake/releases/tag/v2.2.2) · [Play locally](PLAY.md) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-![A courier in the rose meadows of Bloomreach](docs/images/bloomreach.png)
+![A courier in the green meadows of Bloomreach](docs/images/bloomreach.png)
 
 A local-first adventure built with Three.js, native-resolution pixel art and Web Audio. You play a courier following the trail of your missing sister Nell. The old mailship has returned without her. Somewhere inside its broken bell, you hear two knocks.
 

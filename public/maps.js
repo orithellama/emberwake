@@ -21,7 +21,7 @@ import {fishSprite} from './art/fish.js'
 import {waterKind} from './art/continents.js'
 import {areaName,areaAt,zoneKey,hash,random,distance,isThreat,W,H,region} from './world.js'
 import {walkable,surfaceAt} from './art/terrain.js'
-import {previewColor,sampleRows} from './map-terrain.js'
+import {previewColor,sampleRows,bloomreach,meadowGreen,biomeInk} from './map-terrain.js'
 import {wards} from './districts.js'
 import {icon} from './art/icons.js'
 import {discovered,location,exploredPlaces,secondsLeft,travelBlock,savePoint,editPoint} from './waypoints.js'
@@ -334,22 +334,24 @@ const materials={
   moonstone:'#b5beed',wood:'#ce885f',ash:'#b04b3d',moss:'#785695',crystal:'#94e7df',
   snow:'#eed8a6',gravel:'#56496b'
 }
+const bloomMaterials={...materials,grass:meadowGreen,moss:'#417968',snow:'#ebeed9',gravel:'#739597'}
 // A map thumbnail samples the same seed, surfaces and coast as the game.
 // The cache holds only low-resolution canvases, never live objects.
 const stamps=new Map()
 const iw=112,ih=88
 function island(zone,detail){
   const {seed,r,inside='',type}=zone
-  const key=[seed,r,inside,type,detail].join('.')
+  const key=[seed,r,zone.frontier,inside,type,detail].join('.')
   if(stamps.has(key))return stamps.get(key)
   const tile=canvas(iw,ih+4),ctx=tile.getContext('2d')
   const rng=random(seed)
-  const floor=inside?'#625479':['#ce5c70','#b64743','#dcc192','#6a4b86'][r]
+  const palette=!inside&&bloomreach(zone)?bloomMaterials:materials
+  const floor=inside?'#625479':bloomreach(zone)?meadowGreen:['#ce5c70','#b64743','#dcc192','#6a4b86'][r]
   for(let v=0;v<ih;v++)for(let u=0;u<iw;u++){
     const x=(u-iw/2)*5,y=(v-ih/2)*5
     if(!walkable(x,y,seed,inside,zone))continue
     if(v<ih-1)box(ctx,u,v+3,1,1,detail?'#603450':'#382b4d')
-    const shade=detail?materials[surfaceAt(x,y,seed,r,inside,type==='harbor',zone)]:floor
+    const shade=detail?palette[surfaceAt(x,y,seed,r,inside,type==='harbor',zone)]:floor
     const top=!walkable(x,y-5,seed,inside,zone)
     box(ctx,u,v,1,1,top?'#ffe9a9':shade)
     if(!top&&rng()>.84)box(ctx,u,v,1,1,'#ffeabd28')
@@ -766,7 +768,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     }
     const info=regionInfo(z),pack=habitat(z).filter(o=>o!==lair?.boss),water=shore(z)
     const block=el('div','atlasBiome')
-    block.style.setProperty('--biome',info.color)
+    block.style.setProperty('--biome',biomeInk(z,info))
     block.append(el('strong','',info.name),el('small','',info.climate+' · '+info.material))
     const tip=el('div','atlasRegionTip',info.tip)
     section.replaceChildren(block,tip)
@@ -1038,7 +1040,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
         const info=regionInfo(z)
         if(!labels.some(m=>Math.abs(x-m.x)<100&&Math.abs(y-m.y)<28||m.id===info.id&&Math.hypot(x-m.x,y-m.y)<159)){
           labels.push({id:info.id,x,y})
-          titleAt(b,info.climate,x,y-19,info.color,18)
+          titleAt(b,info.climate,x,y-19,biomeInk(z,info),18)
         }
       }
       if(layers.hunts){

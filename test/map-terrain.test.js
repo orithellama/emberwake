@@ -1,7 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {region,H,W} from '../public/world.js'
-import {sampleRows} from '../public/map-terrain.js'
+import {sampleRows,previewColor,biomeInk} from '../public/map-terrain.js'
+import {regionInfo} from '../public/regions.js'
+
+test('Bloomreach meadows are green on the atlas, minimap and key without recoloring survey worlds',()=>{
+  const home=region(413,0,0,0),outer=region(413,0,0,0,13)
+  const green=([r,g,b])=>g>r&&g>b
+  assert.ok(green(previewColor(home)))
+  assert.ok(green(biomeInk(home,regionInfo(home)).slice(1).match(/../g).map(v=>parseInt(v,16))))
+  assert.equal(biomeInk(outer,regionInfo(outer)),regionInfo(outer).color)
+  assert.deepEqual(previewColor(outer),[207,120,82])
+  for(const n of [13,36,70]){
+    const m=Math.round(n*H/W),pixels=new Uint8ClampedArray(4*n*m)
+    sampleRows(home,n,m,pixels)
+    let count=0
+    for(let i=0;i<pixels.length;i+=4)if(green(pixels.subarray(i,i+3)))count++
+    assert.ok(count>n*m/2)
+  }
+})
 
 test('a map worker batch matches the sliced fallback at all atlas and minimap scales',async t=>{
   let result

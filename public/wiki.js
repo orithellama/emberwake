@@ -1,3 +1,4 @@
+import {drawPlanet} from './art/planet.js'
 import {globe} from './space.js'
 import { catalogue, categories, byId, slots, gearGroups, gearLabels, gearIcons, rarities, questSeries, questTiers, seriesOf, searchCatalogue } from './catalogue.js'
 import { icon } from './art/icons.js'
@@ -30,6 +31,7 @@ function canvas(width,height,cls='') {
 function planet(which) {
   if(which>=5)return globe(which-5,413)
   const c=canvas(94,74), g=c.getContext('2d')
+  if(which===0){drawPlanet(g,47,37,30,0,0,413);return c}
   const palette = [
     '221633 304164 276981 319eac 58dac4 9df3cf d6ffe0',
     '321630 5c1f3a 972e44 d6403b f97531 ffb14d fff39d',
