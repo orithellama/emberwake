@@ -13,13 +13,15 @@ export function initScarcity(s){
   }
   s.drops=data
 }
-export function findRare(g,source){
+export function findRare(g,source,drop){
   const {s}=g,d=s.drops
   const id={tree:'resin',ore:'starheart',night:'pearl',guardian:'pearl',vault:'starheart'}[source]
   if(!id)return ''
   const spec=rares[id],key=id+'Dry'
   if(source!=='guardian'&&source!=='vault'&&++d[key]<spec.limit&&hash(s.seed,s.r,d.harvest,s.kills,d[key],source.length)%100>=spec.chance)return ''
-  d[key]=0;d[id]++
+  d[key]=0
+  if(drop)drop(id,1)
+  else d[id]++
   g.sound('level')
   return '+1 '+spec.name
 }

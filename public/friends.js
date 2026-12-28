@@ -305,5 +305,9 @@ export function friends({current,onJoin,onLeave,show,toast}){
     paint()
     renderRoster={root:body,update:paint}
   }
-  return {panel,leave,get connected(){return !!session}}
+  function trials(command){
+    if(!session)throw Error('Join a Friends server to play with a party.')
+    return rpc({...command,op:'trials'},session.token)
+  }
+  return {panel,leave,trials,get connected(){return !!session}}
 }

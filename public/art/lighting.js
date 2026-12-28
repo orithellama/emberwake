@@ -26,14 +26,14 @@ export function daylight(s){
 
 // Ambient exposure is set by the clock. Shelter affects the hunt, never the
 // whole frame. Even the centre of a camp retains a little cool moonlight.
-export function nightfall(g,game,light,list,w,h,cx,cy,glow){
+export function nightfall(g,game,light,list,w,h,cx,cy,glow,day){
   const {s}=game,phase=light.phase
   if(!phase&&!s.inside)return
   const carried=s.adventure?.light==='lantern'?1:s.adventure?.torch>0?.55:0
   const t=reduced?.matches?0:game.time
   g.save()
   const neon=s.frontier===15&&!s.inside
-  g.fillStyle='rgba(13,14,49,'+(s.inside?.18:(neon?.63:.82)*phase)+')'
+  g.fillStyle=(light.blood?'rgba(47,9,39,':'rgba(13,14,49,')+(s.inside?.18:(neon?.63:.82)*phase)+')'
   g.fillRect(0,0,w,h)
   g.globalCompositeOperation='destination-out'
   glow(cx,cy-10,s.inside?95:56+carried*49,s.inside?'#fff':'#ffffffa3')
@@ -43,7 +43,14 @@ export function nightfall(g,game,light,list,w,h,cx,cy,glow){
     glow(cx+x,cy+y-7,radius-3+flicker,'#ffffffb4')
   }
   for(const {o,x,y} of list){
+    if(x< -74||x>w+74||y< -74||y>h+115)continue
     if(neon&&neonLights.has(o.kind))glow(x,y-39,68,'#ffffffc6')
+    else if(day&&!s.inside&&(o.kind==='lantern'||o.doorway)&&lampPower(day,o)>.5){
+      // Let lamplight reach people, paving and the sides of buildings.
+      // Keep the surrounding night dark between the pools.
+      if(o.kind==='lantern')glow(x+4,y-13,49+sin(t*4+o.x),'#ffffff87')
+      else glow(x,y-9,39,'#ffffff57')
+    }
     // Underground areas have a separate ambient mask and no outdoor lights.
     if(o.kind==='fire'&&s.inside)glow(x,y-7,58,'#ffffffbf')
     if(o.nightborn)glow(x,y-12,o.crawler?36:26,'#ffffff6e')
@@ -51,6 +58,7 @@ export function nightfall(g,game,light,list,w,h,cx,cy,glow){
   }
   g.globalCompositeOperation='source-over'
   g.globalAlpha=phase
+  if(carried&&!s.inside)glow(cx,cy-12,41+carried*16+sin(t*8),carried===1?'#a7f6f83b':'#ff953137')
   for(const {x,y,power=1} of light.lights){
     const radius=(49+2*sin(t*6))*(.28+.72*power)
     glow(cx+x,cy+y-6,radius,'#ff862d57')
@@ -184,6 +192,19 @@ export function castShadows(g,mask,list,day,w,h,time,q=2){
   }
   for(const {image,o,x:baseX,y:baseY,footX:x=baseX,footY:y=baseY} of list){
     if(!image||x+image.width/2<0||x-image.width/2>w||y< -7||y>h+9)continue
+    if(q>1&&o.kind==='tree'&&day.clear&&day.strength){
+      // Sun flecks follow the projected canopy instead of the camera.
+      const phase=(reduced?.matches?0:time*1.4)+o.x
+      const u=round(x+image.height*day.dx*.71),v=round(y+image.height*day.dy*.71)
+      const drift=round(sin(phase)*(day.sky==='wind'?3:1))
+      g.globalAlpha=.48*day.strength
+      g.fillStyle=day.golden>.15?'#ffd68a':'#fff5c2'
+      for(let i=0;i<(q===3?12:7);i++){
+        const dx=(i*11+(o.v&3)*7)%29-14,dy=(i*17)%9-4
+        g.fillRect(u+dx+drift,v+dy,i%3+2,1)
+        if(i%2)g.fillRect(u+dx+drift-1,v+dy+1,2,1)
+      }
+    }
     contact(g,o,image,x,y)
   }
   g.restore()
@@ -332,28 +353,42 @@ export function streetLight(g,item,day,time,night,glow,q){
 }
 
 const bentTrees=new WeakMap()
-// Trunk and roots stay still. Cache the stepped crown offsets, including
-// progressively deeper pale axe cuts for partially harvested trees.
+const rigid=new Set(['metal','copper','synth','opal','ivory','salt','mirror','frost'])
+// A passing gust first tips the crown, then lifts the lower boughs.
+// Keep a bounded set of cels for each silhouette, anchoring the roots.
 export function movingTree(src,o,time,sky,q,cell={}){
-  const phase=o.x*.022+o.y*.032
-  const kick=clamp((o.shake-time)/.23)||0
-  const wind=sky==='wind'||sky==='rain'
-  const side=o.chopSide||1
-  const swing=kick?-side*sin(kick*PI*2)*3:sin(time*1.4+phase)+sin(time*2.2+phase*.4)*.58
-  const lean=reduced?.matches||q===1?0:round(clamp((swing*(wind?1.5:1)+3)/6)*6)-3
-  const cuts=o.cuts||0
-  if(!lean&&!cuts)return src
+  const cuts=o.cuts||0,side=o.chopSide||1
+  let lean=0,flutter=0
+  if(q>1&&!reduced?.matches){
+    const phase=o.x*.023+o.y*.016
+    const kick=clamp((o.shake-time)/.23)||0
+    const strong=sky==='wind'||sky==='rain'
+    const gust=sin(time*.91-phase)+.46*sin(time*2.51-phase*.7)
+    const hard=rigid.has(treeColors(o,cell).tree)
+    const swing=kick?-side*sin(kick*PI*2)*3:hard?0:gust*(strong?2.05:1.14)
+    lean=round(max(-3,min(3,swing)))
+    if(!hard&&!cuts&&q===3)flutter=round(sin(time*3.4-phase)*.84)
+  }
+  if(!lean&&!cuts&&!flutter)return src
   let frames=bentTrees.get(src)
   if(!frames)bentTrees.set(src,frames=new Map())
-  const key=lean+side*cuts*8
+  const key=lean+8*flutter+32*side*cuts
   if(frames.has(key))return frames.get(key)
   const {width:w,height:h}=src
   const c=Object.assign(document.createElement('canvas'),{width:w,height:h})
   const g=c.getContext('2d')
-  for(let y=0;y<h;y+=3){
-    const dx=round(lean*smooth((h-y-12)/(h-12)))
-    g.drawImage(src,0,y,w,3,dx,y,w,3)
+  const end=h-13
+  // Batch rows with the same displacement. This also keeps fine one-pixel
+  // branches continuous where a bough rejoins the trunk.
+  let start=0,prev=lean
+  for(let y=1;y<=end;y++){
+    const t=1-y/end
+    const dx=round(lean*smooth(t)+flutter*sin(2*PI*t))
+    if(dx===prev)continue
+    g.drawImage(src,0,start,w,y-start,prev,start,w,y-start)
+    start=y;prev=dx
   }
+  g.drawImage(src,0,start,w,h-start,prev,start,w,h-start)
   if(cuts){
     const wood=treeColors(o,cell)
     g.globalCompositeOperation='source-atop'
@@ -363,25 +398,65 @@ export function movingTree(src,o,time,sky,q,cell={}){
     g.fillStyle=wood.trim;g.fillRect(x,y-1,2+cuts*2,1)
     g.fillRect(x+1,y+2,cuts+2,1)
     g.fillStyle=wood.glow;g.fillRect(x+2,y,1+cuts,1)
+    g.fillStyle=wood.wall;g.fillRect(x+3,y-2,cuts,1)
+    if(cuts>=2){
+      g.fillStyle='#291834'
+      g.fillRect(x+4,y-3,1,2);g.fillRect(x+5,y-5,1,2)
+    }
   }
   frames.set(key,c)
   return c
 }
 
-export function shakingLeaves(g,x,y,item,time){
+export function shakingLeaves(g,x,y,item,time,q=2,day={}){
   if(reduced?.matches)return
-  const {o,image}=item
-  const p=(time-o.shake+.23)/.55
-  if(!(p>=0&&p<1))return
-  const wood=treeColors(o,item.cell)
+  const {o,image,cell}=item
+  const p=(time-o.shake+.23)/.58
+  const struck=p>=0&&p<1
+  if(!struck&&q===1)return
+  const wood=treeColors(o,cell)
+  const hot=wood.tree==='char'||wood.tree==='lantern'
+  const reef=wood.tree==='coral'||wood.tree==='abyss'
+  const frost=wood.tree==='frost'||(!wood.id&&(o.habitat||cell?.biome)==='tundra')
+  const phase=(o.x*13+o.y*5&255)/256
+  const wind=day.sky==='wind'||day.sky==='rain'
+  const drift=(time*(wind?.38:.23)+phase)%1
+  if(!struck&&drift>=.65)return
   g.save()
-  g.globalAlpha=1-p*p
-  for(let i=0;i<7;i++){
-    const u=x+sin(i*2.7)*(9+p*17)+cos(p*7+i)*3
-    const v=y-image.height*(.5+(i%3)*.09)+p*p*26-7*sin(p*PI)
-    g.fillStyle=i%2?wood.glass:wood.trim
-    g.fillRect(round(u),round(v),2,1)
-    g.fillStyle=wood.glow;g.fillRect(round(u+cos(i+p*9)),round(v+1),1,1)
+  if(struck){
+    g.globalAlpha=1-p*p
+    for(let i=0;i<(q===1?4:9);i++){
+      const u=x+sin(i*2.7)*(9+p*17)+cos(p*7+i)*3
+      const v=y-image.height*(.5+(i%3)*.09)+p*p*26-7*sin(p*PI)
+      g.fillStyle=i%2?wood.glass:wood.trim
+      g.fillRect(round(u),round(v),2,frost?2:1)
+      g.fillStyle=wood.glow;g.fillRect(round(u+cos(i+p*9)),round(v+1),1,1)
+    }
+  }else{
+    // Wind carries petals and snow out from under the canopy. Reef bubbles
+    // and the embers caught in coalpine bark travel in the other direction.
+    const d=drift/.65,side=phase<.5?1:-1
+    const u=round(x+image.width*.23*side+d*(wind?28:5)+7*sin(d*7+phase*PI))
+    const v=round(y-image.height*.58+d*image.height*(hot||reef?-.55:.61)+2*cos(d*13))
+    g.globalAlpha=.88*sin(PI*d)
+    if(rigid.has(wood.tree)&&!frost){
+      const sy=round(y-image.height*.7)
+      g.fillStyle=wood.glow
+      g.fillRect(u-1,sy,3,1);g.fillRect(u,sy-1,1,3)
+    }else if(reef){
+      g.fillStyle=wood.glass;g.fillRect(u-1,v,1,2);g.fillRect(u+1,v,1,2)
+      g.fillStyle=wood.glow;g.fillRect(u,v-1,1,1)
+    }else{
+      const twist=round(sin(d*15))
+      g.fillStyle=hot?'#ff843c':frost?wood.glow:wood.glass
+      g.fillRect(u,v,twist?2:1,2)
+      g.fillStyle=hot?'#ffe993':wood.trim
+      g.fillRect(u+twist,v-1,2,1)
+      if(q===3){
+        g.fillRect(u+5*twist,v-5,1,1)
+        if(frost||hot)g.fillRect(u-4,v-8,1,1)
+      }
+    }
   }
   g.restore()
 }
@@ -405,6 +480,18 @@ export function fallingTree(g,x,y,sprite,o,p,q,behind=false){
   g.restore()
   if(reducedMotion)return
   g.save()
+  if(hit>0&&q>1){
+    // Boughs kick up low puffs of dust; chips fly out from the leading edge.
+    const spread=sin(hit*PI)
+    g.globalAlpha=.52*(1-hit)
+    for(let k=0;k<10;k++){
+      const u=round(x+o.side*cut*.72+cos(k*5.2)*(13+hit*21))
+      const v=round(y+sin(k*.7)*4-10*hit)
+      const r=1+round((2+k%4)*spread)
+      g.fillStyle=k%3?wood.trim:wood.glow
+      g.fillRect(u-r,v,r*2,2);g.fillRect(u-r+1,v-1,r*2-1,1)
+    }
+  }
   g.globalAlpha=1-hit*hit
   for(let k=0;k<(q>1?19:8);k++){
     const age=clamp((p-k*.029)*2.2)

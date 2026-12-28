@@ -1,3 +1,4 @@
+import {courtEvent} from './delves.js'
 import {hash,monsters} from './world.js'
 import {weather,localBiome} from './climate.js'
 import {wards} from './districts.js'
@@ -266,12 +267,16 @@ export function incoming(game,base,source){
   const facing=bolt?-game.face[0]*bolt.dx-game.face[1]*bolt.dy:dot(game,e)
   if(facing<-.04)return force
   const perfect=game.time<game.parryUntil
+  const ttl=perfect?.36:.22
+  game.fx.push({deflect:true,perfect,x:game.s.x,y:game.s.y-10,dx:game.face[0],dy:game.face[1],ttl,life:ttl})
   game.guardUntil=0
   if(perfect){
     if(e&&typeof e==='object'&&!e.boss&&!e.champion){e.stunned=1.15;e.pose=e.state=''}
+    if(e?.profile)e.exposed=Math.max(e.exposed||0,game.time+1.4)
     game.riposteUntil=game.time+2
     game.hurt=.32
     game.pop(game.s,'Parry!','#ffed95');game.sound('mine')
+    courtEvent(game,'parry')
     train(game,'defense',6)
     return 0
   }
@@ -317,7 +322,7 @@ export function outgoing(game,e,damage,tool,castElement){
   }
   train(game,skill,1)
   force=Math.max(1,Math.round(force))
-  if(e.boss||e.champion)force=crackArmor(game,e,force,shatter)
+  if(e.boss||e.champion)force=crackArmor(game,e,force,shatter,tool)
   return force
 }
 
@@ -741,13 +746,6 @@ export function paintAdventure(g,game,w,h,ox,oy,courier){
     g.strokeStyle='#a2ffe5';g.lineWidth=1;g.setLineDash([3,3])
     g.beginPath();g.ellipse(x,y-1,12,4,0,0,Math.PI*2);g.stroke();g.setLineDash([])
   }
-  if(!game.fallen&&game.guardUntil>time){
-    const aim=Math.atan2(game.face[1],game.face[0]),perfect=game.parryUntil>time
-    g.strokeStyle=perfect?'#ffed96':'#9afbff';g.lineWidth=2
-    g.beginPath();g.arc(x,y-9,17,aim-1.42,aim+1.42);g.stroke()
-    g.strokeStyle=perfect?'#ffed9677':'#9afbff77';g.lineWidth=4
-    g.beginPath();g.arc(x,y-9,14,aim-1.37,aim+1.37);g.stroke()
-  }
   for(const e of z.objects){
     if(e.gone)continue
     if(e.infusion?.until>time){
@@ -803,8 +801,8 @@ export function adventurePages(){
     {Cost:'1 ore per action',Sharpen:'+24% damage',Duration:'20 blade hits'},'Open Survival → Combat and scroll to Maintenance.')
   add('spells','Staff reactions','staff','Cast a second element on the same enemy within four seconds. Frost and spark stun, fire and spark deal extra damage, and fire and frost break guardian armor. Demons fear frost, wraiths fear spark and bats fear fire.',
     {Cycle:'Frost → Spark → Fire',Plasma:'+90%',Infusion:'4 seconds'},'Switch to the arc staff with Q. Set a fixed spell or cycle in Survival → Spells.')
-  add('guardian','Guardian armor','shield','Each segment above the health bar represents a piece of armor. Steam break or a parry counter shatters it faster. A second danger zone appears in phase II. Frenzy shortens the warning in phase III.',
-    {Plates:6,'Phase II':'Below 68% HP','Phase III':'Below 33% HP'},'Fight a guardian in a vault or a champion on floor B5.')
+  add('guardian','Guardian armor','shield','Each segment above the health bar represents a piece of armor. Steam break or a parry counter shatters it faster. Face the boss and guard just before impact to expose it for 1.4 seconds. Red zones strike as the outline fills. Gold zones remain dangerous until they fade.',
+    {Plates:6,'Phase II':'Extra attacks below 68% HP','Phase III':'Faster attacks below 33% HP',Exposed:'+75% damage'},'Fight a campaign boss, a guardian in a vault or a champion on floor B5.')
   for(const [id,[name,pic,cost,desc,skill]] of Object.entries(crafts)){
     add(id,name,pic,desc,{Ingredients:price(cost),Skill:skill[0].toUpperCase()+skill.slice(1)},'Open Survival → Kit to craft this supply.','Supplies')
   }

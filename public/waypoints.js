@@ -1,6 +1,7 @@
-import {W,H,zoneKey,areaAt,areaName,monsters,distance,hash} from './world.js'
+import {W,H,zoneKey,areaAt,areaName,isThreat,distance,hash} from './world.js'
 import {surfaceAt,walkable} from './art/terrain.js'
 import {occupiedBase} from './obstacles.js'
+import {driveLock,routeLock} from './kingdoms.js'
 import {worlds} from './lore.js'
 
 export const teleportDelay=24*60*1000
@@ -27,7 +28,7 @@ export function discovered(s,p){
   return s.seen[key(p)]===true||!!(validPoint(stone)&&sameTile(stone,p))
 }
 function unlocked(s,r){
-  return r===s.r||!!(s.gear.warp&&(r===0||s.progress[r-1]?.boss))
+  return r===s.r||!!(!driveLock(s)&&!routeLock(s,r)&&s.gear.warp&&(r===0||s.progress[r-1]?.boss))
 }
 export function location(s,{r,i,j}){
   const stone=s.waystones[zoneKey(r,i,j)]
@@ -90,7 +91,7 @@ function landing(game,p){
   // not enter it, change the save or spend the cooldown until a spot fits.
   let z
   try{s.r=p.r;z=game.at(p.i,p.j)}finally{s.r=origin}
-  const foes=z.objects.filter(o=>!o.gone&&monsters.includes(o.kind))
+  const foes=z.objects.filter(isThreat)
   const safe=(x,y)=>Math.abs(x)<W/2-5&&Math.abs(y)<H/2-5&&walkable(x,y,z.seed,'',z)&&
     surfaceAt(x,y,z.seed,z.r,'',z.type==='harbor',z)!=='water'&&!occupiedBase(z,x,y,5)&&
     !foes.some(o=>Math.hypot(x-o.x,y-o.y)<40)

@@ -7,6 +7,16 @@ import {gearInfo} from '../gear.js'
 const frame=p=>Math.min(11,Math.max(0,Math.floor(p*12)))
 const round=Math.round
 
+// A strike connects immediately in the simulation. Get the weapon to its
+// contact cel during the initial recoil and spend the rest recovering.
+export function swingFrame(swing,elapsed){
+  const {tool,ttl,special}=swing
+  if(special||!['sword','axe','pick'].includes(tool))return frame(elapsed/ttl)
+  const contact=swing.hitTime??ttl*.22
+  if(elapsed<contact)return Math.max(0,Math.floor(5*elapsed/contact))
+  return Math.min(11,5+Math.floor(7*(elapsed-contact)/(ttl-contact)))
+}
+
 const bodySlots=['helmet','armor','legs','boots','charm','shield','band','ring']
 const family={saber:'sword',dagger:'sword',rifle:'gun',scattergun:'gun',longbow:'bow'}
 function activeWeapon(s){
@@ -59,11 +69,11 @@ export function heroMotion(game,item){
     return play('roll',frame(p))
   }
   if(swing&&t-swing.start<swing.ttl){
-    const p=(t-swing.start)/swing.ttl,f=frame(p)
+    const f=swingFrame(swing,t-swing.start)
     dir=swing.dir
     const {tool,combo,special}=swing
     const name=special?'special':swing.weapon==='dagger'?'thrust':tool==='sword'?['strike','return','thrust'][combo||0]:'strike'
-    const push=tool==='gun'?(swing.weapon==='gun'?-2:-4):tool==='bow'?1:name==='thrust'?6:4
+    const push=tool==='gun'?(swing.weapon==='gun'?-2:-4):tool==='bow'?1:name==='thrust'?7:swing.weapon==='saber'?6:4
     const reach=push*(tool==='gun'?[.4,1,1,.68,.43,.28,.15,.04,0,0,0,0]:[-.15,-.34,-.25,.13,.66,1,1,.75,.58,.31,.14,0])[f]
     item.x+=round(reach*swing.dx);item.y+=round(reach*swing.dy)
     // A quick spell can be cast from a tool slot. Use the equipped focus
@@ -93,8 +103,34 @@ export function heroMotion(game,item){
   return play(water?'soak':'idle',Math.floor(t*4)%12)
 }
 
+// A creature's foot cycle belongs to its movement through the world,
+// independent of camera motion, a hit recoil or the player's frame rate.
+// Do not persist presentation state on a saved or respawning monster.
+const tracks=new WeakMap()
+function gait(o,t){
+  if(o.native?.flies || o.kind==='bat'||o.kind==='wraith'||o.kind==='duskwing'||o.boss||o.profile||
+      !Number.isFinite(o.x)||!Number.isFinite(o.y))return
+  let track=tracks.get(o)
+  if(!track){
+    track={x:o.x,y:o.y,time:t,moved:t,step:((o.phase||0)*2)%12}
+    tracks.set(o,track)
+  }
+  const d=Math.hypot(o.x-track.x,o.y-track.y)
+  if(d>.001){
+    // Discard scene changes, jumps across a seam and movement while hidden.
+    if(t>=track.time&&t-track.time<.3&&d<32){
+      const period=o.kind==='mossguard'||o.native?.shape==='mammoth'?27:
+        o.kind==='slime'?13:o.crawler?20:17
+      track.step=(track.step+d*12/period)%12
+    }
+    track.x=o.x;track.y=o.y;track.moved=t
+  }
+  track.time=t
+  return track
+}
 export function monsterMotion(game,item,dir){
   const {o}=item,t=game.time
+  const stride=gait(o,t)
   const tick=rate=>Math.floor(t*rate+(o.phase||0)*2)%12
   const show=(pose,f)=>({pose,f,dir})
   const sign=dir===3?-1:1
@@ -110,61 +146,89 @@ export function monsterMotion(game,item,dir){
     item.x-=sign*round(f/5)
     return show('windup',f)
   }
-  if((o.crawler||o.kind==='sporecap'||o.kind==='mossguard')&&o.state==='wait'){
+  if((o.crawler||o.kind==='sporecap'||o.kind==='mossguard'||o.native?.pulse)&&o.state==='wait'){
     if(t-o.recovery<.24)return show('rush',frame((t-o.recovery)/.24))
     if(t-o.recovery<.85)return show('land',frame((t-o.recovery-.24)/.61))
   }
   if(o.state==='rush')return show('rush',frame(1-(o.until-t)/o.duration))
   if(t-o.recovery<.32)return show('land',frame((t-o.recovery)/.32))
   const chase=o.alert>t||o.champion||o.boss&&game.p.dungeon
+  if(stride){
+    if(t-stride.moved>.16)return show('idle',tick(o.crawler?7:5))
+    return show(chase?'chase':'patrol',Math.floor(stride.step+1e-6)%12)
+  }
   const rate=o.kind==='mossguard'?9:o.kind==='duskwing'?23:o.crawler?11:chase?18:10
   return show(chase?'chase':'patrol',tick(rate))
 }
 
-// An impact, a fall and a scattering of pieces. Each piece follows its own
-// arc. The boss sheds heavy armor, while the courier dissolves into sparks.
+const echoes={
+  slime:'#ffa2fc',bat:'#ca99ff',duskwing:'#de76ff',wraith:'#76eeff',
+  mossguard:'#8af5ca',reedstalker:'#4fffef',thornling:'#c7f96e',
+  demon:'#ff7836',crawler:'#ff6597',sporecap:'#ffa742'
+}
+
+// An impact, a fall and a scattering of pieces. A grounded creature breaks
+// from the impact outwards, while a spirit unravels from the hem upwards.
 export function paintDefeat(g,sprite,o,x,y,p){
   const {width:w,height:h}=sprite
-  const boss=o.defeat==='guardian',hero=o.defeat==='hero',ghost=o.defeat==='wraith'||o.defeat==='duskwing'
+  const boss=o.defeat==='guardian'||o.native?.lair,hero=o.defeat==='hero'
+  const ghost=o.native?o.native.shape==='ghost'||o.native.flies:o.defeat==='wraith'||o.defeat==='duskwing'
+  const tint=o.profile?.color||o.native?.color||echoes[o.defeat]||'#ffd671'
   const side=o.dir===3?-1:1
   const progress=frame(p)/11
   const drop=Math.min(1,progress*(hero?2:2.7))
   const scatter=Math.max(0,(p-(hero?.48:.28))/(hero?.52:.72))
-  const shades=boss?['#ffdf72','#ff8655','#fffdb1','#de9dff']:ghost?['#5dbeff','#95fff8']:
-    o.defeat==='crawler'?['#fee5b0','#e399ff','#ff5246']:['#ffd671','#fffbe2']
+  const shades=boss?['#ffdf72',tint,'#fffdb1','#de9dff']:[tint,'#fffbe2']
   g.save()
   g.translate(round(x),round(y))
   g.save()
   g.translate(round(-side*drop*(hero?4:6)),round(-Math.sin(drop*Math.PI)*(boss?3:6)))
-  g.rotate(-side*(hero?1.34:boss?.25:.63)*drop*drop)
+  g.rotate(-side*(hero?1.34:ghost?.12:boss?.18:.34)*drop*drop)
   if(!scatter)g.drawImage(sprite,-Math.floor(w/2),-h)
   else {
-    const size=boss?6:4
+    const size=boss?Math.ceil(Math.max(w,h)/12):4
     for(let j=0;j<h;j+=size)for(let i=0;i<w;i+=size){
-      const seed=i*17+j*31
-      const life=Math.min(1,scatter*(1+(seed%7)*.09))
+      const seed=17*i+31*j+(i*j>>2)
+      const delay=hero?0:ghost?.32*(1-j/h):.44*Math.abs(i/w-.5)
+      const life=Math.min(1,Math.max(0,(scatter-delay)/(1-delay))*(1+(seed%7)*.09))
       if(life>=1)continue
-      const dx=(i-w*.5)*life*.75+Math.sin(seed)*life*11
-      const dy=life*((hero||ghost?-12:36)*life-10-seed%23)
+      const dx=ghost?Math.sin(seed+4*life)*life*9:(i-w*.5)*life*.75+Math.sin(seed)*life*11
+      const dy=life*((hero||ghost?-12:48)*life-10-seed%23)
       g.globalAlpha=1-life*life
       const a=Math.min(w-i,size),b=Math.min(h-j,size)
       g.drawImage(sprite,i,j,a,b,round(i-w/2+dx),round(j-h+dy),a,b)
     }
   }
   g.restore()
-  if(p<.4){
-    const r=round((1-p/.4)*(boss?23:13))
-    g.fillStyle=shades[0]
-    g.fillRect(-r,-round(h/2),2*r,1)
-    g.fillRect(0,-round(h/2)-r,1,2*r)
+  if(p<.35){
+    const r=round((1-p/.35)*(boss?26:12)),v=-round(h*.47)
+    for(let j=-r;j<=r;j+=2){
+      const k=round((r-Math.abs(j))*.31),top=v+round(j*.42)*side
+      g.fillStyle=tint;g.fillRect(j,top-k-1,2,k*2+3)
+      g.fillStyle='#fffee6';g.fillRect(j,top-k,2,k*2+1)
+    }
+    g.fillRect(-1,v-r,2,2*r)
+  }
+  if(!hero&&!ghost&&p>.28){
+    // A low front of dust meets the ground after the body's recoil.
+    const u=(p-.28)/.72,r=(1-(1-u)**3)*(boss?47:18)
+    g.globalAlpha=(1-u)*.8
+    for(let j=0;j<18;j++){
+      const a=j*Math.PI/9,radius=r*(1+.08*(j%3))
+      g.fillStyle=j%3?'#fdd79c':tint
+      g.fillRect(round(Math.cos(a)*radius)-1,round(Math.sin(a)*radius*.31),3,1)
+    }
   }
   g.globalAlpha=Math.min(1,(1-p)*3)
   for(let i=0;i<(boss?36:16);i++){
-    const a=i*2.4,r=p*((boss?40:11)+i)
-    const u=round(Math.cos(a)*r),v=round(Math.sin(a)*r*.56-h*.38-p*13)
+    const a=i*2.4,r=(1-(1-p)**2)*((boss?28:10)+i*.68)
+    const u=round(Math.cos(a)*r),v=round(Math.sin(a)*r*.56-h*.38-p*(ghost?26:13))
     g.fillStyle=shades[i%shades.length]
-    g.fillRect(u,v,p<.65?2:1,2)
-    if(i%5===0&&p<.76){g.fillRect(u-1,v,4,1);g.fillRect(u,v-1,1,4)}
+    g.fillRect(u,v,p<.65?2:1,ghost?3:2)
+    if(i%5===0&&p<.76){
+      g.fillRect(u-2,v,5,1);g.fillRect(u,v-2,1,5)
+      g.fillStyle='#fffcee';g.fillRect(u,v,1,1)
+    }
   }
   g.restore()
 }

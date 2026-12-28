@@ -6,17 +6,20 @@ const stride=[3,2,1,0,-1,-2,-3,-2,-1,0,1,2]
 const lift=[0,0,0,0,0,0,1,2,3,3,2,1]
 const shake=[0,1,2,2,2,1,0,-1,-1,0,0,0]
 const greens=['#215454','#298466','#60b769','#a8df72','#ebff9b']
+const travel=pose=>!pose||pose==='chase'||pose==='patrol'
+const settle=[0,1,2,2,1,0,-1,-1,0,0,0,0]
 
 function thornling(surface,f,dir,pose){
   const {stamp,box,put,poly,line,finish}=surface(29,32,dir===3)
   const wind=pose==='windup',cast=pose==='rush'||pose==='land'
-  const y=10-(pose==='hit'?shake[f]:pulse[f]),x=wind?13:cast?15:14
+  const walk=travel(pose)
+  const y=10-(pose==='hit'?shake[f]:cast?settle[f]:pulse[f]),x=wind?13:cast?15:14
   for(const s of [-1,1]){
-    const step=(f+(s<0?6:0))%12,u=x+4*s+stride[step],v=28-lift[step]
+    const step=(f+(s<0?6:0))%12,u=walk?x+4*s+stride[step]:14+5*s,v=walk?28-lift[step]:28
     line('h',x+2*s,y+9,u-1,v,u+2,v+1)
     line('i',x+3*s,y+9,u,v-1,u+2,v)
     const elbow=x+7*s,hand=x+9*s
-    const h=wind?19-f:cast?17:21+stride[step]
+    const h=wind?19-f:cast?11+f:21+stride[step]
     line('h',x,y+7,elbow,y+10,hand,h)
     line('t',x,y+6,elbow,y+9,hand,h-1)
     poly(greens[1],hand-2,h,hand+s,h+2,hand+2*s,h-5)
@@ -48,13 +51,16 @@ function thornling(surface,f,dir,pose){
 function tuskboar(surface,f,dir,pose){
   const {stamp,box,put,poly,line,oval,finish}=surface(41,30,dir===3)
   const wind=pose==='windup',charge=pose==='rush'
-  const y=14-(pose==='hit'?shake[f]:pulse[f]),snout=y+(wind?round(f/3):charge?2:0)
+  const walk=travel(pose),landing=pose==='land'
+  const y=14-(pose==='hit'?shake[f]:landing?-settle[f]:pulse[f]),snout=y+(wind?round(f/3):charge?2:0)
   const tail=y-stride[f]
   line('h',8,y-2,4,tail,2,tail-1,2,tail-3,4,tail-3,4,tail-2)
   // Far hooves strike half a cycle after the near pair.
   for(const rear of [true,false])for(const far of [true,false]){
     const step=(f+(far?6:0)+(rear?2:0))%12,x=(rear?10:23)+(far?3:0)
-    const u=x+stride[step],v=27-lift[step]
+    const dig=wind&&!rear&&!far?Math.max(0,stride[step]):0
+    const u=x+(charge?round(stride[step]*1.6):walk?stride[step]:rear?-1:1)-dig
+    const v=27-(walk||charge?lift[step]:dig)
     poly(far?'P':'h',x-3,y+1,x+3,y+2,u+1,v,u-2,v)
     box('N',u-2,v-1,5,2);box(far?'V':'S',u,v-1,2)
   }
@@ -77,7 +83,14 @@ function tuskboar(surface,f,dir,pose){
   stamp(29,snout+1,['..SSSSS..','.SAAMMMS.','AMMNMMNMh','MMhNhhNhh','.hhhhhhh.','..PPPPP..'])
   stamp(19,snout,['.W.......','.WI......','.WIS.....','.IWII...W','..IWII.WI','...IIIIS.','....SSS..'])
   stamp(35,snout-2,['....W','...IW','...IW','..SIW','..SIW','.SII.','SII..','SS...'])
-  if(wind)put('W',24,snout)
+  if(wind){
+    put('W',24,snout)
+    for(let i=0;i<3;i++){
+      const q=(f+i*4)%12
+      box('i',21-q,26-round(q*(11-q)*.14),2)
+      put('S',37+q%3,snout+4+round(q/3))
+    }
+  }
   return finish()
 }
 
@@ -85,9 +98,10 @@ function sporecap(surface,f,dir,pose){
   const {stamp,box,put,oval,line,finish}=surface(31,32,dir===3)
   const wind=pose==='windup',burst=pose==='rush'
   const y=13-(pose==='hit'?shake[f]:wind?floor(f/4):burst?2:pulse[f])
-  const x=15+round(stride[f]/3)
+  const walk=travel(pose),x=walk?15+round(stride[f]/3):15
   for(const side of [-1,1])for(let j=0;j<2;j++){
-    const step=(f+j*4+(side>0?6:0))%12,u=x+side*(4+j*4)+stride[step],v=29-lift[step]-2*j
+    const step=(f+j*4+(side>0?6:0))%12
+    const u=x+side*(4+j*4)+(walk?stride[step]:0),v=29-(walk?lift[step]:0)-2*j
     line('h',x+side*2,y+8,u-2*side,v-3,u,v,u+side*2,v)
     line('i',x+side*2,y+7,u-2*side,v-4,u,v-1,u+side*2,v)
     put('I',u+side*2,v)
@@ -121,7 +135,7 @@ function reedstalker(surface,f,dir,pose){
   const {line,poly,oval,put,box,stamp,finish}=surface(41,28,dir===3)
   const wind=pose==='windup',leap=pose==='rush'
   const y=15-(pose==='hit'?shake[f]:pulse[f])+(wind?floor(f/4):0)
-  const head=leap?2:wind?-1:0
+  const walk=travel(pose),head=leap?2:wind?-1:0
   const tail=11+stride[f]
   poly('K',18,y-2,9,y+2,5,y+1,1,tail,3,y+4,8,y+6,18,y+5)
   line('s',17,y-2,9,y+2,5,y+1,1,tail)
@@ -136,7 +150,7 @@ function reedstalker(surface,f,dir,pose){
   for(let i=0;i<3;i++)box('m',14+i*3,y-2+i%2,2)
   for(const rear of [true,false]){
     const step=(f+(rear?0:6))%12,s=rear?-1:1
-    const u=rear?14:24,v=leap?u+s*8:u+stride[step],z=leap?21:25-lift[step]
+    const u=rear?14:24,v=leap?u+s*8:walk?u+stride[step]:u+s*3,z=leap?21:walk?25-lift[step]:25
     oval('K',u,y+2,4,4)
     line('G',u+2,y+1,u-2,y+5,v,z-1,v+4,z)
     line('s',u+1,y,u-3,y+4,v-1,z,v+3,z)
@@ -149,6 +163,13 @@ function reedstalker(surface,f,dir,pose){
     '.KggsIImImIIm..','..KKgsssssgg...','..ggggKKK......'
   ],wind?{Y:'R'}:{})
   line('m',25+head,y-3,27+head,y-2,30+head,y-2)
+  if(leap||wind){
+    const jaw=leap?5:floor(f/3)
+    poly('K',25+head,y,35+head,y,35+head,y+jaw,26+head,y+2)
+    line('m',25+head,y+1,33+head,y+jaw,35+head,y+jaw)
+    line('I',31+head,y,32+head,y+2,33+head,y)
+    put('W',35+head,y+1)
+  }
   return finish()
 }
 
@@ -188,7 +209,8 @@ function duskwing(surface,f,dir,pose){
 function mossguard(surface,f,dir,pose){
   const {stamp,line,put,poly,box,oval,finish}=surface(47,46,dir===3)
   const wind=pose==='windup',slam=pose==='rush'
-  const y=13-(pose==='hit'?shake[f]:wind?floor(f/3):pulse[f])+(slam?3:0)
+  const walk=travel(pose),land=pose==='land'
+  const y=13-(pose==='hit'?shake[f]:wind?floor(f/3):pulse[f])+(slam?3:land?settle[f]:0)
   const glow=wind?'Y':'T'
   // Bevel each slab separately. The rock armour stays rigid as the arms
   // lift overhead, then hold against the ground for the shock wave.
@@ -208,14 +230,14 @@ function mossguard(surface,f,dir,pose){
   }
   for(const d of [-1,1]){
     const step=(f+(d===1?0:6))%12
-    const x=23+6*d+(wind||slam?0:stride[step]),foot=43-(wind||slam?0:lift[step])
+    const x=23+6*d+(walk?stride[step]:0),foot=43-(walk?lift[step]:0)
     slab(x-4,y+14,8,10);slab(x-6,foot-7,11,7)
     box('P',x-4,foot-4,2,4);box('P',x,foot-4,2,4)
   }
   slab(12,y+5,22,15);slab(16,y+14,14,8)
   for(const d of [-1,1]){
     const x=23+14*d
-    const handY=wind?23-round(f*1.8):slam?31:y+10+stride[(f+(d<0?6:0))%12]
+    const handY=wind?23-round(f*1.8):slam?32-shake[f]:land?32-round(f*.85):y+10+stride[(f+(d<0?6:0))%12]
     slab(x-5,y+5,10,10);moss(x-5,y+4,10)
     line(greens[1],x-2*d,y+5,x-2*d,y+9,x-3*d,y+10)
     box(greens[3],x+2*d,y+4,2,3)
@@ -224,6 +246,10 @@ function mossguard(surface,f,dir,pose){
     line(glow,x-3,handY+3,x,handY+5,x+3,handY+3)
     put('W',x,handY+5)
     line('P',23+d*9,y+9,23+d*7,y+13,23+d*9,y+15)
+    if(slam)for(let i=0;i<3;i++){
+      const q=(f+i*4)%12,h=40-round(q*(11-q)*.46),u=x-round(q*.64)*d
+      box('V',u,h,3,2);box('L',u,h,2)
+    }
   }
   slab(15,y-5,16,14);moss(15,y-5,16)
   stamp(16,y-2,[

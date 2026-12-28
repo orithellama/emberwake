@@ -9,6 +9,7 @@ import { rest, nourish } from './adventure.js'
 import { updateNight, nightRules } from './night.js'
 import { fitsPack, packFull } from './pack.js'
 import { invalidateStreets } from './town.js'
+import { campLock,construction,campingHint } from './charters.js'
 
 const plans={
   fire:{name:'Campfire',size:10,cost:{wood:2},icon:'fire',prompt:'Rest',help:'Light a fire, set a checkpoint and shelter from night hunters. Rest beside it to cook your catch.'},
@@ -43,7 +44,7 @@ const saved=new WeakMap()
 
 export function buildPages(){
   return [{id:'outdoor-building',name:'Build mode',category:'Guides',art:['icon','hammer'],
-    description:'Press Z outdoors. Pick Camp for travel gear or Village for permanent buildings. Quick camp pitches a tent and lights a fire for 7 timber and 2 flowers, sets a checkpoint and closes the toolbar. Edit each piece separately.',
+    description:'Press Z outdoors. Pick Camp for travel gear or Village for permanent buildings. Quick camp pitches a tent and lights a fire for 7 timber and 2 flowers. In the campaign, campfires are always available. Tents and snares need Survival 5. Chests, racks and benches also need Construction 10. '+campingHint,
     source:'Tap a site or use Find spot, then confirm with Place. Drag to pan in Village. Choose Move, select a structure and tap a destination. Move here is free. Dismantle returns half the timber and ore, rounded down. Check the refund before confirming.',
     stats:{Aim:'WASD or arrows',Plan:'Number keys',Mode:'V',Move:'M',Turn:'R','Find spot':'F',Confirm:'Enter or Place',Dismantle:'X','Clear land':'C',Exit:'Done, Esc or Z'},
     related:['clear-land','guide-housing']},
@@ -55,7 +56,8 @@ export function buildPages(){
     ...types.map(type=>{
       const p=plans[type]
       return {id:'outpost-'+type,name:p.name+' · Camp',category:'Crafting',art:['icon',p.icon],description:p.help,
-        source:'Choose '+p.name+' in Build mode. Use the finished structure up close.',stats:{Cost:costText(p.cost),Range:'128 px'}}
+        source:'Choose '+p.name+' in Build mode. Use the finished structure up close.',stats:{Cost:costText(p.cost),Range:'128 px',
+          Campaign:type==='fire'?'Available immediately':['tent','snare'].includes(type)?'Survival 5':'Survival 5 · Construction 10'}}
     })]
 }
 
@@ -197,6 +199,8 @@ export function quickFire(game){
   }
 }
 function siteIssue(game,type,x,y,flip){
+  const gate=campLock(game.s,type)
+  if(gate)return gate
   if(type!=='camp')return site(game,type,x,y)
   if(records(game.s).length>254)return 'Pack up old structures to make room for two'
   for(const part of layout(type,x,y,flip)){
@@ -282,7 +286,7 @@ export function placeCamp(game,type,x,y,flip=false){
   }
   for(const p of parts){
     game.xp(p.type==='fire'?15:9,p.type==='fire'?'fire':'craft')
-    game.train?.('construction',p.type==='fire'?3:10)
+    game.train?.('construction',s.journey?(p.type==='fire'?6:18)*construction(s):p.type==='fire'?3:10)
     game.pop(p,plans[p.type].name,'#91ffcf')
   }
   invalidateStreets(z)

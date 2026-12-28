@@ -5,6 +5,7 @@ import {scenery} from './art/scenery.js'
 import {townscape} from './art/townscape.js'
 import {ingredientPlan,raw} from './harvests.js'
 import {cargoArt} from './cargo.js'
+import {campLock,plotLock} from './charters.js'
 import {
   catalog,layout,campBoxes,campArt,campType,supplyNames,buildIssue,siteIssue,placeCamp,
   campRefund,packCamp,packCampIssue,moveCamp,moveCampIssue,obstacles,clearable,clearingIssue,clearObstacle
@@ -112,7 +113,7 @@ function findSpot(m,next=false){
   m.message=''
   m.confirmed=null
   m.aimed=true
-  if(!type||village&&estateReady(game,type,m.tool==='move'))return
+  if(!type||village&&estateReady(game,type,m.tool==='move')||!village&&m.tool==='build'&&campLock(s,type))return
   if(!m.sites){
     const centre=m.target||game.buildCamera||s
     m.sites=village?[...plots].sort((a,b)=>distance(a,centre)-distance(b,centre)):
@@ -163,7 +164,7 @@ function showPlans(m){
     const number=m.village?group.indexOf(type)+1:Object.keys(catalog).indexOf(type)+1
     const plan=(m.village?townPlans:catalog)[type]
     const b=control('',()=>choose(m,type),'campPlan')
-    b.title=plan.name+' ('+number+') · '+plan.help
+    b.dataset.hint=plan.name+' ('+number+') · '+plan.help
     b.setAttribute('aria-label',plan.name)
     b.dataset.plan=type
     b.dataset.key=number
@@ -396,7 +397,7 @@ function quote(m){
     return {issue,label,bill,button,hint}
   }
   let issue
-  if(!m.aimed)issue=village?estateReady(game,type)||'Tap a site or use Find spot · Drag to pan':'Tap a site or use Find spot'
+  if(!m.aimed)issue=village?estateReady(game,type)||'Tap a site or use Find spot · Drag to pan':campLock(game.s,type)||'Tap a site or use Find spot'
   else issue=locationIssue(m,x,y)
   if(moving)return {issue,label,button,hint:'Move '+label+' here for free? · Confirm to finish'}
   const cost=village?estateCost(type):catalog[type].cost
@@ -429,11 +430,11 @@ function updateToolbar(m,q){
   for(const b of palette.querySelectorAll('[data-plan]')){
     const kind=b.dataset.plan
     b.setAttribute('aria-pressed',String(kind===m.type&&tool==='build'))
-    if(village){
-      const built=game.zone.objects.some(o=>o.estate&&o.kind===kind)
-      b.classList.toggle('isBuilt',built)
-      b.querySelector('small').textContent=built?'✓':b.dataset.key
-    }
+    const built=village&&game.zone.objects.some(o=>o.estate&&o.kind===kind)
+    const locked=!built&&(village?plotLock(game.s,kind):campLock(game.s,kind))
+    b.title=locked||b.dataset.hint
+    b.classList.toggle('isBuilt',!!built)
+    b.querySelector('small').textContent=built?'✓':locked?'–':b.dataset.key
   }
   title.textContent=label
   cost.replaceChildren()

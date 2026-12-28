@@ -96,6 +96,27 @@ test('puddles and snow build during a watch and survive save restoration',t=>{
   }
 })
 
+test('survey weather persists through watch changes and wet streetside ground produces splashes',t=>{
+  for(const [frontier,r,kind] of [[1,2,'snow'],[15,3,'rain']]){
+    const game=fixture(t,r)
+    game.s.frontier=frontier
+    game.zone=generate(game.s.seed,r,0,0,'',true,landscape,undefined,frontier)
+    continent(game.zone)
+    const deposits=minutes=>{
+      game.s.minutes=minutes
+      assert.equal(weather(game.s),kind)
+      return trace(game).filter(c=>c[0]==='deposit')
+    }
+    const first=deposits(89)
+    assert.ok(first.length)
+    assert.deepEqual(deposits(91),first)
+    if(kind==='rain'){
+      const [x,y]=first[0].slice(-4)
+      assert.ok(puddleAt(game.zone,x+14-W/2,y+3-H/2,game))
+    }
+  }
+})
+
 test('rain pools, splashes and snowdrifts stay clear of paths, bridges, steps and shorelines',t=>{
   for(const [realm,kind] of [[0,'rain'],[2,'snow']])for(const [i,j] of [[0,0],[4,0],[0,-1]]){
     const game=fixture(t,realm,i,j),{zone,s}=game

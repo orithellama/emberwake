@@ -112,13 +112,45 @@ function crystal(pixel,x,y,h,slant,ice){
   }
 }
 
+// Each feather unfolds from a moving joint. The last few frames separate
+// the bright tips from the darker base, leaving a shower of sparks.
+function wings(pixel,x,y,size,p,holy){
+  const lift=sin(PI*sqrt(p)),spread=size*lift
+  const rim=holy?'#ffd156':'#fa491d',inside=holy?bright:'#ffcc46'
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const length=spread*(1.3-i*.14)
+      const height=spread*(1.28-i*.32)
+      for(let j=0;j<=length;j++){
+        const k=j/(length||1)
+        const u=x+side*(4+j),v=y-5-height*k+size*.23*sin(PI*k)-p*10
+        pixel(u,v,2,3,rim)
+        if(k<.75)pixel(u,v,2,1,inside)
+      }
+      if(p>.25)pixel(x+side*(6+length+6*p),y-height-p*22,2,2,inside)
+    }
+  }
+}
+
 export function spellImpact(pixel,o,x,y,p,q,cx,cy){
   const {art:{school,rank},color,special}=o
   if(reduced?.matches)q=1
   const power=rank+(special?3:0)
   const size=11+power*1.6,pulse=sin(sqrt(p)*PI)
   const r=size*sqrt(p),step=3+q+Math.floor(power/2)
-  if(school==='lightning'){
+  if(school==='arc'){
+    // A star collapses through two counter-rotating rings.
+    for(const turn of [-1,1]){
+      const spin=turn*(.67+p*.69),c=cos(spin),s=sin(spin)
+      const span=size*pulse
+      for(let j=0;j<36;j++){
+        const a=tau*j/36+turn*p*3,u=cos(a)*span,v=sin(a)*span*.42
+        pixel(x+u*c-v*s,y+u*s+v*c,2,1,j%9?color:bright)
+      }
+    }
+    const h=round(size*pulse*.64)
+    pixel(x-1,y-h,3,2*h+1,bright);pixel(x-h,y,2*h+1,1,bright)
+  }else if(school==='lightning'){
     const phase=reduced?.matches?0:p*9
     fork(pixel,x+5,y-10-size*1.25,x,y,phase,'#9877f2',true)
     if(power>=4)fork(pixel,x+2,y-size*.6,x-10,y-2,phase+4,color,false)
@@ -130,6 +162,12 @@ export function spellImpact(pixel,o,x,y,p,q,cx,cy){
     }
   }else if(school==='water'||school==='air'){
     const water=school==='water'
+    if(water)for(let j=0;j<step;j++){
+      const a=j*tau/step,d=r*(1+.17*cos(j*2.7))
+      const u=x+cos(a)*d,v=y+5+sin(a)*d*.36-4*p*(1-p)*size*(.7+.41*sin(j*4))
+      pixel(u-1,v,3,4,'#2788ec');pixel(u,v-1,2,3,'#79faff');pixel(u,v,1,1,bright)
+      if(q>1)pixel(u,v-4,1,1,bright)
+    }
     for(let layer=0;layer<(power>=4?3:2);layer++){
       const span=r*(1-layer*.19)
       for(let j=0;j<30;j++){
@@ -139,6 +177,7 @@ export function spellImpact(pixel,o,x,y,p,q,cx,cy){
       }
     }
   }else if(school==='fire'||school==='hell'){
+    if(school==='fire'&&rank===6&&q>1)wings(pixel,x,y,size,p,false)
     for(let j=0;j<step;j++){
       const x0=x+cos(j*2.4)*r*.85,y0=y+5+sin(j*2.4)*r*.36
       const h=round(size*(.6+.32*cos(j*4+p*8))*pulse)+1
@@ -150,9 +189,16 @@ export function spellImpact(pixel,o,x,y,p,q,cx,cy){
     }
   }else if(school==='death'){
     const v=y-4-p*size
+    for(const side of [-1,1])for(let j=0;j<24;j++){
+      const k=j/24,dx=(1-k)*cos(k*4-p*5)*size
+      const u=x+side*dx,h=y+6+k*(v-y-6)
+      pixel(u-1,h,3,2,'#331740')
+      pixel(u+side,h,1,2,j<14?'#8943be':color)
+    }
     pixel(x-4,v-4,9,8,'#31153fdc')
     rune(pixel,school,x,v,color)
   }else if(school==='heaven'){
+    if(power>=4&&q>1)wings(pixel,x,y,size,p,true)
     for(let j=-1;j<=1;j++){
       const h=round(size*pulse*(j?1:1.8))+1
       pixel(x+j*6-1,y+4-h,3,h,'#ffb844')

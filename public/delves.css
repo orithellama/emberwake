@@ -1,0 +1,68 @@
+.activityBar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.activityLink{gap:6px;font-size:21px;line-height:1;color:#ffda9b;background:linear-gradient(#50334e,#412940);border-radius:4px;box-shadow:inset 0 0 0 2px #885c73;padding:6px 4px;min-height:36px}
+.activityLink canvas{width:25px}
+.activityLink:hover,.activityLink[aria-current]{background:#7d4652;box-shadow:inset 0 0 0 2px #ffbd68}
+#panel .body:has(.logStage):has(.activityBar){grid-template-rows:auto auto minmax(0,1fr);gap:7px}
+#panel .body:has(.courtBook){display:flex;flex:1;flex-direction:column;overflow:hidden;gap:12px;margin:0;padding:2px}
+.courtBook{display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,34fr) minmax(0,66fr);gap:12px}
+.courtList,.courtPage{background:#261a32;border-radius:6px;box-shadow:inset 0 0 0 2px #805470;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#aa748d #21182b}
+.courtBook *{touch-action:pan-y}
+.courtList{padding:9px;position:relative}
+.courtChoice,.courtRecord{display:flex;align-items:center;justify-content:flex-start;background:#35243f;padding:7px 10px;gap:10px;min-height:61px;border-radius:5px;margin:6px 0 0;width:100%;text-align:left;color:#fff2d8;font-size:22px;line-height:1}
+.courtChoice[aria-pressed=true],.courtChoice:hover,.courtRecord.current{background:#70404e;box-shadow:inset 0 0 0 2px #fbb274}
+.courtRecord{display:block;padding:12px}
+.courtTip{font-size:19px;color:#d8bedc;line-height:1.1}
+.courtChoice canvas,.courtReward canvas{width:42px;flex:none}
+.courtPage{padding:16px 20px;font-size:22px;line-height:1.15;background:linear-gradient(140deg,#402944,#231930 80%);color:#ffeedc}
+.courtPage>*+*{margin:12px 0 0}
+.courtPage h3{font:inherit;font-size:30px;color:var(--gold);margin:3px 0}
+.courtMint{color:var(--mint)}
+.courtHeader{font-size:24px;color:var(--gold);text-shadow:var(--shadow)}
+.courtHero,.courtReward{display:flex;align-items:center;gap:14px;background:linear-gradient(115deg,#181328,#2e2544 65%,#553458);padding:10px 14px;border-radius:5px;box-shadow:inset 0 -2px #835875}
+.courtHero canvas{width:min(26%,114px);flex:none}
+.courtHero .courtMint{font-size:19px}
+.courtReward canvas{width:54px}
+.courtSteps{padding-left:26px}
+.courtSteps li{margin:5px 0;color:#ffda9a}
+.courtSteps li.done{color:var(--mint)}
+.courtActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.courtActions a{color:#ffeedc;text-decoration:none}
+.courtMeter{display:block;accent-color:var(--mint);width:100%;height:15px}
+#quest[data-panel=dungeons] b{color:#89fada}
+#modal[data-panel=pickup] #panel{width:min(464px,94cqw)}
+#panel .lootRow{display:flex;align-items:center;gap:14px;padding:10px 14px;background:#20152d;border:2px solid #835875;border-radius:6px;font-size:25px}
+.lootRow canvas{width:58px;flex:none}
+.lootPager{display:flex;align-items:center;gap:5px;margin-left:auto;white-space:nowrap}
+#panel .lootPager button{min-width:29px;padding:3px 6px;line-height:1}
+@container(max-height:470px){
+  #panel .body:has(.lootRow){display:flex;min-height:0;flex-direction:column;padding-bottom:3px}
+  #panel .body .lootRow{font-size:19px;gap:7px;padding:5px 8px}
+  .lootRow canvas{width:40px}
+  #panel .body .lootInfo{overflow-y:auto;font-size:18px;margin-top:4px;min-height:0}
+  #panel .body .lootControls{margin-top:6px;flex-shrink:0}
+  .dungeonBook .courtHero canvas{width:32px}
+}
+#panel .lootRow small{display:block;color:#d7bfdc}
+#panel .lootInfo{margin-top:11px;line-height:1.18}
+#panel .lootInfo strong{color:var(--mint);display:block;margin:7px 0}
+#panel .lootControls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+#panel .lootControls button{flex:1}
+@container(max-width:840px) or (max-height:530px){
+  .activityLink{font-size:18px;min-height:27px;padding:4px;gap:4px}
+  .activityLink canvas{width:19px}
+  .courtBook{gap:7px}
+  .courtList,.courtPage{padding:8px}
+  .courtChoice,.courtPage,.courtHeader{font-size:19px}
+  .courtPage h3{font-size:22px}
+  .courtTip,.courtHero .courtMint{font-size:16px}
+  .courtChoice{padding:6px;min-height:46px;gap:5px}
+  .courtChoice canvas{width:29px}
+  .courtReward,.courtHero{padding:6px;gap:5px}
+  .courtPage>*+*{margin-top:7px}
+  #panel .body:has(.courtBook){gap:7px}
+  #panel .body:has(.logStage):has(.activityBar){gap:4px}
+}
+@container(max-width:640px){
+  .activityLink{font-size:16px}
+  .activityLink canvas,.courtChoice canvas{display:none}
+}

@@ -6,11 +6,21 @@
 
 A local-first adventure built with Three.js, native-resolution pixel art and Web Audio. You play a courier following the trail of your missing sister Nell. The old mailship has returned without her. Somewhere inside its broken bell, you hear two knocks.
 
-## The Broken Throne
+## The Kingdoms That Time Forgot
 
-New solo games start in Story mode. On an existing save, open **J → Story → Start story mode** on a campaign world. Follow Nell’s letters through a struggle for the throne, from the forests of Bloomreach to a besieged foundry and the vaults beneath the mountains. You can pause the story and resume it later.
+Seven years after Lowbell vanished, a child climbs out of Moth’s wreck with a loaf of bread that’s still warm. She thinks she’s been gone nine days.
+
+New solo voyages follow 82 chapters across 20 worlds. Open **J → Story** to follow the next objective, work for the five orders or revisit your decisions. Protect a village, slip past searchlights, trace stolen time through Neon Meridian and choose what becomes of the roads between planets. The galaxy chart marks your current destination with a star.
+
+Existing voyages keep their original campaign. To switch one, stand outdoors on Bloomreach and choose **J → Story → New campaign**. This replaces your current story and locks flight and settlement upgrades until earned. Your gear, holdings, sigils and discoveries carry over. Export a copy in Settings to preserve the old plot. Private co-op keeps its original progression.
 
 Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. Read the [exploration and training guide](PLAY.md#explore-bloomreach).
+
+## Guild quests and the Twelve Thrones
+
+Press **J** to choose from 40 guild quests, replay dungeons or pursue the twelve rulers and their Mythic weapons. Fight through a vault or all five floors of a buried road to earn a Scroll of Escape. Right-click a drop or touch and hold to inspect it before picking it up. The illustrated wiki lists the steps, material costs, skill requirements, boss counters and drop rates.
+
+**Starfall Trials** has three eight-layer minigames with solo and party highscores. A private Friends host supports crews of two to four. Read the [quest and loot guide](PLAY.md#quests-dungeons-and-loot) for controls and replay rules.
 
 ## Play
 
@@ -121,9 +131,9 @@ All 20 planets stream terrain as you explore. Survey worlds have their own settl
 
 ## First trip
 
-1. Walk north from the ship to visit the nearest town. Talk to the person behind the inn counter, check the guild board and light the waystone. Look for a mug over the inn door.
-2. Follow the gold arrow to the village. Take Nell's letter, solve the two seals in order and fight the guardian. The journal tracks the next step.
-3. Tap a tree to finish four or five chops and mine ore in three strikes. With the Seed Sigil, open **Craft** and repair Moth’s warp drive using 3 heartwood, 2 star ore and 1 aether.
+1. Follow the gold arrow to the child beside the wreck. Press **E** or tap the child and decide who should protect her. **J** shows what your decision meant to the five orders.
+2. In Sporewick, stay in the gold circle for eight seconds per wave and defeat the raiders. Investigate the post after the fight. Continue through Act I, including the buried roads beneath the quarries and ruins.
+3. Fit Moth’s cooling loop using 18 timber, 12 ore and 4 aether. Defeat the Briar Stag and use the Seed Sigil to repair the warp drive in **Craft** with another 3 heartwood, 2 star ore and 1 aether.
 4. Press **E** beside Moth. Choose **Board** to explore the cabin or **Take off** to fly above Bloomreach. Press **Space** to ascend, then open **Chart** and choose **Warp** for Cinderdeep.
 5. Venture off the main route to find the eight fieldbook encounters and optional five-floor expeditions in quarries and ruins.
 
@@ -271,6 +281,8 @@ Low uses crisp pixels and caps rendering at 30 FPS. High uses a 2× edge filter.
 - `public/view.js`, `public/art/`, `public/maps.js` and `public/sound.js` render the game, map and soundscape.
 
 Run `npm test` for the Node tests. For browser tests, install dev dependencies with `npm ci`, run `npx playwright install chromium`, start the local server and run `npm run test:browser` in a second terminal. The runner accepts a `CHROMIUM` executable path and a `GAME_URL` override. It uses isolated test profiles and writes screenshots under `test-results/`.
+
+Run `npm run test:kingdoms` for campaign decisions, local jobs, chart locks, the offworld journal, wiki and older saves. Run `npm run test:charters` for land purchases and settlement progression.
 
 Install both engines with `npx playwright install chromium webkit` for the desktop and phone layout checks. Run `npm run test:pack` for inventory, banking and loadouts, `npm run test:panels` for the journal, guide and character menus, and `npm run test:places` for saved destinations and teleportation.
 

@@ -22,13 +22,18 @@ import {wildlife} from './wildlife.js'
 import {roaming} from './roaming-species.js'
 import {champions} from './lairs.js'
 import {frontierSprite} from './art/frontier-fauna.js'
+import {guardianSprite} from './art/guardians.js'
+import {storyBosses,surveyBosses,hiddenBosses,realmBosses,sentinels} from './boss-roster.js'
+import {thrones} from './mythics.js'
 import {fieldMaterials,mints} from './regions.js'
 import {raw} from './harvests.js'
 import {cargoArt} from './cargo.js'
 
 const terrain='tree bush rock ore shroom flower log stump cactus house market tower cave dungeon'.split(' ')
 const court='palace king spire relay shuttle guard lunar'.split(' ')
-const cast='hero fire chest sign letter shrine villager angel slime bat wraith demon crawler guardian'.split(' ')
+const cast='hero fire chest sign letter shrine villager angel slime bat wraith demon crawler guardian cow'.split(' ')
+const bosses={chief:Object.values(storyBosses),'survey-guardian':surveyBosses,'hidden-guardian':hiddenBosses,guardian:realmBosses,sentinel:sentinels,
+  throne:thrones.map(q=>({...storyBosses[q.form],hidden:true,color:q.color}))}
 const aliases={
   player:'hero',courier:'hero',merchant:'villager',smith:'villager',resident:'villager',npc:'villager',
   keeper:'angel',waystone:'shrine',camp:'fire',campfire:'fire',boss:'guardian',champion:'guardian',
@@ -57,11 +62,12 @@ export function wikiArt(kind,variant=0,realm=0){
     img.getContext('2d').drawImage(frame,0,0)
     return img
   }
-  if(k==='cavern'||k==='native'||k==='seam'||k==='wild'||k==='lair'){
-    const native=k==='cavern'?cavePacks[variant]:k==='lair'?champions[realm][variant]:k==='wild'?(wildlife[realm]??roaming[realm])[variant]:k==='seam'?seams[variant]:frontierPacks[variant][realm]
+  const boss=Object.hasOwn(bosses,k)&&bosses[k][variant]
+  if(boss||k==='cavern'||k==='native'||k==='seam'||k==='wild'||k==='lair'){
+    const native=boss?null:k==='cavern'?cavePacks[variant]:k==='lair'?champions[realm][variant]:k==='wild'?(wildlife[realm]??roaming[realm])[variant]:k==='seam'?seams[variant]:frontierPacks[variant][realm]
     // A card and its open article coexist. Keep the shared sprite in the
     // renderer cache and give each DOM container an independent canvas.
-    const frame=frontierSprite(native,2),image=document.createElement('canvas')
+    const frame=boss?guardianSprite(boss,2):frontierSprite(native,2),image=document.createElement('canvas')
     image.width=frame.width;image.height=frame.height
     image.getContext('2d').drawImage(frame,0,0)
     return image

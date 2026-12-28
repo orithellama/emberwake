@@ -1,10 +1,14 @@
+import {activityBar} from './delve-panel.js'
+import {objective as chapterObjective,outcome} from './campaign.js'
+import {campaignTitle,campaign,currentChapter,acts,routeLock,chapterReward} from './kingdoms.js'
 import {mission} from './saga.js'
 import {onFrontier,scanSites} from './frontier.js'
 import {worlds,intro,ending} from './lore.js'
 import {journalScene} from './art/journal.js'
 import {vista} from './art/vista.js'
 import {icon} from './art/icons.js'
-import {trophies} from './bosses.js'
+import {trophies,surveyBosses} from './bosses.js'
+import {realmBosses} from './boss-roster.js'
 import {shipNames} from './flight.js'
 import {contractEntry} from './contracts.js'
 import {crownNote} from './crown.js'
@@ -29,8 +33,22 @@ const eventArt=['ore','crown','portal','warp','book','moon','sword']
 // Derive tasks and payouts from the live voyage. Opening or tracking an
 // entry never accepts a job, alters a kill baseline or claims its reward.
 export function questEntries(game){
-  const {s,w,p,goals}=game,r=s.r
+  const {s}=game
+  if(s.journey){
+    const e=currentChapter(s),[name,target]=game.goal()
+    const main={id:'main',title:campaignTitle,type:'Main quest',art:'mail',picture:e?.guardian?'guardian':e?.depth?'shrine':'letter',
+      status:e?acts[e.act][0]:'Complete',objective:name,detail:chapterObjective(game),target,done:!e,
+      craft:s.progress[0].boss&&!s.gear.warp,steps:campaign.filter(row=>row.act===(e?.act??5)).map(row=>[row.name,campaign.indexOf(row)<s.journey.step]),
+      rewards:e?Object.entries(chapterReward(e)).map(([id,n])=>id==='xp'?['star',n+' XP']:[id,n+' '+label(id)]):[]}
+    if(onFrontier(s))return [main,...localQuests(game)]
+    return [main,...realmQuests(game).slice(1)]
+  }
   if(onFrontier(s))return localQuests(game)
+  return realmQuests(game)
+}
+
+function realmQuests(game){
+  const {s,w,p,goals}=game,r=s.r
   const [objective,destination]=game.goal()
   const trophy=trophies[r]
   const steps=[
@@ -50,10 +68,10 @@ export function questEntries(game){
     detail='Open Craft to repair Moth. '+Object.entries(recipe.cost).map(([id,n])=>label(id)+' '+Math.min(n,s.bag[id])+'/'+n).join(' · ')
   }
   if(s.ended)detail='Lowbell is home. Read the final chapter in Story or complete unfinished errands.'
-  const current=mission(game)
+  const current=!s.journey&&mission(game)
   if(current){
     detail=current.entry.task
-    steps.splice(0,steps.length,...current.list.slice(0,current.step+1).map((e,i)=>[e.name,i<current.step]))
+    steps.splice(0,steps.length,...current.list.slice(0,current.step+1).filter(e=>e.act===current.entry.act).map(e=>[e.name,e!==current.entry]))
   }
   const task=contractEntry(game)
   const errandDone=task.done||task.ready
@@ -63,7 +81,7 @@ export function questEntries(game){
     {id:'main',title:current?'The Broken Throne':'The Lost Letters',type:'Main quest',art:'mail',picture:p.boss?'ship':!p.letter?'letter':!p.dungeon?'shrine':'guardian',
       status:s.ended?'Complete':w.name,objective:s.ended?'The last bell':next,detail,steps,
       target:s.ended?null:destination,done:p.boss,craft:p.boss&&!s.gear.warp,
-      rewards:[['relic',w.sigil],[trophy.icon,trophy.name],['sword','100 Combat XP']],bonus:trophy.power},
+      rewards:[['relic',w.sigil],[trophy.icon,trophy.name],['sword',Math.round(realmBosses[r].hp/10)+' Combat XP']],bonus:trophy.power},
     {id:'job',title:task.title,type:'Village errand',art:'bag',picture:'villager',
       status:task.done?'Complete':task.ready?'Return to '+task.patron:task.accepted?'In progress':'Available',done:task.done,
       objective:working?task.objective:(task.done?'Helped ':task.accepted?'Return to ':'Speak to ')+task.patron+' in '+w.village,
@@ -97,16 +115,18 @@ function dispatchEntry({s}){
 
 function localQuests(game){
   const {s,w,p}=game
-  const [objective,target]=game.goal()
+  const boss=surveyBosses[s.frontier]
+  const [objective,target]=s.journey?
+    (!p.letter?['Find the survey log',game.goals.village]:!p.cave?['Solve the cave seal',game.goals.cave]:!p.dungeon?['Solve the vault seal',game.goals.dungeon]:!p.boss?['Defeat '+w.boss,game.goals.dungeon]:['Survey complete',null]):game.goal()
   const neon=s.frontier===15
   const detail=!p.letter?(neon?'Recover the conductor’s letter outside the house in Low Circuit.':'Find the survey log outside the house in '+w.village+'.'):
     !p.cave?(neon?'Enter Line Zero and answer the ticket gate at the shrine.':'Read the inscription at the shrine inside the cave.'):
     !p.dungeon?(neon?'Use the timetable at the Switchyard shrine to reach The Blackout.':'Open the second seal at the vault shrine to wake '+w.boss+'.'):
-    !p.boss?trophies[s.r].cue:w.victory
-  const main={id:'main',title:neon?'The last train':w.town+' seal',type:'Expedition',art:'mail',picture:p.boss?'ship':!p.letter?'letter':!p.dungeon?'shrine':'guardian',
+    !p.boss?boss.cue:w.victory
+  const main={id:s.journey?'local':'main',title:neon?'The last train':w.town+' seal',type:'Expedition',art:'mail',picture:p.boss?'ship':!p.letter?'letter':!p.dungeon?'shrine':'guardian',
     status:p.boss?'Complete':w.name,objective,detail,target,done:!!p.boss,
     steps:[['Find the log in '+w.village,p.letter],['Solve the cave seal',p.cave],['Open the vault seal',p.dungeon],['Defeat '+w.boss,p.boss]],
-    rewards:[['relic',w.sigil],['crystal','3 aether'],['coin','35 crowns'],['sword','100 Combat XP']]}
+    rewards:[['relic',w.sigil],['crystal','3 aether'],['coin',Math.floor(boss.hp/25)+' crowns'],['sword',Math.round(boss.hp/10)+' Combat XP']]}
   const entries=[main]
   if(s.space?.planets?.[s.frontier]){
     const sites=scanSites(game),next=sites.find(o=>!o.done)
@@ -131,8 +151,8 @@ export function storyEntries(game,letters=false){
       detail:w.subtitle+'\n\n'+(p.boss?w.victory:w.tip),letter:p.letter?0:null}]
   }
   const chapters=worlds.map((w,r)=>{
-    const p=s.progress[r],found=!!p.letter,open=r===0||s.r===r||!!s.progress[r-1].boss
-    const hint=open?'Search '+w.village+' for Nell’s envelope.':'Recover the '+worlds[r-1]?.sigil+' and travel to '+w.name+'.'
+    const p=s.progress[r],found=!!p.letter,open=s.journey?!routeLock(s,r):r===0||s.r===r||!!s.progress[r-1].boss
+    const hint=open?'Search '+w.village+' for Nell’s envelope.':routeLock(s,r)||'Recover the '+worlds[r-1]?.sigil+' and travel to '+w.name+'.'
     if(letters)return {
       title:found?w.letter.title:w.name,status:found?'Delivered':'Sealed',art:found?'mail':'portal',picture:'letter',id:'main',
       objective:found?w.letter.title:'A sealed letter',type:w.name,detail:found?w.letter.body:hint,
@@ -150,7 +170,7 @@ export function storyEntries(game,letters=false){
     {title:'Moth’s last voyage',status:'Prologue',type:'Prologue',art:'warp',picture:'ship',objective:'Moth’s last voyage',detail:intro},
     ...chapters,
     {title:'The last bell',status:s.ended?'Complete':'Locked',type:'Epilogue',art:'star',picture:'ship',objective:'The last bell',
-      detail:s.ended?ending:'Recover all four sigils. Ring the bell aboard Moth.'}
+      detail:s.journey?(s.ended?outcome(s):'Follow the six acts in Story. Return to the landing pad on The Hush after the last guardian falls.'):s.ended?ending:'Recover all four sigils. Ring the bell aboard Moth.'}
   ]
 }
 
@@ -178,8 +198,8 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
   const sigils=node('span','logSigils',local?(game.p.boss?'Seal recovered':'Seal pending'):'Sigils · '+s.progress.filter(p=>p.boss).length+'/4')
   sigils.prepend(icon('relic'));heading.insertBefore(sigils,heading.lastChild)
   const playing=document.querySelector('#landing').hidden
-  const modes=[['journal','Quest log'],['jobs','Field jobs'],...(!local?[['saga','Story']]:[]),['story','Lore'],['letters',local?'Survey log':'Letters · '+letters+'/4'],['fieldbook','Fieldbook'],['controls','Guide']]
-  let mode=id==='journal'&&!local&&s.saga?.active?'saga':id
+  const modes=[['journal','Quest log'],['jobs','Field jobs'],...((!local||s.journey)?[['saga','Story']]:[]),['story','Lore'],['letters',local?'Survey log':'Letters · '+letters+'/4'],['fieldbook','Fieldbook'],['controls','Guide']]
+  let mode=id==='journal'&&(s.journey||!local&&s.saga?.active)?'saga':id
   for(const [key,name] of modes){
     const tab=btn(name,()=>show(key),'')
     if(key==='journal'||key==='jobs'){
@@ -193,10 +213,12 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
     nav.append(tab)
   }
   nav.append(wiki())
-  stage.append(list,page);body.append(nav,stage)
+  stage.append(list,page);body.append(nav)
+  if(playing)body.append(activityBar(btn,openPanel))
+  body.append(stage)
   function show(key,focus){
     mode=key
-    title.textContent=local&&['journal','story','letters'].includes(mode)?game.w.name:({letters:'Postbag',fieldbook:'Fieldbook',controls:'Field guide',story:'Moth’s last voyage',jobs:'Field jobs',saga:'The Broken Throne'})[mode]||'The Lost Letters'
+    title.textContent=local&&['journal','story','letters'].includes(mode)?game.w.name:({letters:'Postbag',fieldbook:'Fieldbook',controls:'Field guide',story:'Moth’s last voyage',jobs:'Field jobs',saga:s.journey?campaignTitle:'The Broken Throne'})[mode]||'The Lost Letters'
     title.prepend(icon(mode==='letters'?'mail':'book'))
     const reading=mode!=='journal'&&mode!=='jobs'
     stage.dataset.mode=mode

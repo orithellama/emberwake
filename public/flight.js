@@ -1,3 +1,4 @@
+import {driveLock} from './kingdoms.js'
 import {dissolve} from './art/transition.js'
 import { actor, ship as hull } from './art/actors.js'
 import { cabin } from './art/cabin.js'
@@ -634,7 +635,7 @@ function renderer(canvas,index,r,state){
 }
 
 export function flight(game,done){
-  if(!game.s.inOrbit||!game.s.gear.warp||!game.s.fleet.includes(game.s.shipIndex))return false
+  if(driveLock(game.s)||!game.s.inOrbit||!game.s.gear.warp||!game.s.fleet.includes(game.s.shipIndex))return false
   const world=document.getElementById('world')
   const s=game.s,r=s.r,index=s.shipIndex||0,destination=worlds[r].name
   const run=sortie(r,s.seed,false,s.upgrades,shipModels[index].bonus)

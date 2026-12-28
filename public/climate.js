@@ -2,6 +2,7 @@ import { W, H, hash, random } from './world.js'
 import {climateSample,terrains} from './geography.js'
 import { walkable, surfaceAt } from './art/terrain.js'
 import { waterKind } from './art/continents.js'
+import { mistBanks, flurry } from './art/weather.js'
 
 // Follow the player across the landscape. A streamed region edge is
 // neither a climate boundary nor a reason to switch fog on all at once.
@@ -156,31 +157,6 @@ function rain(g, game, w, h, count, t, quality) {
   }
 }
 
-// Wisps are drawn in stepped, overlapping ribbons, with a bright lip on the
-// leading edge and detached strands drifting a little faster above them.
-function fog(g, w, h, t, cx, cy, quality, frontier) {
-  const gas=frontier===7||frontier===10
-  g.fillStyle = frontier===15?'#ae1ef32a':frontier===7?'#8bb72019':frontier===10?'#ffbe2022':'#52338416'
-  g.fillRect(0, 0, w, h)
-  for (let i = 0; i < quality * 3 + 3; i++) {
-    const p = grains[i * 9]
-    const fogX = round(wrap(p.x * (w + 210) + t * (7 + 11 * p.depth) - cx * .64, w + 210)) - 105
-    const fogY = round(wrap(p.y * (h + 44) - cy * .64 + 6 * sin(t * .41 + p.phase), h + 44)) - 22
-    const width = round(47 + 48 * p.depth)
-    const wave = t * .6 + p.phase
-    g.fillStyle = gas?(frontier===7?'#d8ff60':'#ffe85b'):i % 2 ? '#ada6fd' : '#89d9ea'
-    g.globalAlpha = (gas?.115:.037) + .018 * sin(wave)
-    for (let j = -4; j <= 4; j++) {
-      const len = round(width * (1 - j * j / 21))
-      const dx = round(9 * sin(j * .76 + wave))
-      g.fillRect(fogX - len + dx, fogY + j * 2, len * 2, 2)
-    }
-    g.globalAlpha = .075 + .035 * cos(wave)
-    g.fillRect(fogX + round(14 * cos(wave)), fogY - 5, width - 8, 1)
-    g.fillRect(fogX - width + round(11 * sin(wave)), fogY + 1, width - 18, 2)
-  }
-}
-
 function breeze(g, p, x, y, a, wind, palette) {
   if (wind && p.depth > .8) {
     g.fillStyle = '#fff2de57'
@@ -201,10 +177,9 @@ function breeze(g, p, x, y, a, wind, palette) {
   g.fillRect(x + offset, y - 1, 1, 1)
 }
 
-const density = { clear: 16, wind: 43, rain: 174, snow: 84, ash: 58, mist: 23, cave: 26 }
-export function weatherFX(g, game, w, h, quality = 2) {
+const density = { clear: 16, wind: 43, rain: 174, snow: 124, ash: 58, mist: 23, cave: 26 }
+export function weatherFX(g, game, w, h, quality = 2, night = 0, kind = weather(game.s)) {
   const { s } = game
-  const kind = weather(s)
   const t = game.time * (motion?.matches ? .42 : 1)
   const scale = motion?.matches ? .35 : quality === 1 ? .57 : quality === 3 ? 1.24 : 1
   const count = Math.min(grains.length, Math.ceil(density[kind] * scale * w * h / (520 * 320)))
@@ -215,9 +190,22 @@ export function weatherFX(g, game, w, h, quality = 2) {
     g.restore()
     return
   }
-  if (kind === 'mist') fog(g, w, h, t, cx, cy, quality, s.frontier)
-  if (kind === 'ash' || kind === 'snow') {
-    g.fillStyle = kind === 'ash' ? '#fa643011' : '#cedfff17'
+  if (kind === 'mist' || kind === 'snow') {
+    if (kind === 'mist') {
+      g.fillStyle = s.frontier === 15 ? '#ae1ef320' : s.frontier === 7 ? '#8bb72019' :
+        s.frontier === 10 ? '#ffbe2022' : '#52338416'
+      g.fillRect(0, 0, w, h)
+    }
+    const drift = motion?.matches ? 0 : t
+    mistBanks(g, game, w, h, drift, cx, cy, quality, night, kind)
+    if (kind === 'snow') {
+      flurry(g, game, w, h, drift, cx, cy, grains, count, night, motion?.matches)
+      g.restore()
+      return
+    }
+  }
+  if (kind === 'ash') {
+    g.fillStyle = '#fa643011'
     g.fillRect(0, 0, w, h)
   }
   const wind = kind === 'wind'
@@ -230,9 +218,6 @@ export function weatherFX(g, game, w, h, quality = 2) {
     if (wind || kind === 'clear') {
       x += gust * d + 6 * cos(a)
       y += (wind ? 12 : 8) * d * t + (wind ? 11 : 6) * sin(a)
-    } else if (kind === 'snow') {
-      x += gust * d + 8 * sin(a)
-      y += t * (11 + d * 17) + 2 * cos(a)
     } else {
       x += gust * d * (kind === 'ash' ? 1.5 : .32) + 5 * sin(a)
       y -= (kind === 'ash' ? 22 : 5) * t * d + 5 * cos(a)
@@ -242,14 +227,7 @@ export function weatherFX(g, game, w, h, quality = 2) {
     if (x < -4 || x > w + 36 || y < -4 || y > h + 4) continue
     g.globalAlpha = .38 + .47 * p.depth
     if (wind || kind === 'clear') breeze(g, p, x, y, a, wind, petals[s.r])
-    else if (kind === 'snow') {
-      if (p.depth > .67 && sin(a) > .84) glint(g, x, y, '#ffffff', '#d6faff')
-      else {
-        g.fillStyle = p.turn < .53 ? '#bce6ff' : '#ffffff'
-        const size = p.depth > .73 ? 2 : 1
-        g.fillRect(x, y, size, size)
-      }
-    } else if (kind === 'ash') {
+    else if (kind === 'ash') {
       if (p.turn > .56) {
         g.fillStyle = '#ff6745a0'
         g.fillRect(x - 1, y, 3, 3)

@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']})
+try{
+  for(const [width,height] of [[1366,768],[568,320]]){
+    const mobile=width<900
+    const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'})
+    page.setDefaultTimeout(5000)
+    const errors=[]
+    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+    const g=new Game({...newGame(413),journey:{rep:{thorns:35}}})
+    g.jump(-1,0,210,-120)
+    Object.assign(g.s.bag,{wood:200,coin:4000,ore:180})
+    g.s.professions.construction=skillThreshold(25)
+    await page.addInitScript(s=>{
+      if(!localStorage.getItem('emberwake:slot:1'))localStorage.setItem('emberwake:slot:1',JSON.stringify(s))
+      localStorage.setItem('ember:muted','true')
+    },g.s)
+    const panel=page.locator('#panel'),mode=page.locator('.buildMode')
+    const button=(name,parent=panel)=>parent.getByRole('button',{name,exact:true})
+    const press=async(name,parent)=>mobile?button(name,parent).tap():button(name,parent).click()
+    const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('emberwake:slot:1')))
+    async function open(){
+      await page.getByText('Continue',{exact:true}).click()
+      await page.evaluate(()=>document.fonts.ready)
+      await page.keyboard.press('u')
+      await page.locator('.townTabs').waitFor()
+    }
+    async function place(name){
+      await press('Build '+name)
+      await press('Find spot',mode)
+      await mode.locator('.campPlace:enabled').waitFor()
+      await press('Place',mode)
+      await mode.locator('.campStatus').getByText(name+' built',{exact:false}).waitFor()
+      await press('Manage',mode)
+    }
+    await page.goto(process.env.GAME_URL||'http://127.0.0.1:4281/')
+    await open()
+    await press('Buy deed')
+    assert.equal((await save()).bag.coin,3500)
+    await panel.getByLabel('Village name').fill('Ash Hill')
+    await place('House')
+    assert.ok(await button('Ratify').isDisabled())
+    assert.ok(await button('Build Market').isDisabled())
+    await place('Well')
+    await press('Ratify')
+    assert.ok(await button('Build Market').isEnabled())
+    assert.equal((await save()).realms[0].d.charter,2)
+    await page.reload()
+    await open()
+    await panel.getByText('Ash Hill · Hamlet').waitFor()
+    assert.ok(await button('Build Market').isEnabled())
+    assert.deepEqual(await panel.locator('.body,.townContent,.townTabs').evaluateAll(nodes=>
+      nodes.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className)),[])
+    await press('Domain')
+    await press('Public works & diplomacy')
+    await panel.getByText('Public works · Construction',{exact:false}).waitFor()
+    assert.deepEqual(errors,[])
+    await page.close()
+    console.log('Deed, placement, charter and Council passed at',width)
+  }
+}finally{await browser.close()}

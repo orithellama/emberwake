@@ -103,6 +103,12 @@ test('water effects use distinct short envelopes and obey mute',t=>{
     profiles.add(lengths.splice(0).join(','))
   }
   assert.equal(profiles.size,5)
+  step('stone')
+  const boot=lengths.splice(0)
+  step('stone',0,1,'',{mounted:true})
+  assert.notDeepEqual(lengths.splice(0),boot)
+  step('stone',0,1,'',{wet:3})
+  assert.equal(lengths.splice(0).length,boot.length+2)
   mix(true,false,0,false,0)
   step('water',1,1,'sea')
   assert.equal(lengths.length,0)

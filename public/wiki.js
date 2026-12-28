@@ -1,5 +1,5 @@
 import {globe} from './space.js'
-import { catalogue, categories, byId, slots, rarities, searchCatalogue } from './catalogue.js'
+import { catalogue, categories, byId, slots, gearGroups, gearLabels, gearIcons, rarities, questSeries, questTiers, seriesOf, searchCatalogue } from './catalogue.js'
 import { icon } from './art/icons.js'
 import { actor } from './art/actors.js'
 import { logo } from './art/logo.js'
@@ -7,6 +7,7 @@ import { mountains } from './art/mountains.js'
 import { sky } from './art/sky.js'
 import { wikiArt, specimen, gearArt } from './wiki-art.js'
 import { materials, gearInfo, tiers } from './gear.js'
+import {itemArt} from './pack-art.js'
 
 const $ = selector => document.querySelector(selector)
 function node(tag,cls='',text='') {
@@ -108,15 +109,15 @@ function banner() {
 
 const accents = {
   All:['book','#ffd680'], Guides:['compass','#9bedd4'],Planets:['moon','#7cdcdc'],Places:['map','#ffc486'],
-  'Peoples & history':['crown','#ffcf80'],
+  'Peoples & history':['crown','#ffcf80'],Minigames:['star','#a8eecf'],
   Creatures:['skull','#ff9199'],People:['feather','#c7abff'],Quests:['mail','#ffbe7b'],Ships:['warp','#9bd2ff'],
-  Gear:['sword','#ffce71'],Supplies:['bag','#a3e98d'],Materials:['gem','#e998eb'],Currency:['coin','#ffcd73'],
+  Gear:['helmet','#ffce71'],Supplies:['bag','#a3e98d'],Materials:['gem','#e998eb'],Currency:['coin','#ffcd73'],
   Treasures:['relic','#eea0ee'],Gathering:['axe','#86e1ae'],Crafting:['hammer','#ffab83'],Fishing:['fish','#85d8fb'],Skills:['star','#ffe499'],
 }
 function illustration(p,large=false) {
   const [type,id,v,r] = p.art
   const image = type==='planet'?planet(id):type==='gear'?gearArt(gearInfo(id)):
-    type==='specimen'?specimen(id,v):type==='entity'?wikiArt(id,v,r):icon(id)
+    type==='specimen'?specimen(id,v):id==='pack-item'?itemArt(v):type==='entity'?wikiArt(id,v,r):icon(id)
   const size = Math.max(image.width,image.height)
   const scale = Math.min(large?4:2.6,(large?141:85)/size)
   const holder = node('div','art')
@@ -127,7 +128,7 @@ function illustration(p,large=false) {
   return holder
 }
 function accent(n,p) {
-  const tone = p.category==='Gear'?tiers[gearInfo(p.art[1]).tier].color:accents[p.category][1]
+  const tone = p.tint || (p.category==='Gear'?tiers[gearInfo(p.art[1]).tier].color:accents[p.category][1])
   n.style.setProperty('--tone',tone)
   n.style.setProperty('--halo',tone+'25')
 }
@@ -151,7 +152,9 @@ function load() {
   const params=new URLSearchParams(location.search)
   const pick = (key,list) => list.includes(params.get(key)) ? params.get(key) : ''
   selected=byId.get(location.hash.slice(1))
-  state={category:pick('category',[...categoriesList,'Saved'])||'All',q:(params.get('q')||'').slice(0,100),
+  const category=pick('category',[...categoriesList,'Saved'])||'All'
+  const series=category==='Quests'?pick('series',Object.keys(questSeries)):''
+  state={category,series,tier:series==='Guild'?pick('tier',questTiers):'',q:(params.get('q')||'').slice(0,100),
     slot:pick('slot',slots),rarity:pick('rarity',rarities),material:pick('material',materials.map(m=>m.name)),page:params.get('page') || 1}
   $('#query').value=state.q
   render()
@@ -168,10 +171,43 @@ function change(data,replace=false,scroll=false) {
   render()
   if(scroll) $('#results').scrollIntoView({block:'start'})
 }
-function chooseCategory(category) {
-  change({category,q:'',slot:'',rarity:'',material:''})
-  $('#query').value=''
+function chooseCategory(category,slot='',series='') {
+  const keepFilters=category==='Gear' && state.category==='Gear'
+  change({category,slot,series,tier:'',...(keepFilters?{}:{q:'',rarity:'',material:''})})
+  $('#query').value=state.q
   if ($('#results').getBoundingClientRect().top<0) $('#results').scrollIntoView()
+}
+function gearNavigation() {
+  const counts=new Map()
+  for(const p of catalogue) if(p.category==='Gear') {
+    const slot=p.stats.Slot
+    counts.set(slot,(counts.get(slot)||0)+1)
+  }
+  const picker=$('#slot')
+  picker.add(new Option('All gear types',''))
+  for(const {name,icon:art,types} of gearGroups) {
+    const group=node('details','gearGroup')
+    group.name='gear'
+    const summary=node('summary','category')
+    const total=Object.keys(types).reduce((sum,slot)=>sum+counts.get(slot),0)
+    summary.append(icon(art),node('span','',name),node('strong','',fmt(total)))
+    group.append(summary)
+    const options=node('optgroup')
+    options.label=name
+    for(const [slot,label] of Object.entries(types)) {
+      const button=action('',()=>chooseCategory('Gear',slot),'category gearType')
+      button.dataset.slot=slot
+      const count=fmt(counts.get(slot))
+      button.append(icon(gearIcons[slot]),node('span','',label),node('strong','',count))
+      group.append(button)
+      options.append(new Option(label+' · '+count,slot))
+    }
+    $('#sections').append(group)
+    picker.append(options)
+    // Narrow screens have a single category picker in place of the sidebar.
+    $('#category').append(options.cloneNode(true))
+  }
+  picker.onchange=()=>chooseCategory('Gear',picker.value)
 }
 function pickEntry(p) {
   selected=p
@@ -218,7 +254,8 @@ function card(p) {
   const n=link(p,'card')
   n.dataset.id=p.id
   accent(n,p)
-  const label=p.category==='Gear'?p.stats.Rarity+' · Lv. '+p.stats.Level:p.category==='Peoples & history'?p.stats.Home:p.category
+  const label=p.caption || (p.category==='Gear'?p.stats.Rarity+' · Lv. '+p.stats.Level:p.category==='Peoples & history'?p.stats.Home:
+    p.category==='Quests'?questSeries[seriesOf(p)]:p.category)
   n.append(illustration(p),node('span','label',p.name),node('span','role',label))
   if(saved.has(p.id)){
     const badge=icon('star')
@@ -227,6 +264,46 @@ function card(p) {
   }
   return n
 }
+
+// This is a player's own reference checklist. It never reads or writes a voyage.
+function walkthrough(p) {
+  const section=node('section','walkthrough')
+  const header=node('div','stepHeader'), progress=node('output')
+  const list=node('ol'), checks=[]
+  const key='emberwake:wiki:steps:'+p.id
+  let savedSteps=''
+  try { savedSteps=localStorage.getItem(key)||'' } catch {}
+  const clear=action('Reset',()=>{
+    for(const box of checks)box.checked=false
+    update(true)
+  })
+  clear.setAttribute('aria-label','Reset this checklist')
+  function update(save=false) {
+    const count=checks.filter(c=>c.checked).length
+    progress.textContent=count+' / '+checks.length
+    clear.disabled=!count
+    if(save)try {
+      if(count)localStorage.setItem(key,checks.map(c=>Number(c.checked)).join(''))
+      else localStorage.removeItem(key)
+    } catch {}
+  }
+  header.append(node('h3','',p.stepTitle||'Walkthrough'),progress,clear)
+  for(const [i,step] of p.steps.entries()) {
+    const row=node('li'), label=node('label'), box=node('input')
+    box.type='checkbox'
+    box.checked=savedSteps[i]==='1'
+    box.onchange=()=>update(true)
+    checks.push(box)
+    label.append(box,node('span','',step.text))
+    row.append(label)
+    if(step.guide)row.append(node('p','',step.guide))
+    list.append(row)
+  }
+  update()
+  section.append(header,node('small','','Personal checklist · separate from game progress'),list)
+  return section
+}
+
 function detail() {
   const p=selected || (!compact.matches && results.entries[0])
   for(const a of document.querySelectorAll('.card')) {
@@ -243,6 +320,7 @@ function detail() {
   }
   document.title=selected?p.name+' · Emberwake Wiki':'Emberwake Wiki · The courier’s field guide'
   const article=node('article','article'),hero=node('div','hero')
+  if(p.steps)article.classList.add('walk')
   accent(article,p)
   const stars=canvas(156,86,'stars')
   const g=stars.getContext('2d')
@@ -279,9 +357,51 @@ function detail() {
   title.id='title'
   const stats=node('dl')
   for(const [key,value] of Object.entries(p.stats)) stats.append(node('dt','',key),node('dd','',value))
+  for(const [label,rows] of Object.entries(p.refs||{})){
+    if(!rows.length)continue
+    const cell=node('dd','refs')
+    const list=rows.length>5?node('details'):cell
+    if(list!==cell){
+      list.append(node('summary','','Show all '+rows.length))
+      cell.append(list)
+    }
+    for(const [text,id] of rows){
+      const ref=byId.get(id)
+      list.append(ref?link(ref,'',text):node('span','',text))
+    }
+    stats.append(node('dt','',label),cell)
+  }
   const source=node('section','location')
-  source.append(node('h3','',p.category==='Gear'?'How to obtain':p.history?'Local custom':'Field notes'),node('p','',p.source))
-  article.append(hero,node('small','overline',p.category),title,node('p','',p.description),stats,source)
+  source.append(node('h3','',p.sourceTitle||(p.category==='Gear'?'How to obtain':p.history?'Local custom':'Field notes')),node('p','',p.source))
+  const tag=node('small','overline',questSeries[p.series]||p.category)
+  const steps=p.steps&&walkthrough(p)
+  if(steps){
+    steps.tabIndex=-1
+    tag.append(action((p.stepTitle||'Walkthrough')+' ↓',()=>{
+      steps.focus({preventScroll:true})
+      steps.scrollIntoView({block:'start'})
+    },'jumpSteps'))
+  }
+  article.append(hero,tag,title,node('p','',p.description))
+  if(p.browse) {
+    const {category,series,label}=p.browse
+    const browse=action(label+' ›',()=>chooseCategory(category,'',series),'browse')
+    article.append(browse)
+  }
+  article.append(stats,source)
+  if(steps)article.append(steps)
+  if(p.table) {
+    const table=node('table')
+    table.createCaption().textContent=p.table.title
+    const head=table.createTHead().insertRow()
+    for(const field of p.table.columns)head.append(node('th','',field))
+    const body=table.createTBody()
+    for(const fields of p.table.rows) {
+      const row=body.insertRow()
+      for(const field of fields)row.insertCell().textContent=field
+    }
+    article.append(table)
+  }
   if(p.history){
     const voices=node('details')
     voices.append(node('summary','','Word on the street'),node('p','',p.rumor))
@@ -319,21 +439,34 @@ function render() {
   results = searchCatalogue({...state,saved})
   state.page=results.page
   const {category}=state
-  $('#category').value=category
-  $('#heading').textContent=category==='All'?'All entries':category
+  const slot=category==='Gear' && state.slot
+  $('#category').value=slot||category
+  $('#heading').textContent=slot?gearLabels[slot]:category==='All'?'All entries':category
   $('#count').textContent=fmt(results.count)
   $('#saved strong').textContent=saved.size
   $('#saved').setAttribute('aria-pressed',String(category==='Saved'))
-  for (const n of document.querySelectorAll('.category')) n.setAttribute('aria-pressed',String(n.dataset.cat===category))
+  for (const n of document.querySelectorAll('button.category')) {
+    const active=slot?n.dataset.slot===slot:n.dataset.cat===category
+    if(active && slot && n.getAttribute('aria-pressed')!=='true') n.parentElement.open=true
+    n.setAttribute('aria-pressed',String(active))
+  }
   $('#filters').hidden=category!=='Gear'
   for(const k of ['slot','rarity','material']) $('#'+k).value=state[k]
+  $('#questFilters').hidden=category!=='Quests'
+  $('#series').value=state.series
+  $('#tier').hidden=state.series!=='Guild'
+  $('#tier').value=state.tier
+  $('.layout').classList.toggle('readingGuides',category==='Quests'||category==='Minigames')
   const grid=$('#grid')
   grid.replaceChildren(...results.entries.map(card))
   if(!results.count) {
     const empty=node('section','empty')
     empty.append(icon('book'),node('h2','',category==='Saved'&&!saved.size?'No saved entries':'No matching entries'),
       node('p','',category==='Saved'&&!saved.size?'Select the star on any entry to keep it here.':'Try another word or clear your filters.'),
-      action('Browse all',()=>chooseCategory('All')))
+      category==='Gear'?action('Clear filters',()=>{
+        $('#query').value=''
+        change({q:'',rarity:'',material:''})
+      }):category==='Quests'?action('All quests',()=>chooseCategory('Quests')):action('Browse all',()=>chooseCategory('All')))
     grid.append(empty)
   }
   document.querySelectorAll('.pagination').forEach(paginate)
@@ -345,21 +478,32 @@ function start() {
   $('[data-icon="star"]').append(icon('star'))
   for(const key of categoriesList) {
     const count=key==='All'?catalogue.length:catalogue.filter(p=>p.category===key).length
-    const text=key==='All'?'All entries':key
+    const text=key==='All'?'All entries':key==='Gear'?'All gear':key
     const n=action('',()=>chooseCategory(key),'category')
     n.dataset.cat=key
     n.append(icon(accents[key][0]),node('span','',text),node('strong','',fmt(count)))
     $('#sections').append(n)
     $('#category').add(new Option(text+' · '+fmt(count),key))
+    if(key==='Gear')gearNavigation()
   }
   $('#category').add(new Option('Saved','Saved'))
-  $('#category').onchange=e=>chooseCategory(e.target.value)
-  for(const [id,label,choices] of [['slot','All slots',slots],['rarity','All rarities',rarities],['material','All materials',materials.map(m=>m.name)]]) {
+  $('#category').onchange=e=>{
+    const value=e.target.value
+    if(slots.includes(value))chooseCategory('Gear',value)
+    else chooseCategory(value)
+  }
+  for(const [id,label,choices] of [['rarity','All rarities',rarities],['material','All materials',materials.map(m=>m.name)]]) {
     const picker=$('#'+id)
     picker.add(new Option(label,''))
     for(const value of choices)picker.add(new Option(value,value))
     picker.onchange=()=>change({[id]:picker.value})
   }
+  $('#series').add(new Option('All quest series',''))
+  for(const [key,label] of Object.entries(questSeries)) $('#series').add(new Option(label,key))
+  $('#tier').add(new Option('All difficulties',''))
+  for(const tier of questTiers) $('#tier').add(new Option(tier,tier))
+  $('#series').onchange=e=>change({series:e.target.value,tier:''})
+  $('#tier').onchange=e=>change({tier:e.target.value})
   $('#saved').onclick=()=>chooseCategory(state.category==='Saved'?'All':'Saved')
   $('#query').oninput=e=>change({q:e.target.value},true)
   window.addEventListener('keydown',e=>{

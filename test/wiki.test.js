@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catalogue, categories, byId, pageSize, planetPages, searchCatalogue, slots } from '../public/catalogue.js'
+import { catalogue, categories, byId, pageSize, planetPages, searchCatalogue, slots, gearGroups } from '../public/catalogue.js'
 import {townPlans} from '../public/homestead.js'
 import { gearCount, gearInfo, materials, wearable } from '../public/gear.js'
 import { disciplines, tempo } from '../public/disciplines.js'
@@ -9,6 +9,10 @@ import { gravityAt, walkingSpeed, dodgeTime } from '../public/orbit.js'
 import { flightPages } from '../public/dogfight.js'
 import { nightRules } from '../public/night.js'
 import { surveys as worldSurveys } from '../public/starfields.js'
+import {guildRecipes,guildQuests,guildSupplies,guildLabel,guildSkill} from '../public/guild-data.js'
+import {guildGear} from '../public/guild-gear.js'
+import {mythicGear,thrones} from '../public/mythics.js'
+import {trialGuides,trialLayers,hitGoal} from '../public/trials.js'
 
 test('ranged practice, item and mastery pages agree on the live reach of each starter weapon',()=>{
   for(const key of ['bow','gun','staff']){
@@ -32,6 +36,10 @@ test('the offline index has distinct links, supported art and no missing cross-r
     assert.ok(['entity','planet','gear','specimen','icon'].includes(p.art[0]),p.id)
     assert.ok(p.name && p.description && p.source && Object.keys(p.stats).length,p.id)
     for (const id of p.related||[]) assert.ok(byId.has(id),p.id+' links to '+id)
+    for(const rows of Object.values(p.refs||{}))for(const [text,id] of rows){
+      assert.ok(text,p.id)
+      if(id)assert.ok(byId.has(id),p.id+' links to '+id)
+    }
   }
   for (const p of flightPages()) assert.deepEqual(byId.get(p.id),p)
 })
@@ -82,12 +90,22 @@ test('pagination spans every gear record exactly once and clamps invalid pages',
   assert.equal(searchCatalogue({q:'nothing matches this entire phrase'}).count,0)
 })
 
+test('the gear menu lists every equipment type once and its labels are searchable', () => {
+  const types=gearGroups.flatMap(group=>Object.entries(group.types))
+  assert.deepEqual(types.map(([slot])=>slot).sort(),[...slots].sort())
+  for(const [slot,q] of types) {
+    const filters={category:'Gear',slot}
+    assert.equal(searchCatalogue({...filters,q}).count,searchCatalogue(filters).count,q)
+  }
+})
+
 test('gear facets include every wearable slot and the four drop-only weapons', () => {
   assert.deepEqual(new Set(slots.map(name=>name==='Pickaxe'?'Pick':name)),new Set(wearable.map(entry=>entry.label)))
   for (const slot of slots) {
     const category='Gear'
     const forgeable=slot!=='Bow', crawler=['Sword','Gun','Staff','Bow'].includes(slot)
-    assert.equal(searchCatalogue({category,slot}).count,(forgeable?480:0)+(crawler?1:0))
+    const unique=[...mythicGear,...guildGear].filter(g=>g.type===slot)
+    assert.equal(searchCatalogue({category,slot}).count,(forgeable?480:0)+(crawler?1:0)+unique.length)
     for (const {name:material} of materials) {
       const match = searchCatalogue({category,slot,rarity:'Legendary',material})
       assert.equal(match.count,(forgeable?8:0)+(crawler&&material==='Nightglass'?1:0))
@@ -101,7 +119,7 @@ test('gear facets include every wearable slot and the four drop-only weapons', (
 })
 
 test('staffs and wands have separate listings, shields explain guarding and crossbows show both unlock routes',()=>{
-  assert.equal(gearCount,7204)
+  assert.equal(gearCount,7204+mythicGear.length+guildGear.length)
   assert.equal(byId.get('gear-3360').name,'Fire of the Night Staff')
   assert.equal(byId.get('gear-6244').stats.Slot,'Wand')
   assert.equal(byId.get('gear-6284').stats.Slot,'Crossbow')
@@ -174,4 +192,74 @@ test('guides include progression, light, healing, housing, co-op and the one-tim
   assert.match(mobile.description,/trusted Wi-Fi/)
   assert.match(mobile.source,/QR code/)
   assert.equal(mobile.stats['Claim window'],'5 minutes')
+})
+
+test('guild walkthroughs cover the ordered objectives, level gates, rewards and actual crafting bills',()=>{
+  const category='Quests',series='Guild'
+  assert.equal(searchCatalogue({category,series}).count,guildQuests.length)
+  for(const q of guildQuests) {
+    const p=byId.get('guild-quest-'+q.id)
+    assert.equal(p.name,q.title)
+    assert.equal(p.steps.length,q.steps.length+1)
+    assert.ok(p.steps.at(-1).text.includes(q.turnIn.name))
+    for(const [i,s] of q.steps.entries()){
+      assert.ok(p.steps[i].text.includes(s.text))
+      if(s.event==='solve')assert.ok(p.steps[i].guide.includes(s.options[s.answer]))
+    }
+    for(const [id,n] of Object.entries(q.levels))assert.ok(p.refs.Levels.some(([text])=>text===guildSkill(id)+' '+n),p.name)
+    for(const [id,n] of Object.entries(q.rewards))assert.ok(p.refs.Rewards.some(([text])=>text===n+' × '+guildLabel(id)),p.name)
+    for(const id of q.requires)assert.ok(p.refs.Prerequisites.some(([,key])=>key==='guild-quest-'+id))
+  }
+  const hide=byId.get('guild-quest-hide')
+  assert.deepEqual(hide.refs.Supplies.map(([text])=>text),['2 × Cowhide','2 × Sunleaf'])
+  assert.deepEqual(byId.get('guild-quest-ore').refs.Supplies.map(([text])=>text),['2 × Copper ore','2 × Heartwood','2 × Iron ore'])
+  assert.ok(searchCatalogue({category,series,tier:'Novice',q:'cowhides'}).entries.includes(hide))
+  assert.deepEqual(searchCatalogue({category,series,tier:'Master'}).entries.map(p=>p.id),['guild-quest-register'])
+  for(const id of Object.keys(guildSupplies))assert.equal(byId.get('workshop-'+id).source,guildSupplies[id][3])
+  for(const r of guildRecipes){
+    const p=byId.get('guild-recipe-'+r.id)
+    assert.equal(p.stats['Batch XP'],r.xp+' '+guildSkill(r.skill))
+    assert.deepEqual(p.refs.Ingredients.map(([text])=>text),Object.entries(r.cost).map(([id,n])=>n+' × '+guildLabel(id)))
+  }
+  for(const g of guildGear) {
+    const p=byId.get('gear-'+g.id)
+    assert.equal(p.stats.Forge,undefined)
+    assert.ok(byId.get(p.refs.Recipe[0][1]).refs.Output.some(([,key])=>key===p.id))
+  }
+})
+
+test('the court index connects each king, seal, special and endgame weapon to the right walkthrough',()=>{
+  assert.equal(searchCatalogue({category:'Gear',rarity:'Mythic'}).count,mythicGear.length)
+  for(const b of thrones) {
+    const page=byId.get('throne-quest-'+b.id),boss=byId.get('throne-boss-'+b.id)
+    assert.equal(page.name,b.quest)
+    assert.equal(boss.stats.HP,b.hp)
+    assert.ok(boss.description.includes(b.tactic))
+    assert.equal(page.refs.Drop[0][1],'gear-'+b.weapon)
+    for(const [i,s] of b.steps.entries())assert.equal(page.steps[i].guide,s.guide)
+  }
+  for(const g of mythicGear){
+    const p=byId.get('gear-'+g.id)
+    assert.equal(p.stats['Special · F'],g.special)
+    assert.equal(p.stats.Mastery,g.skill+' '+g.need)
+    assert.equal(p.stats.Forge,undefined)
+  }
+  assert.equal(searchCatalogue({category:'Quests',series:'Thrones',q:'Staff of Death'}).entries[0].name,'The Seven Names of Death')
+  assert.match(byId.get('guide-loot').stats.Inspect,/Right-click/)
+  assert.doesNotMatch(byId.get('guide-loot').stats.Automatic,/scroll/i)
+  const scroll=byId.get('treasure-scroll-escape')
+  assert.match(scroll.source,/five floors.*Find scroll/)
+  assert.match(scroll.steps[0].guide,/press E/)
+  assert.match(scroll.steps[1].guide,/Use Scroll of Escape/)
+})
+
+test('trial stages, score rules and rewards stay in sync with every minigame',()=>{
+  assert.match(byId.get('guide-trials').source,/510 solo points/)
+  for(const t of trialGuides){
+    const p=byId.get('trial-'+t.id)
+    assert.equal(p.stats.Rewards,t.rewards)
+    assert.equal(p.table.rows.length,trialLayers)
+    assert.deepEqual(p.table.rows.map(row=>row[1]),Array.from({length:trialLayers},(_,i)=>hitGoal(t.id,i+1)))
+    assert.equal(p.steps.length,t.steps.length)
+  }
 })

@@ -11,6 +11,14 @@ const leaf = [
   ['#241839','#382052','#56337b','#664690','#8466bd','#ac83e6','#ceaff8','#ffe4f9'],
   ['#23203a','#392a5a','#50417d','#4d6295','#4586b5','#70b8cb','#7adfd3','#c2fcdb']
 ]
+// The orchard has cooler mature crowns, mint saplings and silver-tipped
+// fruit trees. Keep these tints shared across standing and falling poses.
+const orchard = [
+  leaf[0],
+  ['#2b2245','#383663','#365583','#3c7ea5','#51abc4','#82ced9','#bdebe7','#fffbe5'],
+  ['#282543','#24445b','#166669','#258a7e','#3bb495','#7ed99e','#b3eeaa','#fffaba'],
+  ['#2b234a','#413367','#3e557e','#347f96','#47a995','#72cbaa','#c1f2ca','#fff2bb']
+]
 const stone = ['#39253f','#5b3952','#885066','#b16b71','#e49a79','#ffd090']
 const roofs = [gem, ['#512d52','#813354','#b64153','#dc6253','#ffa961','#ffdf97'],
   ['#412b59','#5b417f','#7556ae','#9a7cdd','#c2aaf3','#ffddd1']]
@@ -131,6 +139,8 @@ function tuft(g,x,y,r,tint,shade=0) {
 }
 
 function tree(g,v,tint,frame) {
+  const blooming=tint===leaf[0]
+  if(blooming)tint=orchard[v]
   const {offset,w,h,poly,path,edge,box,dot,oval,line,rand}=g
   const [a,b,c,d,e]=bark
   offset(Math.floor(w/2),h-2)
@@ -199,6 +209,29 @@ function tree(g,v,tint,frame) {
     if((i+v)%3===0) fruit(g,x+swing,end)
     else dot(x+swing,end,tint[4])
   }
+  if(blooming){
+    // Spring flowers sit in groups on the lit shelves. The two mature
+    // variants flower most heavily, with moss spreading up their roots.
+    for(let i=0;i<(v%2===0?11:4);i++){
+      const [u,y,r]=clusters[rand(clusters.length)]
+      const x=u+rand(r)-Math.floor(r/2),top=-y+rand(5)-4
+      oval(x,top,2,2,tint[2])
+      box(x-1,top-1,3,3,'#e36a88');box(x-2,top-1,2,2,'#ffae9d')
+      box(x-1,top-2,2,2,'#ffe0b6');box(x+1,top,2,1,'#ffb888')
+      dot(x,top,'#fff6af');dot(x+2,top-2,'#fff6bf')
+      if(i%3===1){
+        box(x+3,top+2,2,1,'#ff9883');dot(x+3,top+1,'#fff1b2')
+        dot(x-2,top+3,'#ffcca8')
+      }
+    }
+    for(const side of [-1,1]){
+      const x=side*8
+      path(tint[2],x,-6,x+side*4,-3,x+side*6,-3)
+      path(tint[4],x,-6,x+side*2,-5,x+side*4,-7)
+      box(x+side*4,-7,2,1,tint[6])
+      dot(x+side*3,-4,tint[5])
+    }
+  }
 }
 
 function crystal(g,x,y,h,s,t) {
@@ -263,9 +296,17 @@ function wild(g,kind,v,t,realm,frame) {
     boulder(g,cx,by-1,v%2?1:-1)
     if(kind==='ore') {
       const c=realm===0 ? gem : t
-      crystal(g,cx-3,by-7,18,-2,c)
-      crystal(g,cx+3,by-5,14,4,c)
-      crystal(g,cx-7,by-3,10,-2,c)
+      // Grow a deposit from a central crystal and smaller leaning prisms.
+      const side=v%2?-1:1
+      crystal(g,cx-6*side,by-5,13+v,-4*side,c)
+      crystal(g,cx+5*side,by-5,14-v,4*side,c)
+      crystal(g,cx-1,by-6,17+v,-2*side,c)
+      crystal(g,cx-7*side,by-3,8+v,-2*side,c)
+      crystal(g,cx+4*side,by-2,10,2*side,c)
+      for(let i=0;i<5;i++){
+        const x=cx-6+rand(12),y=by-2-rand(6)
+        box(x,y,2,2,c[1]);box(x,y,2,1,c[3]);dot(x,y,c[5])
+      }
     }
     for(const s of [-1,1]) {
       const x=cx+s*(8+rand(3)), y=by-rand(3)

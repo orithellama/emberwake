@@ -1,3 +1,4 @@
+import {guildSupplies} from './guild-supplies.js'
 import {raw} from './harvests.js'
 import {fieldMaterials,fieldRecipes} from './regions.js'
 import {cargo} from './cargo.js'
@@ -7,16 +8,17 @@ import {itemArt} from './pack-art.js'
 import {items} from './game.js'
 import {supplies} from './wiki-items.js'
 import {plants,usePlant} from './botany.js'
-import {gearInfo,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,conflict,handNotes} from './gear.js'
+import {gearInfo,gearRequirement,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,conflict,handNotes} from './gear.js'
 import {equipment,gearPlaces} from './equipment.js'
 import {workshopItems} from './professions.js'
 import {rares} from './scarcity.js'
 import {fishGuide,fishRarity,fishValue,dishes,openFishing} from './fishing.js'
 import {capacity,stacks,moveStack,dropStack,atLocker,packUpgrades,upgradePack,fitsPack} from './pack.js'
 
-function describe({id,count}){
+export function describe({id,count}){
   const [kind,num]=id.split(':'), n=Number(num)
   const item={id,count,art:()=>itemArt(id),group:'Materials',color:'#ffe3a4',tier:0}
+  if(id==='escapeScroll')return {...item,name:'Scroll of Escape',type:'Quest item · Dungeons',bonus:'Consumes no backpack space.',text:'Return to this dungeon entrance. Pick it up and open Dungeons after collecting your loot. Starting a rematch replaces it.'}
   if(raw[id]){
     const a=raw[id]
     const plant=plants[a.base]
@@ -35,9 +37,10 @@ function describe({id,count}){
   }
   if(kind==='gear'){
     const g=gearInfo(n)
-    return {...item,gear:g,group:'Gear',name:g.name,color:tiers[g.tier].color,tier:g.tier,
+    return {...item,gear:g,group:'Gear',name:g.name,color:g.color||tiers[g.tier].color,tier:g.tier,
       type:g.rarity+' · '+g.type+' · Lv. '+g.level,bonus:bonuses(g.bonus),
-      text:g.nightfire?'Crawler fire. Hits with this weapon burn for 5 damage each second for 4 seconds. Hitting again refreshes the burn.':handNotes[g.slot]||materials[g.material].lore}
+      text:g.mythic?g.passive+' · F '+g.special+' · '+g.effect+' · Requires '+g.skill+' '+g.need:
+        g.guild?g.lore+' · Guild quests → Workshop':g.nightfire?'Crawler fire. Hits with this weapon burn for 5 damage each second for 4 seconds. Hitting again refreshes the burn.':handNotes[g.slot]||materials[g.material].lore}
   }
   if(kind==='metal')return {...item,name:materials[n].name,
     type:'Forge material',text:materials[n].lore,bonus:'Enhances '+materials[n].trait+' when forged.'}
@@ -47,6 +50,7 @@ function describe({id,count}){
     type:'Cooked meal',text:'A hearty dish to eat on the trail.',bonus:'+'+dishes[n][1]+' HP · −'+(35+n*10)+' hunger'}
   if(rares[id])return {...item,name:rares[id].name,type:'Rare component',tier:2,color:tiers[2].color,
     text:rares[id].source,bonus:'Used in high-tier forging and upgrades.'}
+  if(guildSupplies[id])return {...item,name:guildSupplies[id][0],type:'Guild supply',text:guildSupplies[id][3],bonus:guildSupplies[id][2]}
   if(workshopItems[id])return {...item,name:workshopItems[id][0],type:'Workshop supply',text:workshopItems[id][2]+'.'}
   if(plants[id])return {...item,name:plants[id].name,group:'Food',type:'Wild harvest',text:plants[id].description,bonus:plants[id].source}
   const heal=id==='potion'||id==='shroom'
@@ -212,6 +216,33 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
       if(!item){grid.append(el('div','packSlot empty'));continue}
       const cell=btn('',()=>{mode='';show(item)},'packSlot')
       decorateSlot(cell,item,el)
+      cell.oncontextmenu=e=>{
+        e.preventDefault()
+        mode=''
+        show(item)
+        // Reuse the live action buttons so confirmations and bank restrictions
+        // are identical to the detail pane, even with an upgraded backpack.
+        stage.querySelector('.packContext')?.remove()
+        const menu=el('div','packContext')
+        menu.setAttribute('role','group')
+        menu.setAttribute('aria-label',item.name)
+        const dismiss=()=>{menu.remove();cell.focus({preventScroll:true})}
+        menu.append(btn('Inspect',dismiss,''))
+        for(const action of detail.querySelectorAll('.packActions button')){
+          const option=el('button','',action.textContent)
+          option.disabled=action.disabled
+          option.onclick=()=>{dismiss();action.click()}
+          menu.append(option)
+        }
+        stage.append(menu)
+        const bounds=stage.getBoundingClientRect()
+        const x=e.clientX-bounds.left,y=e.clientY-bounds.top
+        menu.style.left=Math.max(0,Math.min(x,stage.clientWidth-menu.offsetWidth))+'px'
+        menu.style.top=Math.max(0,Math.min(y,stage.clientHeight-menu.offsetHeight))+'px'
+        menu.onfocusout=ev=>{if(!menu.contains(ev.relatedTarget))menu.remove()}
+        menu.onkeydown=ev=>{if(ev.key==='Escape'){ev.stopPropagation();dismiss()}}
+        menu.firstChild.focus({preventScroll:true})
+      }
       grid.append(cell)
       cells.push(cell)
     }
@@ -259,7 +290,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
         }
         if(!worn){
           const ready=canEquip(s,g.id)
-          action(s.level<g.level?'Lv. '+g.level:ready?'Equip':'Pack full',()=>{if(equip(game,g.id))draw()},!ready)
+          action(gearRequirement(s,g)||(ready?'Equip':'Pack full'),()=>{if(equip(game,g.id))draw()},!ready)
         }
       }else if(raw[id]){
         const base=raw[id].base
@@ -275,6 +306,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
       }else if(id.startsWith('fish:'))action('Catch',()=>openFishing(game,'Catch'))
       else if(id.startsWith('meal:'))action('Meals',()=>openFishing(game,'Meals'))
       else if(rares[id]||id.startsWith('metal:'))action('Go to forge',()=>openPanel('forge'))
+      else if(guildSupplies[id])action('Guild quests',()=>openPanel('guild'))
       else if(workshopItems[id])action('Professions',()=>openPanel('professions'))
       else action('Recipes',()=>openPanel('craft'))
       const available=item.count
@@ -282,7 +314,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
         if(g)action('Salvage',()=>salvagePanel(item))
         const drop=n=>{if(dropStack(game,id,n))close()}
         action('Drop',()=>{
-          if(available===1&&!g?.nightfire)return drop(1)
+          if(available===1&&!g?.nightfire&&!g?.mythic)return drop(1)
           actions.replaceChildren()
           copy.replaceChildren(el('div','packBonus','Leave '+item.name+' on the ground?'),
             el('div','','Pick it back up with E or tap the item.'))

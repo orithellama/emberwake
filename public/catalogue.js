@@ -1,3 +1,5 @@
+import {campaignGuide} from './campaign-guide.js'
+import {bossGuide} from './boss-guide.js'
 import {companionPages} from './companions.js'
 import {disciplines,tempo} from './disciplines.js'
 import {professionPages} from './professions.js'
@@ -19,6 +21,8 @@ import { worldPages } from './wiki-world.js'
 import { flightPages } from './dogfight.js'
 import { nightRules } from './night.js'
 import {packUpgrades} from './pack.js'
+import {challengePages,mythicPage} from './wiki-challenges.js'
+import {guildPages,guildGearPage} from './wiki-guild.js'
 
 const notes = [
   'Moth lands beside the rose meadows of an orchard world. Follow the road north for your first forge, or take the gold arrow to the village and look for Nell’s envelope.',
@@ -60,13 +64,17 @@ function gearPage(id) {
   if(g.slot==='shield')lines.Hand='Left'
   for (const [k,v] of Object.entries(g.bonus)) lines[stats[k]] = '+'+(k==='defense'? Math.round(v*100)+'%' : v)
   if(g.bonus.magic)lines['Max mana']='+'+g.bonus.magic*manaGrowth.gear
+  if(g.mythic||g.guild){
+    const unique={Slot:g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines}
+    return g.mythic?mythicPage(g,unique):guildGearPage(g,unique)
+  }
   if(g.nightfire)return {
     id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],
     description:'Embers shine through a lattice of nightglass. Each hit sets the target alight for four seconds. Another hit refreshes the same flame.',
     stats:{Slot:g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,Burn:'5 damage per second for 4 seconds',Source:'Drop only'},
     source:'Defeat a night crawler. One kill in 1,000 yields a Fire of the Night weapon. Each of the four designs has equal odds.'+
       (g.slot==='bow'?' Equipping it unlocks bow techniques.':''),
-    related:['creature-night-crawler','guide-combat','guide-gear']
+    related:['creature-night-crawler','guide-combat','guide-gear','guide-loot']
   }
   const {cost:stock,coin:coins,crystal:aether}=tiers[g.tier]
   const bill = stock+' '+mat.name+' · '+coins+' crowns'+(aether ? ' · '+aether+' aether' : '')+Object.entries(rareCost(g.tier)).map(([id,n])=>' · '+n+' '+rares[id].name).join('')
@@ -82,9 +90,20 @@ function gearPage(id) {
   }
 }
 
-export const slots = wearable.map(slot=>slot.id==='pick'?'Pickaxe':slot.label)
-export const rarities = ['Common','Fine','Rare','Epic','Legendary']
-export const categories = ['Guides','Planets','Peoples & history','Places','Creatures','People','Quests','Ships','Gear','Supplies','Materials','Currency','Treasures','Gathering','Crafting','Fishing','Skills']
+export const gearIcons = Object.fromEntries(wearable.map(slot=>[slot.id==='pick'?'Pickaxe':slot.label,slot.id]))
+export const slots = Object.keys(gearIcons)
+// Group by the slot on the design, since names like "Cutlass" and "Signet"
+// don't contain the slot name. Keep the original slot values for shared links.
+export const gearGroups = [
+  {name:'Weapons',icon:'sword',types:{Sword:'Swords',Bow:'Bows',Crossbow:'Crossbows',Gun:'Guns',Staff:'Staffs',Wand:'Wands'}},
+  {name:'Armor',icon:'shield',types:{Helmet:'Helmets',Torso:'Torso',Legs:'Legs',Boots:'Boots',Shield:'Shields'}},
+  {name:'Accessories',icon:'ring',types:{Ring:'Rings',Necklace:'Necklaces',Band:'Arm bands'}},
+  {name:'Tools',icon:'pick',types:{Axe:'Axes',Pickaxe:'Pickaxes'}},
+]
+export const gearLabels = Object.assign({},...gearGroups.map(group=>group.types))
+export const rarities = ['Common','Fine','Rare','Epic','Legendary','Mythic']
+export const categories = ['Guides','Quests','Minigames','Planets','Peoples & history','Places','Creatures','People','Ships','Gear','Supplies','Materials','Currency','Treasures','Gathering','Crafting','Fishing','Skills']
+export const questSeries = {Guild:'Guild quests',Thrones:'Twelve Thrones',Story:'Story chapters',Orders:'Orders',Other:'Other quests'}
 export const pageSize = 12
 
 // Resolve survey cultures by their permanent slot, never the palette or
@@ -112,7 +131,7 @@ export function guidePages() {
   const n=nightRules
   const time=minutes=>String(minutes/60).padStart(2,'0')+':00'
   add('start','Getting started & controls',['entity','hero',0,0],
-    'Walk north from Moth to find a town. Approach a door and interact to go inside. The shopkeeper waits at the back. Leave by the south door. Follow the gold arrow to Nell’s first letter.',
+    'Walk north from Moth to find a town. Approach a door and interact to go inside. The shopkeeper waits at the back. Leave by the south door. On a new solo voyage, follow the gold arrow to the child at Moth’s wreck. Press J to read your orders.',
     {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or attack button',Menus:'N or grid',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
     'Press H for the field guide. Hold the action button by a tree to keep chopping. Gather two heartwood before nightfall.',
     ['guide-menus','guide-night','guide-combat','quest-letters'])
@@ -167,13 +186,13 @@ export function guidePages() {
     'Open the backpack with B. Each distinct design or ingredient takes one slot. Equipped gear stays on your character. Only spare copies stack in the bag. Wallet balances and permanent upgrades use no slots. Choose Upgrade to expand your pack.',
     {Start:'28 slots',...Object.fromEntries(packUpgrades.map(({level,coin,name},i)=>
       ['Level '+level,name+' · '+(35+7*i)+' slots · '+coin+' crowns']))},
-    'Deposit and withdraw inside a bank. Dropped items and extra rewards stay on the ground until collected. Press E nearby or tap a drop to pick it up.',
-    ['guide-gear','guide-combat'])
+    'Deposit and withdraw inside a bank. Enemy drops land on the ground. Press E nearby or tap a drop to pick it up. Right-click or touch and hold to inspect it.',
+    ['guide-loot','guide-gear','guide-combat'])
   add('gear','Gear, forging & drops',['gear',1999],
     'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. The preview shows bonuses and the minimum level. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
     {Designs:gearCount,'Gear types':slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
     'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Carry a weapon on the right and a shield on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
-    ['place-forge','guide-money','guide-combat'])
+    ['guide-thrones','guide-guilds','guide-loot','place-forge','guide-money','guide-combat'])
   add('money','Wallet & exchange',['specimen','currency','bloom'],
     'Every fourth timber or ore harvest and every fourth kill earns local currency. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
     {Mints:5,'Lot sizes':'1, 5 or 10','Trader seal':'Better selling rates','Crate bonus':'+50% with a seal'},
@@ -213,7 +232,7 @@ export function guidePages() {
     'Have the host start a friends server with npm run friends. Open the host’s address, enter a pilot name and the private invitation, then send another player a friend request.',
     {Menu:'P or Menus → Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Online friends only'},
     'The host can read chat. Messages clear on disconnect. Your co-op progress uses a separate local save. Leave the session to return to solo play.',
-    ['skill-heal','guide-saves'])
+    ['guide-trials','skill-heal','guide-saves'])
   add('saves','Settings & local saves',['icon','gear'],
     'Open the cog or press Esc to change sound, zoom or graphics. Progress saves locally in the current browser. Different devices, browsers, hosts and ports keep separate voyages.',
     {Low:'30 FPS cap',High:'2× with sun shadows',Ultra:'3× with bloom',Auto:'Adjusts to frame rate',Fixed:'Hold your selected quality',Zoom:'85%, 100% or 120%'},
@@ -230,12 +249,17 @@ export function guidePages() {
 // A few illustrated entries introduce different parts of the game before
 // the full index. The order of the forge's numeric IDs stays stable.
 const featured = [
+  'guide-guilds','guide-trials','guide-thrones',
+  'guide-kingdoms','guide-five-orders','guide-landing-weather',
   'planet-0','guardian-0','place-palace','ship-moth','gear-1999','person-angel',
   'fish-11','place-inn','currency-darkMatter','planet-vesper','creature-slime','place-homestead',
 ]
 function createCatalogue() {
-  const pages = [...planetPages(),...guidePages(),...flightPages(),...worldPages(),...itemPages(),...rarePages(),...realmPages(),...professionPages(),...spacePages(),...adventurePages(),...buildPages(),...sharedPages(),...companionPages(),...Array.from({length:gearCount},(_,i)=>gearPage(i))]
+  const pages = [...planetPages(),...guidePages(),...campaignGuide(),...bossGuide,...flightPages(),...worldPages(),...itemPages(),...rarePages(),...realmPages(),...professionPages(),...spacePages(),...adventurePages(),...buildPages(),...sharedPages(),...companionPages(),...Array.from({length:gearCount},(_,i)=>gearPage(i))]
   const lookup = new Map(pages.map(page=>[page.id,page]))
+  const adventures=[...guildPages(),...challengePages(lookup)]
+  for(const p of adventures)lookup.set(p.id,p)
+  pages.unshift(...adventures)
   for(const p of culturePages()){
     const home=lookup.get(p.related[0])
     home.related=[p.id,...(home.related||[])]
@@ -248,20 +272,29 @@ function createCatalogue() {
 }
 export const catalogue = createCatalogue()
 export const byId = new Map(catalogue.map(p=>[p.id,p]))
+export const questTiers = [...new Set(catalogue.filter(p=>p.series==='Guild').map(p=>p.tier).filter(Boolean))]
+export function seriesOf(p) {
+  return p.series || (p.id.startsWith('kingdoms-')?'Story':p.id.startsWith('order-case-')?'Orders':'Other')
+}
 const normalize = text => String(text).normalize('NFKD').toLowerCase()
   .replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim()
+  .replace(/\bcow ?hides?\b/g,'cowhide').replace(/\barmour\b/g,'armor').replace(/\bhigh scores?\b/g,'highscore')
 const index = catalogue.map(p=>({
-  page:p, title:normalize(p.name), body:normalize([p.name,p.category,p.description,p.source,p.rumor,p.history,...Object.entries(p.stats).flat()].join(' ')),
+  page:p, title:normalize(p.name), body:normalize([p.name,p.category,p.category==='Gear'?gearLabels[p.stats.Slot]:'',
+    p.description,p.source,p.rumor,p.history,p.caption,...Object.entries(p.stats).flat(),questSeries[p.series],
+    ...Object.entries(p.refs||{}).flatMap(([label,rows])=>[label,...rows.map(([text])=>text)]),
+    ...(p.steps||[]).flatMap(step=>[step.text,step.guide])].join(' ')),
 }))
 const number = n => Number.isSafeInteger(Number(n)) && +n>0 ? Number(n) : 1
 
-export function searchCatalogue({q='',category='',slot='',rarity='',material='',page=1,saved}={}) {
+export function searchCatalogue({q='',category='',slot='',rarity='',material='',series='',tier='',page=1,saved}={}) {
   const text = normalize(String(q).slice(0,100)), tokens = text.split(' ').filter(Boolean)
   const all = !category || category==='All'
   const exact=[],prefix=[],names=[],others=[]
   for (const {page:p,title,body} of index) {
     if (!all && (category==='Saved' ? !saved?.has(p.id) : p.category!==category)) continue
     if (category==='Gear' && ((slot && p.stats.Slot!==slot) || (rarity && p.stats.Rarity!==rarity) || (material && p.stats.Material!==material))) continue
+    if (category==='Quests' && ((series && seriesOf(p)!==series) || (series==='Guild' && tier && tier!==p.tier))) continue
     if (!tokens.length) others.push(p)
     else if (title===text) exact.push(p)
     else if (title.startsWith(text)) prefix.push(p)

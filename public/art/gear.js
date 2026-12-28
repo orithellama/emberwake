@@ -1,3 +1,5 @@
+import {mythicIcon} from './mythic-icons.js'
+
 // Six paint values for each raw material, in the same order as the forge.
 const inks=[
   '3c1f3a 622b4b 8b4562 b66582 e29b99 ffe0ad',
@@ -14,10 +16,15 @@ const inks=[
   '1b183e 37246b 5838a8 8550d8 c383fc ffe2ff'
 ].map(row=>row.split(' ').map(value=>parseInt(value,16)))
 const ink=0x1b112a,ivory=0xfffae4,gold=inks[2],steel=inks[10],teal=inks[8]
-const rays=[0xff6663,0xff963a,0xe68bff,0x7ccaff,0xffe566,0xad87ff,0x72fff4,0x97ff86]
+const rays=[0xff6663,0xff963a,0xe68bff,0x7ccaff,0xffe566,0xad87ff,0x72fff4,0x97ff86,
+  0x83ee91,0xffc696,0xc5e9e8,0x97edff,0xffde80,0xfd5b9a,0xf37631,0xdafff9]
 const glyphs=[
   [17,27,27,10,10,0,0],[4,4,31,14,31,4,4],[14,17,23,21,29,1,14],[4,14,17,21,21,14,4],
-  [4,21,14,10,31,0,0],[6,12,24,24,24,13,7],[6,12,8,31,2,6,12],[17,10,4,4,14,21,4]
+  [4,21,14,10,31,0,0],[6,12,24,24,24,13,7],[6,12,8,31,2,6,12],[17,10,4,4,14,21,4],
+  // Guild knots, foundry stamps and the three seals of the Thrones.
+  [4,14,21,4,4,14,21],[14,17,16,16,17,14,4],[31,4,4,4,4,4,31],
+  [4,10,17,14,17,10,4],[17,21,31,14,14,4,4],
+  [14,31,21,31,14,14,10],[4,6,11,19,21,17,14],[4,10,21,31,21,4,4]
 ]
 const {sin,cos,abs,round,floor,sqrt}=Math
 function grid(){
@@ -71,6 +78,7 @@ function grid(){
 }
 
 export function gearArt(item){
+  if(item.mythic)return mythicIcon(item,grid(),inks)
   const {tier:t,slot,rune:id,material}=item
   const m=item.nightfire?[0x190f2a,0x321934,0x532348,0xa03456,0xec5142,0xffbc63]:inks[material]
   const glow=item.nightfire?0xffdb68:rays[id],trim=t===4?gold:t>=2?steel:inks[7]

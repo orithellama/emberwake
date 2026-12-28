@@ -1,3 +1,4 @@
+import {currentChapter} from './kingdoms.js'
 import {vessel,shipNames} from './flight.js'
 import {icon} from './art/icons.js'
 import {extent} from './starfields.js'
@@ -400,6 +401,8 @@ export function spaceChart(run,body,{course,warp,kit}){
   // The chart pauses flight. Re-read the actual landing rules each time
   // it opens, including after a purchase in the ship's kit.
   const planets=points.filter(isWorld)
+  const mission=currentChapter(s)
+  const quest=mission&&planets.find(o=>mission.world===o.index+(o.kind==='planet'?4:0))
   const access=new Map(planets.map(o=>[o,run.access(o)]))
   const routes=new Map(planets.map(o=>[o,cargoRoute(s,o)]))
   const score=o=>routes.get(o).carried*routes.get(o).price*Number(access.get(o).open)
@@ -525,6 +528,7 @@ export function spaceChart(run,body,{course,warp,kit}){
     })
     if(near)entries.sort((a,b)=>Number(b.sector===near.index)-Number(a.sector===near.index))
     if(filters.value==='trade')entries.sort((a,b)=>score(b)-score(a))
+    else if(quest)entries.sort((a,b)=>Number(b===quest)-Number(a===quest))
     count.textContent=String(entries.length)
     const fragment=document.createDocumentFragment()
     if(!entries.length)fragment.append(node('div','chartEmpty',filters.value==='locked'?'Every planet is unlocked.':'No matching destinations.'))
@@ -535,7 +539,7 @@ export function spaceChart(run,body,{course,warp,kit}){
       inspect.setAttribute('aria-pressed',String(selected.id===o.id))
       inspect.dataset.focus=o.id
       const copy=node('span','chartLabel')
-      copy.append(node('span','',o.name))
+      copy.append(node('span','',(quest===o?'★ ':'')+o.name))
       if(gate){
         row.dataset.access=gate.open?'unlocked':'locked'
         const badge=node('span','chartAccess',status(gate.open))
@@ -544,7 +548,7 @@ export function spaceChart(run,body,{course,warp,kit}){
       if(filters.value==='trade'){
         const {item,demand,price,carried}=routes.get(o)
         copy.append(node('small',carried?'chartOrder':'',item.name+' · '+(demand?price+' each':'Filled')))
-      }else copy.append(node('small','',info(o)+' · '+number(dist(o))+' px'))
+      }else copy.append(node('small',quest===o?'chartOrder':'',(quest===o?'Quest · ':'')+info(o)+' · '+number(dist(o))+' px'))
       inspect.append(thumb(o),copy)
       const locked=gate&&!gate.open
       const go=button('Fly to '+o.name+(locked?' · Orbit only':''),'',()=>course(o.id),'chartLaunch')

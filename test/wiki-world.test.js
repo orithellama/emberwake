@@ -8,6 +8,7 @@ import { skills } from '../public/game.js'
 import { shipNames } from '../public/flight.js'
 import { stations } from '../public/orbit.js'
 import { upgradePaths } from '../public/upgrades.js'
+import { guildGrounds } from '../public/guild-grounds.js'
 
 const pages=worldPages()
 const index=new Map(pages.map(page=>[page.id,page]))
@@ -44,7 +45,9 @@ test('all monster health, guardian tactics and sentinel values match the playabl
     // Bloomreach's native species live beyond the harbor and safe settlements.
     if(!r)for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++)areas.push([i,j,''])
     for(const [i,j,inside] of areas){
-      for(const o of generate(413,r,i,j,inside,true).objects){
+      const zone=generate(413,r,i,j,inside,true)
+      guildGrounds({changes:{},chops:{}},zone)
+      for(const o of zone.objects){
         if(!monsters.includes(o.kind)||o.kind==='guardian')continue
         found.add(o.kind)
         const page=index.get('creature-'+o.kind)

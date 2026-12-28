@@ -5,6 +5,7 @@ import {settle,landing,makeRoom,roomKind,titles,wards} from './districts.js'
 import { worlds } from './lore.js'
 import {biomes} from './frontier.js'
 import {bloomEnemies,bloomPack} from './bloomreach-enemies.js'
+import {realmBosses,guardianStats} from './boss-roster.js'
 
 export const W=560, H=440
 export const cardinal=[[0,-1],[1,0],[0,1],[-1,0]]
@@ -139,11 +140,12 @@ export function areaName(zone){
 }
 export const zoneKey=(r,i,j,inside='')=>[r,i,j,inside].join(':')
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-export const monsters=['slime','bat','demon','wraith','guardian',...Object.keys(bloomEnemies)]
+export const monsters=['slime','bat','demon','wraith','guardian','cow',...Object.keys(bloomEnemies)]
+// All animals can be targeted. Grazing cattle never threaten travel or rest.
+export const isThreat=o=>!o.gone&&o.kind!=='cow'&&monsters.includes(o.kind)
 // Distance, expedition depth and blood moon bonuses stack on this base.
-const baseHP={slime:30,bat:48,demon:82,wraith:70}
-const guardianHP=[205,217,300,383]
-export const monsterHP=(kind,r)=>kind==='guardian'?guardianHP[r]:bloomEnemies[kind]?.hp??(baseHP[kind]+13*r)
+const baseHP={cow:36,slime:30,bat:48,demon:82,wraith:70}
+export const monsterHP=(kind,r)=>kind==='guardian'?realmBosses[r].hp:bloomEnemies[kind]?.hp??(baseHP[kind]+13*r)
 export const resources=['tree','ore','shroom','bush','log','cactus','flower']
 export const solid={spire:24,relay:15,shuttle:22,palace:21,tree:9,rock:10,ore:10,house:27,tower:23,market:23,ship:29,cave:23,dungeon:27,shrine:9,chest:8,sign:6,cactus:6,stump:6,peak:32,inn:32,forge:33,chapel:30,library:34,bakery:31,guild:33,bank:27,well:14,fountain:22,statue:13,lantern:4,wagon:13,bench:9,crates:8,awning:16}
 export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,frontier){
@@ -161,6 +163,11 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,f
     if(monsters.includes(kind)){
       e.homeX=x;e.homeY=y
       e.hp=e.max=monsterHP(kind,r)
+      if(kind==='guardian'){
+        e.profile=guardianStats(r,frontier,!!depth)
+        e.hp=e.max=e.profile.hp
+        e.element=e.profile.element
+      }
       if(bloomEnemies[kind]?.element)e.element=bloomEnemies[kind].element
       e.phase=rng()*6
     }
@@ -201,7 +208,7 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,f
     scatter(['bat','demon','wraith'],2+depth,26)
     scatter(['ore','shroom','rock'],9,17)
     if(depth===5)add('guardian',0,-18,r,{champion:true})
-    for(const o of objects)if(o.hp)o.max=o.hp+=depth*(o.champion?18:5)
+    for(const o of objects)if(o.hp&&!o.champion)o.max=o.hp+=depth*5
   }else if(inside){
     add('cave',0,125,0,{exit:true})
     add('shrine',0,-73,r,{puzzle:inside})

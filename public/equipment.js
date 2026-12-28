@@ -2,7 +2,7 @@ import {icon} from './art/icons.js'
 import {actor} from './art/actors.js'
 import {heroPose} from './art/motion.js'
 import {gearArt} from './wiki-art.js'
-import {bonuses,canEquip,equip,equippedWeapon,gearInfo,gearMana,rightHand,stats,tiers,handNotes} from './gear.js'
+import {bonuses,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,gearMana,rightHand,stats,tiers,handNotes} from './gear.js'
 import {capacity,packUpgrades,stacks,upgradePack} from './pack.js'
 
 // The weapon hand accepts several weapon families, but only one physical item.
@@ -95,13 +95,14 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
         node('div','wearNote','Find gear in treasure chests or craft a piece in the forge.'))
     }
     for(const g of choices){
-      const wearing=active===g.id,locked=s.level<g.level
+      const wearing=active===g.id,locked=gearRequirement(s,g)
       const b=btn('',()=>{
         if(equip(game,g.id)){refresh?.();show(id)}
       },'wearItem')
       const copy=node('span','',g.name)
       const allowed=canEquip(s,g.id)
-      const use=locked?'Requires Lv. '+g.level:!allowed?'Pack full':wearing?'Remove':'Equip'
+      if(g.mythic)copy.append(node('small','',g.passive+' F · '+g.special+' · '+g.effect))
+      const use=locked||(!allowed?'Pack full':wearing?'Remove':'Equip')
       copy.append(node('small','',bonuses(g.bonus)))
       b.append(gearArt(g),copy,node('em','',use))
       b.setAttribute('aria-label',use+' '+g.name)

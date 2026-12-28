@@ -1,11 +1,86 @@
 import {W,H,random} from '../world.js'
 import {pathStyle} from './planet-paths.js'
+import {surfaceStyle} from './surface-style.js'
+import {portSeal} from './port-seals.js'
 
 // Match the packed RGBA layout of the terrain buffer. Keep the studs and
 // petals in the same pass, avoiding a separate canvas drawing per brick.
 function ink(hex){
   const c=parseInt(hex.slice(1),16)
   return (0xff000000|(c&255)<<16|(c&0xff00)|c>>>16)>>>0
+}
+
+// Jurisdiction marks are part of the paving. Leave the surface mask and all
+// doorways untouched. Each landing pad also has three inset approach bars.
+function mosaic(dot,z,u,v,a,b){
+  const style=surfaceStyle(z),harbor=z.type==='harbor'
+  const [shadow,base,glass,brass,spark]=[style.shade,style.wall,style.glass,style.trim,style.glow].map(ink)
+  const sectors=[8,12,4,6,8,6,4,12,4,6,8,8,4,6,12,4,10,8,8,4][style.id]
+  const industrial=['foundry','refinery','neon'].includes(z.portStyle)
+  const round=Math.round
+  const dotAt=(x,y,c)=>dot(u+round(x),v+round(y),c)
+  const steps=a*7
+  for(let k=0;k<steps;k++){
+    const angle=k*Math.PI*2/steps
+    const blade=Math.abs(Math.sin(angle*sectors*.5))
+    const x=a*Math.cos(angle),y=b*Math.sin(angle)
+    const radius=industrial?.77:.54+blade*.22
+    if(industrial&&blade<.25)continue
+    dotAt(x*radius,y*radius+1,shadow)
+    dotAt(x*radius,y*radius,brass)
+    if(harbor||blade<.41){
+      dotAt(x*(radius-.08),y*(radius-.08),shadow)
+      dotAt(x*(radius-.08),y*(radius-.08)-1,glass)
+    }
+    if(blade<.11){
+      dotAt(x*.81,y*.81,shadow)
+      dotAt(x*.81,y*.81-1,spark)
+    }
+  }
+  for(const side of [-1,1]){
+    const x=round(a*.51)*side
+    for(let y=-5;y<=5;y++){
+      const half=8-Math.abs(y)
+      for(let i=-half;i<=half;i++)dotAt(x+i,y,Math.abs(i)===half?brass:shadow)
+    }
+    const seal=portSeal(z.portStyle)
+    for(let j=0;j<7;j++)for(let i=0;i<7;i++){
+      if(seal[j][i]!=='.')dotAt(x+i-3,j-3,seal[j][i]==='o'?spark:brass)
+    }
+  }
+  if(!harbor)return
+  for(let j=0;j<3;j++)for(let i=-4;i<=4;i++){
+    const x=a+6+j*8+Math.abs(i),y=i+2
+    dotAt(x-1,y,shadow);dotAt(x,y,glass);dotAt(x+1,y,brass);dotAt(x+2,y,base)
+  }
+  // A path through the northern arch. Its centre stays clear of tall props
+  // and the street mask clips the paving before the river and bridge deck.
+  const motif=z.portStyle
+  for(const d of [-1,1]){
+    for(let i=0;i<=137;i++){
+      const y=v-i+19,offset=i%24
+      if(industrial){
+        const x=W/2+(offset<5?9+offset:offset<12?13:offset<17?25-offset:9)*d
+        dot(x,y,shadow);dot(x+d,y,glass)
+        if(offset===5||offset===17)dot(x+d,y,spark)
+        if(offset%8<4)dot(W/2+d*7,y,brass)
+      }else if(motif==='reef'||motif==='grove'||motif==='orchard'){
+        const x=W/2+round(10+3*Math.sin(i*Math.PI/12))*d
+        dot(x,y,shadow);dot(x+d,y,brass)
+        if(offset%12===1){
+          dot(x-d,y,glass);dot(x-d,y-1,glass);dot(x-2*d,y,spark)
+        }
+      }else{
+        const x=W/2+d*11
+        dot(x+d,y,shadow);dot(x,y,brass)
+        const cut=Math.abs(offset-12)
+        if(cut<6){
+          dot(x-d*(6-cut),y,glass)
+          if(cut===0)dot(x-3*d,y,spark)
+        }
+      }
+    }
+  }
 }
 
 // Bake stonework into the same texture as the native landscape. Each public
@@ -99,4 +174,5 @@ export function streets(pixels,z,surface){
     if(!buffer[x+y*w])continue
     for(let k=0;k<=i%3;k++)dot(x+k,y,petals[i%2])
   }
+  if(z.portStyle&&!z.rural)mosaic(dot,z,X+u,Y+v,a,b)
 }

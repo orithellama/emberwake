@@ -79,7 +79,22 @@ export function courierFX(pixel,glow,item,game,colors,detail){
     const rail=weapon==='rifle'
     const kick=(special&&weapon==='gun'&&p<.75?p*4%1:p)
     const reach=rail?24:weapon==='scattergun'?20:17
-    if(kick<.32&&q>1)glow(x+dx*reach,y+dy*reach,17-kick*30,rail?'#81ffffb8':'#ffab4abb')
+    const muzzle=rail?'#81ffff':'#ffc169'
+    if(kick<.32){
+      const age=kick/.32
+      if(q>1)glow(x+dx*reach,y+dy*reach,21-age*12,muzzle+'a8')
+      // A pressure cone and incandescent powder, opening away from the gun.
+      const length=round((rail?19:weapon==='scattergun'?14:11)*(1-age))
+      for(let j=0;j<length;j++){
+        const width=round((1-j/length)*(weapon==='scattergun'?5:2))
+        const d=reach+j
+        for(let k=-width;k<=width;k++)pixel(x+dx*d-dy*k,y+dy*d+dx*k,2,2,k?muzzle:light)
+      }
+    }
+    if(q>1&&!reduced?.matches&&kick<.76)for(let i=0;i<q*2;i++){
+      const side=(i%2?1:-1)*(i+2)*kick,d=reach+kick*(22+6*i)
+      pixel(x+dx*d-dy*side,y+dy*d+dx*side-kick*7,2,1,i%2?muzzle:light)
+    }
     if(q>1){
       // A spent casing arcs away from the ejection port.
       const u=x-13*dx*kick-5*dy,v=y-9*kick+20*kick*kick
@@ -93,15 +108,13 @@ export function courierFX(pixel,glow,item,game,colors,detail){
     }
   }else if(tool==='sword'&&special&&weapon!=='dagger'){
     const saber=weapon==='saber'
-    // A single sweep per attack, regardless of the number of enemies hit.
-    const aim=Math.atan2(dy,dx),n=22+q*12
-    const span=saber?3.8:tau
-    for(let i=0;i<n;i++){
-      const k=i/n,angle=aim+span*(.5-p+.24*k)
-      const r=(saber?37:28)+5*sin(p*PI)-k*6
-      const u=x+cos(angle)*r,v=y+sin(angle)*r*.76
-      pixel(u,v,k<.6?3:2,k<.6?3:2,k<.28?light:saber?'#75ffec':'#ffc05a')
-    }
+    // The special has one rotating edge, regardless of target count.
+    const aim=Math.atan2(dy,dx),tint=saber?'#62fff0':'#ffba4d'
+    const angle=aim+(saber?1.7:2.2)-p*(saber?4.7:tau)
+    const r=(saber?38:28)+9*sin(p*PI)
+    crescent(pixel,x,y,angle,1,r,2.25,tint,q,true)
+    if(q>1)glow(x+cos(angle)*r,y+sin(angle)*r*.8,13,tint+'84')
+
   }
 }
 
@@ -202,40 +215,178 @@ export function enemyFX(pixel,item,time,q){
   }
 }
 
+// Short lines of hot metal turn into tumbling fragments. Farther from
+// the contact point each spark cools and bends under its own weight.
+function spray(pixel,x,y,aim,tint,p,q,power){
+  const n=(power?7:4)+q*2
+  const t=Math.sqrt(p)
+  for(let i=0;i<n;i++){
+    const a=aim+sin(i*7.8+5)*(power?2.4:1.7)
+    const dx=cos(a),dy=sin(a),d=t*(9+i*1.8)*(power?1.28:1)
+    const length=1+round((1-p)*(i%3+2))
+    for(let j=0;j<length;j++){
+      const k=d-j
+      pixel(x+k*dx,y+k*dy+12*p*p-4*t,2,j?1:2,j||p>.5?tint:light)
+    }
+  }
+  if(p<.42){
+    const r=round((1-p/.42)*(power?9:6))
+    cross(pixel,x,y,r,tint)
+    if(r>1)cross(pixel,x,y,r-2,light)
+  }
+}
+
 export function impactFX(pixel,o,x,y,p,q,cx,cy){
   if(o.art?.school)return spellImpact(pixel,o,x,y,p,q,cx,cy)
-  // Arrows and rounds split into short, tapering splinters.
-  const radius=(o.special?25:13)*Math.sqrt(p),n=(o.special?7:4)+q*2
-  for(let i=0;i<n;i++){
-    const angle=i*tau/n,dx=cos(angle),dy=sin(angle)
-    const r=radius*(.75+.15*(i%3))
-    for(let j=0;j<3;j++)pixel(x+(r-j)*dx,y+(r-j)*dy,2,2,j?o.color:light)
+  const angle=Math.atan2(o.dy||0,o.dx??1)
+  const rail=o.weapon==='rifle',bolt=o.weapon==='crossbow'
+  const tint=rail?'#81edff':bolt?'#ff886a':o.color
+  spray(pixel,x,y,angle,tint,p,reduced?.matches?1:q,rail||o.special)
+  if(o.special||rail||bolt){
+    const a=rail?angle+PI/2:angle
+    const radius=(1-p)*(rail?23:13)
+    for(let j=-radius;j<=radius;j++){
+      const d=radius-Math.abs(j)
+      pixel(x+j*cos(a),y+j*sin(a),d>6?2:1,d>6?2:1,d<4?tint:light)
+    }
   }
-  if(p<.4)cross(pixel,x,y,round((.4-p)*15),light)
+}
+
+// Keep the hit number tied to the point of contact. Reserve space for the
+// health bar and the attack tell, even if its owner is already recoiling.
+export function damageLabels(effects,list,zone,ox,oy){
+  const labels=[]
+  if(!effects.some(o=>o.text&&o.damage))return labels
+  const bars=[]
+  for(const {o,x,y,image,offscreen} of list){
+    if(o.hp&&!offscreen&&(o.hp<o.max||o.state==='windup'||o.warning)){
+      const top=y-image.height
+      bars.push({x,bottom:top+5,top:top-(o.state==='windup'||o.native?31:15)})
+    }
+  }
+  bars.sort((a,b)=>b.bottom-a.bottom)
+  for(let i=effects.length-1;i>=0;i--){
+    const o=effects[i]
+    if(!o.text||!o.damage||o.life<=0)continue
+    const item=o.victim==null?null:list.find(a=>a.cell===zone&&a.o.id===o.victim)
+    const f=Math.max(0,1-o.life/o.ttl),travel=Math.sqrt(f)
+    const height=item?.image.height??(o.large?62:30)
+    const clearance=o.large?Math.max(94,height+30):height+(item?.o.native||item?.o.guardPost?32:24)
+    const x=ox+o.x+o.side*(4+travel*14)
+    let y=oy+o.y+22-clearance-travel*25+f*f*6
+    // Walk upwards past nearby warnings and newer hit numbers.
+    for(const b of bars)if(Math.abs(b.x-x)<30&&y<=b.bottom&&y>b.top)y=b.top
+    const next=bars.findIndex(b=>b.bottom<y+13)
+    bars.splice(next<0?bars.length:next,0,{x,bottom:y+13,top:y-13})
+    labels.push({x,y,text:o.text,color:o.color,alpha:Math.min(1,o.life*6),size:14+round(3*Math.max(0,1-f*4))})
+  }
+  return labels
+}
+
+// Build a tapered blade from overlapping radial segments. Each of the
+// three bands has its own length and the bright cutting edge leads.
+function crescent(pixel,x,y,angle,turn,r,span,tint,q,special=false){
+  const steps=Math.ceil(r*span),height=special?.8:1
+  for(let i=0;i<=steps;i++){
+    const k=i/steps,a=angle+turn*span*k
+    const dx=cos(a),dy=sin(a)*height
+    const edge=r-(special?9:5)*k*k
+    const width=round((special?7:5)*sin(PI*Math.pow(k,.72)))
+    const u=x+edge*dx,v=y+edge*dy
+    if(width){
+      pixel(u-width*dx,v-width*dy,2,2,tint+'79')
+      for(let j=1;j<width;j+=2)pixel(u-j*dx,v-j*dy,2,2,tint)
+    }
+    pixel(u,v,k<.62?2:1,k<.62?2:1,k<.65?light:tint)
+    if(q>1&&i%3===0&&k>.1&&k<.76)pixel(u+dx*3,v+dy*3,2,1,tint)
+    if(q===3&&i%5===0&&width>2)pixel(u-dx*(width+3),v-dy*(width+3),1,1,light)
+  }
 }
 
 export function bladeFX(pixel,o,x,y,sx,sy,p,q){
   const dagger=o.blade==='dagger',saber=o.blade==='saber'
-  const tint=dagger?'#ff87af':saber?'#69faed':'#ffcb60'
-  if(dagger){
+  const tint=o.nightfire?'#ff603c':dagger?'#ff82b2':saber?'#5fffe9':'#ffc04b'
+  const aim=Math.atan2(y-sy,x-sx),dx=cos(aim),dy=sin(aim)
+  const reverse=(o.combo===1?-1:1)*(dx<-.01?-1:1)
+  const contact=o.hitTime?o.hitTime/o.ttl:.3
+  const reach=Math.min(saber?51:dagger?28:39,Math.max(17,Math.hypot(y-sy,x-sx)))
+  if(reduced?.matches)q=1
+  if(dagger||o.combo===2&&!o.special){
+    // Knives stab along the aim, even when striking straight up or down.
     for(let side=-1;side<=(o.special?1:-1);side+=2){
-      for(let j=0;j<22;j++){
-        const k=.24+p*.54+j*.028,offset=(1-2*k)*side*(o.special?9:4)
-        pixel(sx+(x-sx)*k,sy+(y-sy)*k+offset,2,2,j<9?tint:light)
+      const head=reach+Math.min(10,(p-contact)*36)
+      const length=Math.max(2,round((.9-p)*reach))
+      for(let j=0;j<length;j++){
+        const d=head-j,k=j/length,offset=side*(reach-d)*(o.special?.58:.1)
+        const u=sx+dx*d-dy*offset,v=sy+dy*d+dx*offset
+        const w=1+round(sin(k*PI)*2)
+        pixel(u-1,v-1,w,w,tint)
+        if(k<.8)pixel(u,v,2,1,light)
       }
     }
   }else if(!o.special){
-    const aim=Math.atan2(y-sy,x-sx),n=16+6*q
-    const reach=Math.min(saber?44:34,Math.max(18,Math.hypot(y-sy,x-sx)))
-    for(let j=0;j<n;j++){
-      const k=j/n,angle=aim+(p-.5)*1.4+(k-.5)*(saber?2:1.5)
-      const r=reach-4*k+4*p
-      pixel(sx+cos(angle)*r,sy+sin(angle)*r,2,2,k<.5?tint:light)
+    const turn=(p-contact)*3.2
+    crescent(pixel,sx,sy,aim+reverse*turn,-reverse,reach+2,saber?2.2:1.83,tint,q)
+  }
+  if(o.contact!==false&&p>=contact*.56){
+    spray(pixel,x,y,aim,tint,(p-contact*.56)/(1-contact*.56),q,o.special||saber)
+  }
+}
+
+// The two bright tips close as the perfect parry window expires. Keep
+// the outer line until the guard really ends, including at low detail.
+export function guardFX(pixel,game,x,y){
+  const aim=Math.atan2(game.face[1],game.face[0]),perfect=game.parryUntil>game.time
+  const tint=perfect?'#ffdd68':'#7deaff'
+  const left=reduced?.matches?1:Math.min(1,(game.guardUntil-game.time)/.9)
+  for(let i=-32;i<=32;i++){
+    const a=aim+i*.044,dx=cos(a),dy=sin(a)
+    pixel(x+dx*16-1,y+dy*16-1,3,3,'#1b244caa')
+    pixel(x+dx*14-1,y+dy*14-1,3,3,tint+'77')
+    pixel(x+dx*17,y+dy*17,2,2,Math.abs(i)<=32*left?tint:'#65a3cf')
+  }
+  if(perfect){
+    const p=reduced?.matches?1:Math.max(0,(game.parryUntil-game.time)/.24)
+    for(const side of [-1,1]){
+      const a=aim+side*p*1.4
+      cross(pixel,x+cos(a)*18,y+sin(a)*18,2,light)
     }
   }
-  const r=p*(o.special?22:15)
-  for(let i=0;i<4+2*q;i++){
-    const u=x+cos(i*2.4)*r,v=y+sin(i*2.4)*r
-    pixel(u,v,2,2,i%2?light:tint)
+}
+
+export function deflectFX(pixel,glow,o,x,y,p,q){
+  const aim=Math.atan2(o.dy,o.dx),tint=o.perfect?'#ffcf54':'#79deff'
+  const r=17+Math.sqrt(p)*(o.perfect?12:6)
+  const px=x+o.dx*16,py=y+o.dy*16
+  if(q>1&&!reduced?.matches)glow(px,py,r,tint+'8a')
+  for(let i=-28;i<=28;i++){
+    const a=aim+i*.045,dx=cos(a),dy=sin(a)
+    pixel(x+dx*r,y+dy*r,2,2,tint)
+    if(i%7)pixel(x+dx*(r-2),y+dy*(r-2),2,1,light)
+  }
+  spray(pixel,px,py,aim,tint,p,q,o.perfect)
+  if(o.perfect){
+    const d=round(3+p*15)
+    for(let j=0;j<4;j++)cross(pixel,px+cos(j*PI/2)*d,py+sin(j*PI/2)*d,round(3-3*p),light)
+  }
+}
+
+export function shockFX(pixel,o,x,y,p,q){
+  const r=o.nova*Math.sqrt(p)
+  const n=round((o.slam?52:32)+q*12)
+  for(let i=0;i<n;i++){
+    const a=i/n*tau+p*.23,dx=cos(a),dy=sin(a)
+    const u=x+dx*r,v=y+dy*r
+    pixel(u,v,3,2,i%3?o.color:light)
+    if(o.slam){
+      pixel(u-dx*3,v-dy*3,3,2,o.color+'98')
+      if(i%5===0){
+        const lift=4*p*(1-p)*(8+i%13)
+        pixel(u-1,v-lift,3,3,'#642e44')
+        pixel(u,v-lift,2,1,light)
+      }
+    }else if(o.release&&i%4===0){
+      for(let j=1;j<6;j++)pixel(u-dx*j,v-dy*j,2,1,o.color+'8e')
+    }
   }
 }

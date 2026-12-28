@@ -1,5 +1,8 @@
 import {climateUnderfoot} from './climate.js'
 import {terrains} from './geography.js'
+import {W,H} from './world.js'
+
+const motion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
 
 // A single phase for the steam warning, eruption and damage window.
 function phase(o,t){return (t+Math.abs(o.x*7+o.y*13)*.017)%7}
@@ -28,8 +31,8 @@ export function ventArt(rect,glow,x,y,o,t){
 }
 
 // Keep the courier visible inside the fog. Lit torches push the edge back.
-export function veil(ctx,game,w,h,x,y){
-  const {zone:z,s,time:t}=game
+export function veil(ctx,game,w,h,x,y,night=0,sky){
+  const {zone:z,s}=game,t=motion?.matches?0:game.time
   const outdoor=!s.inside&&s.continent&&!Number.isInteger(s.frontier)
   const mix=outdoor?climateUnderfoot(s):0
   const near=outdoor?terrains[mix&15]:z.biome,far=terrains[mix>>4&15]
@@ -39,20 +42,32 @@ export function veil(ctx,game,w,h,x,y){
   const mountain=haze>0,court=haze<0
   if(!mountain&&!court&&!(z.depth>=2))return
   ctx.save()
-  if(haze)ctx.globalAlpha*=Math.abs(haze)
+  if(haze){
+    // The heat of a settlement thins the veil as its plaza comes into view.
+    const shelter=z.plaza?Math.max(0,1-Math.hypot(s.x-z.plaza[0],s.y-z.plaza[1])/288):0
+    ctx.globalAlpha*=Math.abs(haze)*(1-.56*shelter)
+  }
   const radius=(mountain?131:court?109:Math.max(73,133-11*z.depth))+
     (s.adventure.light==='lantern'?70:s.adventure.light==='torch'?49:0)+Math.sin(t*.8)*5
   const fog=ctx.createRadialGradient(x,y-8,radius*.44,x,y-8,radius*1.75)
-  const tint=mountain?'#b1cbe4':court?'#24163c':'#0d081e'
-  fog.addColorStop(0,tint+'00')
-  fog.addColorStop(.49,tint+(mountain?'64':'97'))
-  fog.addColorStop(1,tint+(mountain?'c0':'df'))
+  const tint=mountain?[177-night*141,203-night*159,228-night*145].map(Math.round).join(','):court?'36,22,60':'13,8,30'
+  const color=alpha=>'rgba('+tint+','+alpha+')'
+  fog.addColorStop(0,color(0))
+  fog.addColorStop(.49,color(mountain?.31:.55))
+  fog.addColorStop(1,color(mountain?.71:.87))
   ctx.fillStyle=fog
   ctx.fillRect(0,0,w,h)
-  if(!z.depth)for(let k=0;k<42;k++){
-    const px=(k*73.49+t*(mountain?23:3))%w,py=(k*127.37+Math.sin(t+k)*6+h)%h
-    ctx.fillStyle=mountain?'#f2ffff45':k%3?'#c58dff98':'#66ffc3d4'
-    ctx.fillRect(Math.floor(px),Math.floor(py),mountain?5:1,1)
+  if(!z.depth&&sky!=='snow')for(let k=0;k<28;k++){
+    const depth=.48+(k%4)*.17
+    const u=k*73.49+(t*(mountain?29:3)-s.x-s.i*W)*depth
+    const v=k*127.37+Math.sin(t+k)*6-(s.y+s.j*H)*depth
+    const px=Math.floor((u%w+w)%w),py=Math.floor((v%h+h)%h)
+    ctx.fillStyle=mountain?'#f2ffff48':k%3?'#c58dff98':'#66ffc3d4'
+    ctx.fillRect(px,py,mountain?4:1,1)
+    if(court&&Math.sin(t*2+k)>.8){
+      ctx.fillRect(px-1,py,3,1)
+      ctx.fillRect(px,py-2,1,5)
+    }
   }
   ctx.restore()
 }

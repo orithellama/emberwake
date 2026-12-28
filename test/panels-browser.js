@@ -30,7 +30,7 @@ async function visit(browser,width,height){
   await page.evaluate(()=>document.fonts.ready)
   await click(at('#nav [aria-label="Menus (N)"]'))
   assert.equal(await at('.directory section').count(),6)
-  assert.equal(await at('#menuIndex .menuLink').count(),27)
+  assert.equal(await at('#menuIndex .menuLink').count(),28)
   await page.screenshot({path:'test-results/menu-index-'+width+'.png'})
   assert.ok(await at('#menuIndex').evaluate(root=>[root,...root.querySelectorAll('button,.directory')].every(n=>n.clientWidth+1>=n.scrollWidth)))
   assert.ok(await at('.directory').evaluate(n=>n.scrollHeight<=n.clientHeight+1),'Every destination fits without scrolling')

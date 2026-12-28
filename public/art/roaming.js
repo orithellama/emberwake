@@ -4,6 +4,7 @@ export function roamer({line:l,box:b,oval:o,poly:p},native,f,action){
   const {color:c,shade:d,form,ornament}=native
   const t=f*Math.PI/6,a=Math.round(2*Math.sin(t)),v=Math.round(2*Math.cos(t))
   const charging=action==='windup',rush=action==='rush'
+  const moving=!action||rush
   const y=charging?23:action==='stun'?25:rush?19:21+Math.round(a/2)
   const glint=charging?'R':'F'
   function eye(x,h){
@@ -91,10 +92,11 @@ export function roamer({line:l,box:b,oval:o,poly:p},native,f,action){
     }
   }else if(form==='hare'||form==='cat'){
     for(const s of [-1,1]){
-      const stride=rush?5*s:s*a
       for(const x of [12,24]){
-        l('N',x,y,x-stride,y+5,x+stride,32)
-        b(s>0?d:'V',x+stride-1,29,4,4);b('I',x+stride+1,32,3)
+        const side=x===12?s:-s,stride=rush?5*side:moving?side*a:s
+        const z=32-(moving?Math.max(0,side*v):0)
+        l('N',x,y,x-stride,y+5,x+stride,z)
+        b(s>0?d:'V',x+stride-1,z-3,4,4);b('I',x+stride+1,z,3)
       }
     }
     if(form==='cat'){
@@ -118,9 +120,10 @@ export function roamer({line:l,box:b,oval:o,poly:p},native,f,action){
     ornamentAt(13,y-5)
   }else if(form==='turtle'||form==='horn'){
     for(const s of [-1,1])for(const x of [10,22]){
-      const u=x+s*(4+a)
-      l('N',x,y+2,u,y+6,u+s,32)
-      b(d,u-2,29,5,4);b(c,u-1,31,4);b('I',u+2,32,2)
+      const side=x===10?s:-s,u=x+s*3+(moving?side*a:0)
+      const z=32-(moving?Math.max(0,side*v):0)
+      l('N',x,y+2,u,y+6,u+s,z)
+      b(d,u-2,z-3,5,4);b(c,u-1,z-1,4);b('I',u+2,z,2)
     }
     o('N',16,y,14,10);o(d,16,y-1,13,9)
     for(let j=0;j<3;j++){
@@ -140,9 +143,9 @@ export function roamer({line:l,box:b,oval:o,poly:p},native,f,action){
   }else if(form==='titan'||form==='sentry'){
     const wide=form==='titan'?7:4
     for(const s of [-1,1]){
-      const x=20+s*wide
-      b('N',x-3,y+3,7,8);b('V',x-2,y+4,4,6);b(d,x-3+s*a,30,8,4)
-      b(c,x-2+s*a,30,6)
+      const x=20+s*wide,u=x+(moving?s*a:0),z=30-(moving?Math.max(0,s*v):0)
+      b('N',x-3,y+3,7,z-y-2);b('V',x-2,y+4,4,z-y-4);b(d,u-3,z,8,4)
+      b(c,u-2,z,6)
     }
     p('N',10,y-7,30,y-7,27,y+6,13,y+6)
     p(d,12,y-6,28,y-6,24,y+4,16,y+4)
@@ -174,7 +177,7 @@ export function roamer({line:l,box:b,oval:o,poly:p},native,f,action){
     const x=21+Math.round(11*Math.sin(t))
     o('N',x,12,8,7);o(d,x,11,7,6)
     l(c,x-7,8,x-9,3,x-1,7,x+6,3,x+6,8)
-    ornamentAt(x-3,9)
+    ornamentAt(Math.max(9,x-3),9)
     eye(x,11);b('I',x+3,16,1,4);b('I',x+6,16,1,3)
   }
   if(charging&&native.brace){

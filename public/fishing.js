@@ -1,3 +1,4 @@
+import {guildAction} from './guild.js'
 import {fishGuide as guide,shoals,fishingGround} from './fish-species.js'
 import {fishSprite} from './art/fish.js'
 import { icon } from './art/icons.js'
@@ -383,6 +384,7 @@ function recipe(game, id) {
     f.held[id]--
     f.meals[dish]++
     game.train('cooking', 12 + dish * 3)
+    guildAction(game,'cook',dish)
     game.xp(4)
     game.sound('loot')
     game.emit('save')

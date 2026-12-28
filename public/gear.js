@@ -1,3 +1,5 @@
+import {mythicGear} from './mythics.js'
+import {guildGear} from './guild-gear.js'
 import {skillLevel,manaGrowth} from './progression.js'
 import {capacity,fitsPack,packFull,stacks} from './pack.js'
 import {rares,rareCost,missingRare,consumeRare} from './scarcity.js'
@@ -80,7 +82,16 @@ export const nightWeapons=['Staff','Gun','Sword','Bow'].map((type,index)=>{
 })
 const bodyStart = nightStart + nightWeapons.length
 const weaponStart = bodyStart + bodySlots.length * designsPerSlot
-export const gearCount = weaponStart + newWeapons.length * designsPerSlot
+const uniqueStart = weaponStart + newWeapons.length * designsPerSlot
+const unique = [...mythicGear, ...guildGear]
+export const gearCount = uniqueStart + unique.length
+// Bow and firearm techniques train the same Archery record.
+export function gearRequirement(s,item){
+  if(s.level<item.level)return 'Requires Lv. '+item.level
+  if(item.mythic&&skillLevel(s.mastery?.[item.mastery==='bow'?'gun':item.mastery]||0)<item.need)
+    return 'Requires '+item.skill+' '+item.need
+  return ''
+}
 const validId = id => Number.isInteger(id) && id >= 0 && id < gearCount
 const catalogue = new Map()
 export function design(material, slot, tier, rune) {
@@ -97,6 +108,7 @@ export function design(material, slot, tier, rune) {
 // Defense is calculated in percentage points before conversion to a fraction.
 export function gearInfo(id) {
   if (!validId(id)) throw new RangeError('Unknown gear design')
+  if (id>=uniqueStart) return unique[id-uniqueStart]
   if (id>=nightStart && id<bodyStart) return nightWeapons[id-nightStart]
   if (catalogue.has(id)) return catalogue.get(id)
   const group = id >= weaponStart ? newWeapons : id >= bodyStart ? bodySlots : originalSlots
@@ -161,7 +173,7 @@ export function initGear(s) {
   }
   for (const { id } of wearable) {
     const code = saved.equipped?.[id]
-    if (seen.has(code) && gearInfo(code).slot === id && gearInfo(code).level <= s.level) equipped[id] = code
+    if (seen.has(code) && gearInfo(code).slot === id && !gearRequirement(s,gearInfo(code))) equipped[id] = code
   }
   // Old saves wore one weapon of each type. Prefer the last active style
   // and leave the others in the backpack, including all duplicate copies.
@@ -182,17 +194,18 @@ function receive(a, id) {
 
 const sources = { tree: .018, ore: .026, monster: .085, chest: 1, guardian: 1 }
 // Exactly one lottery per crawler. The weapon selection is a second draw.
-export function crawlerLoot(s,roll=Math.random){
+export function crawlerLoot(s,roll=Math.random,drop){
   if(roll()>=1/1000)return
   const weapon=nightWeapons[Math.floor(roll()*nightWeapons.length)]
-  receive(s.armory,weapon.id)
+  if(drop)drop('gear:'+weapon.id,1)
+  else receive(s.armory,weapon.id)
   return weapon
 }
 export function ignites(s,tool){
   const id=s.armory.equipped[tool]
   return validId(id)&&gearInfo(id).nightfire===true&&s.level>=gearInfo(id).level
 }
-export function dropGear(s, source) {
+export function dropGear(s, source, drop) {
   if (!Object.hasOwn(sources, source)) return ''
   const a = s.armory ?? initGear(s)
   const rng = random(hash(s.seed, s.r, s.i, s.j, ++a.turn, Object.keys(sources).indexOf(source)))
@@ -200,7 +213,8 @@ export function dropGear(s, source) {
   const material = 3 * s.r + (source === 'tree' ? 0 : source === 'ore' ? 1 :
     source === 'guardian' || source === 'monster' ? 2 : Math.floor(rng() * 3))
   const quantity = source === 'guardian' ? 3 : source === 'chest' ? 2 : source === 'monster' && rng() > .18 ? 0 : 1
-  a.stock[material] += quantity
+  if (drop && quantity) drop('metal:'+material,quantity)
+  else a.stock[material] += quantity
   const loot = quantity ? [`+${quantity} ${materials[material].name}`] : []
   if (rng() < sources[source]) {
     const roll = rng()
@@ -208,7 +222,8 @@ export function dropGear(s, source) {
       roll < .0002 ? 4 : roll < .0035 ? 3 : roll < .07 ? 2 : roll < .30 ? 1 : 0
     const slot = harvest ? slots.findIndex(o => o.id === (source === 'tree' ? 'axe' : 'pick')) : Math.floor(rng() * slots.length)
     const id = design(material, slot, tier, Math.floor(rng() * runes.length))
-    receive(a, id)
+    if(drop)drop('gear:'+id,1)
+    else receive(a, id)
     const item = gearInfo(id)
     loot.push(`${item.rarity} ${item.name}`)
   }
@@ -247,6 +262,7 @@ export function forgeSkills(t){
   return t.smith?'Courier '+t.courier+' · Crafting '+t.craft+' · Smithing '+t.smith:''
 }
 function forgeBlock(s, item) {
+  if (item.mythic || item.guild) return 'Unique equipment cannot be forged here'
   if (item.nightfire) return 'Only night crawlers carry this weapon'
   if (s.level < item.level) return `Requires level ${item.level}`
   const price = tiers[item.tier]
@@ -290,7 +306,7 @@ export function forge(game, id) {
 export function canEquip(s,id){
   if(!validId(id))return false
   const item=gearInfo(id), incoming=s.armory.owned.find(o=>o.id===id)
-  if(!incoming||s.level<item.level)return false
+  if(!incoming||gearRequirement(s,item))return false
   const outgoing=conflict(s,item)
   if(outgoing==null||outgoing!==id&&incoming.count===1)return true
   return s.armory.owned.some(o=>o.id===outgoing&&o.count>1)||stacks(s).length<capacity(s)
@@ -375,9 +391,10 @@ function picker(label, values, index, change) {
 export function card(item, count = 1, equipped = false) {
   const row = el('div', 'row')
   const info = el('div', 'info', item.name + (count > 1 ? ` ×${count}` : ''))
-  info.style.color = tiers[item.tier].color
+  info.style.color = item.color||tiers[item.tier].color
   info.append(el('div', 'desc', `${equipped ? 'Equipped · ' : ''}${item.rarity} · ${item.type} · Lv. ${item.level}`))
   info.append(el('div', 'price', bonuses(item.bonus)))
+  if(item.mythic)info.append(el('div','desc',item.skill+' '+item.need+' · '+item.passive+' F · '+item.special+' · '+item.effect))
   if(handNotes[item.slot])info.append(el('div','desc',handNotes[item.slot]))
   row.append(gearArt(item), info)
   return row

@@ -78,7 +78,7 @@ function recover(e,p,t){
 function burst(game,e,p,x,y){
   const a=e.aim
   function circle(x,y,r){
-    game.fx.push({x,y,nova:r,color:p.color||'#76f9cc',ttl:.39,life:.39})
+    game.fx.push({x,y,nova:r,slam:true,color:p.color||'#76f9cc',ttl:.39,life:.39})
     return Math.hypot(game.s.x-x,game.s.y-y)<=r
   }
   let hit=circle(x,y,a.radius)
@@ -98,7 +98,7 @@ function crawl(game,e,dt){
     const roll=hash(s.seed,e.homeX,e.homeY,e.phase*100,e.swings,846)/4294967296
     e.state='wait';e.pose='rush';e.recovery=t
     e.ready=e.until=t+p.minRest+roll*(p.maxRest-p.minRest)
-    game.fx.push({x,y,nova:a.radius,color:'#ff7059',ttl:.32,life:.32})
+    game.fx.push({x,y,nova:a.radius,slam:true,color:'#ff7059',ttl:.32,life:.32})
     game.sound('mine')
     return Math.hypot(s.x-x,s.y-y)<=a.radius
   }
@@ -119,6 +119,15 @@ function crawl(game,e,dt){
     if(!move(game,e,e.x+ux*step,e.y+uy*step))move(game,e,e.x-uy*step,e.y+ux*step)
   }
   return false
+}
+
+// Cows can be hunted but never join a fight or attack a nearby courier.
+export function graze(game,e,dt){
+  const a=game.time*.64+e.phase
+  const dx=e.homeX+18*Math.sin(a)-e.x,dy=e.homeY+14*Math.cos(a*1.3)-e.y
+  const step=dt*10/Math.max(1,Math.hypot(dx,dy))
+  e.facing=dx<0?3:1
+  move(game,e,e.x+dx*step,e.y+dy*step)
 }
 
 export function steer(game,e,dt){
@@ -244,7 +253,7 @@ export function advanceBolts(game,dt){
         fx.life=0
         other.hp-=fx.damage
         other.hit=.16
-        game.pop(other,'−'+fx.damage,fx.color)
+        game.pop(other,'−'+fx.damage,fx.color,true)
         if(other.hp<=0){
           // Persist the casualty without granting a bystander XP or loot.
           other.gone=true

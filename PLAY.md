@@ -24,11 +24,29 @@ Press **N** or tap the **Menus** grid on the toolbar. You can open it from a pan
 | **Menus → Relics** | Collected keepsakes and permanent guardian powers |
 | **P** or **Menus → Friends** | Private servers, friends and messages |
 
+## Quests, dungeons and loot
+
+Press **J** and choose a page above the quest log. Use the wiki link in a quest for a checklist, level requirements and ingredient sources.
+
+- **Guild quests** has 40 commissions across 20 worlds. Start at East Pasture for cowhides. Collect them from the ground and tan them in the guild workshop to craft ranged armor. The West Cut and South Cut have copper and iron for smithing. Open the workshop through **C → Guild quests**.
+- **Dungeons** tracks ordinary vaults and five-floor buried roads. Kill every enemy including the final guardian. At 100%, use **Find scroll** on the last floor or pick up the glowing parchment yourself. It occupies no slot. **Use Scroll of Escape** returns you to the entrance. Collect the rest of your drops first.
+- **Full run** restores enemies and treasure chests. **Boss only** restores just the guardian. Both replace any unused scroll and leave first-time story rewards claimed. Only full runs count toward clear quests and best times.
+- **Twelve Thrones** opens its first quest at courier level 10. Finish each task in order and summon the ruler from a cleared story vault. Watch the boss bar for instructions, then press **F** to break each seal. Each win grants one shard and a 1 in 150 chance of a Mythic weapon on the ground. Trade 200 shards from that ruler for the weapon. Defeat all twelve and open Nell’s letter to claim The Last Word.
+- **Starfall Trials** includes Bellspark Forge, The Midnight Still and Boss Rush. Try eight layers solo, or connect with **P** to the same private Friends server. Add each other as friends, choose **Host party** or **Join party**, and have the host select **Start together**. Party play supports two to four players in the trials. The campaign and dungeon rematches remain solo.
+
+Click a drop to walk over and collect it, or press **E** nearby. Right-click or touch and hold for **Inspect** and **Pick up**. The arrows cycle through nearby drops. Press **B** and right-click a backpack slot to open its actions. You receive currency, quest credit and throne shards automatically. Harvested resources go into the backpack while there’s room.
+
 ## Explore Bloomreach
 
 Head north from the ship through the green forest and fir slopes to Whitepine Reach. The dark elf woods lie to the west, the rainforest to the east and the dunes to the south. The passes bend differently with each world seed. Bring a light to the high passes and lower vaults.
 
-- **J → Story** follows The Broken Throne. New solo games start with it active. On an older save, choose **Start story mode** on a campaign world. Pick up Nell’s letter, then look for the summons in Petalport. Your first choice changes which forest you enter and who ambushes you. **Pause story** keeps the choices you've made.
+- **J → Story** opens *The Kingdoms That Time Forgot* on a new solo game. Speak to the child at Moth’s wreck. The gold arrow tracks the next encounter. A saved pin takes priority until you arrive or clear it. If you’re continuing a previous voyage, export a backup in Settings and choose **J → Story → New campaign** outdoors on Bloomreach to switch. This replaces the old plot and applies the new flight and charter requirements.
+- **Defend a post** by spending eight seconds in the gold circle per wave and clearing the attackers. Inspect the post after the last wave. For an infiltration, avoid the beams, cut power at the fuse box and reach the marked entrance within 12 seconds. A triggered alarm costs health and lasts three seconds.
+- **Read the clues** before using switches. A wrong switch resets the circuit. For expeditions, use the quarry or ruins entrance, clear enemies on each floor and take the north steps down. The journal shows the required basement level.
+- **Look for the opening** in each boss fight. Time a parry for a 1.4-second damage window. Stop the Stag’s healing by hitting its heart, avoid the Knight’s raised shield and use ranged attacks when the Dragon takes flight. After a field boss falls, inspect the story marker. A guardian inside Warden’s Gate advances the story on defeat.
+- **Earn standing** with the Golden Crown, Thornbound, Northern Clans, Black Lantern and Order of Ash. Decisions award 12 standing with one and cost 6 with a rival. At −15 expect another attacker. At +20 two allied orders can reduce enemy numbers during the last two acts.
+- **Choose a local case** in Story. Accept one commission, do the work on that planet and select **Report** in the requested district. Each case has five jobs. After jobs two and five, use **Track** to find a buried blueprint. An abandoned job loses its partial count.
+- **Ring the bell** at the landing on The Hush after defeating the Lantern Eater. For the fourth ending, restore a submerged city, recover five blueprints, establish an allied kingdom in Bloomreach and earn +20 standing with all five orders. You can delay the decision and return later.
 - **M → Biomes** helps you plan a route. Select a region for local materials. Use **Hunts** to look for likely habitats and **Caves** to plan a descent. A hunt marker can still be there after you clear the ground.
 - **C → Field gear** uses rare finds from the landscape. Try harvesting trees in the deep forest for Ironbark. **Planet relics** use three local exports, two aether, four star ore and four units of the local currency. Each relic gives you +5 damage and reduces damage taken by 2 on its home world.
 
@@ -127,7 +145,18 @@ Chop down a tree before clearing its stump. If you want the materials, pick up l
 
 ### From tent to town
 
-In open wilderness press **U**, or choose **Village → Manage** from the building toolbar. If you’re still in town, choose **Pin wilderness** to mark a nearby region. Enter a name and preview a house for 6 timber, 2 ore and 10 crowns. Choose its site and confirm with **Place** to register the waystone. Add a market to unlock **Crown Bank**. Visit its teller to use your shared vault.
+In the new campaign you can light a fire immediately. Reach Survival 5 through harvesting, hunting and fishing to build a tent or snare. Other camp gear requires Construction 10. Earn Construction experience by harvesting timber and ore, placing structures and repairing public works. Check **Town** for the requirements of your next charter.
+
+| Charter | Construction | Crowns | Requirements |
+| --- | ---: | ---: | --- |
+| Homestead | 15 | 500 | Buy a deed in open wilderness and place a house |
+| Hamlet | 25 | 2,500 | Well and 15 standing |
+| Village | 35 | 10,000 | Market, ten villagers and 60% morale |
+| Town | 50 | 50,000 | Two depot routes and six timber deliveries |
+| City | 70 | 250,000 | Walls, government and five guards |
+| Kingdom | 90 | — | Citadel, eight soldiers, an active route and recognition at the capital during a treaty with 50 standing |
+
+In open wilderness press **U**, or choose **Village → Manage** from the building toolbar. If you’re still in town, choose **Pin wilderness** to mark a nearby region. Enter a name and preview a house for 6 timber, 2 ore and 10 crowns. Choose its site and confirm with **Place** to register the waystone. Advance to Village to unlock the **Crown Bank** plan. Visit its teller to use your shared vault.
 
 In **Town → People**, hire villagers for 8 crowns each. Choose a job beside each name. A grower makes two meals every 90 seconds of play, enough for six hires. Without food, happiness falls. Miners, woodcutters and herbalists stop delivering below 30%. Assign sentries and build walls to help protect the treasury. Open **Ledger** at home to collect materials and business income.
 
@@ -177,7 +206,7 @@ Open **Survival → Needs → Water flask** and press **Refill flask**. It fills
 
 - **Choose a hull.** Open **Menus → Ships**. Moth is yours from the start. Select a ship to compare its bonuses or tap **View cabin** before buying. Kestrel has the strongest thrust, Brindle mines fastest and Nightjar fires fastest. Prices range from 780 crowns and 14 aether for Kestrel to 7,500 crowns and 80 aether for Aurelia. Switching between ships you own is free.
 - **Upgrade the fleet.** Open **Menus → Ship upgrades** or visit Engineering in the cabin. All ships share your blink engine, medbay, salvage scanner, warp core, hull plating, pulse cannons, ion thrusters and mining laser. Each module has three tiers. The wiki lists their costs.
-- **Repair Moth.** Recover the Seed Sigil from the first guardian. Use **Craft** to build a warp drive with 3 heartwood, 2 star ore and 1 aether. Press **E** beside the ship and choose **Board** for the cabin or **Take off** for flight. You can also use **Menus → Take off** near the ship. A warp core lets you launch remotely from safe ground.
+- **Repair Moth.** Finish the 21 chapters of Act I. Fit the cooling loop at Moth for 18 timber, 12 ore and 4 aether. Recover the Seed Sigil from the Briar Stag. Use **Craft** to build a warp drive with 3 heartwood, 2 star ore and 1 aether. Press **E** beside the ship and choose **Board** for the cabin or **Take off** for flight. You can also use **Menus → Take off** near the ship. A warp core lets you launch remotely from safe ground.
 - **Fly over land.** Steer with **WASD**, the arrow keys or the stick. Press **E** or tap **Land** on dry ground with space for the hull and hatch, away from enemies. Your map marks where you parked. Press **Space** or tap **Ascend** to leave the atmosphere.
 - **Visit the next story world.** Open **Chart** in orbit. **Fly to orbit** approaches a world. Choose **Warp** on Cinderdeep to continue Nell’s story. Each later route needs the previous world’s sigil.
 - **Fight pirates.** Steer with **WASD**, hold **Space** to shoot and press **Shift** to dash. On a phone use the stick, **Fire** and **Dash**. Disable all three pirate ships to board the flagship. Cross both relays and collect the treasure.
@@ -187,9 +216,9 @@ Open **Survival → Needs → Water flask** and press **Refill flask**. It fills
 
 ## Survey worlds
 
-Use **Chart → Locked** to see why a landing is unavailable. **Orbit only** lets you approach without touching down. **Ship → Kit** fits equipment across your fleet. One gas mask unlocks Mirror fen and Solar salt for 32 crowns and 3 star ore.
+Use **Chart → Locked** to see why a landing is unavailable. **Orbit only** lets you approach without touching down. **Ship → Kit** fits equipment across your fleet. Once the story opens their routes, Mirror fen and Solar salt require one gas mask for 32 crowns and 3 star ore. The star beside a planet marks your next story destination.
 
-Choose **Land** in orbit to descend over a survey world. Steer to dry ground and press **Land** again. Open **J** or tap your quest tracker. Scan the starting pad, pin the cave entrance and then the capital. Scan outdoors in each region. After all three readings, open the survey at the original pad to found or improve your colony. **Quest log** follows the local surveyor’s story.
+Choose **Land** in orbit to descend over a survey world. Steer to dry ground and press **Land** again. Open **J → Quest log → Planet survey**. Scan the starting pad, pin the cave entrance and then the capital. Scan outdoors in each region. After all three readings, open the survey at the original pad to found or improve your colony. **Quest log** follows the local surveyor’s story.
 
 ### Trace the signal on Neon Meridian
 

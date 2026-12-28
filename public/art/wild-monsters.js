@@ -5,24 +5,35 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
   const {shape,color:c,shade:d,crest}=native
   const t=f*Math.PI/6,s=round(2*sin(t)),step=round(3*cos(t))
   const aim=pose==='windup',rush=pose==='rush',land=pose==='land'
-  const y=22+(aim?round(f/5):land?round(3-f/4):rush?-2:round(s/2))
+  const walk=!pose||rush,drive=walk?step:0
+  const y=22+(aim?round(f/5):land?round(2-f/5):rush?-2:pose==='hit'?-Math.max(s,0):round(s/2))
   const eye=aim?'R':'F'
+  const footLift=side=>walk?Math.max(0,side*s):0
   function glare(x,y){
-    b('N',x-2,y-1,6,4);b(eye,x,y,3,2);b('W',x+2,y)
+    const blink=pose==='hit'&&f<6||pose==='idle'&&f===9
+    b('N',x-2,y-1,6,4);b(eye,x,y,3,blink?1:2)
+    if(!blink)b('W',x+2,y)
+    if(aim)l('I',x-2,y-3,x,y-2,x+2,y-2)
   }
   function talons(x,y){
     for(let i=-1;i<2;i++)l('I',x+2*i,y,x+2*i+1,y+2)
   }
   function wings(v,feather){
     for(const a of [-1,1]){
-      const x=20+18*a,h=v-(aim?13:7)+step*2
-      p(d,20,v+1,x,h,x-4*a,v+4,20,v+7)
-      p(c,20,v,x,h,x-4*a,h+6,20,v+4)
-      l('W',20,v,20+10*a,h+4,x,h)
+      // At full extension the wing opens from its wrist to the primary
+      // feathers. On the upstroke the tips trail one joint behind.
+      const x=20+(rush?15:19)*a,h=Math.max(2,v-(aim?14:9)+step*2)
+      const elbow=20+13*a,k=Math.max(3,v-9+s*2)
+      p('P',20,v+1,elbow,k,x,h,x-2*a,h+8,elbow,v+4,20,v+7)
+      p(d,20,v,elbow,k,x,h,x-2*a,h+6,elbow,v+2,20,v+5)
+      p(c,20,v,elbow,k,x,h,elbow,k+4,20,v+3)
+      l('W',20,v,elbow,k,x,h)
+      if(!feather)l('I',elbow,k,elbow-a,k-2)
       for(let i=0;i<3;i++){
-        const u=x-i*a*4,z=h+3+i*2
-        p(feather?c:'P',u,z,u-a,z+7,u-4*a,z+3)
-        l(feather?'I':d,u,z,u-a,z+6)
+        const u=x-i*a*4,z=h+3+i*2,r=Math.min(32,z+10+round(s/2))
+        p(feather?c:d,u,z,u-a,r,u-4*a,z+3)
+        l(feather?'I':'P',elbow,k+2,u-a,r)
+        if(!feather)l(c,elbow+a,k+2,u,r-1)
       }
     }
   }
@@ -46,7 +57,7 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
     }
     o('N',21,v+4,2,2);b(c,20,v+5,2)
     if(native.id==='lantern-ghost'){
-      const h=v+8+step-(aim?8:0)
+      const h=Math.min(25,v+8+step-(aim?8:0))
       l('Y',29,h+3,32,h,35,h+3)
       b('N',28,h+3,9,8);b('Y',29,h+4,7,6);b('I',30,h+5,5,4)
       b('W',32,h+5,1,3)
@@ -71,7 +82,9 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
         p('P',20,v,u,h,u-a*3,h+9,20+a*10,h+7,20+a*8,v+11)
         l(c,20,v,u,h,u-a*3,h+9)
         l(d,u,h,20+a*10,h+7)
-        b('P',18+a*5,v+5,5,27-v);b(c,18+a*5,31,6,2)
+        const foot=18+a*(5+drive),z=31-footLift(a)
+        p('P',18+a*5,v+5,22+a*5,v+5,foot+4,z,foot,z)
+        b(c,foot,z,6,2);b('I',foot+4,z,2)
       }
       o('P',20,v+6,8,6);o(d,20,v+5,7,6)
       l(c,15,v+5,20,v+9,25,v+5);b('I',19,v+6,3,2)
@@ -80,7 +93,9 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
       const u=x+5*a,k=small?4:6
       p(c,u-3,v-4,u+4*a,v-k-2,u+5*a,v-k-7,u+7*a,v-k-1,u+3*a,v-2)
       l('W',u+5*a,v-k-7,u+6*a,v-k-2)
-      const handX=20+a*(small?9:11),handY=v+9-a*s-(aim?6:0)
+      const handX=20+a*(small?9:rush?14:11),handY=Math.min(31,v+9-a*s-(aim?round(f*.7):0))
+      l('P',20+a*6,v+3,handX-a,handY+1)
+      l(d,20+a*6,v+2,handX,handY)
       o('P',handX,handY,3,3);o(d,handX,handY-1,2,2);talons(handX,handY+1)
     }
     o('P',x,v,small?8:10,8);o(d,x,v-2,small?7:9,6)
@@ -88,25 +103,35 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
       glare(x+4*a,v-2);l(c,x,v-2,x+7*a,v-6)
     }
     if(dragon){
+      const jaw=aim?round(f*.46):land?round((11-f)*.45):rush?4:1
+      p('N',26,v+3,35,v+3,36,v+7+jaw,27,v+6+jaw)
+      p(aim?'O':'B',29,v+5,35,v+4,34,v+5+jaw,28,v+4+jaw)
+      l(c,27,v+6,34,v+7+jaw,36,v+6+jaw)
+      b('I',33,v+5+jaw,1,2)
       p(d,24,v,35,v,37,v+5,25,v+6)
       b(c,28,v,7,2);b('N',32,v+1,2,2)
       b('I',30,v+5,2,3);b('I',34,v+5,1,2)
       p(c,22,v-5,18,v-13,26,v-8)
+      if(aim&&f>4){b('Y',34,v+6,4,2);b('W',36,v+6);b('O',38,v+3+f%3)}
     }else{
       b('N',x-5,v+2,11,4);b(c,x-2,v+4,5)
       b('I',x-4,v+2,2,3);b('I',x+3,v+2,2,3)
       if(!small)b('Y',x-1,v-8,3,4)
     }
   }else if(shape==='wolf'||shape==='fox'||shape==='deer'){
-    const deer=shape==='deer',fox=shape==='fox',v=y,h=v+(rush?2:deer?-6:-3)
-    const tip=fox?v-9+s:deer?v-5:v+5+s
+    const deer=shape==='deer',fox=shape==='fox',v=y
+    const h=v+(rush?2:deer?-6:-3)+(aim?round(f*.35):0)
+    const tip=fox?v-9+s:deer?v-5:v+(rush?-3:5)+s
     p('P',12,v,4,v-3,1,tip-3,3,tip+3,11,v+5)
     p(c,12,v,4,v-3,1,tip-3,5,tip+2,10,v+3)
     if(fox||deer)p('W',1,tip-3,6,tip+1,5,tip+3,3,tip+2)
     for(let i=0;i<4;i++){
-      const a=i%2?1:-1,u=17+a*7+i-2,q=u+(i<2?a*step:-a*step)
-      l('P',u,v+1,q,31,q+3,32);l(i<2?d:c,u+1,v+1,q+1,30)
-      b('P',q-1,31,5,2);b('I',q,31,3)
+      const a=i%2?1:-1,far=i<2,side=far?a:-a,u=17+a*7+i-2
+      const q=u+side*drive+(rush?4*a:0),z=31-footLift(side)-(rush?2:0)
+      const knee=u+a*2+round(side*drive*.5),k=v+6-footLift(side)
+      l('P',u,v+1,knee,k,q,z,q+3,z+1)
+      l(far?d:c,u+1,v+1,knee+1,k,q+1,z-1)
+      b('P',q-1,z,5,2);b(far?'S':'I',q,z,3)
     }
     o(d,17,v,10,5);o(c,17,v-1,10,4)
     l('I',10,v-4,16,v-6,23,v-4)
@@ -128,33 +153,51 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
     p('I',25,h+1,36,h,35,h+4,27,h+6)
     b('N',35,h-1,3,3);glare(29,h-2)
     if(fox)b('W',24,h-5,1,3)
-    if(!deer){b('P',32,h+3,4);b('W',34,h+4,1,2)}
+    if(!deer){
+      const gape=rush?3:aim?round(f/5):0
+      b('P',30,h+3,6,1+gape);b('W',34,h+4,1,2)
+      if(gape){
+        l('I',29,h+4,33,h+4+gape,35,h+3+gape)
+        b('R',30,h+4,gape)
+      }
+    }
   }else if(shape==='goblin'||shape==='troll'){
     const troll=shape==='troll',v=troll?y-8:y-4
     for(const a of [-1,1]){
-      const x=19+a*5+step*a
-      b('P',x-2,v+7,6,32-v-7);b(d,x-1,v+7,4,31-v-7)
-      b('N',x-3,31,7,3);b(c,x-2,31,5,2)
+      const x=19+a*5+drive*a,z=31-footLift(a)
+      b('P',x-2,v+7,6,z-v-6);b(d,x-1,v+7,4,z-v-7)
+      b('N',x-3,z,7,3);b(c,x-2,z,5,2)
     }
     o('P',18,v+8,troll?12:8,troll?9:6);o(d,18,v+7,troll?11:7,troll?8:5)
     l(c,10,v+5,18,v+10,26,v+5)
     b('P',11,v+10,15,3);b('Y',17,v+10,4,3)
-    const u=32,h=v+(aim?-3:2)+s
+    const u=aim?33:rush?33:32
+    const h=Math.max(troll?11:10,v+(aim?2-f:rush?9:2)+s),hand=aim?h+7:v+9-s
+    for(const a of [-1,1]){
+      p(d,18+a*5,v-5,18+a*16,v-7,18+a*12,v,18+a*6,v+3)
+      l(c,18+a*6,v-5,18+a*15,v-7)
+      p('P',18+a*8,v-4,18+a*13,v-5,18+a*8,v+1)
+    }
     if(troll){
-      l('P',24,v+15,u,h);l('i',25,v+15,u+1,h)
+      l('P',22,v+9,28,hand,u,h);l('i',23,v+9,29,hand,u+1,h)
       o('P',u,h,6,8);o('h',u,h-1,5,7)
       b('L',u-5,h-5,11,3);b('I',u-5,h-5,8);b('V',u-5,h+2,10,2)
       p('I',u-3,h-7,u,h-10,u+1,h-7)
     }else if(crest==='bomb'){
       o('N',u,h,5,5);o('V',u-1,h-2,2,2);l('I',u,h-5,u+3,h-8);b('Y',u+3,h-9,3,3)
     }else{
-      p('I',u-5,h+9,u,h-4,u+3,h+1);l('Z',u-1,h,u-4,h+8)
-      b('Y',u-5,h+5,7,2)
+      const dx=rush?6:aim?-1:3,dy=rush?-3:-12
+      const tip=Math.min(39,32+dx),top=hand+dy
+      l('P',26,hand+2,31,hand-1)
+      p('V',29,hand-2,tip,top,34,hand-3)
+      l('C',30,hand-3,tip,top)
+      b('Y',28,hand-3,8,2)
     }
     for(const a of [-1,1]){
-      o('P',18+a*10,v+9-a*s,4,4);o(c,18+a*10,v+8-a*s,3,3)
-      p(d,18+a*5,v-5,18+a*16,v-7,18+a*12,v,18+a*6,v+3)
-      l(c,18+a*6,v-5,18+a*15,v-7)
+      const z=a===1?hand:Math.min(31,v+9+s)
+      l(d,18+a*5,v+6,18+a*10,z)
+      o('P',18+a*10,z,4,4);o(c,18+a*10,z-1,3,3)
+      b('I',17+a*10,z-2,3)
     }
     o(d,18,v-1,troll?10:8,8);o(c,18,v-4,7,5)
     if(!troll){b('B',11,v-8,14,3);b('R',11,v-8,13);l('B',11,v-7,6,v-10+s)}
@@ -164,8 +207,9 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
     const v=y+1-(rush?3:0)
     for(const a of [-1,1])for(let i=0;i<4;i++){
       const stride=(i%2?-1:1)*a
-      const x=20+a*(15-i*2),h=v-8+i*3,z=29+i+stride*round(s/2)
-      const u=20+a*(17-i*3)+stride*round(step/3)
+      const reach=aim&&i<2?round(f*.6):0
+      const x=20+a*(15-i*2),h=v-8+i*3-reach,z=29+i-footLift(stride)-reach
+      const u=20+a*(17-i*3)+stride*round(drive/3)
       l('N',20,v+1,x,h,u,z);l(d,20,v,x,h-2,u+a,z)
       l(c,20,v-1,x,h-3,x+a,h+2);b('I',x-1,h-3,3,2)
       b('N',u,z,1,2);b(c,u,z-3)
@@ -182,7 +226,7 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
     for(const a of [-1,1]){
       b(c,21+a*6,v-1,1,2);b(c,21+a*3,v-4,2,1)
       const x=21+4*a
-      p('I',x-1,v+3,x+2,v+3,x-a,v+7);b(c,x-1,v+3,3)
+      p('I',x-1,v+3,x+2,v+3,x+(aim||rush?a:-a),v+(rush?10:7));b(c,x-1,v+3,3)
     }
   }else if(shape==='mantis'||shape==='wasp'){
     const fly=shape==='wasp',v=fly?y+s-4:y
@@ -203,7 +247,7 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
         l(c,18,v-1,17+8*a,v-5,17+10*a+step*a,33)
       }
       for(const a of [-1,1]){
-        const x=23+10*a,h=v-(aim?8:0)+a*s
+        const x=23+10*a,h=Math.min(23,v-(aim?8:0)+a*s)
         l(d,19,v,x,h,x+2*a,h+12)
         p(c,x,h-2,x+5*a,h+1,x+2*a,h+11,x+a,h+4)
         l('W',x+a,h-2,x+5*a,h+1,x+2*a,h+10)
@@ -218,8 +262,8 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
   }else if(shape==='elf'||shape==='knight'){
     const knight=shape==='knight',v=y-7
     for(const a of [-1,1]){
-      const x=17+4*a+step*a
-      b('P',x,v+9,4,7);b(d,x,v+12,5,4);b(c,x,v+13,5)
+      const x=17+4*a+drive*a,z=31-footLift(a)
+      b('P',x,v+9,4,z-v-8);b(d,x,z-3,5,4);b(c,x,z-2,5)
     }
     p('P',18,v+1,11,v+2,3,v+12+s,11,v+10,9,v+15,23,v+10)
     l(d,13,v+2,5,v+10+s,14,v+7)
@@ -264,7 +308,7 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
   }else if(shape==='mammoth'){
     const v=y-3,h=v+(rush?3:aim?-3:0)
     for(let i=0;i<4;i++){
-      const x=8+i*6+(i%2?step:-step),z=38-Math.max(0,i%2?s:-s)
+      const side=i%2?1:-1,x=8+i*6+side*drive,z=38-footLift(side)
       b('P',x,v,6,z-v);b(d,x,v,4,z-v);b('I',x,z,6,2);b('M',x+3,z,1,2)
     }
     o('P',19,v,16,13);o(d,19,v-2,15,12)
@@ -342,9 +386,10 @@ export function wildSprite({box:b,oval:o,line:l,poly:p},native,f,pose){
     const bull=shape==='bull',v=y,h=v+(aim?3:rush?1:-3)
     for(const a of [-1,1]){
       const x=17+7*a
-      b('P',x-2-a*step,v+3,4,8);b('I',x-2-a*step,v+11,5)
-      l(d,x,v+2,x+a*step,v+10);l(c,x+1,v+2,x+1+a*step,v+10)
-      b(c,x-1+a*step,v+10,5,2)
+      const z=32-footLift(a),rear=32-footLift(-a)
+      b('P',x-2-a*drive,v+3,4,rear-v-3);b('I',x-2-a*drive,rear,5)
+      l(d,x,v+2,x+a*drive,z-1);l(c,x+1,v+2,x+1+a*drive,z-1)
+      b(c,x-1+a*drive,z-1,5,2)
     }
     l(d,11,v,4,v-3,3,v-9,7,v-13+s);b(c,6,v-13+s,3,2)
     o(d,17,v,11,bull?8:6);o(c,17,v-2,10,bull?6:4)

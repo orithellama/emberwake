@@ -1,3 +1,4 @@
+import {guildSupplies} from './guild-supplies.js'
 import {skillProgress,skillLevel,xpCap,manaGrowth} from './progression.js'
 import {fitsPack,packFull} from './pack.js'
 import {raw,costPlan,localYield,ingredientPlan} from './harvests.js'
@@ -20,7 +21,7 @@ const entries=[
   ['Smithing','hammer','Forge blades and armor in Crafting. Repair a worn weapon in Survival.','Cast fittings',{ore:2},{parts:2}],
   ['Alchemy','potion','Gather mushrooms outdoors, then brew tonics in Crafting.','Distil a tonic',{shroom:2},{potion:1}],
   ['Cooking','fire','Cook a catch near fire. Cooking 2 unlocks glow stew.','Bake travel bread',{shroom:1},{rations:3}],
-  ['Construction','house','Place structures in Build mode, found a town and complete civic works.','Run the sawmill',{wood:2},{planks:7}],
+  ['Construction','house','Place structures and complete civic works. In the campaign, fell trees, mine ore and repair districts in Council.','Run the sawmill',{wood:2},{planks:7}],
   ['Tailoring','shield','Strip fibre from berry bushes and cacti. Sew travel clothes in Survival. A lining raises maximum health.','Fit lining',{hide:2},{lining:1}],
   ['Enchanting','relic','Recover aether from ore veins and defeat night creatures. Bound runes raise damage on every weapon.','Inlay a rune',{crystal:2,ore:1},{rune:1}],
   ['Swordsmanship','sword','Strike with the blade. Mastery raises melee damage.','Counter drill',{coin:4},{focus:1}],
@@ -39,6 +40,7 @@ const entries=[
 export const trades=entries.map(([name,art,desc,action,cost,gain],i)=>({id:name.toLowerCase(),name,art,desc,action,cost,gain,group:groups[Math.floor(i/6)]}))
 const byId=Object.fromEntries(trades.map(t=>[t.id,t]))
 export const workshopItems={
+  ...guildSupplies,
   planks:['Planks','wood','Wall and ship construction'],seed:['Seed','flower','Sow at the farm'],rations:['Rations','shroom','Feed livestock, recruits and companions'],
   hide:['Hide','shield','Tailor a health lining'],parts:['Parts','gear','Robotics and industry'],lining:['Lining','shield','+3 max HP each, up to 5'],
   rune:['Bound rune','relic','+1 attack each, up to 4'],focus:['Focus','star','+4 damage on the next hit'],quiver:['Quiver','bow','+5 ranged damage for 10 hits'],
@@ -108,6 +110,7 @@ export function fieldStudy(game,event,source){
     if(mate)game.train(mate.kind==='beetle'?'robotics':mate.kind==='recruit'?'diplomacy':'summoning',6)
   }else if(event==='harvest'){
     const {type,aether}=source
+    if(game.s.journey&&(type==='tree'||type==='ore'))game.train('construction',6*rank(game.s,'construction'))
     if(type==='flower'||type==='cactus')game.train('farming',6)
     if(type==='bush'||type==='cactus')game.train('tailoring',8)
     if(type==='shroom')game.train('alchemy',4)
@@ -141,8 +144,8 @@ export function practice(game,id,produce){
 }
 export function professionPages(){
   return [...trades.map(t=>({id:'profession-'+t.id,name:t.name+' apprenticeship',category:'Skills',art:['icon',t.art],
-    description:t.desc,source:'Earn XP in the field. At level 2, open Menus → Professions → '+t.group+' to make supplies. Workshop recipes award no XP.',
+    description:t.desc,source:'Earn XP in the field. At level 2, open Menus → Professions → '+t.group+' to make supplies. These profession recipes award no XP. Guild quests → Workshop recipes earn XP.',
     stats:{Levels:'1–99',Recipe:t.action,Cost:describe(t.cost),Result:describe(t.gain),'Work time':'30 minutes, down to 6 at level 96'}})),
-    ...Object.entries(materials).map(([id,[name,art,use]])=>({id:'workshop-'+id,name,category:'Materials',art:['icon',art],description:use+'. Stored in the workshop section of your backpack.',stats:{Uses:use},
+    ...Object.entries(materials).filter(([id])=>!guildSupplies[id]).map(([id,[name,art,use]])=>({id:'workshop-'+id,name,category:'Materials',art:['icon',art],description:use+'. Stored in the workshop section of your backpack.',stats:{Uses:use},
       source:trades.filter(t=>t.gain[id]).map(t=>t.name+' level 2 · '+t.action).join(' or ')||'Track animals or browse the companions panel.'}))]
 }

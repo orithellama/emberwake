@@ -43,12 +43,12 @@ test('preparing the next tile yields between strips and resumes to an identical 
 
 test('bridges, banks and packed streets reproduce the seeded harbors, capitals, villages and wilds',t=>{
   const uploads=canvas(t)
-  // Reviewed native renders include the harbor gate, Cinderdeep's riveted
-  // capital, Highmere's diamond paving, and the Hush's runic tracks across
+  // Reviewed native renders include the orchard crest and approach bars,
+  // Cinderdeep's foundry plaza, Highmere's paving, and Hush rune paths across
   // dry and flooded stretches of a wetland with a lake spilling into a river.
   const cases=[
-    [0,0,0,276266753],
-    [1,6,2,-1732230776],
+    [0,0,0,18954715],
+    [1,6,2,885648291],
     [2,2,-4,1661938613],
     [3,13112,-4515,-788434182],
     [3,13112,-4508,-430707274]

@@ -31,12 +31,16 @@ export const surfaceStyle=z=>styles[Number.isInteger(z.frontier)?4+z.frontier:z.
 
 // Bloomreach has several regional canopies of its own.
 const foliage={
+  forest:{glass:'#42a960',trim:'#acd879',glow:'#fff6ae',wall:'#b96054',shade:'#754059'},
+  wetlands:{glass:'#4aa884',trim:'#c5e47b',glow:'#fffda4',wall:'#955457',shade:'#5e394b'},
+  desert:{glass:'#e88a32',trim:'#ffba40',glow:'#fff6b4',wall:'#d06b3f',shade:'#86323a'},
+  coast:{glass:'#39b494',trim:'#75dda0',glow:'#e2ffc5',wall:'#cc8769',shade:'#733456'},
+  highlands:{glass:'#328b83',trim:'#75bf99',glow:'#cbeba7',wall:'#537392',shade:'#304769'},
   tundra:{glass:'#bbe8fa',trim:'#dcf6ff',glow:'#fffdf1',wall:'#7099cd',shade:'#40588b'},
   elfwood:{glass:'#b24dc0',trim:'#de7ddd',glow:'#ffb5e7',wall:'#8239a2',shade:'#502b85'},
   rainforest:{glass:'#42b765',trim:'#92cf55',glow:'#ddf786',wall:'#754459',shade:'#183b43'},
   meadow:{glass:'#79ebce',trim:'#ffcb86',glow:'#fff5b1',wall:'#ab5961',shade:'#744059'}
 }
-foliage.highlands=foliage.tundra
 export function treeColors(o,z){
   const style=surfaceStyle(z)
   return style.id?style:foliage[o.habitat||z.biome]||foliage.meadow

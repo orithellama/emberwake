@@ -3,13 +3,13 @@ import {occupiedBase} from './obstacles.js'
 
 export const huntDelay=300
 const cohorts=new WeakMap()
-const respawns=o=>monsters.includes(o.kind)&&!o.boss&&!o.champion&&!o.incident&&!o.nightborn&&
+const respawns=o=>o.guildOre||monsters.includes(o.kind)&&!o.boss&&!o.champion&&!o.incident&&!o.nightborn&&
   !o.guardPost&&!o.story&&!o.native?.lair
 
 // Keep the original spawn positions and stats, even when an enemy follows
 // the player across a tile boundary. Only timestamps need to go in a save.
 export function prepareHunt(game,z){
-  if(z.depth||z.shop||z.cabin||z.moon)return
+  if(z.inside==='dungeon'||z.depth||z.shop||z.cabin||z.moon)return
   const spawns=[]
   for(const o of z.objects){
     if(!respawns(o))continue
@@ -17,12 +17,12 @@ export function prepareHunt(game,z){
     if(o.gone&&!past)continue
     if(past===1)game.s.changes[o.id]={returnAt:game.s.huntTime+huntDelay}
     if(past)o.gone=true
-    spawns.push({...o,gone:false})
+    spawns.push(o.guildOre?{...o,gone:false,cuts:0}:{...o,gone:false})
   }
   if(spawns.length)cohorts.set(z,spawns)
 }
 export function retire(game,o){
-  if(!game.zone.depth&&respawns(o)){
+  if(game.zone.inside!=='dungeon'&&!game.zone.depth&&respawns(o)){
     game.s.changes[o.id]={returnAt:game.s.huntTime+huntDelay}
   }else game.mark(o)
 }

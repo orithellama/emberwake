@@ -134,7 +134,8 @@ test('only a crawler kill triggers the lottery, even when the finishing blow is 
   assert.equal(rolls.length,0)
   g.defeat(crawler)
   assert.equal(s.kills,2)
-  assert.equal(s.armory.owned.find(o=>o.id===nightWeapons[3].id)?.count,1)
+  assert.ok(!s.armory.owned.some(o=>o.id===nightWeapons[3].id))
+  assert.equal(s.pack.floor[g.zone.key].find(o=>o.item==='gear:'+nightWeapons[3].id)?.count,1)
 })
 
 test('all four night weapons require level eight, cannot be forged and burn for four ticks',()=>{

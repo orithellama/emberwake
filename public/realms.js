@@ -8,6 +8,7 @@ import {fitsPack,packFull} from './pack.js'
 import {shipment,liveShipment,driveCoach} from './caravan.js'
 import {jobs,workShift,defense,hireLimit} from './household.js'
 import {raw,rawId,localIngredient,localYield} from './harvests.js'
+import {charterLevel,construction,governments,recognitionIssue,registerLand,repairDistrict} from './charters.js'
 
 export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
 const stockLimit=96,bagLimit=1e9
@@ -35,11 +36,14 @@ export const works=[
   {id:'depot',name:'Caravan depot',art:'bag',cost:{planks:3,coin:14},requires:2,detail:'Start trade routes and ship timber.'},
   {id:'barracks',name:'Barracks',art:'sword',cost:{ore:6,coin:18},requires:2,detail:'Recruit guards to defend the settlement.'},
   {id:'wall',name:'City walls',art:'shield',cost:{wood:8,ore:4},requires:1,detail:'Raise defense by 12 and unlock the citadel.'},
-  {id:'keep',name:'Citadel',art:'relic',cost:{parts:5,coin:60,ore:8},requires:4,detail:'Form a kingdom, recruit armies and negotiate as a sovereign.'},
+  {id:'keep',name:'Citadel',art:'relic',cost:{parts:5,coin:60,ore:8},requires:4,detail:'Recruit armies and petition for independence.'},
   {id:'port',name:'Spaceport',art:'warp',cost:{parts:8,crystal:6,coin:90},requires:5,detail:'Build fleet ships and provision orbital expeditions.'},
 ]
 const tier=(s,r,d)=>{
   const plots=s.estates?.[r]?.plots?.length||0
+  // Keep the existing project requirements (Village = 2, City = 4).
+  // A hamlet has homestead privileges plus a market and inns.
+  if(s.journey&&plots)return d.port&&d.fleet?6:Math.max(1,charterLevel(s,r)-1)
   return !plots?0:d.port&&d.fleet?6:d.keep?5:plots>=7&&d.wall?4:plots>=5?3:plots>=3?2:1
 }
 function settlementSites(seed,r,w,court){
@@ -68,6 +72,10 @@ function domain(raw){
     storage:Object.fromEntries(resources.map(k=>[k,val(raw?.storage?.[k])])),
     stock:val(raw?.stock,0,200),losses:val(raw?.losses)
   }
+  if(Number.isInteger(raw?.charter))d.charter=val(raw.charter,0,6)
+  d.government=typeof raw?.government==='string'&&Object.hasOwn(governments,raw.government)?raw.government:''
+  d.recognized=raw?.recognized===true
+  d.exports=val(raw?.exports)
   d.jobs=Array.from({length:d.workers},(_,i)=>{
     const id=raw?.jobs?.[i]
     return typeof id==='string'&&Object.hasOwn(jobs,id)?id:'miner'
@@ -87,6 +95,7 @@ export function initRealms(s){
     const sites=settlementSites(s.seed,r,w,court).map(([i,j,name],k)=>{
       const p=a?.sites?.[k],focus=['potion','ore','wood','crystal','flower','shroom','ore'][k]
       return {i,j,name,focus,v:villageState(p?.v,k,court.id,beat),pop:val(p?.pop,k===0?480:k<3?220:115,850),health:val(p?.health,90,100),
+        repairedUntil:clamp(Number.isFinite(p?.repairedUntil)?p.repairedUntil:0,0,s.workMinutes+1440),
         stock:Object.fromEntries(resources.map(id=>[id,val(p?.stock?.[id],id===focus?42:19+hash(s.seed,r,k,id.length)%8,stockLimit)]))}
     })
     const memory={}
@@ -106,6 +115,7 @@ export function initRealms(s){
     }
     return realm
   })
+  for(const r of s.realms.keys())registerLand(s,r)
 }
 function announce(a,beat,line){
   a.news.unshift({at:beat*180,line})
@@ -131,10 +141,11 @@ function incidentAt(s,r,n){
 export const incident=s=>incidentAt(s,s.r,season(s))
 export const incidentHP=(kind,r)=>kind===6?201+15*r:40+16*r
 export const incidentPrize=kind=>[{ore:5,crystal:3},{coin:55},{crystal:6},{coin:70,parts:3},{coin:48,chart:2},{rune:1,essence:3},{coin:90,ore:6}][kind]
+const protection=(s,d)=>defense(s,d)+(d.government==='marshal'?12:0)
 export function domainInfo(s){
   const a=realm(s),d=a.d,e=incident(s)
   return {tier:tier(s,s.r,d),spaceport:d.port,fleet:d.fleet,blockade:e.kind===3&&!e.done,
-    defense:defense(s,d)}
+    defense:protection(s,d)}
 }
 function advanceRealm(s,r,a,beat){
   const d=a.d,n=Math.floor(beat/4),event=incidentAt(s,r,n)
@@ -195,7 +206,7 @@ function advanceRealm(s,r,a,beat){
     }
   }
   if(!s.estates?.[r])return
-  const strength=defense(s,d)
+  const strength=protection(s,d)
   const raid=a.war&&roll%3===0
   if(raid&&strength<10+roll%18){
     const loss=Math.min(d.treasury,12+roll%21)
@@ -225,12 +236,15 @@ function payroll(s,r,a,beat){
       if(!dest?.health||!d.stock)continue
       const price=Math.ceil(3+8/(1+dest.stock.wood/8))
       d.stock--;dest.stock.wood=Math.min(stockLimit,dest.stock.wood+1);trade+=price
+      d.exports=Math.min(1e6,d.exports+1)
     }
   }
   if(d.cattle&&beat%2===0&&d.storage.shroom<30&&d.storage.flower<35){
     d.storage.shroom=Math.min(40,d.storage.shroom+d.cattle)
     d.storage.flower=Math.min(40,d.storage.flower+Math.ceil(d.cattle/2))
   }
+  if(d.government==='guild')trade=Math.floor(trade*1.5)
+  if(d.government==='assembly'&&d.workers)d.pantry=Math.min(60,d.pantry+2)
   workShift(s.estates[r],d)
   d.treasury=clamp(d.treasury+trade+earn+d.fleet*2-Math.floor((d.army+d.guard)/3),0,1e6)
 }
@@ -441,13 +455,25 @@ export function directive(g,action,index=0){
   const project=works.find(w=>w.id===action)
   let log=''
   if(!g.canRest())return 'Leave combat first.'
-  if(project){
+  if(action==='repairs')return repairDistrict(g,index)
+  if(action==='govern'){
+    if(!s.journey||!atHome||s.inside||tierNow<3)return 'Return outdoors to your chartered town.'
+    if(d.government||typeof index!=='string'||!Object.hasOwn(governments,index))return 'Government already chosen or unknown.'
+    d.government=index
+    log=t.name+' installed a new government · '+governments[index].name+'.'
+  }else if(action==='recognition'){
+    const issue=recognitionIssue(s)
+    if(issue)return issue
+    d.recognized=true
+    log=a.name+' recognized the sovereignty of '+t.name+'.'
+  }else if(project){
     if(!atHome||s.inside)return 'Return to your settlement outdoors.'
     if(tierNow<project.requires||d[action]||action==='barn'&&!d.farm)return 'Check settlement requirements.'
     if(action==='port'&&!s.drops.starheart)return 'Find a Starheart in a vault or by mining.'
     if(!transfer(s,project.cost))return 'Need '+describe(project.cost)
+    registerLand(s)
     if(action==='port')s.drops.starheart--
-    d[action]=true;g.train('construction',45)
+    d[action]=true;g.train('construction',s.journey?45*construction(s):45)
     log=t.name+' completed the '+project.name+'.'
   }else if(action==='assign'||action==='feed'){
     if(!atHome)return 'Return to your settlement first.'
@@ -474,6 +500,7 @@ export function directive(g,action,index=0){
     a.war=false;a.pact=a.beat+12;a.balance=0;a.rep=clamp(a.rep+8,-100,100)
     log=a.rival+' signed a 36-hour truce.'
   }else if(action==='war'){
+    if(s.journey&&tierNow<5)return 'Ratify the kingdom charter before declaring war.'
     if(!d.keep||a.war||a.pact>a.beat||!d.army)return 'Requires an army, a citadel and no treaty.'
     a.war=true;a.balance=5;log='Your army marched against '+a.rival+'.'
   }else if(action==='march'){
@@ -502,7 +529,7 @@ export function directive(g,action,index=0){
     if(!deposit&&!fitsPack(s,{[item]:amount}))return packFull
     d.storage[index]+=deposit?amount:-amount;g.gain(item,deposit?-amount:amount)
   }else if(action==='route'){
-    if(!d.depot||!p)return 'Build a caravan depot first.'
+    if(!d.depot||!Number.isInteger(index)||!p)return 'Build a caravan depot first.'
     if(d.routes.includes(index))d.routes=d.routes.filter(i=>i!==index)
     else{
       if(!transfer(s,{coin:9}))return 'Route contract costs 9 crowns.'
@@ -526,10 +553,10 @@ export function directive(g,action,index=0){
     transfer(s,{},{hide:d.cattle,rations:d.cattle*2});g.train('farming',22)
   }else{
     if(action==='workers'&&!atHome)return 'Hire villagers at your settlement.'
-    const options={workers:[1,hireLimit(t),{coin:8}],guard:[2,30,{coin:10,ore:1}],army:[5,40,{coin:14,rations:2}],fleet:[5,12,{pilot:1,parts:3,coin:30}],cattle:[1,10,{rations:2,coin:8}]}
+    const options={workers:[1,hireLimit(t),{coin:8}],guard:[2,30,{coin:10,ore:1}],army:[s.journey?4:5,40,{coin:14,rations:2}],fleet:[5,12,{pilot:1,parts:3,coin:30}],cattle:[1,10,{rations:2,coin:8}]}
     if(!Object.hasOwn(options,action))return 'Unknown order.'
     const [stage,limit,cost]=options[action]
-    if(stage>tierNow||d[action]>=limit||action==='cattle'&&!d.barn||action==='guard'&&!d.barracks||action==='fleet'&&!d.port)return 'Check requirements and capacity.'
+    if(stage>tierNow||d[action]>=limit||action==='cattle'&&!d.barn||action==='guard'&&!d.barracks||action==='army'&&!d.keep||action==='fleet'&&!d.port)return 'Check requirements and capacity.'
     if(!transfer(s,cost))return 'Need '+describe(cost)
     d[action]++
     if(action==='workers')d.jobs.push('miner')

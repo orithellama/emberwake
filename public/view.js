@@ -1,3 +1,7 @@
+import {seamSprite} from './art/guild-veins.js'
+import {mythicGear} from './mythics.js'
+import {sealCircle,courtAura,relicBurst} from './art/thrones.js'
+import {footfalls} from './art/footfalls.js'
 import {abyss,caveEffects,cavernGate,caveObject} from './art/caverns.js'
 import {fieldMaterials} from './regions.js'
 import {ventArt,veil} from './high-country.js'
@@ -5,11 +9,12 @@ import {afloat,skiffSprite} from './ocean.js'
 import {frontierSprite} from './art/frontier-fauna.js'
 import {biomeSprite} from './art/biome-sprites.js'
 import {GraphicsBudget} from './art/budget.js'
-import {projectile} from './art/ballistics.js'
-import {courierFX,enemyFX,impactFX,bladeFX,burnFX} from './art/battle.js'
+import {projectile,hostileBolt} from './art/ballistics.js'
+import {courierFX,enemyFX,impactFX,bladeFX,burnFX,guardFX,deflectFX,shockFX,damageLabels} from './art/battle.js'
+import {battleGround,battleLight,recoil} from './art/combat-light.js'
 import {paintEnvironment} from './art/environment.js'
 import {fireSprite,hearth,daylight,nightfall,castShadows,atmosphere,streetLight,movingTree,shakingLeaves,fallingTree} from './art/lighting.js'
-import {treeColors} from './art/surface-style.js'
+import {oreMotion,harvestFX} from './art/harvest-motion.js'
 import {paintCompanions,ridingSprite} from './companions.js'
 import {paintAdventure,colors} from './adventure.js'
 import {paintFishing} from './fishing.js'
@@ -33,6 +38,7 @@ import {wildlife} from './art/wildlife.js'
 import {mountains,peak} from './art/mountains.js'
 import {weatherFX,firePower} from './climate.js'
 import {paintWarning} from './bosses.js'
+import {guardianSprite} from './art/guardians.js'
 import {vessel} from './flight.js'
 import {W,H,monsters,random,region} from './world.js'
 import {royal,lunarGround} from './art/royal.js'
@@ -318,6 +324,7 @@ export class View{
     this.budget=new GraphicsBudget(this.quality,localStorage.getItem('ember:adaptive')!=='off')
     this.stage.size(this.w,this.h,this.quality)
     this.groundLayer??=makeCanvas(this.w,this.h).getContext('2d')
+    this.waterLight={}
     this.shadowMask??=makeCanvas(this.w,this.h).getContext('2d')
     for(const g of [this.groundLayer,this.shadowMask]){
       this.stage.release(g.canvas)
@@ -424,8 +431,9 @@ export class View{
     const roomView=z.shop||z.cabin
     const day=daylight(s),q=this.budget.detail
     const focus=game.buildCamera||s
-    const ox=round(w/2-(z.shop?0:z.cabin?s.x*Math.max(0,1-w/575):focus.x))
-    const oy=round(z.cabin?h/2-s.y*Math.max(0,1-h/425):h*.53-(z.shop?0:focus.y))
+    const [kickX,kickY]=roomView||conversing||aerial?[0,0]:recoil(game)
+    const ox=kickX+round(w/2-(z.shop?0:z.cabin?s.x*Math.max(0,1-w/575):focus.x))
+    const oy=kickY+round(z.cabin?h/2-s.y*Math.max(0,1-h/425):h*.53-(z.shop?0:focus.y))
     this.ox=ox;this.oy=oy
     const skyR=s.inside?4:s.r
     const backdrop=!z.moon&&(!s.continent||s.inside||w>2*W||h>1.85*H)
@@ -523,7 +531,7 @@ export class View{
         bridgeHeight(item.cell||z,hero?s.x:o.x??(x-ox),hero?s.y:o.y??(y-oy)):0
       item.y-=lift
       if(o.lift)item.y-=round(o.lift)
-      if(o.shake>t)item.x+=round(Math.sin((o.shake-t)*52)*2)
+      if(o.shake>t&&o.kind!=='tree'&&o.kind!=='stump')item.x+=round(Math.sin((o.shake-t)*52)*2)
       if(o.walking&&!enemy){f=Math.floor(t*9)%4;item.y-=f%2}
       if(hero&&afloat(game))item.image=skiffSprite(game)
       else if(hero&&s.companions.riding&&!s.inside)item.image=ridingSprite(game,item,f,dir,pose,art)
@@ -534,12 +542,13 @@ export class View{
         item.image=cache.get(key)
       }
       else if(o.echo||item.cell?.continent&&(o.kind==='cave'||o.kind==='dungeon'))item.image=cavernGate(o,item.cell,f)
+      else if(o.profile)item.image=guardianSprite(o.profile,f,dir,pose)
       else if(o.native)item.image=frontierSprite(o.native,f,dir,pose)
       else if(o.kind==='pickup'){
         item.image=floorIcon(o.item)
         item.pulse=Math.sin(t*3+o.x*.11+o.y*.17)
       }else item.image=o.camp?campArt(o,f,t):art(o.crawler?'crawler':o.kind,o.kind==='ship'&&!o.encounter?s.shipIndex:o.v||0,f,dir,s.inside?4:s.r,pose)
-      if(item.cell?.cavern&&!o.native&&['ore','rock','shroom','guardian','shrine','chest'].includes(o.kind))
+      if(item.cell?.cavern&&!o.native&&!o.profile&&['ore','rock','shroom','guardian','shrine','chest'].includes(o.kind))
         item.image=caveObject(item.image,item.cell.cavern,o.kind)
       if(o.kind==='fire'){
         item.heat=firePower(s,o,item.cell)
@@ -548,6 +557,7 @@ export class View{
       if(o.kind==='villager'||o.kind==='market'||o.citizen)item.image=townSprite(item.image,o,game,f)
       if(item.cell&&!item.cell.inside&&!o.camp&&!o.native)item.image=biomeSprite(item.image,o,item.cell,f)
       if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q,item.cell)
+      else if(o.kind==='ore')item.image=oreMotion(o.guildOre?seamSprite(item.image,o.guildOre):item.image,o,t,q,item.cell)
       if(!aerial&&(o.doorway||overhead.includes(o.kind))&&Math.abs(x-ox-s.x)<item.image.width*.46&&y>=oy+s.y&&y<oy+s.y+item.image.height-10){
         const original=item.image
         if(!cache.has(original)){
@@ -561,8 +571,9 @@ export class View{
     }
     const ground=this.groundLayer
     ground.clearRect(0,0,w,h)
-    if(!s.inside)paintEnvironment(ground,game,w,h,ox,oy,list,q)
+    if(!s.inside)paintEnvironment(ground,game,w,h,ox,oy,list,q,day.sky,this.waterLight)
     if(z.cavern)caveEffects(ground,z.cavern,ox,oy,t,q)
+    if(!aerial)footfalls(ground,game.fx,ox,oy,w,h,q)
     castShadows(ground,this.shadowMask,list,day,w,h,t,q)
     // Fallen crowns belong underneath characters and the night/weather pass.
     for(const fx of game.fx)if(fx.fall){
@@ -572,6 +583,8 @@ export class View{
       fallingTree(ground,fx.x+ox,fx.y+oy,sprite,fx,1-fx.life/fx.ttl,q,behind)
     }
     for(const item of list)if(item.o.kind==='pickup')lootPool(ground,item)
+    for(const {o,x,y} of list)if(o.throne!=null&&!o.gone)sealCircle(ground,o,x,y,t)
+    if(!aerial)battleGround(ground,game,courier,ox,oy,colors,q)
     stage.ground(ground.canvas,day.golden)
     for(const item of list){
       const {x,y,image}=item
@@ -593,11 +606,18 @@ export class View{
     }
     const cx=ox+s.x,cy=oy+s.y
     const light=nightState(game),night=light.phase
-    if(!roomView&&!z.moon)nightfall(g,game,light,list,w,h,cx,cy,glow)
+    if(!roomView&&!z.moon)nightfall(g,game,light,list,w,h,cx,cy,glow,day)
+    if(!aerial)battleLight(g,game,ox,oy,glow,q)
 
     atmosphere(g,game,day,w,h,q)
     if(aerial)return
+    // Keep warnings, target bars and the quest marker above the weather.
+    if(!roomView&&!z.moon){
+      veil(g,game,w,h,cx,cy,night,day.sky)
+      weatherFX(g,game,w,h,q,night,day.sky)
+    }
     paintAdventure(g,game,w,h,ox,oy,courier)
+    game.paintMission?.(g,ox,oy)
     if(z.cavern){
       for(const {o,x,y} of list)if(o.echo||o.kind==='shrine'||o.deeper||o.kind==='ore'){
         const ore=o.kind==='ore'
@@ -621,6 +641,7 @@ export class View{
     paintCompanions(g,game,ox,oy)
     paintFishing(g,game,ox,oy)
     pathFX(g,game,ox,oy)
+    if(courier&&game.guardUntil>t)guardFX(rect,game,courier.x,courier.y-10)
     if(!afloat(game))courierFX(rect,glow,courier?.riderLift?{...courier,y:courier.y-courier.riderLift}:courier,game,colors,q)
     const inquiry=['king','guard','archive','archive','lunar','relay','lunar','king'][s.crown?.stage??0]
     for(const item of list){
@@ -628,7 +649,16 @@ export class View{
       if(o.kind==='pickup'){
         if(item.offscreen)continue
         const top=y-image.height+item.bob
-        if(q>1)glow(x,top+6,13+item.pulse*2,'#ffe57c47')
+        const relic=o.item.startsWith('gear:')&&mythicGear[Number(o.item.slice(5))-mythicGear[0].id]
+        const tint=relic?.color||(o.item==='escapeScroll'?'#6dfbea':'')
+        if(tint){
+          glow(x,top+6,19+item.pulse*2,tint+'75')
+          for(let k=0;k<6;k++){
+            const rise=(t*13+k*4)%24
+            const rx=x+Math.sin(k*11+t+rise*.1)*7
+            rect(rx,top-rise,1,1+(k%2),rise<13?'#fff9d3':tint)
+          }
+        }else if(q>1)glow(x,top+6,13+item.pulse*2,'#ffe57c47')
         const ray=round(1+item.pulse)
         if(ray){
           rect(x+5-ray,top,ray*2+1,1,'#ffda69')
@@ -666,8 +696,8 @@ export class View{
         streetLight(g,item,day,t,night,glow,q)
         if(o.doorway&&o===nearest)this.text(titles[o.kind],x,y-image.height-5,'#ffebbb',13)
       }
+      if(o.kind==='tree'&&!item.offscreen)shakingLeaves(g,x,y,item,t,q,day)
       if((o.kind==='tree'||o.kind==='ore')&&o.cuts&&cell===z){
-        if(o.kind==='tree')shakingLeaves(g,x,y,item,t)
         const xx=x-o.hardness*3,yy=y-image.height-3
         rect(xx-1,yy-1,o.hardness*6+1,5,'#251935')
         for(let i=0;i<o.hardness;i++)rect(xx+i*6,yy,5,3,i<o.cuts?'#ffcd79':'#665471')
@@ -720,8 +750,23 @@ export class View{
         }
       }
       if(o.native&&!o.cuts&&!o.stunned&&o.state!=='windup'&&Math.hypot(x-cx,y-cy)<74)this.text(o.native.name+(o.native.veteran?' '+['','I','II','III','IV'][o.native.veteran]:''),x,y-image.height-(o.hp<o.max?12:6),o.native.color,11)
+      if(o.profile&&cell===z){
+        if(o.throne!=null)courtAura(rect,glow,o,x,y,t)
+        const wave=o.warning,open=o.exposed>t,top=round(oy+o.y)-81
+        if(wave?.clone){
+          g.save();g.globalAlpha=.64
+          g.drawImage(image,round(ox+wave.clone.x-image.width/2),round(oy+wave.clone.y-image.height))
+          g.restore()
+        }
+        const label=wave?.label||(open?'Exposed':o.boss&&!game.p.dungeon?'Sealed':'')
+        if(label)this.text(label,x,top,wave?'#ffe3ab':open?'#92ffe1':o.profile.color,12)
+        if(wave){
+          rect(x-22,top+4,44,3,'#33182e')
+          rect(x-21,top+5,round(42*(1-wave.life/wave.ttl)),1,'#ff9156')
+        }
+      }
       if(o.hp&&o.hp<o.max){
-        const width=o.native?.lair||o.boss?42:o.native?.veteran?28:19,xx=x-Math.floor(width/2),yy=y-image.height-5
+        const width=o.native?.lair||o.profile||o.boss?42:o.native?.veteran?28:19,xx=x-Math.floor(width/2),yy=y-image.height-5
         rect(xx-1,yy-1,width+2,4,'#29132d');rect(xx,yy,round(width*o.hp/o.max),2,'#ff465b')
       }
       if(o.service||o.merchant||o.kind==='letter'||(o.kind==='angel'&&!game.p.letter)||(o.kind==='villager'&&z.type==='village'&&!o.resident&&!game.p.job?.done)){
@@ -737,69 +782,55 @@ export class View{
         if(glow)rect(x+1,y-1,1,3,'#fff8cd')
       }else rect(x,y,c>.4?2:1,1,['#ffa2aabb','#ff8534','#fff4d8','#e567f4','#58d1f6'][skyR])
     }
-    if(!roomView&&!z.moon)weatherFX(g,game,w,h,q)
-    if(!roomView&&!z.moon)veil(g,game,w,h,cx,cy)
     for(const o of game.fx){
       const x=o.x+ox,y=o.y+oy,f=1-o.life/o.ttl
-      if(o.defeat){
-        const sprite=o.native?frontierSprite(o.native,1,o.dir):art(o.defeat,o.v,1,o.dir,s.r)
+      if(o.sigil!=null){
+        g.globalAlpha=1-f**3
+        relicBurst(rect,glow,o,x,y,f)
+        g.globalAlpha=1
+      }else if(o.defeat){
+        const sprite=o.profile?guardianSprite(o.profile,1,o.dir):o.native?frontierSprite(o.native,1,o.dir):art(o.defeat,o.v,1,o.dir,s.r)
         paintDefeat(g,sprite,o,x,y,f)
       }else if(o.shot){
         projectile(rect,glow,o,x,y-10,t,q)
       }else if(o.bolt){
-        for(let k=5;k>=0;k--)rect(x-k*o.dx*2,y-k*o.dy*2,k<2?4:2,k<2?4:2,k===0?'#fff5ff':o.color||'#b77cff')
-        glow(x,y,13,o.color?o.color+'b0':'#c246ffb0')
-      }else if(o.dust||o.chips){
-        const wood=o.tree&&treeColors(o.tree,o.tree)
+        hostileBolt(rect,glow,o,x,y,t,q)
+      }else if(o.deflect){
+        g.globalAlpha=1-f*f
+        deflectFX(rect,glow,o,x,y,f,q)
+        g.globalAlpha=1
+      }else if(o.chips){
+        harvestFX(g,x,y,o,f,q)
+      }else if(o.dust){
         g.globalAlpha=1-f*f
         for(let i=0;i<8;i++){
-          const dx=Math.cos(i*2.4)*f*(11+i*2),dy=o.chips?f*(f*45-24-i*3):Math.sin(i*2.4)*f*9
-          rect(x+dx,y+dy,i%3+1,2,i%2?wood?.trim||'#f8bc73':wood?.glow||'#ffedb9')
+          const dx=Math.cos(i*2.4)*f*(11+i*2),dy=Math.sin(i*2.4)*f*9
+          rect(x+dx,y+dy,i%3+1,2,i%2?'#f8bc73':'#ffedb9')
         }
         g.globalAlpha=1
-      }else if(o.nova&&o.weapon){
+      }else if(o.incoming||o.nova&&o.weapon){
         g.globalAlpha=1-f*f
         if(o.art?.school&&q>1)glow(x,y,(o.special?31:21)+o.art.rank,o.color+'85')
         impactFX(rect,o,x,y,f,q,cx,cy)
         g.globalAlpha=1
       }else if(o.nova){
         g.globalAlpha=1-f
-        const n=24+q*12
-        for(let i=0;i<n;i++){
-          const a=i/n*Math.PI*2+f*.23,r=o.nova*Math.sqrt(f)
-          rect(x+r*Math.cos(a),y+r*Math.sin(a),3,2,i%3?o.color:'#fff7ed')
-        }
-        g.globalAlpha=1
-      }else if(o.surface){
-        g.globalAlpha=1-f
-        if(o.water==='puddle'){
-          for(let i=-1;i<=1;i+=2){
-            rect(x+i*(1+f*5),y,2,1,'#c8effa')
-            rect(x+i*f*4,y-12*f*(1-f),1,2,'#a6e3fc')
-          }
-          rect(x-1,y+1,3,1,'#5b4b7688')
-        }else if(o.surface==='water'){
-          for(let a=0;a<24;a++){
-            rect(x+Math.sin(a*.262)*(4+f*10),y+Math.cos(a*.262)*(1+f*4),2,1,a%3?'#aafcff':'#fbffff')
-          }
-          for(let i=-1;i<=1;i+=2)rect(x+f*i*11,y-25*f*(1-f),2,2,'#b0faff')
-        }else if(o.wet||o.ttl>1){
-          rect(x-1,y-1,3,2,o.wet?'#3e2e5680':'#58364f80')
-          rect(x-1,y+1,2,1,o.wet?'#7de3ff88':'#fff6b488')
-        }else{
-          const c=({stone:'#aba0bf',grass:'#f9a298',dirt:'#ffd099',moonstone:'#b0faff',crystal:'#aa88ff',wood:'#e7a46d',moss:'#82c3a2'})[o.surface]||'#e4c59f'
-          for(const d of [-1,1])rect(x+d*(2+4*f),y-6*f,2,1,c)
-        }
+        shockFX(rect,o,x,y,f,q)
         g.globalAlpha=1
       }else if(o.text){
-        if(!conversing)this.text(o.text,x,y-f*19,o.color,12)
+        if(!conversing&&!o.damage)this.text(o.text,x,y-f*19,o.color,12)
       }
-      else if(o.zones)paintWarning(g,o.zones,ox,oy,f)
+      else if(o.zones)paintWarning(g,o.zones,ox,oy,f,o.hot)
       else if(o.fromX!==undefined){
         g.globalAlpha=1-f*f
         bladeFX(rect,o,x,y-8,ox+o.fromX,oy+o.fromY-12,f,q)
         g.globalAlpha=1
       }
+    }
+    if(!conversing)for(const label of damageLabels(game.fx,list,z,ox,oy)){
+      g.globalAlpha=label.alpha
+      this.text(label.text,label.x,label.y,label.color,label.size)
+      g.globalAlpha=1
     }
     const target=game.target()
     if(target&&!z.shop){

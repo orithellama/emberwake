@@ -1,4 +1,7 @@
 import {surface} from './actors.js'
+import {outcrop} from './outcrops.js'
+import {broadleaf,conifer,coalpine} from './woodland.js'
+import {portProps,portSprite} from './port.js'
 import {architecture} from './planet-architecture.js'
 import {grove,groundcover} from './planet-groves.js'
 import {harvest} from './planet-harvests.js'
@@ -10,27 +13,30 @@ const cache=new WeakMap()
 const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
 const {round,floor,sin,cos}=Math
 const factories=['house','forge','inn','bank','bakery','guild','library','chapel','tower']
+const regionalTrees=['forest','wetlands','desert','coast','elfwood','rainforest','tundra','highlands']
 export function biomeSprite(src,o,z,frame=0){
   if(!z||z.inside||o.camp||o.native)return src
   const profile=surfaceStyle(z)
+  if(z.portStyle&&portProps.has(o.kind))return portSprite(src,o.kind,z.portStyle,profile,frame)
   const cinder=profile.id===1
   const biome=o.habitat||z.biome
   let style
   if(o.kind==='tree'){
     if(profile.id>=3)style='grove'
     else if(profile.id===2)style=biome==='tundra'?'tundra':'highlands'
-    else if(['elfwood','rainforest','tundra','highlands'].includes(biome)&&!cinder)style=biome
+    else if(regionalTrees.includes(biome)&&!cinder)style=biome
     else if(cinder)style='char'
-  }else if(o.kind==='stump'&&(profile.id||['elfwood','rainforest','tundra','highlands'].includes(biome))){
+  }else if(o.kind==='stump'&&(profile.id||regionalTrees.includes(biome))){
     style='stump'
   }else if((profile.id&&['log','ore','cactus'].includes(o.kind))||
-    (o.kind==='log'&&['elfwood','rainforest','tundra','highlands'].includes(biome))){
+    (o.kind==='log'&&regionalTrees.includes(biome))){
     style=o.kind
   }else if(profile.id&&['bush','flower','shroom'].includes(o.kind)){
     style='cover'
   }else if(profile.id&&['palace','market','bank'].includes(o.kind)){
     style='canopy'
-  }else if(cinder){
+  }else if(o.kind==='rock'&&!cinder)style='outcrop'
+  else if(cinder){
     if(o.kind==='peak')style=biome==='sulfur'?'brimstone':'spires'
     if(o.kind==='rock')style=o.vent?'vent':'basalt'
     if(factories.includes(o.kind))style='industry'
@@ -40,7 +46,7 @@ export function biomeSprite(src,o,z,frame=0){
   if(!frames){frames=new Map();cache.set(src,frames)}
   const animated=style==='canopy'||style==='cover'||style==='ore'||style==='cactus'
   const phase=reduced?.matches?0:(frame+(o.x>>4)+(o.y>>5))&3
-  const habitat=!profile.id&&(style==='stump'||style==='log')?biome:''
+  const habitat=!profile.id&&(style==='stump'||style==='log'||style==='outcrop')?biome:''
   const key=style+profile.id+'/'+(o.v&3)+(animated?'/'+phase:habitat)
   if(frames.has(key))return frames.get(key)
   if(style==='canopy'){
@@ -67,7 +73,8 @@ export function biomeSprite(src,o,z,frame=0){
       l(light,x,y-18,x+d*11,y-27,x+d*12,y-34)
     }
   }
-  if(style==='cover')groundcover(grid,w,h,o.kind,profile,rand,phase)
+  if(style==='outcrop')outcrop(grid,profile,biome,v,rand)
+  else if(style==='cover')groundcover(grid,w,h,o.kind,profile,rand,phase)
   else if(style==='ore'||style==='cactus'||style==='log')
     harvest(grid,style,z,profile.id?profile:{...profile,...treeColors(o,z)},rand,phase)
   else if(style==='stump'){
@@ -80,36 +87,19 @@ export function biomeSprite(src,o,z,frame=0){
     b(wood.glow,7,3,3);b(ink,10,4,2)
   }else if(style==='grove')grove(grid,w,h,profile,rand,trunk)
   else if(style==='tundra'||style==='highlands'){
-    trunk('#68506a','#c79991')
-    const frost=style==='highlands'?'#70b3a2':'#bae8fc',shade=style==='highlands'?'#417986':'#7099cd',blue='#40588b',pine='#274264'
-    for(let k=4;k>=0;k--){
-      const x=mid+(k%2?1:-1),y=4+k*floor((h-28)/4),r=7+round(k*(w-22)/9)
-      const bottom=y+16
-      p(ink,x-r,bottom,x-r+5,bottom-7,x,y-3,x+r,bottom,x+4,bottom+3,x,bottom+6,x-5,bottom+3)
-      p(pine,x-r+2,bottom,x,y,x+r-2,bottom,x,bottom+4)
-      p(blue,x-r+2,bottom,x,y,x+2,bottom-3,x-7,bottom+2)
-      for(let d=-r;d<=r;d++){
-        const z=Math.abs(d)/r
-        const top=y-2+round(15*z),bough=round(4*cos(d*.52+k))
-        const len=Math.max(2,round((1-z)*12)+2+bough+rand(2))
-        b(shade,x+d,top,1,len+2);b(frost,x+d,top,1,len)
-        b('#fffcee',x+d,top,1,1+Math.max(0,round(len*(d<0?.66:.24))))
-        if(d<0&&rand(8)===0)b('C',x+d,top+len+2,1,1+rand(3))
-      }
-      for(let i=0;i<r;i++)b(i%3?pine:'Z',x+rand(r*2-5)-r+2,bottom-2+rand(4),2)
-    }
-    a('Z',mid-9,h-4,6,2);a('C',mid-10,h-5,4,1)
-    a('Z',mid+8,h-4,4,2);a('C',mid+7,h-5,3,1)
-  }else if(style==='rainforest'||style==='elfwood'){
-    const elf=style==='elfwood'
-    trunk(elf?'#63478a':'#754459',elf?'#cd8bdf':'#e67b55')
-    const leaf=elf?['#291b55','#502b85','#8239a2','#b24dc0','#de7ddd','#ffb5e7']:
+    conifer(grid,w,h,v,rand,style,profile.id===2)
+  }else if(['forest','wetlands','desert','elfwood'].includes(style)){
+    broadleaf(grid,w,h,style,v,rand)
+  }else if(style==='rainforest'||style==='coast'){
+    const coast=style==='coast'
+    trunk(coast?'#884a40':'#754459',coast?'#f4b869':'#e67b55')
+    const leaf=coast?['#162f4d','#175467','#1d847f','#39b494','#75dda0','#e2ffc5']:
       ['#183b43','#176052','#1d8c68','#42b765','#92cf55','#ddf786']
     const r=mid-5,top=floor(h*.4)
     // Long vines hang behind the crown, with roots and fruit lit from above.
     for(const d of [-1,1]){
-      for(let i=0;i<3;i++){
-        const x=mid+d*(10+rand(r-10)),end=h-(elf?23:11)-rand(12)
+      for(let i=0;!coast&&i<3;i++){
+        const x=mid+d*(10+rand(r-10)),end=h-11-rand(12)
         for(let y=top;y<=end;y++){
           const u=x+round(2*sin(y*.26+i))
           b(leaf[0],u,y,2)
@@ -134,54 +124,22 @@ export function biomeSprite(src,o,z,frame=0){
         b(leaf[i%3===0?5:4],u,v,1,1+i%2)
       }
     }
-    if(elf){
-      // Overlapping clusters of violet blossom above a string of lanterns.
-      for(let k=2;k>=0;k--){
-        for(let i=-k;i<=k;i++){
-          const x=mid+i*floor(r/3),y=10+k*9+rand(4)
-          const a1=floor(mid*.35)+rand(3)
-          a(leaf[0],x,y,a1,9);a(leaf[1],x,y-1,a1-1,8)
-          for(let j=0;j<8;j++){
-            const u=x+rand(a1*2-6)-a1+3,v=y+rand(10)-6
-            a(leaf[2],u,v,4,4);a(leaf[3],u,v-1,4,2)
-            b(leaf[4],u-2,v-3,3);b(leaf[5],u-2,v-4,2)
-          }
-        }
-      }
-      for(const d of [-1,1]){
-        const x=mid+d*floor(mid*.6),y=h-18-(d<0?4:0)
-        l(ink,x,32,x,y);l('Y',x-1,32,x-1,y)
-        p(ink,x-4,y,x,y-5,x+4,y,x+4,y+4,x,y+8,x-4,y+4)
-        p('Y',x-3,y,x,y-3,x+3,y,x+3,y+4,x,y+6,x-3,y+4)
-        b('I',x-2,y,5,4);b('W',x-1,y,2,4)
-        b('A',x-3,y+4,6);b('l',x,y+7,1,3)
-        b('C',x-5,y-3,2);b('l',x+4,y+9)
-      }
-    }else{
-      for(let k=2;k>=0;k--)for(const d of [-1,1]){
-        frond(mid-d*3,top-7+k*4,r+rand(4),d,k*2)
-        frond(mid,top-6+k*6,r-6+rand(4),d,k*3)
-      }
-      for(const d of [-1,1])frond(mid,14,12+d*2,d,0)
-      for(let i=0;i<5;i++){
-        const x=mid-10+rand(21),y=top+5+rand(7)
-        a('#9f2944',x,y,2,3);a('#ff5645',x,y-1,2,2);b('Y',x-1,y-2,2)
-      }
-      for(const d of [-1,1])for(let k=1;k<4;k++){
-        const x=mid+d*(8+k),y=h-6
-        p(leaf[k],x,y,x+d*(2+k),y-8+k,x+d*(4+k),y-9+k,x+d*2,y+2)
-        l(leaf[4],x,y,x+d*(3+k),y-7+k)
-      }
+    for(let k=2;k>=0;k--)for(const d of [-1,1]){
+      frond(mid-d*3,top-7+k*4,r+rand(4),d,k*2)
+      frond(mid,top-6+k*6,r-6+rand(4),d,k*3)
+    }
+    for(const d of [-1,1])frond(mid,14,12+d*2,d,0)
+    for(let i=0;i<5;i++){
+      const x=mid-10+rand(21),y=top+5+rand(7)
+      a('#9f2944',x,y,2,3);a('#ff5645',x,y-1,2,2);b('Y',x-1,y-2,2)
+    }
+    for(const d of [-1,1])for(let k=1;k<4;k++){
+      const x=mid+d*(8+k),y=h-6
+      p(leaf[k],x,y,x+d*(2+k),y-8+k,x+d*(4+k),y-9+k,x+d*2,y+2)
+      l(leaf[4],x,y,x+d*(3+k),y-7+k)
     }
   }else if(style==='char'){
-    trunk('#402543','#dc513b')
-    for(let i=-2;i<=2;i++){
-      const x=mid+i*8,y=8+rand(13)
-      p(ink,mid-4,h-13,x-4,y+9,x,y,x+4,y+12,mid+5,h-13)
-      p('#472044',mid-3,h-16,x-3,y+9,x,y+1,x+1,y+10,mid+1,h-20)
-      l('R',x-3,y+12,x,y+1,x+1,y+8)
-      l('Y',x-1,y+4,x,y+1)
-    }
+    coalpine(grid,w,h,v,rand)
   }else if(style==='spires'||style==='brimstone'||style==='vent'||style==='basalt'){
     const small=o.kind==='rock',sulfur=style==='brimstone'
     const dark=sulfur?'#572e41':'#2d1b3b',edge=sulfur?'#c88536':'#69528c'

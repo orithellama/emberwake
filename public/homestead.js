@@ -9,9 +9,10 @@ import { icon } from './art/icons.js'
 import { actor } from './art/actors.js'
 import { occupiedBase } from './obstacles.js'
 import { fitsPack,packFull } from './pack.js'
-import { directive,realm,works,stages } from './realms.js'
+import { directive,realm,works } from './realms.js'
 import { jobs,employee,hireLimit,mealsNeeded,countJob } from './household.js'
 import { dressCitizens } from './cultures.js'
+import { registerLand,construction,survival,nextCharter,ratify,plotLock,settlementStage,wilderness,trainingHint } from './charters.js'
 
 // Income accrues per plot. A shop built just before payday starts its own clock.
 const plans = {
@@ -33,12 +34,10 @@ const units = {wood:'timber',ore:'ore',coin:'crowns',flower:'sunleaf',shroom:'gl
 const costs = ['wood','ore','coin']
 export const estateCost=kind=>Object.fromEntries(costs.map((k,i)=>[k,plans[kind].cost[i]]))
 const cycle = 360
-const terrain = new Set(['forest','meadow','wetlands','coast','highlands','desert','badlands','tundra','rainforest','elfwood','obsidian','sulfur'])
-const wilderness = z => z.continent && !z.inside && terrain.has(z.type)
 const integer = (n,bound) => Number.isInteger(n) && Math.abs(n) <= bound
 const siteKey = (s,t) => zoneKey(s.r,t.i,t.j)
 const atTown = (s,t) => t && s.i === t.i && s.j === t.j
-const title = game => stages[game.domain().tier]
+const title = game => settlementStage(game.s)
 const validName = input => {
   const name = typeof input==='string' ? input.trim().normalize('NFC').replace(/\s+/gu,' ') : ''
   return /^[\p{L}\p{N}][\p{L}\p{N}\p{M} ’'-]{0,23}$/u.test(name) ? name : ''
@@ -233,6 +232,8 @@ function site(game,kind,auto=false) {
   if (!levelGround(z,s.x,s.y)) return 'Step onto level, dry land to build.'
   if (z.objects.some(o => !o.gone && monsters.includes(o.kind) && o.alert>game.time && distance(s,o)<80)) return 'Finish the fight first.'
   if (has(town,kind)) return 'Already built.'
+  const lock=plotLock(s,kind)
+  if(lock)return lock
   if (!ready(town,kind)) return 'Build the '+plans[plans[kind].needs || 'house'].name.toLowerCase()+' first.'
   if(auto){
     // Prefer the nearest unused frontage, then fill remaining dry lots.
@@ -297,6 +298,8 @@ export function estateReady(game,kind,moving=false){
   if(issue)return issue
   if(moving)return has(town,kind)?'':'Select a building in your village'
   if(has(town,kind))return 'Already built · Choose Move to rearrange'
+  const lock=plotLock(s,kind)
+  if(lock)return lock
   if(!ready(town,kind))return 'Build the '+plans[plan.needs||'house'].name.toLowerCase()+' first'
   return ''
 }
@@ -346,6 +349,7 @@ export function buildEstate(game,kind,options={}) {
   const plan = plans[kind]
   if (costs.some((k,i) => available(s,k)<plan.cost[i])) return 'Gather the missing supplies first.'
   const list = estates(s)
+  registerLand(s)
   const town = list[s.r] ??= {i:s.i,j:s.j,name:validName(name)||names[hash(s.seed,s.r,s.i,s.j)%names.length],plots:[]}
   const bill=estateCost(kind)
   for(const [id,n] of Object.entries(costPlan(s,bill)))game.gain(id,-n)
@@ -357,7 +361,7 @@ export function buildEstate(game,kind,options={}) {
     s.respawn = position(s.r,town)
     s.waystones[game.zone.key] = {...s.respawn,name:town.name}
   }
-  game.train?.('construction',32)
+  game.train?.('construction',s.journey?32*construction(s):32)
   game.xp(20,'craft')
   game.sound('level')
   game.emit('save')
@@ -413,6 +417,7 @@ export function removeEstate(game,kind){
   const issue=removalIssue(game,kind)
   if(issue)return issue
   const {s}=game,t=estates(s)[s.r],refund=estateRefund(game,kind)
+  registerLand(s)
   if(kind==='wall')realm(s).d.wall=false
   else if(kind==='house'){
     if(returnsHome(s,t))s.respawn=null
@@ -533,7 +538,7 @@ function staffPanel(game,body,local,run){
   const feed=button('Stock 4 meals · 2 mushrooms',()=>run('feed'))
   feed.disabled=!local||!d.workers||d.pantry>56||available(s,'shroom')<2
   controls.append(hire,feed)
-  const demand=mealsNeeded(d),supply=countJob(d,'grower')*2
+  const demand=mealsNeeded(d),supply=countJob(d,'grower')*2+(d.government==='assembly'?2:0)
   body.append(controls)
   const status=el('div','townBrief')
   const morale=d.morale<30?'On strike':d.morale<55?'Restless':d.morale<80?'Content':'Thriving'
@@ -628,13 +633,25 @@ export function estatePanel(game,body,show,close,build){
     banner.append(stats)
     if(!local)banner.append(pin(town,'home'))
   }else{
-    summary.append(el('b','','Found a settlement'),el('small','','Place a house to create a waystone and set your return point. Choose Camp for tents and fires.'))
+    summary.append(el('b','','Found a settlement'),el('small','',s.journey?
+      'Survival '+survival(s)+' · Construction '+construction(s)+' · A house gives you a waystone.':
+      'Place a house to create a waystone and set your return point. Choose Camp for tents and fires.'))
     if(!wilderness(game.zone)&&!s.inside){
       const site=nearestWilderness(s)
       if(site)banner.append(pin(site,'wilderness'))
     }
   }
   body.append(banner,feedback)
+  const charter=nextCharter(s)
+  if(page==='Build'&&charter){
+    const deed=charter.index===1,where=deed?!wilderness(game.zone):!local||s.inside
+    const pay=button(deed?'Buy deed':'Ratify',()=>result(ratify(game)),true)
+    pay.disabled=!!(charter.issue||where)
+    const bill=charter.fee?' · '+charter.fee.toLocaleString('en-US')+' crowns':''
+    body.append(row(icon('mail'),charter.name+bill,
+      [charter.terms,charter.issue&&charter.issue+'.',deed?trainingHint:''].filter(Boolean).join(' '),pay))
+    if(deed)return
+  }
   if(!town&&page!=='Build'){
     body.append(button('Plan a house',()=>visit('Build'),true))
     return
@@ -706,7 +723,7 @@ export function estatePanel(game,body,show,close,build){
       cost.append(span)
     }
     card.children[1].append(cost)
-    if(missing)card.children[1].append(el('small','','Needs '+plans[plan.needs||'house'].name))
+    if(missing)card.children[1].append(el('small','',typeof missing==='string'?missing:'Needs '+plans[plan.needs||'house'].name))
     list.append(card)
   }
   if(town&&!d.wall){
@@ -719,7 +736,7 @@ export function estatePanel(game,body,show,close,build){
   availablePlans.sort(([a],[b])=>Number(ready(town,b))-Number(ready(town,a)))
   for(const [kind,plan] of availablePlans){
     const bill=estateCost(kind)
-    offer(kind,plan,bill,!ready(town,kind),()=>{
+    offer(kind,plan,bill,plotLock(s,kind)||!ready(town,kind),()=>{
       if(!town&&name.value.trim()&&!validName(name.value))return result(nameHint)
       build({village:true,kind,name:name.value})
     })

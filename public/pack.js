@@ -171,19 +171,21 @@ function attach(game,z,record){
 export function populateLoot(game,z){
   for(const p of game.s.pack.floor[z.key]||[])attach(game,z,p)
 }
-export function placeLoot(game,item,count){
+export function placeLoot(game,item,count,at=game.s){
   const {s,zone:z}=game,list=s.pack.floor[z.key]??=[]
   const near=z.objects.filter(o=>!o.gone&&o.kind==='pickup')
-  const prior=near.find(o=>o.item===item&&o.count+count<=carryLimit(item)&&Math.hypot(o.x-s.x,o.y-s.y)<26)
+  const prior=near.find(o=>o.item===item&&o.count+count<=carryLimit(item)&&Math.hypot(o.x-at.x,o.y-at.y)<26)
   if(prior){
     prior.count+=count
     prior.record.count=prior.count
     return
   }
+  // Ground loot stays at the victim, even on a long ranged kill. If a
+  // flying enemy died over an obstacle, keep an accessible fallback.
   let x=s.x,y=s.y
-  // Prefer a clear spot within reach. In cramped rooms use the player's tile.
+  if(at!==s&&game.clearDropSpot(at.x,at.y)){x=at.x;y=at.y}
   for(const [dx,dy] of [[15,9],[-15,9],[0,19],[21,-6],[-21,-6],[0,-16],[28,9],[-28,9]]){
-    const a=Math.round(s.x+dx),b=Math.round(s.y+dy)
+    const a=Math.round(at.x+dx),b=Math.round(at.y+dy)
     if(!game.clearDropSpot(a,b))continue
     if(near.some(o=>Math.hypot(o.x-a,o.y-b)<13))continue
     x=a;y=b;break

@@ -1,3 +1,5 @@
+import {guildAction} from './guild.js'
+import {charge} from './campaign.js'
 import {fieldStudy} from './professions.js'
 import {fishGuide,shoals} from './fish-species.js'
 import {frontierPacks} from './frontier-ecology.js'
@@ -68,7 +70,9 @@ export function letterOption(game,speaker,back){
 }
 
 export function fieldAction(game,kind,value){
+  charge(game,kind,value)
   fieldStudy(game,kind,value)
+  guildAction(game,kind,value)
   const {s}=game,fish=kind==='catch'
   if(kind==='arrive'){
     if(!s.inside||s.inside!==archive(s))return

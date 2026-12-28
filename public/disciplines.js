@@ -1,3 +1,4 @@
+import {mythicFor} from './mythics.js'
 import {gravityAt} from './orbit.js'
 import {rank} from './professions.js'
 
@@ -248,7 +249,15 @@ export function specialMove(s){
   const art=unlocked(s,tool,id)
   if(art)return {tool,art}
   const active=s.slot===6&&hasRangedWeapon(s)?'bow':s.style
-  return {tool:active,art:selected(s,active)}
+  const base=selected(s,active),weapon=mythicFor(s,active)
+  if(!weapon)return {tool:active,art:base}
+  // An explicitly bound special still wins. Auto follows the held relic.
+  const i=weapon.id-7204
+  const [radius,limit,mult,stun]=[
+    [96,12,3.5,3],[98,6,1.35],[190,12,3.8,5],[196,8,4],[113,12,4.2],
+    [225,10,4.5],[180,6,4],[172,1,6],[230,6,5],[190,1,2.2],[129,10,5],[236,12,4,6],[232,1,2.6]
+  ][i]
+  return {tool:active,art:{...base,special:weapon.special,effect:weapon.effect,relic:i,radius,limit,mult,specialStun:stun}}
 }
 export const preparedSpell=s=>unlocked(s,'staff',s.fighting?.spell)
 // The staff’s normal attack and the prepared spell are independent choices.

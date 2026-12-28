@@ -17,11 +17,11 @@ function setup(seed = 317) {
 test('all fifteen forge types have designs in every material, tier and realm', () => {
   const names = new Set(designs.map(o => o.name))
   const effects = new Set(designs.map(o => JSON.stringify(Object.entries(o.bonus).sort())))
-  assert.equal(names.size, 7204)
+  assert.equal(names.size, gearCount)
   assert.equal(slots.length, 15)
   assert.ok(effects.size > 1000)
   for (const {id} of slots) {
-    const items = designs.filter(o => o.slot === id && !o.nightfire)
+    const items = designs.filter(o => o.slot === id && !o.nightfire && !o.mythic && !o.guild)
     assert.equal(items.length, 480)
     assert.equal(new Set(items.map(o => o.material)).size, 12)
     assert.equal(new Set(items.map(o => o.rarity)).size, 5)

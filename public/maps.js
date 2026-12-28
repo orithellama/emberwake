@@ -1,3 +1,4 @@
+import {currentChapter,firstVisit} from './kingdoms.js'
 import {worlds} from './lore.js'
 import {pad,launchIssue,reachable} from './airfield.js'
 import {outerSystem} from './space.js'
@@ -18,7 +19,7 @@ import {fishGuide,fishingGround} from './fish-species.js'
 import {rodWorld,pinRod} from './fishing.js'
 import {fishSprite} from './art/fish.js'
 import {waterKind} from './art/continents.js'
-import {areaName,areaAt,zoneKey,hash,random,distance,monsters,W,H,region} from './world.js'
+import {areaName,areaAt,zoneKey,hash,random,distance,isThreat,W,H,region} from './world.js'
 import {walkable,surfaceAt} from './art/terrain.js'
 import {previewColor,sampleRows} from './map-terrain.js'
 import {wards} from './districts.js'
@@ -89,7 +90,12 @@ function positionDots(ctx,game,project,all=true,zone=game.zone){
   for(const o of zone.objects){
     if(o.gone)continue
     const [x,y]=project(o)
-    if(monsters.includes(o.kind)){
+    if(o.kind==='cow'){
+      box(ctx,x-3,y-2,7,5,ink);box(ctx,x-2,y-1,5,3,cream);box(ctx,x-1,y-1,2,2,'#744550')
+    }else if(o.guildOre){
+      diamond(ctx,x,y,4,ink);diamond(ctx,x,y,3,o.guildOre==='copper'?'#f98d49':'#adc9dc')
+      box(ctx,x-1,y-1,2,1,cream)
+    }else if(isThreat(o)){
       const size=o.boss?4:3
       diamond(ctx,x,y,size,ink);diamond(ctx,x,y,size-1,'#ff424e')
       box(ctx,x-1,y-1,2,1,'#ffad7b')
@@ -464,7 +470,7 @@ export function updateMini(game){
 
 function combat(game){
   // Same detection distances as the enemies' pursuit logic.
-  return game.cd>0||game.zone.objects.some(o=>!o.gone&&monsters.includes(o.kind)&&
+  return game.cd>0||game.zone.objects.some(o=>isThreat(o)&&
     (!o.boss||game.p.dungeon)&&distance(o,game.s)<(o.boss?290:game.zone.type==='harbor'?53:97))
 }
 function titleAt(ctx,text,x,y,tint,size=18){
@@ -1375,7 +1381,9 @@ function galaxyChart(game,body,close,count,choose){
   const {s}=game,away=onFrontier(s),seed=s.campaign?.seed??s.seed
   const entries=outerSystem(seed).filter(o=>o.kind==='planet'||o.kind==='realm')
   const rank=o=>o.index+(o.kind==='planet'?worlds.length:0)
-  entries.sort((a,b)=>rank(a)-rank(b))
+  const mission=currentChapter(s)
+  const next=o=>!!mission&&mission.world===rank(o)
+  entries.sort((a,b)=>s.journey?firstVisit(rank(a))-firstVisit(rank(b)):rank(a)-rank(b))
   const here=o=>o.kind==='realm'?!away&&o.index===s.r:o.index===s.frontier
   const unlocked=o=>here(o)||access(s,o).open
   const status=o=>here(o)?'Here':unlocked(o)?'Unlocked':'Locked'
@@ -1389,7 +1397,7 @@ function galaxyChart(game,body,close,count,choose){
   const portrait=canvas(144,144,'atlasGlobe'),title=el('div','atlasIdentity')
   const controls=el('div','atlasCourse')
   const cards=new Map()
-  let current=entries.find(here)||entries[0],filter='All'
+  let current=entries.find(next)||entries.find(here)||entries[0],filter='All'
   bg.className='atlasSky'
   hero.append(bg,portrait,title)
   scroll.append(hero,details)
@@ -1416,7 +1424,7 @@ function galaxyChart(game,body,close,count,choose){
     const info=story?worlds[i]:biomes[i],rule=access(s,o),held=story&&s.progress[i].boss
     const tag=el('span','atlasStatus',status(o))
     tag.classList.toggle('sealed',!unlocked(o));tag.prepend(seal(unlocked(o)))
-    const sector=(story?'Story':'Survey')+' · '+hubs[o.sector][0]
+    const sector=(next(o)?'Quest':story?'Realm':'Survey')+' · '+hubs[o.sector][0]
     title.replaceChildren(el('small','',sector),el('strong','',o.name),el('span','',rule.theme),tag)
     paintGlobe(performance.now())
     const facts=el('div','atlasStats')
@@ -1453,6 +1461,7 @@ function galaxyChart(game,body,close,count,choose){
     else if(local)reason=issue||'You are on this world.'
     else if(!reason)reason=issue||(story?'Take off and warp, or fly to orbit.':'Fly to orbit and select Land to explore.')
     else if(issue)reason+=' '+issue
+    if(s.journey&&rule.reason&&!local)reason=rule.reason
     const note=el('div','atlasRouteNote',reason)
     note.setAttribute('role','status')
     controls.replaceChildren(note)
@@ -1475,7 +1484,7 @@ function galaxyChart(game,body,close,count,choose){
       const {i,j}=pad(s)
       command(local?'Show surface':'Find ship',()=>choose(false,local?undefined:{i,j}))
     }
-    if(!away&&!s.ended&&s.progress.every(p=>p.boss)){
+    if(!s.journey&&!away&&!s.ended&&s.progress.every(p=>p.boss)){
       const bell=command('Ring the bell',()=>{if(!launchIssue(game)){close();game.finish()}},true)
       bell.disabled=!!issue
     }
@@ -1487,7 +1496,7 @@ function galaxyChart(game,body,close,count,choose){
     const terrain=o.kind==='realm'?access(s,o).theme:biomes[o.index].theme
     const state=el('span','',status(o))
     const rods=lines(o)
-    text.append(el('strong','',o.name),el('small','',terrain+' · '))
+    text.append(el('strong','',(next(o)?'★ ':'')+o.name),el('small','',terrain+' · '))
     text.lastChild.append(state)
     b.append(mark,text)
     if(rods.length){
@@ -1501,7 +1510,7 @@ function galaxyChart(game,body,close,count,choose){
     cards.set(o,b)
   }
   const groups={
-    All:()=>true,Story:o=>o.kind==='realm',Survey:o=>o.kind==='planet',
+    All:()=>true,...(s.journey?{Quest:next}:{Story:o=>o.kind==='realm'}),Survey:o=>o.kind==='planet',
     Open:unlocked,Locked:o=>!unlocked(o)
   }
   function show(name){

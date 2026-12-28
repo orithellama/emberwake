@@ -4,7 +4,8 @@ import {inks} from './gear.js'
 // belongs to Fire of the Night weapons, independent of their base metal.
 const metal=inks.map(row=>row.map(n=>'#'+n.toString(16).padStart(6,'0')))
 metal.push(['#210f2a','#542348','#952436','#ed4a2f','#ff9843','#fff19c'])
-const gems=['#ff665d','#ff9639','#f496ff','#79dbff','#fff15c','#b191ff','#63ffe4','#a3ff76']
+const gems=['#ff665d','#ff9639','#f496ff','#79dbff','#fff15c','#b191ff','#63ffe4','#a3ff76',
+  '#83ee91','#ffc696','#c5e9e8','#97edff','#ffde80','#fd5b9a','#f37631','#dafff9']
 const piping=['#b56a52','#eeb781','#b9deff','#ffb6f4','#ffca55']
 
 export function outfit(parts){

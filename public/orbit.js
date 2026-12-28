@@ -1,3 +1,4 @@
+import {driveLock} from './kingdoms.js'
 import {localVoice} from './cultures.js'
 import {intrigue} from './crown.js'
 import {surveys} from './starfields.js'
@@ -68,7 +69,7 @@ export function operate(game,o){
     case 'exit':case 'return':return game.leaveRoom()
     case 'moon':
       if(Number.isInteger(s.frontier))return game.emit('panel','survey')
-      if(!s.gear.warp)return game.emit('panel','departure')
+      if(!s.gear.warp||driveLock(s))return game.emit('panel','departure')
       game.sound('warp')
       game.jump(s.i,s.j,0,85,'moon')
       return

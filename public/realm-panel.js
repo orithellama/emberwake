@@ -1,7 +1,9 @@
 import {ingredientPlan,localYield} from './harvests.js'
 import {W,H} from './world.js'
 import {vessel} from './flight.js'
+import {ready} from './airfield.js'
 import {realm,incident,incidentHP,price,stages,works,directive,incidents,caravan} from './realms.js'
+import {campingHint,charters,construction,governments,nextCharter,ratify,recognitionIssue,settlementStage,standing,surveyWorks,survival,trainingHint} from './charters.js'
 import {groups,trades,practice,progress,label,describe} from './professions.js'
 import {icon} from './art/icons.js'
 import {scenery} from './art/scenery.js'
@@ -47,7 +49,7 @@ export function realmPanel(id,game,body,ui){
       el('strong','',ev.name),el('div','desc',ev.desc))
     ribbon.append(mark,heading)
     if(!ev.done)ribbon.append(action(...pin(ev)))
-    body.append(ribbon,buttons(['Build mode',build,true],[s.gear.warp?'Take off':'Repair ship',launch]))
+    body.append(ribbon,buttons(['Build mode',build,true],[ready(s)?'Take off':'Repair ship',launch]))
     title(a.name+' · '+(a.war?'At war':'At peace')+' · '+a.rep+' standing')
     const c=caravan(s)
     if(c)body.append(row('bag','Merchant caravan',c.from.name+' → '+c.to.name+' · '+Math.floor(c.progress*100)+'% of route',buttons(pin({i:Math.round(c.x/W),j:Math.round(c.y/H)}))))
@@ -60,6 +62,23 @@ export function realmPanel(id,game,body,ui){
     say(a.war?'At war with '+a.rival+' · Front '+a.balance+' · Reach +42 to win.':
       a.pact>a.beat?'Truce with '+a.rival+' · '+(a.pact-a.beat)*3+'h left.':'The border with '+a.rival+' is quiet.')
     body.append(buttons(doOrder('Treaty · '+(d.keep?10:25)+' crowns','treaty'),a.war?doOrder('Send 3 ore','aid'):doOrder('Declare war','war'),a.war&&doOrder('March · 2 rations','march')))
+    if(s.journey){
+      if(d.keep){
+        const issue=recognitionIssue(s)
+        body.append(row('crown',d.recognized?'Sovereignty recognized':'Royal recognition',
+          d.recognized?'Sign the kingdom charter at home.':issue||'The court is ready to recognize your independence.',
+          !d.recognized&&buttons(pin(a.sites[0]),doOrder('Seek recognition','recognition'))))
+      }
+      title('Public works · Construction '+construction(s))
+      say('Bring supplies to each site to earn Construction XP and standing. Jobs reopen after 12 minutes of play.')
+      for(const [i,p] of a.sites.entries()){
+        const job=surveyWorks(s,i)
+        if(!job)continue
+        const here=p.i===s.i&&p.j===s.j&&!s.inside
+        body.append(row(p.focus,p.name+' · '+job.name,
+          job.wait||!p.health?job.issue:job.detail,buttons(here?!job.issue&&doOrder('Repair','repairs',i):pin(p))))
+      }
+    }
     title('Local markets')
     say('Send relief locally for 3 wood and 1 ore or remotely for 4 wood, 2 ore and 8 crowns. Trade routes ship wood from your depot.')
     for(const [i,p] of a.sites.entries()){
@@ -71,11 +90,30 @@ export function realmPanel(id,game,body,ui){
   }
   if(id==='domain'){
     const level=info.tier
-    title(stages[level]+' · '+(t?.plots.length||0)+(t?.plots.length===1?' plot · ':' plots · ')+d.treasury+' crowns')
+    title(settlementStage(s)+' · '+(t?.plots.length||0)+(t?.plots.length===1?' plot · ':' plots · ')+d.treasury+' crowns')
     body.append(panorama(s,d,level))
-    say(requirements[level]+' Morale '+d.morale+'% · Defense '+info.defense+' · Colonies '+info.colonies)
+    if(s.journey){
+      const charter=nextCharter(s)
+      say('Construction '+construction(s)+' · Best standing '+standing(s)+' · '+d.exports+' deliveries')
+      if(charter)body.append(row('mail',charter.name+' · Construction '+charter.level+(charter.fee?' · '+charter.fee.toLocaleString('en-US')+' crowns':''),
+        [charter.terms,charter.issue].filter(Boolean).join(' '),buttons([charter.index===1?'Buy deed':'Ratify',()=>refresh(ratify(game)),true])))
+      else say(t?requirements[level]: 'Deed secured. Place your house in open wilderness.')
+      body.append(buttons(['Public works & diplomacy',go('council')]))
+    }else say(requirements[level])
+    say('Morale '+d.morale+'% · Defense '+info.defense+' · Colonies '+info.colonies)
     body.append(buttons(['Build mode',build,true],['Manage town',go('estate')],t&&pin(t),['Professions',go('professions')]))
     if(!level)return
+    if(s.journey&&level>=3){
+      title('Government')
+      if(d.government){
+        const gov=governments[d.government]
+        body.append(row('crown',gov.name,gov.detail))
+      }else{
+        say('Make a permanent choice outdoors at home.')
+        for(const [id,gov] of Object.entries(governments))
+          body.append(row('crown',gov.name,gov.detail,buttons(doOrder('Elect','govern',id))))
+      }
+    }
     title('Household')
     say('Payroll and deliveries run every 90 seconds of active play. Sleep advances the calendar only.')
     body.append(buttons(doOrder('Collect stores','ledger'),doOrder('Tax · '+d.tax+'%','tax'),d.depot&&doOrder('Load 5 wood · '+d.stock+' in transit','stock'),d.depot&&['Routes',go('council')]))
@@ -101,6 +139,8 @@ export function realmPanel(id,game,body,ui){
   if(id==='professions'){
     const heading=el('h3','','Workshop · '+s.bag.coin+' crowns')
     body.append(heading)
+    if(s.journey)body.append(row('house','Survival '+survival(s)+' · Construction '+construction(s),
+      campingHint+' '+trainingHint,buttons(['Council',go('council')])))
     say('Train in the field. Each level 2 recipe makes supplies without awarding XP.')
     const bar=el('div','tabs')
     body.append(bar)
@@ -169,6 +209,9 @@ function panorama(s,d,level){
 
 export function realmPages(){
   return [
+    ...charters.slice(1).map(c=>({id:'charter-'+c.name.toLowerCase(),name:c.name+' charter',category:'Guides',art:['icon','house'],
+      description:c.terms,stats:{...(c.level?{Construction:c.level}:{}),Fee:c.fee?c.fee.toLocaleString('en-US')+' crowns':'None'},
+      source:'In the campaign, open Town or Domain. Buy your deed in the wilderness and sign each later charter outdoors at home. '+trainingHint})),
     ...incidents.map(([name,,description],i)=>({id:'incident-'+i,name,category:'Quests',art:['icon',art[i]],description,
       stats:{Interval:'12 game hours',Standing:'+9',...([2,3,6].includes(i)?{'Enemy HP by realm':[0,1,2,3].map(r=>incidentHP(i,r)).join(' / ')}:{})},
       source:'Open Menus → Dispatch or press L. Pin the incident and reach its marker before the deadline.'})),
@@ -177,7 +220,10 @@ export function realmPages(){
     ...[
       ['commerce','Local markets','coin','Supply, damaged districts, wars and your reputation set local prices. Buy surplus where the price is low. Sell at a settlement where demand is high. A caravan travels between districts.'],
       ['borders','Diplomacy and war','sword','Support your side with ore or soldiers. A treaty lasts 36 hours. Ruined settlements stop trading until you send relief. News reaches the dispatch board every three game hours.'],
-      ['civic','Settlement stages','house',requirements.join(' ')],
+      ['civic','Settlement stages','house','Campaign charters progress from Camp through Homestead, Hamlet, Village, Town, City, Kingdom and Civilization. Land rights, government and commerce are local to each planet. Existing settlements retain their privileges. Legacy games follow the original rules. '+requirements.join(' ')],
+      ['works','Public works','wood',trainingHint+' Use Council to pin a district. Bring supplies there to earn crowns, Construction XP and three standing. Each district has a separate 12-minute cooldown in active play.'],
+      ['government','Government','crown','A chartered town chooses one permanent government in Domain. '+Object.values(governments).map(g=>g.name+' · '+g.detail).join(' ')],
+      ['sovereignty','Royal recognition','crown','Bring your city to 50 local or faction standing. Build the citadel, recruit eight soldiers and sign a treaty. Ask the court for recognition in Council at the capital, then sign the Kingdom charter at home. Keep a trade route open and stay at peace for an allied kingdom.'],
       ['trust','Trust and betrayal','mail','Visit residents on separate days. Gifts improve local standing and two favors let you hire a companion. Stealing breaks trust. Repay the victim to make amends.']
     ].map(([id,name,k,description])=>({id:'civic-'+id,name,category:'Guides',art:['icon',k],description,stats:{Menu:'Menus · N'},
       source:id==='trust'?'Speak to a resident, then open Menus → Companions to manage your recruits.':id==='civic'?'Choose Menus → Domain to see the next settlement stage.':'Choose Menus → Council for regional prices, relief and diplomacy.'}))

@@ -194,7 +194,9 @@ try{
   await page.keyboard.press('Escape')
   await page.getByText('Main menu',{exact:true}).click()
   const arena=newGame(413),[i,j]=layout(413,0,true).dungeon
-  Object.assign(arena,{i,j,inside:'dungeon',x:0,y:-6})
+  // This tests the victory dialog and trophy save. An endgame courier
+  // can finish the tougher stag while the smoke test holds attack.
+  Object.assign(arena,{i,j,inside:'dungeon',x:0,y:-6,level:99,hp:540,mastery:{sword:461000}})
   Object.assign(arena.progress[0],{letter:true,cave:true,dungeon:true})
   arena.gear.blade=3
   await load(arena)
@@ -202,7 +204,7 @@ try{
   await shot(page,'battle')
   await page.keyboard.press('f')
   await page.keyboard.down('Space')
-  await page.getByText(/Briarheart acquired/).waitFor()
+  await page.getByText(/Briarheart acquired/).waitFor({timeout:20000})
   await page.keyboard.up('Space')
   await shot(page,'trophy')
   await page.locator('#panel').getByText('Continue',{exact:true}).click()

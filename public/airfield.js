@@ -1,11 +1,12 @@
-import {W,H,monsters,distance} from './world.js'
+import {W,H,isThreat,distance} from './world.js'
 import {terrainBlock,landscape} from './art/continents.js'
 import {walkable} from './art/terrain.js'
 import {occupiedBase} from './obstacles.js'
+import {driveLock,routeLock} from './kingdoms.js'
 import {worlds} from './lore.js'
 
-export const ready=s=>!!s.gear.warp&&s.fleet.includes(s.shipIndex)
-export const reachable=(s,r)=>ready(s)&&Number.isInteger(r)&&!!worlds[r]&&(!r||!!s.progress[r-1].boss)
+export const ready=s=>!!s.gear.warp&&!driveLock(s)&&s.fleet.includes(s.shipIndex)
+export const reachable=(s,r)=>ready(s)&&Number.isInteger(r)&&!!worlds[r]&&!routeLock(s,r)&&(!r||!!s.progress[r-1].boss)
 export const fieldShip=o=>!o.gone&&o.kind==='ship'&&!o.encounter
 export function pad(s){
   const p=s.parking
@@ -17,6 +18,7 @@ export function besideShip(game){
   return !game.s.inside&&game.zone.objects.some(o=>fieldShip(o)&&distance(game.s,o)<58)
 }
 export function launchIssue(game){
+  if(driveLock(game.s))return driveLock(game.s)
   if(!ready(game.s))return 'Repair the warp drive first.'
   if(game.s.inside&&!game.zone.cabin)return 'Step outside before taking off.'
   if(!game.zone.cabin&&!besideShip(game)&&!game.s.upgrades.core)return 'Go to your ship. The Ship marker on the world map shows where you parked.'
@@ -57,5 +59,5 @@ export function touchdown(game,x,y){
     if(occupiedBase(z,p.x,p.y,22,berth))return false
     for(const dx of [-23,0,23])for(const dy of [-11,10])if(!dry(p.x+dx,p.y+dy))return false
   }
-  return game.canRest(z,{x:p.x,y:p.y+24})&&!z.objects.some(o=>!o.gone&&monsters.includes(o.kind)&&distance(o,p)<70)
+  return game.canRest(z,{x:p.x,y:p.y+24})&&!z.objects.some(o=>isThreat(o)&&distance(o,p)<70)
 }

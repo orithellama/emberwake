@@ -136,10 +136,10 @@ function transient(type, start, end, duration, level, delay = 0, attack = .003, 
 }
 
 // A step starts with the low heel impulse, followed by surface displacement.
-export function step(surface, foot = 0, speed = 1, water = '') {
+export function step(surface, foot = 0, speed = 1, water = '', {mounted,wet,quiet} = {}) {
   if (!ctx || silent || paused || ctx.state === 'closed') return
   const pace = Math.min(1.7, Math.max(.45, speed))
-  const volume = (.75 + pace * .25) * (.92 + Math.random()*.16)
+  const volume = (quiet ? .34 : 1) * (.75 + pace * .25) * (.92 + Math.random()*.16)
   const pitch = (.94 + Math.random()*.12) * (foot & 1 ? 1.03 : .97)
   const time = Math.min(1.25, 1 / Math.sqrt(pace))
   const sound = (type, from, to, length, gain, delay = 0, attack = .003, q) =>
@@ -154,6 +154,22 @@ export function step(surface, foot = 0, speed = 1, water = '') {
       grit(hz, hz*.54, length*(.75+Math.random()*.5), gain*(.6+Math.random()*.4),
         .007 + (i+Math.random())*.023, .001, 1.1 + Math.random())
     }
+  }
+  if (mounted && !water) {
+    // Pair the front and rear hooves. Hard roads ring, soft terrain absorbs
+    // the impact and kicks up grit instead.
+    const hard = ['stone','wood','crystal','moonstone'].includes(surface)
+    for (const delay of [0, .074 + Math.random()*.013]) {
+      body(hard ? 355 : 154, hard ? 136 : 64, .097, .108, delay)
+      grit(hard ? 2200 : 745, hard ? 670 : 245, .075, .205, delay)
+    }
+    if (!hard) grains(3, surface==='snow' ? 2300 : 950, 1280, .063, .105)
+    return
+  }
+  if (wet && !water) {
+    // Carry a fading little splash onto the bank after leaving the water.
+    grit(2130, 470, .098, .035*wet, .019, .008)
+    body(414, 970, .058, .006*wet, .072)
   }
   switch (water || surface) {
     case 'grass':

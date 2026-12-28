@@ -1,0 +1,83 @@
+/* Starfall Trials. Keep the live controls in view even on a landscape phone. */
+#modal[data-panel=trials] #panel{
+  width:min(720px,95cqw);max-height:94cqh;
+  background:linear-gradient(155deg,#54364f,#392942 165px,#2d213d);
+  box-shadow:inset 0 0 0 2px #e1a771,inset 0 0 0 5px #75415a,inset 0 0 0 7px #42253c,0 6px #150d22,0 16px 48px #10071a90
+}
+.trialBook{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.trialPicker,.trialControls,.trialRoster,.trialTabs,.trialTop,.trialTell,.trialScore{display:flex;align-items:center;gap:6px}
+.trialBook .action{gap:5px;flex:1;min-width:0;line-height:1;padding:7px 5px}
+.trialBook button canvas{width:1.25em;flex-shrink:0}
+.trialPicker .action{min-height:2.75em}
+.trialStage{width:100%;background:#1d142a;border:2px solid #1c112b;box-shadow:0 2px #805670;border-radius:6px}
+.trialPitch,.trialTable,.trialRoster:not(:empty),.trialResult{
+  background:linear-gradient(100deg,#2e1f3a,#22162e);
+  display:grid;gap:4px;border:2px solid #634461;border-radius:6px;padding:10px 13px
+}
+.trialTop{justify-content:space-between}
+.trialTop .action{flex:0 0 auto;font-size:19px;padding:6px 12px}
+.trialGuide{color:var(--gold);font-size:20px}
+.trialTabs button{flex:1;min-width:0;font-size:22px;background:#251833;color:#d8c4dc;border-radius:4px;align-self:stretch;padding:6px}
+.trialTabs .chosen{background:#724353;box-shadow:inset 0 -3px #f2ad67;color:var(--gold)}
+.trialTable{min-height:74px;max-height:185px;overflow:auto;scrollbar-color:#916b83 #291b35;scrollbar-width:thin}
+.trialScore{gap:10px;border-top:1px solid #6c4765}
+.trialScore>span:nth-child(2){flex:1;overflow-wrap:anywhere}
+.trialScore b{min-width:4em;text-align:right}
+.myTrial{color:var(--gold)}
+.trialResult{justify-items:center;padding-block:20px}
+.trialResult canvas{width:80px}
+.trialResult h3{font-size:34px;margin:0}
+.trialFinal{font-size:44px;color:var(--gold);text-shadow:var(--shadow)}
+.trialRoster:not(:empty){display:flex;gap:4px 15px;flex-wrap:wrap;font-size:20px;overflow-wrap:anywhere}
+.trialRoster:empty{display:none}
+.trialTell{height:52px;justify-content:center;text-align:center;font-size:29px;text-shadow:var(--shadow);color:var(--gold)}
+.trialHerb{position:relative;border:2px solid var(--lip);border-radius:5px;background:#21142f;width:min(9%,48px);aspect-ratio:1;display:grid;place-items:center}
+.trialHerb canvas{width:100%}
+.trialHerb span{position:absolute;bottom:-4px;right:1px;font-size:21px}
+.nextHerb{border-color:var(--gold)}
+.trialMeter{height:9px;border-radius:3px;background:#140e22;overflow:hidden}
+.trialMeter i{display:block;height:100%;transform-origin:left center}
+.trialInput{min-height:60px;touch-action:manipulation}
+.trialInput kbd{font-size:17px}
+.trialFeed{color:var(--mint)}
+.trialMiss,.trialNote{color:#ffa192}
+.trialNote:not(:empty){margin-top:9px}
+.trials .trialHint{text-align:center}
+@container(max-width:690px) or (max-height:620px){
+  #modal[data-panel=trials] #panel{padding:12px 14px;max-height:97cqh}
+  #modal[data-panel=trials] #heading{font-size:26px}
+  #modal[data-panel=trials] #panel header{margin-bottom:2px}
+  .trialBook{gap:6px;font-size:20px}
+  .trialBook .action,.trialTabs button{font-size:18px}
+  .trialBook .desc,.trialRoster:not(:empty),.trialGuide{font-size:17px}
+  .trialTell{font-size:22px;height:39px;gap:3px}
+  .trialHerb{max-width:36px}
+  .trialPicker .action{flex-direction:column;align-self:stretch}
+  .trialInput{flex-direction:column;min-height:52px}
+  .trialInput kbd{display:none}
+  .trialPitch,.trialTable,.trialRoster:not(:empty){padding:6px 8px}
+}
+@container(max-height:480px){
+  .trialPicker+.trialStage{display:none}
+  .trialPicker .action{min-height:35px;flex-direction:row}
+  .trialBook:has(.trialInput){gap:4px}
+  .trialBook:has(.trialInput) .trialStage{height:min(22cqh,105px);object-fit:contain}
+  .trialBook .trialInput{flex-direction:row;min-height:36px}
+  .trialBook .trialTop .action,.trialInput{padding:3px 6px}
+  .trialTell{height:31px;font-size:21px}
+  .trialHerb{max-width:30px}
+  .trialMeter{height:6px}
+}
+@container(max-height:365px){
+  .trials .trialHint{display:none}
+  .trialBook:has(.trialInput) .trialStage{height:16cqh}
+  .trialBook:has(.trialInput) .trialRoster{padding:0 6px;font-size:15px}
+}
+@container(max-width:430px){
+  .trialControls .trialInput{align-self:stretch}
+  .trialControls:has(.trialInput:nth-child(4)) span{font-size:15px}
+}
+@container(max-width:375px){
+  .trialControls:has(.trialInput:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+  .trialControls:has(.trialInput:nth-child(4)) .trialInput{flex-direction:row;min-height:42px}
+}

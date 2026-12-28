@@ -1,3 +1,4 @@
+import {driveLock,routeLock} from './kingdoms.js'
 import {worlds} from './lore.js'
 import {surveys} from './starfields.js'
 
@@ -55,7 +56,10 @@ export function access(s,o){
       reason='Buy a gas mask in Ship → Kit.'
     }
   }
-  if(!s.gear.warp)reason='Repair your warp drive.'
+  const gate=routeLock(s,o.kind==='planet'?o.index+4:o.index)
+  if(gate){reason=gate;gear=''}
+  if(driveLock(s))reason=driveLock(s)
+  else if(!s.gear.warp)reason='Repair your warp drive.'
   else if(!s.fleet?.includes(s.shipIndex))reason='Select a ship you own.'
   return {open:!reason,reason,theme,hazard,current,gear}
 }

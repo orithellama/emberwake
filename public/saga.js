@@ -1,3 +1,5 @@
+import {chapter,chapterTarget,stageChapter,readChapter} from './campaign.js'
+import {journeyPanel,offerJourney} from './journey-panel.js'
 import {ingredientPlan} from './harvests.js'
 import {depthAt} from './caverns.js'
 import {acts,chapters,aftermath} from './throne.js'
@@ -36,6 +38,7 @@ function agenda(game){
   return item
 }
 export function mission(game){
+  if(game.s.journey)return chapter(game)
   const {s}=game
   if(!s.saga?.active||Number.isInteger(s.frontier)||!s.continent||!s.r&&!game.p.letter)return
   const m=agenda(game)
@@ -49,6 +52,7 @@ function here(game,m){
   return m&&game.s.i===m.pos[0]&&game.s.j===m.pos[1]
 }
 export function sagaTarget(game){
+  if(game.s.journey)return chapterTarget(game)
   const m=mission(game),{zone:z,s}=game
   if(!m||s.pin?.r===s.r&&!s.inside)return
   if(!here(game,m))return s.inside?z.objects.find(o=>o.exit):null
@@ -73,6 +77,7 @@ function locate(z,x,y){
   return {x:0,y:26}
 }
 export function stageMission(game){
+  if(game.s.journey)return stageChapter(game,locate)
   const {s,zone:z}=game,m=mission(game)
   if(!z||Number.isInteger(s.frontier))return
   if(z.objects.some(o=>o.saga||o.guardPost))z.objects=z.objects.filter(o=>!o.saga&&!o.guardPost)
@@ -100,6 +105,7 @@ export function enableSaga(game,active){
   game.emit('save')
 }
 export function readMission(game,o){
+  if(game.s.journey)return readChapter(game,o)
   const {s,zone:z}=game,m=mission(game)
   if(!m||o.saga!==m.id||!z.objects.includes(o)||distance(o,s)>46)return
   const {entry:e,step}=m
@@ -146,6 +152,7 @@ export function finalLetter(s){
 }
 
 export function sagaPanel(game,body,{el,btn}){
+  if(game.s.journey)return journeyPanel(game,body,{el,btn})
   const {s}=game,{list,step,pos}=agenda(game)
   const active=s.saga?.active
   const [title,lead]=acts[s.r]
@@ -186,6 +193,7 @@ export function sagaPanel(game,body,{el,btn}){
       }
     }
     if(!active)paragraph('Story mode adds battles and decisions to your current voyage. Your sigils, items and discoveries stay with you.')
+    if(playing)offerJourney(game,body,actions,{el,btn})
     if(playing)actions.append(btn(active?'Pause story':'Start story mode',()=>{
       enableSaga(game,!active)
       sagaPanel(game,body,{el,btn})

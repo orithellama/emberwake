@@ -62,7 +62,8 @@ test('island expansion preserves the pilot, opened chests, letters and guardian 
   g.s.gear.warp=1;g.s.bag.wood=47
   g.mark(g.zone.objects.find(o=>o.kind==='chest'))
   g.jump(...g.goals.dungeon,0,0,'dungeon')
-  g.hit(g.zone.objects.find(o=>o.boss),999,'sword')
+  const guardian=g.zone.objects.find(o=>o.boss)
+  g.hit(guardian,guardian.max*2,'sword')
   const h=new Game(expandWorld(g.s))
   assert.equal(g.s.inside,'dungeon')
   assert.equal(h.s.bag.wood,47)

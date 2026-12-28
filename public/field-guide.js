@@ -32,10 +32,10 @@ export function fieldEntries(game){
 }
 
 const guides=[
-  ['First steps','compass','hero','Walk to your first village','Follow the gold arrow to Nell’s letter. A mint arrow means you are tracking a pin.',[
+  ['First steps','compass','hero','Meet the child at the wreck','The gold arrow marks your next mission. New solo voyages start beside Moth. A mint arrow means you are tracking a pin.',[
     ['Move','Click or tap the ground. WASD, arrow keys or the left stick cancel the route. Select a person, enemy or resource to approach and act.'],
     ['Interact','Press E or tap the action prompt. Take the north road from your ship to reach town. Enter a shop at its door, talk to the keeper at the back and leave through the south door.'],
-    ['Journal','J opens quests and letters. Choose Story to follow the struggle for the throne. Track quest sets a mint pin. Solve encounters marked with a mint question mark to fill the Fieldbook.'],
+    ['Journal','J opens quests and letters. Choose Story to follow the six acts and accept work for the five orders. Track quest sets a mint pin. Solve encounters marked with a mint question mark to fill the Fieldbook.'],
     ['Bloomreach','From the ship, head north through green forests to the snowy peaks. Look west for dark elf woods, east for the jungle and south for the dunes. M opens the map.'],
     ['Menus','Press N or tap the grid to see all menus. Back returns to your previous panel. Esc pauses or closes a menu. P opens Friends. H opens this guide.']
   ]],
@@ -70,10 +70,10 @@ const guides=[
     ['Building','Choose Menus → Build mode or press Z to set up camp. Press U for town building and checkpoints. L opens Dispatch, Town, Domain and Council.'],
     ['Expeditions','Look for quarries and ruins outside the city. Defeat every foe on each of five floors. Leave through the map.']
   ]],
-  ['Spaceflight','warp','ship','Repair Moth and take off','Recover the Seed Sigil from the Briar Stag. Craft a warp drive with 3 heartwood, 2 star ore and 1 aether. Press E near Moth and choose Board for the cabin or Take off for flight.',[
+  ['Spaceflight','warp','ship','Repair Moth and take off','Complete Act I and recover the Seed Sigil from the Briar Stag. Craft a warp drive with 3 heartwood, 2 star ore and 1 aether. Press E near Moth and choose Board for the cabin or Take off for flight.',[
     ['Take off','Use Menus → Take off near your repaired ship. A warp core lets you launch remotely from safe ground. The Ship marker on your map shows where you parked.'],
     ['Hover','Fly over the terrain with WASD or the stick. Press E to land on open, dry ground away from enemies. Press Space or tap Ascend to enter orbit.'],
-    ['Chart','Plot a flight to any orbit. Choose Warp to travel to an unlocked story world. Each route needs the preceding guardian’s sigil.'],
+    ['Chart','Plot a flight to any orbit. Choose Warp to travel to an unlocked story world. Follow the star to your next story mission. Check Locked for the required chapter or kit.'],
     ['Cruise','Long routes accelerate automatically. For manual cruise, steer and hold Shift or Boost for 1.25 seconds. Check your fuel on the chart. Ship → Refine aether restores 35 fuel.'],
     ['Outposts','Register at an outpost, then survey the nearby planet. File all three readings at that outpost for crowns and permanently free fuel and repairs there.'],
     ['Return','Select Home in orbit to fly back to your campaign world. Choose Descend, then Land to continue on foot.'],

@@ -1,0 +1,38 @@
+.guildSide{display:grid;grid-template-rows:auto minmax(0,1fr);gap:7px;min-height:0;min-width:0}
+.guildFilter{min-width:0;width:100%;padding:5px 9px;background:#291934;color:var(--cream);border:2px solid #996d87;border-radius:5px;font:inherit}
+.guildStage .logChoice{min-height:76px;line-height:1.03}
+.guildStage .logActions{flex-wrap:wrap;gap:5px}
+.guildStage .logActions button{min-width:0;margin:0;white-space:normal}
+.guildWiki{color:var(--mint);text-decoration:none;margin-right:auto;font-size:.97em}
+.guildWiki:hover,.guildLink:hover{color:#fff}
+.guildTool{display:flex;align-items:center;gap:15px;background:#23172f;padding:11px;border:2px solid #805273;border-radius:5px}
+.guildTool canvas{width:65px;height:65px}
+#panel .guildTool h3{color:var(--gold);margin:0;font-weight:400;line-height:1}
+.guildEnough,.guildTool small,.guildNext small,.guildScore{color:var(--mint)}
+.guildShort{color:#ffab9f}
+.guildNext,.guildBlank{background:#23172e;padding:10px 14px;border-left:4px solid var(--gold);border-radius:4px;line-height:1.12}
+.guildBlank{text-align:center;padding:24px}
+.guildBlank canvas{width:72px}
+.guildLink{background:#21152c;color:var(--gold);padding:3px 8px;border:1px solid #70506b;border-radius:4px;margin:1px 4px 2px 0;font-size:.95em}
+.logStep .guildLink{margin-left:auto}
+#panel .guildTabs .guildScore{display:grid;align-content:center;flex:none;margin-left:auto}
+@container(max-height:540px) or (max-width:760px){
+  .guildStage .logChoice{min-height:58px;padding:4px}
+  .guildTool canvas{width:43px;height:43px}
+  .guildNext{padding:7px}
+  .guildStage .logActions{padding:4px 6px}
+  .guildStage .logActions button{font-size:17px;min-height:24px}
+  .guildStage .logChoice canvas{width:24px}
+}
+@container(max-width:550px){
+  .guildStage{grid-template-columns:minmax(0,32fr) minmax(0,68fr)}
+  #panel .guildTabs .guildScore{display:none}
+  .guildStage .logChoice canvas,.guildStage .logChoice small:first-child{display:none}
+  .guildStage .logChoice strong{font-size:.97em}
+  .guildStage .logStep{flex-wrap:wrap}
+  .guildStage .logStep div{flex:1;min-width:80px}
+  .guildStage .logActions button{flex:1;max-width:100%}
+  .guildStage .logActions button:first-child{margin:0}
+  .guildStage .logList{padding:4px}
+  .guildStage .logCaption{max-width:78%}
+}

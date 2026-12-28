@@ -1,7 +1,11 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFrontier } from './frontier.js'
+
+// Release archives contain the built assets in dist instead of public.
+const {createTrialHost}=await import(existsSync(new URL('./public/trials-host.js',import.meta.url))?
+  './public/trials-host.js':'./dist/trials-host.js')
 
 const code=()=>randomBytes(24).toString('base64url')
 const digest=b=>createHash('sha256').update(b).digest()
@@ -48,6 +52,18 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
   }
   const hidden=(p,q)=>p.blocked.includes(q.id)||q.blocked.includes(p.id)
   const frontier=createFrontier({dir,seed,now,records,hidden})
+  const scoreFile=dir&&join(dir,'trials-'+seed+'.json')
+  const trials=createTrialHost({now,code,records,hidden,
+    scores:scoreFile&&existsSync(scoreFile)?JSON.parse(readFileSync(scoreFile,'utf8')):[],
+    save(scores){
+      if(!scoreFile)return
+      writeFileSync(scoreFile+'.tmp',JSON.stringify(scores),{mode:0o600})
+      renameSync(scoreFile+'.tmp',scoreFile)
+    }})
+  const disconnect=p=>{
+    sessions.delete(p.login);p.login=null;p.pos=null
+    frontier.leave(p.id);trials.leave(p.id)
+  }
   const online=p=>p.login&&p.last>now()-15000
   function take(key,cap,ms){
     let bucket=rates.get(key)
@@ -58,7 +74,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
     if(!data||typeof data!=='object')reject(400,'Expected an object')
     for(const [key,c] of pending)if(c.until<=now())pending.delete(key)
     for(const [key,c] of rates)if(c.end<=now())rates.delete(key)
-    for(const [key,p] of sessions)if(p.last<now()-60000){sessions.delete(key);p.login=null;p.pos=null;frontier.leave(p.id)}
+    for(const p of sessions.values())if(p.last<now()-60000)disconnect(p)
     if(rates.size>4096)reject(503,'Server busy')
     take('ip:'+ip,250,1000)
     const {op}=data
@@ -85,7 +101,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
       if(!records.has(id)&&records.size>=512)reject(403,'Server roster full.')
       if([...sessions.values()].filter(p=>online(p)&&p.id!==id).length>=16)reject(403,'Server full.')
       const p=records.get(id)||{id,friends:[],blocked:[],requests:[],events:[]}
-      if(p.login){sessions.delete(p.login);frontier.leave(p.id)}
+      if(p.login)disconnect(p)
       p.requests??=[]
       Object.assign(p,{name,login:code(),last:now(),pos:null})
       records.set(id,p);sessions.set(p.login,p);save()
@@ -95,8 +111,13 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
     if(!p)reject(401,'Session expired. Join again.')
     p.last=now()
     take('player:'+p.id,18,1000)
-    if(op==='leave'){sessions.delete(token);p.login=null;p.pos=null;frontier.leave(p.id);return {}}
+    if(op==='leave'){disconnect(p);return {}}
+    if(op==='trials'){
+      if(frontier.active(p.id))reject(409,'Leave the shared frontier before entering a trial.')
+      return trials.handle(p,data)
+    }
     if(op==='frontier'){
+      trials.leave(p.id)
       if(data.command)take('frontier:'+p.id,8,1000)
       return frontier.handle(p,data)
     }
@@ -124,6 +145,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
       p.events=p.events.filter(e=>e.from!==q.id);q.events=q.events.filter(e=>e.from!==p.id)
     }
     if(op==='block'||op==='remove'||op==='decline'){
+      if(op!=='decline')trials.leave(p.id)
       clear()
       if(op==='block')p.blocked.push(q.id)
       save();return {}

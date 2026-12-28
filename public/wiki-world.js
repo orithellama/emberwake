@@ -1,9 +1,11 @@
 import {rares} from './scarcity.js'
 import {townPlans} from './homestead.js'
+import {charters,plotStages} from './charters.js'
 import {disciplines,tempo,wandPower} from './disciplines.js'
 import {nextXP,skillThreshold} from './progression.js'
 import { worlds } from './lore.js'
 import { trophies } from './bosses.js'
+import { guardianStats } from './boss-roster.js'
 import { areaName, monsterHP } from './world.js'
 import { titles } from './districts.js'
 import { shipNames, shipModels, hullBonusText } from './flight.js'
@@ -109,6 +111,9 @@ function creatures(add){
       'A wraith circles between volleys. Stay back so you can slip between its three purple rays, or roll across them as they pass.'],
   ]
   const health=kind=>worlds.map((_,r)=>monsterHP(kind,r)).join(' / ')
+  add('creature-cow','Pasture cow','Creatures',sprite('cow'),'Bloomreach · East Pasture (1, 0), one region east of the landing',
+    'Attack with Space, then pick up the hide with E or tap it. Tan the hide with one Sunleaf at the Guild workshop to make ranged armor. Cattle do not count as ordinary enemies for guild hunting tasks.',
+    {HP:String(monsterHP('cow',0)),Drop:'1 cowhide',Experience:'8 Hunting XP · 6 Combat XP',Respawn:'5 minutes of active play'})
   for(const [kind,name,difficulty,source,text] of species){
     const e=moves[kind]
     const stats={Difficulty:difficulty,HP:health(kind),Realms:regions,
@@ -154,26 +159,21 @@ function creatures(add){
       'Veteran HP':ranks.map(rank=>'+'+rank.hp).join(', '),'Veteran hit':ranks.map(rank=>'+'+rank.damage).join(', '),
       Respawn:huntDelay/60+' active minutes for ordinary hunting packs. Step away from their spawn.',
       'Hit protection':'1.05 s','Starplate':'30% less incoming damage'})
-  const attacks=[
-    'A circle of roots bursts outward to 57 pixels from the marked center.',
-    'Two intersecting bands of fire cut the floor into four safe corners.',
-    'The largest star marks your feet. Two smaller stars land northwest and southeast.',
-    'A dark wave fills the space between radii 36 and 125 pixels.',
-  ]
   worlds.forEach((world,r)=>{
     const t=trophies[r]
     for(const sentinel of [false,true]){
+      const boss=guardianStats(r,undefined,sentinel)
       const location=sentinel?mine(r)+' · B5':'The Sealed Vault'
-      const name=sentinel?mine(r)+' Sentinel':world.boss
-      const strategy=sentinel?'Clear the final expedition floor to claim its cache.':'Find the letter in '+world.village+' and solve both seals to wake this guardian.'
+      const strategy=sentinel?'Clear the final expedition floor to claim its cache.':'Follow the story in the quest book to wake this guardian.'
       const bonus=r*2+(sentinel?2:0)
-      const stats={Difficulty:sentinel?'Elite sentinel':'Realm guardian',HP:monsterHP('guardian',r)+(sentinel?90:0),
-        Attack:t.attack,Contact:10+bonus,Blast:18+bonus,Warning:'1.15 s, then 0.92 s in phase III',
+      const stats={Difficulty:sentinel?'Elite sentinel':'Realm guardian',HP:boss.hp,
+        Attack:boss.moves.join(' → '),Contact:0,Blast:boss.damage+bonus,Warning:'1.15 s, then 1.05 s in phase II and 0.92 s in phase III',
         Interval:'3.75 s, then 2.9 s below 68% HP and 2.25 s below 33% HP',
-        Reward:sentinel?'2 crowns and 18 Combat XP. The vault cache pays separately.':world.sigil+' and '+t.name}
+        Loot:'An Eclipse pearl, three units of forging material and one Rare or better gear drop.',
+        Reward:Math.floor(boss.hp/25)+' crowns, 180 Hunting XP and '+Math.round(boss.hp/10)+' Combat XP. '+(sentinel?'The vault cache pays separately.':world.sigil+', three aether and '+t.name)}
       if(!sentinel)stats.Power=t.power
-      add((sentinel?'sentinel-':'guardian-')+r,name,'Creatures',sprite('guardian',r,r),world.name+' · '+location,
-        strategy+' '+attacks[r]+' '+t.cue+' Shatter armor with a parry counter or combine a frost spell with fire.',stats)
+      add((sentinel?'sentinel-':'guardian-')+r,boss.name,'Creatures',sprite(sentinel?'sentinel':'guardian',r,r),world.name+' · '+location,
+        strategy+' '+boss.cue+' Shatter armor with a parry counter or combine a frost spell with fire.',stats)
     }
   })
 }
@@ -248,7 +248,7 @@ function buildingsAndFacilities(add){
     ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to set the landing point for its region. From a safe place outdoors, open the map to teleport to a visited area. Waystones and Recall share the 24 real minute recharge.','28 XP on discovery'],
     ['seal','Shrine seal','shrine','Echo Cavern and the Sealed Vault','Read the village letter before trying the first lock. Each wrong answer reveals a hint.','25 XP per seal'],
     ['chest','Treasure chest','chest','Wilderness, dungeons and landing sites','Inspect a chest to collect supplies and gear. A ship scanner improves each future haul. The three story chests in each realm also hold keepsakes.','7 crowns, 1 tonic, 1 aether and 12 XP before bonuses'],
-    ['homestead','Homestead','house','Open, dry wilderness','Press U and name your settlement. A house sets a return point and waystone. Each of the eleven plots supports two hires, up to twenty villagers.','6 heartwood, 2 star ore and 10 crowns'],
+    ['homestead','Homestead','house','Open, dry wilderness','In the campaign, reach Construction 15 and buy a deed for 500 crowns. Press U to name your settlement. A house sets a return point and waystone. Each of the eleven plots supports two hires, up to twenty villagers.','6 local timber, 2 local ore and 10 crowns'],
     ['garden','Homestead garden','garden','Home plot after building a well','Return to your settlement to gather produce. Each plot accrues one harvest every three minutes of active play and stores up to four.','2 sunleaf and 2 glowshrooms per harvest'],
   ]
   for(const [kind,plan] of Object.entries(townPlans)){
@@ -257,7 +257,7 @@ function buildingsAndFacilities(add){
     const yieldText=Object.entries(plan.yield||{}).map(([k,n])=>n+' '+({coin:'crowns',flower:'local flowers',shroom:'local mushrooms',ore:'local ore',potion:'tonic',crystal:'aether'})[k]).join(' · ')
     add('town-plot-'+kind,plan.name+' · Town plot','Places',sprite(kind),'Build mode → Village · Requires '+requires,
       plan.help+(yieldText?' Collect up to four deliveries in Town → Ledger.':''),
-      {Timber:timber,Ore:ore,Crowns:crowns,...(yieldText?{'Every 3 minutes':yieldText}:{})})
+      {Campaign:plotStages[kind]===1?'Land deed':charters[plotStages[kind]].name+' charter',Timber:timber,Ore:ore,Crowns:crowns,...(yieldText?{'Every 3 minutes':yieldText}:{})})
   }
   for(const [id,name,kind,where,text,note] of facilities)add('place-'+id,name,'Places',sprite(kind,id==='still'?1:0),where,text,{Details:note})
 }
@@ -365,7 +365,7 @@ function gathering(add){
 function skillsAndMoves(add){
   const thresholds=[2,3,4,5].map(skillThreshold).join(', ')+' for levels 2–5'
   const methods={
-    combat:['sword','Defeat monsters and finish guild patrols. Combat skill and individual weapon mastery increase separately.','18 per regular foe, 65 per night crawler, 100 per guardian','Signal the patrol at a watchpost'],
+    combat:['sword','Defeat monsters and finish guild patrols. Combat skill and individual weapon mastery increase separately.','18 per regular foe, 65 per night crawler, 10% of maximum HP per guardian','Signal the patrol at a watchpost'],
     wood:['axe','Chop trees or collect fallen logs. Higher levels yield more timber.','8 per harvest','Replace the broken axle at a caravan'],
     ore:['pick','Break a star ore vein to collect metal and aether. Additional ore starts at level six.','8 per deposit','Open the shipwreck hatch'],
     fire:['fire','Craft a campfire from two heartwood before the nightly hunt begins at '+clock(nightRules.hunt)+'. Stay within '+nightRules.shelter+' pixels of the fire to keep night demons away.','15 per new fire','Light the sanctuary hearth'],
@@ -464,7 +464,7 @@ function ships(add){
 function quests(add){
   const quest=(key,name,art,location,detail,stats,spoiler)=>add('quest-'+key,name,'Quests',art,location,detail,stats,spoiler)
   quest('letters','The Lost Letters',sprite('letter'),'Moth’s landing site',
-    'Trace Nell’s route through each realm. Start at the village, read her letter and follow the two seals to a guardian. Bring each sigil back to the ship.',
+    'In the classic campaign, trace Nell’s route through each realm. Start at the village, read her letter and follow the two seals to a guardian. Bring each sigil back to the ship.',
     {Letters:worlds.length,Seals:2*worlds.length,Guardians:worlds.length,Journal:'Postbag'})
   quest('drive','Repair the warp drive',icon('warp'),'Bloomreach · Crafting kit',
     'Defeat the Briar Stag for the Seed Sigil, then craft Moth’s warp drive. Choose Take off beside the ship, ascend to orbit and select Warp to Cinderdeep on the chart.',
@@ -479,7 +479,7 @@ function quests(add){
     const [patron,title,request,reward,skill]=jobs[r]
     quest('job-'+r,title,sprite('villager',r,r),patron+' in '+w.village,request,{Reward:reward,Experience:'24 '+skill+' XP',Type:'Village contract'})
     quest('seals-'+r,w.sigil+' route',sprite('shrine',r,r),w.name+' · '+w.village,
-      'Read “'+w.letter.title+'” before approaching Echo Cavern. Solve the vault seal second, then face '+w.boss+'.',
+      'Classic campaign · Read “'+w.letter.title+'” before approaching Echo Cavern. Solve the vault seal second, then face '+w.boss+'.',
       {Guardian:w.boss,Prize:trophies[r].name,Clue:w.cave.hint},
       'Cave answer — '+w.cave.options[w.cave.answer]+'. Vault answer — '+w.dungeon.options[w.dungeon.answer]+'.')
   })
@@ -515,5 +515,10 @@ export function worldPages(){
     pages.push(page)
   }
   for(const populate of [creatures,surveyWildlife,people,buildingsAndFacilities,geography,gathering,skillsAndMoves,ships,quests])populate(add)
+  for(const p of pages){
+    if(p.id==='creature-cow')p.related=['workshop-cowhide','guild-quest-hide','guild-recipe-tan']
+    if(['quest-expedition','place-dungeon','place-quarry','place-ruins'].includes(p.id))
+      p.related=['guide-dungeons','treasure-scroll-escape']
+  }
   return pages
 }

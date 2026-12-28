@@ -2,6 +2,9 @@ import {W,H,hash,random} from '../world.js'
 import {weather} from '../climate.js'
 import {bloodMoon} from '../night.js'
 import {surfacePalette,waterStart,waterKind} from './continents.js'
+import {surfaceStyle} from './surface-style.js'
+import {waterSites,waterBed,waterSurface,waterLight} from './water-life.js'
+import {canSail} from '../ocean.js'
 
 const {sin,cos,floor,round,min,max,abs}=Math
 const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
@@ -77,7 +80,8 @@ function habitat(ink,z){
       }
     }else{
       // Include the extra row reached by a raindrop splashing upwards.
-      if((n&3)===1&&(z.r===2||z.r===0&&n<30000)&&clearGround(ink,x-14,y-4,30,9))ground.push(p)
+      const wetClimate=z.r===0||z.frontier===15
+      if((n&3)===1&&(z.r===2||wetClimate&&n<30000)&&clearGround(ink,x-14,y-4,30,9))ground.push(p)
       const lawn=row>=14&&row<=17
       const reed=n%5===0&&(row<=3||row===5||row===10||lawn)&&nearBank(ink,x,y)
       if((reed||n%9===0&&(row<8||lawn))&&clearGround(ink,x-8,y-11,16,12)){
@@ -89,6 +93,7 @@ function habitat(ink,z){
   const sites=ground.filter(p=>!grass.some(a=>
     a.x-8<p.x+16&&a.x+8>p.x-14&&a.y>=p.y-4&&a.y-11<=p.y+4))
   data={waves,grass,ground:sites,currents,types,sea,rings,rows:[],deep:[],ink}
+  if(waves.length)data.sites=waterSites(data)
   habitats.set(ink,data)
   return data
 }
@@ -390,6 +395,23 @@ function stalk(g,p,x,y,bend,height){
   g.drawImage(foliage.canvas,sx,sy,16,12,x-8,y-11,16,12)
 }
 
+// Sweep a short pulse across nearby terrain. A single list of fronts is
+// shared by the grass and each visible river tile, including at seams.
+export function pressureWaves(effects,ox,oy){
+  const waves=[]
+  for(const o of effects){
+    if(!(o.slam||o.contact||o.release||o.weapon||o.fall||o.deflect)||o.life<=0)continue
+    const p=Math.max(0,1-o.life/o.ttl)
+    if(o.fall&&p<.55)continue
+    const t=o.fall?(p-.55)/.45:p
+    const r=o.slam?o.nova:o.release?Math.min(o.nova,68):o.special||o.fall?37:o.weapon?24:18
+    waves.push({x:round(ox+o.x)+(o.fall?o.side*26:0),y:round(oy+o.y)+(o.weapon||o.release||o.deflect?9:0),
+      radius:r*Math.sqrt(t),power:1-t*t})
+    if(waves.length===8)break
+  }
+  return waves
+}
+
 function plants(g,v,data,l,b){
   const {q,t,kind,h,w,heroX,heroY}=v
   const gust=kind==='wind'||kind==='rain'?2:1
@@ -399,7 +421,13 @@ function plants(g,v,data,l,b){
     if(x< -5||x>w+5||y<0||y>h+11)continue
     const dx=x-heroX,dy=y-heroY,d=dx*dx+dy*dy
     if(q===1&&p.n%2&&d>625)continue
-    const push=d<625?(dx<0?-1:1)*(1-d/625)*4:0
+    let push=d<625?(dx<0?-1:1)*(1-d/625)*4:0
+    for(const wave of v.pressure){
+      const dx=x-wave.x,dy=y-wave.y,r=wave.radius
+      if(abs(dx)>r+12||abs(dy)>r+12)continue
+      const k=abs(Math.sqrt(dx*dx+dy*dy)-r)
+      if(k<12)push=(dx<0?-1:1)*4*wave.power*(1-k/12)
+    }
     const sway=sin(t*2.7+p.phase)*.56+sin(t*1.86-(x+v.cx)*.057-(y+v.cy)*.022)*gust
     const bend=round(sway+push),height=(p.reed?8:4)+(p.n>>5&1)-floor(abs(push)*.45)
     stalk(g,p,x,y,bend,height)
@@ -410,7 +438,10 @@ function plants(g,v,data,l,b){
 // does not restart the weather or reset the amount of settled snow.
 function deposits(s,kind){
   const elapsed=s.minutes%90
-  const previous=weather({seed:s.seed,r:s.r,i:s.i,j:s.j,minutes:s.minutes-elapsed-1})
+  // Keep the biome and survey forecast. A permanent blizzard must not
+  // suddenly thaw every 90 minutes because a different realm had clear skies.
+  const {seed,r,i,j,x,y,continent,frontier}=s
+  const previous=weather({seed,r,i,j,x,y,continent,frontier,minutes:s.minutes-elapsed-1})
   const amount=k=>kind===k?previous===k?1:min(1,.12+elapsed/48):previous===k?max(0,1-elapsed/27):0
   return {snow:amount('snow'),rain:amount('rain')}
 }
@@ -445,7 +476,7 @@ function poolsAt(data,rain){
 // Read only already rendered terrain. The walking code can ask about a
 // footstep without requesting graphics or generating the surrounding map.
 export function puddleAt(z,x,y,game){
-  if(!z?.continent||z.inside||z.r!==0)return false
+  if(!z?.continent||z.inside)return false
   const ink=surfacePalette(z)
   if(!ink)return false
   const rain=deposits(game.s,weather(game.s)).rain
@@ -563,29 +594,49 @@ function clouds(g,v){
 
 // Called on the native ground pass, below shadows, sprites and the night mask.
 // Read only already painted regions. No terrain generation happens per frame.
-export function paintEnvironment(g,game,w,h,ox,oy,list,q=2){
+export function paintEnvironment(g,game,w,h,ox,oy,list,q=2,kind=weather(game.s),lightCache){
   const {s}=game
   if(s.inside||!s.continent)return
-  const kind=weather(s),m=s.minutes%1440
+  const m=s.minutes%1440
+  const wading=!(game.dash>0)&&list.some(item=>item.o.kind==='hero')&&game.ground==='water'
   const v={w,h,q,list,s,kind,night:m<360||m>=1080,...deposits(s,kind),
+    pressure:q>1&&!reduced?.matches&&game.fx?pressureWaves(game.fx,ox,oy):[],
+    wading,boat:wading&&canSail(game,'water'),face:game.walking&&!reduced?.matches&&game.face,
     heroX:ox+s.x,heroY:oy+s.y,cx:s.i*W-ox,cy:s.j*H-oy,
     t:reduced?.matches?0:floor(game.time*(q===1?8:18))/(q===1?8:18)}
   g.save()
   g.imageSmoothingEnabled=false
+  const tiles=[]
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
     const l=ox+i*W-W/2,b=oy+j*H-H/2
     if(l>=w||l+W<=0||b>=h||b+H<=0)continue
     const z=i||j?game.at(s.i+i,s.j+j):game.zone
     const ink=surfacePalette(z)
     if(!ink)continue
-    const data=habitat(ink,z)
+    tiles.push({z,l,b,data:habitat(ink,z)})
+  }
+  waterLight(g,v,tiles,spans,lightCache)
+  for(const {data,z,l,b} of tiles){
     if(data.waves.length){
+      waterBed(g,v,data,l,b)
       ridges(g,v,data,l,b)
       mirrors(g,v,data,l,b)
       waterlight(g,v,data,l,b)
+      waterSurface(g,v,data,l,b,streak)
     }
     precipitation(g,v,data,l,b)
     plants(g,v,data,l,b)
+    if(z.type==='harbor'&&z.portStyle&&z.plaza){
+      const [px,py,a]=z.plaza
+      const x=round(l+W/2+px+a+6),y=round(b+H/2+py+2)
+      if(x< -26||x>w||y< -8||y>h+8)continue
+      // Sweep the three inlaid arrows towards the berth. The beacons
+      // stay with the paving even after the player flies Moth away.
+      g.globalAlpha=1
+      g.fillStyle=surfaceStyle(z).glow
+      const j=2-floor(v.t*3)%3
+      for(let i=-4;i<=4;i++)g.fillRect(x+j*8+abs(i),y+i,2,1)
+    }
   }
   clouds(g,v)
   g.restore()

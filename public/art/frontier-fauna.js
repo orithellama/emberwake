@@ -1,30 +1,47 @@
 import {roamer} from './roaming.js'
-import {surface} from './actors.js'
+import {surface,hitFlash} from './actors.js'
 import {wildSprite} from './wild-monsters.js'
 
-const cache=new WeakMap()
+// Species definitions live for the entire session. Keep only recent cels
+// across all native species and ranks instead of one permanent sheet each.
+const cache=new Map(),skins=new WeakMap()
+let nextSkin=0
 const {round,sin,cos,PI}=Math
 
 // Draw one family per skeleton. Native colors carry through the eyes,
 // charge flares, projectile trails and nameplates on each world.
 export function frontierSprite(native,frame=0,dir=1,pose=''){
-  if(native.skin)native=native.skin
-  let frames=cache.get(native)
-  if(!frames){frames=new Map();cache.set(native,frames)}
+  if(native.skin&&!native.veteran)native=native.skin
+  if(!skins.has(native))skins.set(native,nextSkin++)
   const f=native.yield?frame%4:frame%12,left=dir===3
-  const action=['windup','rush','hit','stun','land'].includes(pose)?pose:''
-  const key=f+'/'+left+'/'+action
-  if(frames.has(key))return frames.get(key)
+  const action=['idle','windup','rush','hit','stun','land'].includes(pose)?pose:''
+  const key=skins.get(native)+'/'+f+'/'+left+'/'+action
+  if(cache.has(key)){
+    const image=cache.get(key)
+    cache.delete(key);cache.set(key,image)
+    return image
+  }
   const {color:c,shade:d,shape,crest}=native
   const large=shape==='giant'||shape==='mammoth'
-  const canvas=surface(native.yield?31:large?51:native.wild?41:39,native.yield?19:large?43:native.wild?37:35,left)
+  // Leave headroom for antlers and wing tips without moving the foot origin.
+  const canvas=native.yield?surface(31,19,left):
+    surface(large?55:native.wild?45:43,large?48:native.wild?42:40,left,true,2,5)
   const {box:b,line:l,poly:p,oval:o,finish}=canvas
   const t=f*PI/6,wind=action==='windup',rush=action==='rush'
-  const pulse=round(sin(t)),lift=round(cos(t)*2)
-  const y=wind?22+round(f/5):action==='stun'?24:21+pulse
+  const pulse=round(sin(t)),lift=round(cos(t)*2),walk=!action||rush
+  const y=wind?22+round(f/5):action==='stun'?24:action==='land'?21+round((11-f)*.3):21+pulse
   const eye=wind?'A':'F'
   const spark=(x,v)=>{
     b(c,x-2,v,5);b(c,x,v-2,1,5);b('C',x,v)
+  }
+  // An unfurling pennant behind the body and one gold stitch per rank make
+  // the veteran bands recognisable at a distance, even with labels hidden.
+  if(native.veteran){
+    const h=(large?15:12)+pulse
+    p('B',19,h+1,11,h-3,2,h-2+lift,6,h+1+lift,2,h+4+lift,10,h+3,19,h+6)
+    l('R',19,h,11,h-3,2,h-2+lift)
+    l('Y',4,h+4+lift,10,h+3,17,h+5)
+    for(let i=0;i<native.veteran;i++)b('F',6+i*2,h-1+round(lift*(1-i/3)),1,2)
   }
   if(shape==='cavern'){
     const v=y-2-(native.flies?3+lift:0),dx=rush?3:0
@@ -109,7 +126,7 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
   }else if(shape==='ram'||shape==='fox'){
     const ram=shape==='ram',h=y+(wind?2:rush?1:-1),x=rush?27:24
     for(const side of [-1,1]){
-      const dx=side*round(3*sin(t)),v=32-Math.max(0,side*lift)
+      const dx=walk?side*round(3*sin(t)):0,v=32-(walk?Math.max(0,side*lift):0)
       b('P',17+side*5-dx,y+1,3,9)
       l(d,16+side*5,y+1,16+side*6+dx,v-1,18+side*6+dx,v-1)
       l(c,17+side*5,y+1,17+side*6+dx,v-1)
@@ -157,7 +174,7 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
         l(c,x-side*2,v+1,x-side*5,v+4,x-side*8,v+1)
       }else{
         o('P',x-side*4,v+1,3,3);o(c,x-side*4,v+1,2,2);b('W',x-side*4,v)
-        l(c,19,v+4,19+side*5,v+11+lift,19+side*3,v+13+lift)
+        l(c,19,v+4,19+side*5,v+11+lift,19+side*3,v+12+lift)
         l(d,19,v-3,19+side*4,v-10);b('F',19+side*4,v-10,2,2)
       }
     }
@@ -206,10 +223,11 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
           l(c,19+side*4,v-1,x,h-5,x+side*2,h-1)
         }
       }else{
-        const x=16+side*5
-        b('P',x,v+5,6,7);b(d,x,v+6,6,4);b(c,x+1,v+6,2,2)
+        const x=16+side*5+(walk?side*lift:0),sole=32-(walk?Math.max(0,side*pulse*2):0)
+        b('P',x,v+5,6,sole-v-4);b(d,x,v+6,6,sole-v-6);b(c,x+1,v+6,2,2)
+        b('V',x-1,sole-2,8,2);b('L',x,sole-2,5)
       }
-      const x=19+side*13,h=v+(wind?-7:side*lift)
+      const x=19+side*13,h=Math.min(28,v+(wind?-round(f*.98):rush?7:side*lift))
       l(d,19,v+2,x,h)
       o('P',x,h,4,5);o(d,x,h-1,4,4);b(c,x-2,h-4,5,2)
       if(!big)p(c,x-4,h,x-4,h-7,x,h-4,x+3,h-7,x+3,h)
@@ -236,8 +254,8 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
   }else{
     const v=y-4
     for(const i of [-1,1]){
-      const x=17+3*i+lift*i
-      b('P',x,v+6,4,7);b('L',x,v+7,4,2);b(d,x,v+11,6,2)
+      const x=17+3*i+(walk?lift*i:0),sole=31-(walk?Math.max(0,i*pulse*2):0)
+      b('P',x,v+6,4,sole-v-6);b('L',x,v+7,4,2);b(d,x,sole-1,6,2)
     }
     b(d,13,v,12,8);b(c,14,v,3,7);b('P',13,v+6,12,2)
     p(d,14,v-1,6,v-3,2,v+lift+1,6,v,14,v+2)
@@ -301,13 +319,9 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
   if(wind)spark(30+lift,14-f)
   if(action==='stun')spark(19+round(6*sin(t)),4+pulse)
   const image=native.lair?crowned(finish(),native,f,wind):finish()
-  if(action==='hit'){
-    const ctx=image.getContext('2d')
-    ctx.globalCompositeOperation='source-atop'
-    ctx.fillStyle=f<5?'#fffdeac9':'#ff765778'
-    ctx.fillRect(0,0,image.width,image.height)
-  }
-  frames.set(key,image)
+  if(action==='hit')hitFlash(image,f)
+  if(cache.size>=768)cache.delete(cache.keys().next().value)
+  cache.set(key,image)
   return image
 }
 
