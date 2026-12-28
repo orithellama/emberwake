@@ -26,7 +26,7 @@ const entries=[
   ['Enchanting','relic','Recover aether from ore veins and defeat night creatures. Bound runes raise damage on every weapon.','Inlay a rune',{crystal:2,ore:1},{rune:1}],
   ['Swordsmanship','sword','Strike with the blade. Mastery raises melee damage.','Counter drill',{coin:4},{focus:1}],
   ['Archery','bow','Land hits with a bow, crossbow or gun. Hit an enemy to gain mastery.','Fletch a quiver',{wood:2},{quiver:1}],
-  ['Magic','staff','Land spells with a wand or staff. Each Magic level adds '+manaGrowth.magic+' max mana. Each point of Magic on equipped gear adds '+manaGrowth.gear+' more.','Prepare a spell',{crystal:1},{focus:2}],
+  ['Magic','staff','Land spells with a wand or staff. Each Magic level adds '+manaGrowth.magic+' max mana. Each point of gear Magic adds '+manaGrowth.gear+' more. Only the highest weapon bonus counts toward mana.','Prepare a spell',{crystal:1},{focus:2}],
   ['Defense','shield','Block incoming hits or parry just before impact. Wards halve incoming damage.','Brace armor',{ore:1},{ward:1}],
   ['Stealth','moon','Sneak in Survival and ambush an unaware enemy. Use the bait recipe to tame animals.','Scout tracks',{coin:4},{bait:2}],
   ['Summoning','star','Defeat night creatures, bond with animal companions, or hatch a drake.','Bind a spirit',{crystal:1,flower:1},{essence:2}],
@@ -35,7 +35,7 @@ const entries=[
   ['Robotics','gear','Explore new places with a Tinker beetle, assemble it in Companions, or commission ships and drones in orbit.','Build sentinel',{parts:2},{sentinel:1}],
   ['Archaeology','book','Discover new caves and vaults. Excavate meteor sites, scan fossils or decipher wreck tapes.','Restore pottery',{ore:2,flower:1},{coin:12}],
   ['Astronomy','compass','Map unexplored outdoor regions and align telescopes on other planets.','Chart a star',{crystal:1},{chart:2}],
-  ['Diplomacy','mail','Trade local goods, deliver relief to towns, or negotiate treaties in Council.','Broker an order',{wood:2,flower:1},{coin:7}]
+  ['Diplomacy','mail','Trade at shops, bargain for higher offers, deliver relief or negotiate treaties in Council.','Broker an order',{wood:2,flower:1},{coin:7}]
 ]
 export const trades=entries.map(([name,art,desc,action,cost,gain],i)=>({id:name.toLowerCase(),name,art,desc,action,cost,gain,group:groups[Math.floor(i/6)]}))
 const byId=Object.fromEntries(trades.map(t=>[t.id,t]))

@@ -67,11 +67,15 @@ Press **Y** or tap **Fighting book**. The book opens on **Setup**. To try Air da
 | Ranging | Craft a Comet bow at Archery 1. Learn Kite longbow at 3 and Iron crossbow at 6. Equipping a crossbow grants its technique even before Archery 6 |
 | Shooting | Pulse pistol, Rail rifle and Scattergun at Archery levels 1, 3 and 6 |
 
-Press **Q** to cycle your selected melee weapon, firearm and spell. Slot **7** draws your bow or crossbow. Each has a different **F** special. The book shows timing at your current gravity and base damage before enemy resistance, armor and temporary combat effects. Projectiles deal damage when they arrive. Low gravity slows them down. Check **Wiki** to compare worlds.
+Open **G → Equipped**. Pick **Melee**, **Gun**, **Magic** or **Ranged**, then equip a weapon. A staff and a wand share the Magic slot. A bow and a crossbow share Ranged. A mint diamond marks the active weapon. Assigned weapons stay out of the backpack. Replacing one returns it to the pack.
+
+Press **Q** or tap the weapon icon to cycle Melee → Gun → Magic → Ranged. The first three use starter weapons until you equip better ones. Ranged joins the cycle when you have a bow or crossbow. Slot **7** draws it directly. Each attack uses its own style’s equipment. The strongest Magic bonus among your four weapons counts once toward maximum mana, so changing weapons keeps your mana steady.
+
+Use **Y** to choose techniques for your weapons. Each has a different **F** special. The book shows timing at your current gravity and base damage before enemy resistance, armor and temporary combat effects. Projectiles deal damage when they arrive. Low gravity slows them down. Check **Wiki** to compare worlds.
 
 Press **G → Forge → Outfits**. Pick Mage, Ranger, Knight, Gunner or Astronaut, choose one of three sets, then select a piece. Compare the gains and losses before forging. A trade-off means some stats improve and others fall. For **Robes of Death**, choose **Mage → Death → Torso**. Wearing them requires Courier 17 and Magic 72. The matching wand, Last Whisper, requires Magic 84. Astronaut torsos conserve oxygen on Vesper and floors B3–B5.
 
-Open **Menus → Forge → Custom gear** to make engraved equipment. Legendary forging requires Courier 17, Crafting 5, Smithing 4, 880 crowns, 34 units of the chosen material, 16 aether and rare drops. In **G → Equipped**, tap your courier to rotate the preview. Choose a right-hand weapon and a left-hand shield.
+Open **Menus → Forge → Custom gear** to make engraved equipment. Legendary forging requires Courier 17, Crafting 5, Smithing 4, 880 crowns, 34 units of the chosen material, 16 aether and rare drops. In **G → Equipped**, tap your courier to rotate the preview. A left-hand shield stays equipped as you change weapons.
 
 - A staff hits harder. At equal Magic, a wand has a 20% shorter attack interval and deals 15% less damage per hit. Both use the same spells. Choose your normal spell and quick spell in **Y → Magic**.
 - A crossbow fires heavy bolts. Use **Pinning shot** to hold a foe in place for two seconds.
@@ -100,7 +104,9 @@ Tap a reply or press its number. Long conversations scroll above the choices. Pr
 
 At Honeyloaf and other specialty shops, select an item or service to see its cost and effect. At striped stalls, caravans and the lunar broker, choose **Buy** or **Sell**. Adjust quantity with **−**, **+** or **Max**. Watch the total because each unit changes local stock and can change the next price.
 
-The **General store** buys any item you carry, including spare weapons, fish and foreign materials. Unequip worn gear first. Check the price before selling a large stack. A full stockroom pays less. Look for weapon dealers and smiths in cities and archers in villages. Specialist shelves refill at midnight.
+The **General store** buys any item you carry, including spare weapons, fish and foreign materials. Unequip worn gear first. Check the price before selling a large stack. A full stockroom pays less. Look for weapon dealers and smiths in cities and archers in villages. Specialists buy matching gear at a premium. A common Bloomreach sword fetches 5 crowns at the general store and 8 at the weaponsmith. Check **Trader** for the crowns left in this shop. Buying replenishes the purse, and each shop gets a fresh budget and specialist stock at midnight.
+
+**Sell → Negotiate** lets you name a price for the whole stack. Choose a reason such as workmanship for gear or a bulk lot for three or more items. Ask for 7 on a 5-crown sword and see how the trader responds. Accept their price for bonus Diplomacy XP or go back to keep the items. Diplomacy unlocks Trade routes at level 5, Guild contacts at 25 and Royal broker at 60. Planet cargo uses its own daily quotas.
 
 ### Starwire Exchange
 

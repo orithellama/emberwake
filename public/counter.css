@@ -305,7 +305,7 @@
   .cargoMarket .orderStatus{font-size:16px;margin-top:2px}
 }
 
-/* A town's shops share the awning. On Sell these tabs filter the pack. */
+/* A town's shops share the awning. The selected merchant also buys from the player. */
 #modal[data-panel=trade] #panel .body.hasStores:not(.cargoMarket){
   grid-template-rows:auto minmax(0,1fr);
   row-gap:9px
@@ -355,4 +355,85 @@
   .hasStores .orderStatus{max-height:2em;font-size:15px}
   .hasStores .order .spec h3{font-size:19px;line-height:.95;margin-bottom:2px}
   .hasStores .effect,.hasStores .availability{font-size:15px;line-height:1}
+}
+
+/* Shops keep the same shelves and till when the player changes trade direction. */
+#modal[data-panel=trade] #panel:has(.hasStores){
+  width:min(964px,96cqw);height:min(716px,95cqh);max-height:95cqh
+}
+#modal[data-panel=trade] #panel .body.hasStores{flex:1}
+#modal[data-panel=trade] #heading{min-width:0}
+.shopFunds{margin-left:auto}
+.shopFunds,.shopFunds+.purse{
+  flex-shrink:0;gap:4px;background:#251933;border:2px solid #704860;
+  padding:5px 9px;border-radius:5px;font-size:24px
+}
+.shopFunds:not([hidden])+.purse{margin-left:0}
+.shopFunds span,.shopFunds+.purse span{color:#ebd1e0;margin-right:3px;font-size:.85em}
+.shopFilters{display:flex;gap:4px;margin-bottom:7px}
+.shopFilter{flex:1;min-width:0;font-size:19px;min-height:31px;background:#271934;color:#dbc2d9;border-radius:4px}
+.shopFilter[aria-pressed=true]{color:var(--gold);background:#674057;box-shadow:inset 0 -3px #eba964}
+.shopFilter:not(:disabled):hover,.compareBid:hover{background:#79506c}
+.hasStores .submitOrder{min-width:0;flex:1}
+.hasStores .haggle{color:var(--mint);font-size:22px}
+.hasStores .checkout .action{padding-inline:7px}
+.compareBid,.specialistRate{color:#e6c1db;margin:9px auto 0;font-size:20px}
+.compareBid{background:#392846;border:2px solid #845571;border-radius:5px;min-height:34px;color:var(--gold);padding:3px 10px}
+.bargain{display:flex;flex:1;flex-direction:column;min-height:0;gap:9px;text-align:left}
+.bidBody{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;padding:2px 3px}
+.bidItem,.openingBid,.askEntry,.bidActions{display:flex;gap:7px;align-items:center}
+.bidItem{color:var(--gold);font-size:24px;line-height:1}
+.bidItem canvas{width:45px}
+.openingBid{justify-content:space-between;font-size:20px;color:#ffdfa9;margin:8px 0 10px}
+.openingBid span,.bidGain{color:var(--mint)}
+.askEntry{justify-content:center;background:#23182f;border-radius:5px;padding:6px 4px;color:#ffdf9c;font-size:22px}
+.askEntry .stepOrder{width:39px;padding:0;font-size:25px}
+.askPrice{
+  width:5em;min-width:0;text-align:center;font:24px var(--font);padding:4px;
+  color:var(--gold);border:2px solid #976679;border-radius:5px;background:#392341;appearance:textfield;user-select:text
+}
+.askPrice::-webkit-inner-spin-button,.askPrice::-webkit-outer-spin-button{-webkit-appearance:none}
+.askPrice:invalid{color:#ff987d;border-color:#ff987d}
+.pitchLabel{margin:10px 0 6px;font-size:21px;color:#e3bfdc}
+.pitches{display:grid;gap:6px}
+.pitch{display:block;padding:7px 10px;color:#ffda99;background:#392645;text-align:left;font-size:21px;line-height:1;box-shadow:inset 0 0 0 2px #66435f;border-radius:5px}
+.pitch span{display:block;font-size:18px;color:#f4e0ef;margin-top:3px}
+.pitch[aria-pressed=true]{background:#713d52;box-shadow:inset 0 0 0 2px #f6bd72}
+.pitch:not(:disabled):hover{background-color:#804858}
+.yourPitch{color:#efcedc;font-size:21px;margin:24px 0 10px}
+.merchantReply{background:#23182f;color:#ffdf9c;border-left:4px solid #f6bd72;padding:12px;font-size:25px;line-height:1.1}
+.bidGain{font-size:21px;margin-top:12px}
+.bidActions{border-top:2px solid #654462;padding-top:9px}
+.bidActions .action{flex:auto}
+@media(pointer:coarse),(max-width:1024px){
+  #modal[data-panel=trade] #panel:has(.hasStores){width:100%;height:100%;max-width:100%;max-height:100%;border-radius:0}
+}
+@container(max-height:570px) or (max-width:800px){
+  .shopFunds,.shopFunds+.purse{font-size:20px;gap:1px;padding:4px 5px}
+  .shopFilters{margin-bottom:4px}
+  .shopFilter{min-height:26px;font-size:17px}
+  .compareBid,.specialistRate{font-size:17px;min-height:26px;margin-top:4px;padding:1px 5px}
+  .hasStores .checkout{gap:5px}
+  .hasStores .checkout .action,.bidActions .action{font-size:19px;min-height:34px;padding:4px 6px}
+  .bargain{gap:4px}
+  .bidActions{padding-top:4px}
+  .bidItem,.askEntry,.merchantReply{font-size:19px}
+  .bidItem canvas{width:29px}
+  .openingBid,.pitchLabel,.yourPitch,.bidGain{font-size:17px;margin:4px 0}
+  .askEntry{padding:2px 4px}
+  .askEntry .stepOrder{width:33px;height:32px}
+  .askPrice{font-size:19px;padding:2px;width:4em}
+  .pitches{gap:4px}
+  .pitch{font-size:18px;padding:5px 7px}
+  .pitch span{font-size:16px;margin-top:1px}
+}
+@container(max-width:700px){
+  #modal[data-panel=trade] .shopFunds,#modal[data-panel=trade] .shopFunds+.purse{font-size:18px;padding:3px}
+  #modal[data-panel=trade] #panel:has(.hasStores) header{gap:4px}
+  #modal[data-panel=trade] #panel:has(.hasStores) #heading{font-size:22px}
+  .hasStores .checkout .action{font-size:17px;padding-inline:4px}
+  .hasStores .orderTotal{font-size:17px;gap:2px}
+  .hasStores .shopFilter{font-size:15px}
+  .hasStores .shopDept{font-size:16px}
+  .askEntry{gap:4px;font-size:17px;white-space:nowrap}
 }

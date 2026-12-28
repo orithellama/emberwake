@@ -235,7 +235,7 @@ function buildingsAndFacilities(add){
     if(job)add('person-'+key,job,'People',sprite('villager',1),name,text,{Service:reward})
   }
   const facilities=[
-    ['market','General store','market','Town stalls, fairs and caravans','Use Sell to trade any carried stack, including spare weapons. Unequip a worn piece first. Check the local shop list for armor, bows, blades or arcane gear. Specialist stock refreshes at midnight.','Crowns'],
+    ['market','General store','market','Town stalls, fairs and caravans','Use Sell to trade any carried stack, including spare weapons. Unequip a worn piece first. Compare offers at specialist shops. Choose Negotiate to ask for a better price. Each trader’s purse and specialist stock refresh at midnight.','Crowns'],
     ['starwire','Starwire Exchange','market','Realm → Starwire','Place a buy or sell order in a settlement. Local traders check offers every three game hours. Collect here within the same world to receive goods, proceeds and refunds. Unfilled offers expire after one game day.','Six orders per world · Crowns'],
     ['settlements','Village ledger','house','Realm → Villages','Learn the history of the local kingdom. Check each settlement’s food, trade needs and walls. Protect the villagers from bandits or raid an outlying hamlet.','Local currency and standing'],
     ['palace','Royal palace','palace','North side of the capital','The king holds court at the end of the north road. Look left for the archive and right for Captain Ives.','The Black Post'],

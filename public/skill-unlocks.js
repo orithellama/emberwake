@@ -5,6 +5,7 @@ import {guildQuests,guildRecipes,guildLabel} from './guild-data.js'
 import {mythicGear} from './mythics.js'
 import {regalia,regaliaGear} from './regalia.js'
 import {tiers,forgeSkills} from './gear.js'
+import {argumentsByLevel} from './bargain.js'
 import {charters} from './charters.js'
 import {milestones,batchSizes} from './progression.js'
 import {bladeRanks,recipes,weapons} from './game.js'
@@ -52,6 +53,10 @@ export function skillUnlocks(t,s){
   if(t.id==='craft'){
     bladeRanks.forEach((r,i)=>add(r.craft,'Temper blade · '+weapons[i+1],'sword',ingredients(r.cost)))
     for(const r of recipes)if(r.craft&&r.id!=='blade')add(r.craft,r.title,r.icon,r.desc)
+  }
+  if(t.id==='diplomacy'){
+    add(1,'Negotiate a sale','coin','Select a stack at a market, choose Negotiate and make a case for a higher price. A better deal earns bonus XP.')
+    for(const pitch of argumentsByLevel)add(pitch.level,pitch.name,'coin','Stronger bargaining argument · “'+pitch.line+'”')
   }
   if(t.id==='construction'){
     for(const c of charters)if(c.level)add(c.level,c.name+' charter','house',

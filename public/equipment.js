@@ -3,19 +3,24 @@ import {actor} from './art/actors.js'
 import {heroPose} from './art/motion.js'
 import {gearArt} from './wiki-art.js'
 import {compareGear,loadoutStats} from './gear-comparison.js'
-import {bonuses,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,gearMana,rightHand,tiers,handNotes} from './gear.js'
+import {bonuses,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,gearMana,rightHand,weaponStyle,weaponStyles,weaponTool,tiers,handNotes} from './gear.js'
+import {hasRangedWeapon} from './disciplines.js'
 import {capacity,packUpgrades,stacks,upgradePack} from './pack.js'
 
-// The weapon hand accepts several weapon families, but only one physical item.
-// The pack is always worn. Its level and capacity come from the real backpack.
+// Right hand mirrors the active style. The four ready slots hold the actual
+// weapons, so neither the mirror nor the permanent pack counts toward capacity.
 const sockets=[
   ['bag','Backpack'],['helmet','Helmet'],['charm','Necklace'],['band','Band'],
   ['weapon','Right hand'],['shield','Left hand'],['armor','Torso'],['ring','Ring'],
   ['axe','Axe'],['legs','Legs'],['boots','Shoes'],['pick','Pickaxe']
 ]
-export const gearPlaces=sockets.length-1
+const families={sword:'Melee',gun:'Gun',staff:'Magic',bow:'Ranged'}
+export const gearPlaces=sockets.length-2+weaponStyles.length
 const hints={
-  weapon:'Swords, guns, bows, crossbows, wands and staves share this hand. Switching gear keeps your chosen spells.',
+  sword:'Keep a sword ready for close combat.',
+  gun:'Ready a firearm for shooting attacks.',
+  staff:'Ready a wand or staff. Choose your spells separately in the Fighting book.',
+  bow:'Equip a bow or crossbow, or craft the Comet bow to unlock ranged attacks.',
   shield:handNotes.shield,
   charm:'Wear a necklace to gain its enchanted bonuses.',
   band:'A wristband improves melee attacks.',ring:'A ring improves magic attacks.',
@@ -35,11 +40,15 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
   card.append(caption,scroll,actions)
   left.append(board)
   right.append(card)
-  function show(id){
+  function show(id,tool=weaponStyle(s)){
+    const activeTool=weaponStyle(s)
     const main=equippedWeapon(s)
     const kit=s.armory.equipped
     const current=key=>key==='weapon'?main?.id:kit[key]
-    const active=current(id)
+    const weapons=id==='weapon',selected=weapons?equippedWeapon(s,tool):null
+    const active=weapons?selected?.id:current(id)
+    const available=tool!=='bow'||hasRangedWeapon(s)
+    const drawn=activeTool===tool&&s.slot!==1&&s.slot!==2
     const profile=btn('',()=>{direction=(direction+1)%4;preview()},'wearProfile')
     profile.setAttribute('aria-label','Rotate character')
     profile.title='Rotate character'
@@ -59,19 +68,46 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
     for(const [key,name] of sockets){
       const gear=current(key)!=null?gearInfo(current(key)):null
       const cell=btn('',()=>show(key),'wearSlot')
-      const img=gear?gearArt(gear):icon(key==='weapon'?'sword':key)
-      cell.title=name+' · '+(gear?.name||(key==='bag'?capacity(s)+' slots':'Empty'))
+      const img=gear?gearArt(gear):icon(key==='weapon'?activeTool:key)
+      cell.title=name+' · '+(gear?.name||(key==='weapon'?families[activeTool]:key==='bag'?capacity(s)+' slots':'Empty'))
       cell.dataset.place=key
       cell.setAttribute('aria-label',name)
       cell.setAttribute('aria-description',cell.title)
-      cell.setAttribute('aria-pressed',String(key===id))
+      cell.setAttribute('aria-pressed',String(!weapons&&key===id))
       if(gear||key==='bag'){
         cell.classList.add('filled')
         cell.style.setProperty('--edge',gear?tiers[gear.tier].color:'#ffd66c')
       }
       cell.append(img,node('span','',name))
       board.append(cell)
-      if(key===id)caption.append(node('h3','',name))
+      if(key===id)caption.append(node('h3','',weapons?families[tool]:name))
+    }
+    // Browsing a slot is separate from drawing its weapon. The gold outline
+    // follows the selection and the mint marker stays on the active weapon.
+    for(const [i,style] of weaponStyles.entries()){
+      const gear=equippedWeapon(s,style),name=families[style]
+      const cell=btn('',()=>show('weapon',style),'wearWeapon')
+      cell.dataset.tool=style
+      cell.style.setProperty('--place',i+1)
+      cell.title=name+' · '+(gear?.name||(style==='bow'&&!hasRangedWeapon(s)?'No bow':'Standard weapon'))
+      cell.setAttribute('aria-label',name+' slot')
+      cell.setAttribute('aria-description',cell.title)
+      cell.setAttribute('aria-pressed',String(weapons&&tool===style))
+      cell.setAttribute('aria-current',String(activeTool===style))
+      if(gear){
+        cell.classList.add('filled')
+        cell.style.setProperty('--edge',tiers[gear.tier].color)
+      }
+      cell.append(gear?gearArt(gear):icon(style),node('span','',name))
+      board.append(cell)
+    }
+    if(weapons){
+      if(drawn)caption.append(node('span','wearActive','Active'))
+      else if(available){
+        caption.append(btn('Use '+families[tool],()=>{
+          if(game.selectStyle(tool)){refresh?.();show(id,tool)}
+        },'wearSwitch'))
+      }
     }
     if(back)caption.append(btn('‹ Setup',back,'wearBack'))
     if(id==='bag'){
@@ -87,18 +123,19 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       actions.append(btn('Backpack',()=>openPanel('inventory'),'action'))
       return
     }
-    const choices=s.armory.owned.map(o=>gearInfo(o.id)).filter(g=>id==='weapon'?rightHand.includes(g.slot):g.slot===id)
+    const choices=s.armory.owned.map(o=>gearInfo(o.id)).filter(g=>weapons?rightHand.includes(g.slot)&&weaponTool(g.slot)===tool:g.slot===id)
     choices.sort((a,b)=>Number(b.id===active)-Number(a.id===active)||b.tier-a.tier||a.level-b.level)
-    const totals=bonuses(loadoutStats(s),gearMana(s))
-    if(totals)scroll.append(node('div','wearStats',totals))
+    const totals=bonuses(loadoutStats(s,tool),gearMana(s))
+    if(totals)scroll.append(node('div','wearStats',(weapons&&!drawn?'When active · ':'')+totals))
+    const hint=weapons?handNotes[selected?.slot]||hints[tool]:hints[id]
     if(!choices.length){
-      scroll.append(node('strong','','Empty slot'),node('div','wearNote',hints[id]||'This armor protects you from incoming attacks.'),
+      scroll.append(node('strong','',weapons&&available?'Standard weapon':'Empty slot'),node('div','wearNote',hint||'This armor protects you from incoming attacks.'),
         node('div','wearNote','Find gear in treasure chests or craft a piece in the forge.'))
     }
     for(const g of choices){
       const wearing=active===g.id,locked=gearRequirement(s,g)
       const b=btn('',()=>{
-        if(equip(game,g.id)){refresh?.();show(id)}
+        if(equip(game,g.id)){refresh?.();show(id,tool)}
       },'wearItem')
       const copy=node('span','',g.name)
       const allowed=canEquip(s,g.id)
@@ -119,8 +156,9 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       b.disabled=!allowed
       scroll.append(b)
     }
-    if(choices.length&&hints[id])scroll.append(node('div','wearNote',id==='weapon'?handNotes[main?.slot]||hints[id]:hints[id]))
-    if(magic&&id==='weapon'&&['staff','wand'].includes(main?.slot))actions.append(btn(main.type+' spell',magic,'action'))
+    if(choices.length&&hint)scroll.append(node('div','wearNote',hint))
+    if(weapons)scroll.append(node('div','wearNote','Q cycles weapon styles. The active weapon adds combat stats. Your highest weapon Magic bonus adds mana.'))
+    if(magic&&weapons&&tool==='staff')actions.append(btn((selected?.type||'Staff')+' spell',magic,'action'))
     else actions.append(btn('Forge',()=>openPanel('forge'),'action'))
     if(back)actions.append(btn('Open armory',()=>openPanel('armory'),'action primary'))
     else actions.append(btn('Fighting book',()=>openPanel('grimoire'),'action primary'))

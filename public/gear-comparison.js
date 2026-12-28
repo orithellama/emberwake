@@ -1,19 +1,19 @@
-import {conflict,gearInfo,gearMana,gearRequirement,guardStamina,maxMana,previewGear,statNames,stats} from './gear.js'
+import {conflict,gearInfo,gearMana,gearRequirement,guardStamina,maxMana,previewGear,statNames,stats,weaponStyle} from './gear.js'
 import {wandPower,wandWindup} from './disciplines.js'
 import {oxygenDrain} from './adventure.js'
 
-export function loadoutStats(s){
-  const result=stats(s)
+export function loadoutStats(s,tool){
+  const result=stats(s,tool)
   // Harvesting can apply at most three extra resources per node.
   for(const stat of ['wood','ore'])result[stat]=Math.min(3,result[stat])
   return result
 }
 
-// Use full loadouts so a shield at the Guard cap, or a wand replacing a
-// sword in the shared hand, shows the change that actually reaches combat.
+// Compare both loadouts in the candidate's style. Inspecting a gun while
+// holding a staff should compare it with the gun the player has ready.
 export function gearChanges(s,item){
   const id=conflict(s,item),current=id==null?null:gearInfo(id)
-  const next=previewGear(s,item),before=loadoutStats(s),after=loadoutStats(next)
+  const next=previewGear(s,item),before=loadoutStats(s,weaponStyle(next)),after=loadoutStats(next)
   const changes=[]
   function add(name,from,to,unit='',lowerBetter=false){
     if(from===to||id===item.id)return

@@ -1,0 +1,73 @@
+/* One shelf for all non-service counters. Tracks stay square even with a
+   short final row or a single item on the shelf. */
+.stockList.shopGrid{
+  --gap:6px;--tile:66px;
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(max(var(--tile),(100% - 5 * var(--gap)) / 6),1fr));
+  gap:var(--gap);grid-auto-rows:max-content;align-content:start;align-items:start;
+  padding:9px;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;
+  scrollbar-color:#bf8797 #21142f;
+}
+.stockList.shopGrid,.stockList.shopGrid *{touch-action:manipulation}
+.shopGrid .stockEmpty{grid-column:1/-1}
+.shopGrid .listing{
+  container-type:inline-size;position:relative;width:100%;aspect-ratio:1;
+  min-height:0;min-width:0;margin:0;padding:0;
+  background:linear-gradient(#50334f,#382840);
+  border:2px solid #160f21;border-radius:5px;
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--grade,#96728f) 72%,#41283a),0 2px #120b1d;
+  color:var(--cream);font-size:20px
+}
+.shopGrid .listing .ware{
+  position:absolute;inset:3% 9% 24%;padding:0;box-shadow:none;background:none
+}
+.shopGrid .ware canvas{
+  width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px #1a102780)
+}
+.shopGrid .listing>*{pointer-events:none}
+.shopGrid .shopCount{
+  position:absolute;right:5px;top:2px;line-height:1;
+  text-shadow:var(--shadow);font-size:clamp(16px,29cqw,22px)
+}
+.shopGrid .shopPrice{
+  position:absolute;inset:auto 2px 2px;display:flex;justify-content:center;
+  align-items:center;gap:2px;height:26%;background:#241631de;border-radius:0 0 2px 2px;
+  color:var(--gold);text-shadow:0 1px #140c1d;font-size:clamp(16px,30cqw,23px);
+}
+.shopGrid .shopPrice canvas{width:.9em}
+.shopGrid .shopPrice canvas[hidden]{display:none}
+.shopGrid .exhausted .ware{opacity:.48}
+.shopGrid .exhausted .shopCount{color:#ffae97}
+@media(hover:hover){
+  .shopGrid .listing:hover{background:linear-gradient(#6e4565,#51304c)}
+}
+.shopGrid .listing[aria-pressed=true]{
+  background:linear-gradient(#975846,#67333d);
+  box-shadow:inset 0 0 0 2px #ffda72,0 0 0 1px #df8852,0 2px #120b1d
+}
+.shopGrid .listing[aria-pressed=true] .shopPrice{background:#572638;color:#ffebaa}
+.shopGrid .listing:focus-visible{outline:2px solid var(--mint);outline-offset:0}
+/* On a tall desktop, give the merchant's short displays two full rows.
+   Never resize the player's inventory when the last items are sold. */
+@container(min-width:940px) and (min-height:680px){
+  .shopBuy:has(>.listing:last-child:nth-child(-n+6)){
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;
+    align-content:safe center
+  }
+  .shopBuy:has(>.listing:last-child:nth-child(4))::before,
+  .shopBuy:has(>.listing:last-child:is(:nth-child(4),:nth-child(5)))::after{
+    content:'';grid-row:2;width:100%;box-sizing:border-box;aspect-ratio:1;border-radius:5px;
+    background:radial-gradient(closest-side,#503455 85%,transparent) center/8px 8px no-repeat,#30213d;
+    border:2px solid #1d142a;box-shadow:inset 0 3px #25172f,0 2px #4a3251
+  }
+  .shopGrid.shopBuy::before{grid-column:2}
+  .shopGrid.shopBuy::after{grid-column:3}
+  .shopBuy .shopCount{top:6px;right:9px;font-size:26px}
+  .shopBuy .shopPrice{height:23%;font-size:26px}
+}
+@container(max-height:570px) or (max-width:760px){
+  .stockList.shopGrid{--gap:4px;padding:6px}
+}
+@container(max-width:670px){
+  .stockList.shopGrid{--tile:56px}
+}

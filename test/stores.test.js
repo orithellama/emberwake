@@ -49,6 +49,8 @@ test('a dealer buys all stack families, only takes spare gear and cannot sell a 
   s.armory.equipped.staff=id
   s.pack.locker['gear:'+id]=3
   for(const {id,count} of stacks(s)){
+    // Test eligibility independently of the merchant's daily budget.
+    s.minutes+=1440
     const before=s.bag.coin
     assert.ok(appraisal(id)>0,id)
     const q=quoteSale(s,id,count)

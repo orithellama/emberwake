@@ -1,6 +1,7 @@
 import {icon} from './art/icons.js'
 import {activeTool,artLevel,disciplines,equipArt,selected,tempo,bindMove,movementSkills,specialMove,preparedSpell,schools,learned,hasRangedWeapon} from './disciplines.js'
-import {equippedWeapon,weaponTool} from './gear.js'
+import {equippedWeapon,weaponStyle} from './gear.js'
+import {gearArt} from './art/gear.js'
 import {equipment} from './equipment.js'
 import {label,progress} from './professions.js'
 
@@ -81,7 +82,7 @@ export function grimoire(game,body,{btn,close,openPanel}){
 
   function loadout(slot='weapon'){
     for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(key==='setup'))
-    const tool=s.slot===6?'bow':s.style, primary=selected(s,tool)
+    const tool=weaponStyle(s),primary=selected(s,tool)
     const focus=s.armory.equipped.wand!=null?'Wand':'Staff'
     const spell=preparedSpell(s),special=specialMove(s),skill=movementSkills[s.fighting.skill]
     const worn=Object.values(s.armory.equipped)
@@ -95,11 +96,9 @@ export function grimoire(game,body,{btn,close,openPanel}){
       page.querySelector('.kitOptions').scrollTop=offset
     }
     function updateBadge(){
-      const current=selected(s,s.slot===6?'bow':s.style)
+      const current=selected(s,weaponStyle(s))
       const hand=equippedWeapon(s)
-      const showing=weaponTool(hand?.slot)===(s.slot===6?'bow':s.style)&&
-        (hand?.slot!=='crossbow'||current.id==='crossbow')
-      badge.replaceChildren(icon(current.icon),showing?hand.name+' · '+current.name:current.name)
+      badge.replaceChildren(hand?gearArt(hand):icon(current.icon),hand?hand.name+' · '+current.name:current.name)
     }
     updateBadge()
     if(slot==='gear'){
@@ -150,7 +149,8 @@ export function grimoire(game,body,{btn,close,openPanel}){
     for(const [style,entries] of Object.entries(disciplines)){
       if(style==='bow'&&!hasRangedWeapon(s)||slot==='spell'&&style!=='staff')continue
       if(style==='staff'&&slot==='weapon'){
-        option(focus.toLowerCase(),focus,focus+' spell · '+selected(s,'staff').name,tool==='staff'&&s.slot===0,()=>{
+        const hand=equippedWeapon(s,'staff')
+        option(hand?gearArt(hand):focus.toLowerCase(),focus,(hand?.name||focus+' spell')+' · '+selected(s,'staff').name,tool==='staff'&&s.slot===0,()=>{
           s.style='staff';s.slot=0;update()
         })
         continue
@@ -160,7 +160,8 @@ export function grimoire(game,body,{btn,close,openPanel}){
         const magic=style==='staff', ult=slot==='special'
         const info=ult?e.effect+(magic?' 24 mana':' 20 stamina'):
           game.damageFor(style,e)+' damage · '+e.cost+(magic?' mana':' stamina')+' · '+seconds(tempo(s,e).delay)
-        option(e.icon,ult?e.special:e.name,info,slot==='weapon'?primary===e&&(s.slot===6||s.slot===0):s.fighting[slot]===e.id,()=>{
+        const hand=slot==='weapon'&&equippedWeapon(s,style)
+        option(e.icon,ult?e.special:e.name,(hand?hand.name+' · ':'')+info,slot==='weapon'?primary===e&&(s.slot===6||s.slot===0):s.fighting[slot]===e.id,()=>{
           if(slot==='weapon')equipArt(s,style,e.id)
           else bindMove(s,slot,e.id)
           update()

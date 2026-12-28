@@ -5,7 +5,7 @@ import { Game, newGame } from '../public/game.js'
 import {guard} from '../public/adventure.js'
 import {selected,tempo,specialMove,equipArt} from '../public/disciplines.js'
 import { canSalvage, conflict, dropGear, equip, equippedWeapon, forge, gearCount, gearInfo,
-  initGear, nightWeapons, canEquip, salvage, salvageYield, slots, stats } from '../public/gear.js'
+  initGear, maxMana, nightWeapons, canEquip, salvage, salvageYield, slots, stats } from '../public/gear.js'
 
 const designs = Array.from({ length: gearCount }, (_, id) => gearInfo(id))
 function setup(seed = 317) {
@@ -128,7 +128,7 @@ test('a physical crossbow provides heavy bolts and Pinning shot before permanent
   assert.ok(!loaded.s.gear.bow)
   s.gear.bow=1
   assert.ok(equipArt(s,'bow','bow'))
-  assert.equal(stats(s).bow,0)
+  assert.equal(stats(s).bow,item.bonus.bow)
   assert.ok(equipArt(s,'bow','crossbow'))
   assert.ok(equip(g,item.id))
   assert.equal(selected(s).id,'bow')
@@ -159,7 +159,7 @@ test('body pieces forge, protect their own slots, and survive a save alongside t
   }
 })
 
-test('one physical weapon changes active style without replacing bound attacks or the shield', () => {
+test('Q draws each saved weapon with only its own bonuses, preserving shield, spells and mana', () => {
   const g = setup(), s = g.s, a = s.armory
   s.level = 10
   s.mastery = {sword:4000,gun:4000,staff:4000}
@@ -169,23 +169,64 @@ test('one physical weapon changes active style without replacing bound attacks o
   const shield = designs.find(o => o.slot === 'shield')
   a.owned = [shield,...nightWeapons].map(o => ({id:o.id,count:1}))
   assert.ok(equip(g,shield.id))
-  const base = stats(s)
-  let previous
-  for (const weapon of [...nightWeapons,nightWeapons[0]]) {
-    assert.equal(conflict(s,weapon),previous)
+  const base = stats(s),damage={}
+  for (const weapon of nightWeapons) {
+    damage[weapon.slot]=g.damageFor(weapon.slot,selected(s,weapon.slot))
+    assert.equal(conflict(s,weapon),undefined)
     assert.ok(equip(g,weapon.id))
-    assert.deepEqual(a.equipped,{shield:shield.id,[weapon.slot]:weapon.id})
     assert.equal(equippedWeapon(s),weapon)
     assert.equal(s.slot === 6 ? 'bow' : s.style,weapon.slot)
-    assert.deepEqual([s.arts,s.fighting],kit)
-    const [key,n] = Object.entries(weapon.bonus)[0]
-    assert.deepEqual(stats(s),{...base,[key]:base[key]+n})
-    assert.deepEqual(stats(s,weapon.slot==='gun'?'staff':'gun'),base)
-    previous = weapon.id
+    assert.equal(canSalvage(s,weapon.id),false)
   }
-  assert.ok(equip(g,previous))
+  const worn=structuredClone(a.equipped),mana=maxMana(s)
+  s.adventure.mana=mana
+  assert.equal(stacks(s).some(o=>o.id.startsWith('gear:')),false)
+  assert.equal(Object.keys(worn).length,5)
+  for (const slot of ['sword','gun','staff','bow','sword']) {
+    assert.ok(g.changeStyle())
+    const weapon=nightWeapons.find(w=>w.slot===slot)
+    assert.equal(equippedWeapon(s),weapon)
+    assert.deepEqual(a.equipped,worn)
+    assert.deepEqual([s.arts,s.fighting],kit)
+    assert.equal(maxMana(s),mana)
+    assert.equal(s.adventure.mana,mana)
+    const [key,n]=Object.entries(weapon.bonus)[0]
+    assert.deepEqual(stats(s),{...base,[key]:base[key]+n})
+    assert.ok(g.damageFor(slot,selected(s))>damage[slot])
+  }
+  assert.ok(equip(g,worn.sword))
   assert.equal(equippedWeapon(s),undefined)
   assert.deepEqual(stats(s),base)
+  assert.equal(stacks(s).find(o=>o.id==='gear:'+worn.sword).count,1)
+  assert.ok(g.changeStyle())
+  assert.equal(equippedWeapon(s).id,worn.gun)
+})
+
+test('a locked bow is skipped, then a crossbow unlocks the fourth Q slot and shares it with a bow',()=>{
+  const g=setup(),s=g.s
+  s.level=10
+  const [wand,gun,crossbow]=['wand','gun','crossbow'].map(slot=>designs.find(o=>o.slot===slot))
+  const bow=nightWeapons.find(o=>o.slot==='bow')
+  s.armory.owned=[wand,gun,crossbow,bow].map(({id})=>({id,count:1}))
+  assert.equal(g.selectStyle('bow'),false)
+  assert.equal(g.selectStyle('nonsense'),false)
+  assert.ok(equip(g,gun.id))
+  assert.ok(equip(g,wand.id))
+  const cap=maxMana(s)
+  assert.equal(cap,127+2*Math.max(gun.bonus.magic,wand.bonus.magic))
+  assert.ok(g.changeStyle())
+  assert.equal(s.style,'sword')
+  assert.ok(equip(g,crossbow.id))
+  assert.equal(equippedWeapon(s).id,crossbow.id)
+  assert.ok(g.selectStyle('staff'))
+  assert.equal(equippedWeapon(s).id,wand.id)
+  assert.ok(g.changeStyle())
+  assert.equal(equippedWeapon(s).id,crossbow.id)
+  assert.equal(selected(s).id,'crossbow')
+  assert.ok(equip(g,bow.id))
+  assert.deepEqual(s.armory.equipped,{wand:wand.id,gun:gun.id,bow:bow.id})
+  assert.equal(stacks(s).find(o=>o.id==='gear:'+crossbow.id).count,1)
+  assert.equal(selected(s).id,'bow')
 })
 
 test('old saves with several weapons keep the active one in hand and retain every copy', () => {
@@ -199,7 +240,7 @@ test('old saves with several weapons keep the active one in hand and retain ever
     s.armory = {owned,equipped}
     const g = new Game(s)
     assert.deepEqual(g.s.armory.owned,owned)
-    assert.deepEqual(g.s.armory.equipped,{[active]:equipped[active]})
+    assert.deepEqual(g.s.armory.equipped,equipped)
     assert.equal(equippedWeapon(g.s).slot,active)
   }
 })

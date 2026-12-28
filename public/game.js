@@ -47,7 +47,7 @@ import {W,H,layout,areaName,generate,zoneKey,distance,monsters,isThreat,resource
 import {footprint} from './art/footprints.js'
 import {walkable,surfaceAt} from './art/terrain.js'
 import {contract} from './contracts.js'
-import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana} from './gear.js'
+import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,weaponStyles,weaponStyle,equippedWeapon} from './gear.js'
 import {initPack,settlePack,packFull,fitsPack,populateLoot,placeLoot,takeLoot} from './pack.js'
 import {talk,roam} from './town.js'
 import {trophies} from './bosses.js'
@@ -768,10 +768,10 @@ export class Game{
   cast(){attack(this,null,false,true)}
   damageFor(tool,art,gathering=false){
     const strength=tool==='staff'&&this.s.armory.equipped.wand!=null ? wandPower : 1
-    return Math.max(1,Math.round(this.damage(tool,tool==='bow',gathering,art.id)*art.power*strength))
+    return Math.max(1,Math.round(this.damage(tool,tool==='bow',gathering)*art.power*strength))
   }
-  damage(style,bow=false,gathering=this.s.slot===1||this.s.slot===2,technique){
-    const s=this.s,b=stats(s,gathering?'':bow?'bow':style,technique),bonus=skillLevel(s.mastery[bow?'gun':style])-1
+  damage(style,bow=false,gathering=this.s.slot===1||this.s.slot===2){
+    const s=this.s,b=stats(s,gathering?'':bow?'bow':style),bonus=skillLevel(s.mastery[bow?'gun':style])-1
     const runes=Math.min(s.workshop.rune,4+masterySteps(s.professions.enchanting))
     const boost=(this.blessing?.attack||0)+runes+2*masterySteps(s.skill.combat)+(attuned(s)?5:0)+
       (gathering?0:bow?(s.gear.kit_rainforest?4:0):style==='gun'?(s.gear.kit_obsidian?4:0):style==='staff'?(s.gear.kit_elfwood?5:0):(s.gear.kit_highlands?4:0))
@@ -781,12 +781,18 @@ export class Game{
     return boost+Math.round((9+s.gear.blade*7+s.level*2+b.attack+bonus)*(gathering?.55:1))
   }
   changeStyle(){
-    const styles=['sword','gun','staff']
-    this.s.style=styles[(styles.indexOf(this.s.style)+1)%3]
-    this.s.slot=0
-    const art=selected(this.s)
-    this.emit('toast',art.name+'  ·  '+art.special+'  ·  '+art.cost+(this.s.style==='staff'?' mana':' stamina'))
+    const s=this.s,next=weaponStyles[(weaponStyles.indexOf(weaponStyle(s))+1)%weaponStyles.length]
+    return this.selectStyle(next==='bow'&&!hasRangedWeapon(s)?'sword':next)
+  }
+  selectStyle(tool){
+    const s=this.s
+    if(!weaponStyles.includes(tool)||tool==='bow'&&!hasRangedWeapon(s))return false
+    s.slot=tool==='bow'?6:0
+    if(tool!=='bow')s.style=tool
+    const art=selected(s),hand=equippedWeapon(s)
+    this.emit('toast',(hand?hand.name+' · ':'')+art.name+' · '+art.cost+(tool==='staff'?' mana':' stamina'))
     this.sound('ui');this.emit('save')
+    return true
   }
   startMotion(id,ttl){
     this.motion={id,ttl,start:this.time,x:this.s.x,y:this.s.y,dx:this.face[0],dy:this.face[1]}

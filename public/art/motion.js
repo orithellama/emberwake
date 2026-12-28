@@ -2,7 +2,7 @@
 // offset here. Quantized poses keep the sprite cache independent of play time.
 import {dodgeTime} from '../orbit.js'
 import {selected} from '../disciplines.js'
-import {gearInfo} from '../gear.js'
+import {gearInfo,weaponStyle} from '../gear.js'
 
 const frame=p=>Math.min(11,Math.max(0,Math.floor(p*12)))
 const round=Math.round
@@ -22,15 +22,21 @@ const family={saber:'sword',dagger:'sword',rifle:'gun',scattergun:'gun',longbow:
 function activeWeapon(s){
   if(s.slot===1)return 'axe'
   if(s.slot===2)return 'pick'
-  if(s.slot===6)return selected(s,'bow').id
-  if(s.style==='staff')return s.armory?.equipped?.wand!=null?'wand':'staff'
-  return s.arts?.[s.style]||s.style||'sword'
+  const tool=weaponStyle(s)
+  if(tool==='bow')return selected(s,tool).id
+  if(tool==='staff')return tool
+  return s.arts?.[tool]||tool
 }
 
 // The profile, HUD and world share a sprite key. Encode only visible pieces
 // so spare axes, bank changes and unequipped drops never invalidate a pose.
 export function heroPose(s,action='idle',weapon=activeWeapon(s)){
   const worn=s.armory?.equipped||{}
+  // A technique controls the projectile and timing. Keep the assigned
+  // grip and its colours through both the draw and the attack.
+  if(weapon==='staff'&&worn.wand!=null)weapon='wand'
+  if(weapon==='crossbow'&&worn.bow!=null)weapon='bow'
+  else if((weapon==='bow'||weapon==='longbow')&&worn.crossbow!=null)weapon='crossbow'
   const suit=s.adventure?.outfit==='suit'
   let key=action==='roll'?'roll':action+':'+weapon
   if(s.pack?.tier)key+='|pack,'+s.pack.tier
@@ -80,10 +86,8 @@ export function heroMotion(game,item){
     const push=tool==='gun'?(swing.weapon==='gun'?-2:-4):tool==='bow'?1:name==='thrust'?7:swing.weapon==='saber'?6:4
     const reach=push*(tool==='gun'?[.4,1,1,.68,.43,.28,.15,.04,0,0,0,0]:[-.15,-.34,-.25,.13,.66,1,1,.75,.58,.31,.14,0])[f]
     item.x+=round(reach*swing.dx);item.y+=round(reach*swing.dy)
-    // A quick spell can be cast from a tool slot. Use the equipped focus
-    // rather than treating the spell's individual ID as a weapon name.
-    const focus=s.armory?.equipped?.wand!=null?'wand':'staff'
-    return play(name,f,tool==='staff'?focus:swing.art?.id||swing.weapon||tool)
+    // Even from a tool slot a quick spell uses the character's magic grip.
+    return play(name,f,tool==='staff'?tool:swing.art?.id||swing.weapon||tool)
   }
   if(game.riposteUntil>t+1.68)return play('parry',frame(1-(game.riposteUntil-t-1.68)/.32),'shield')
   if(game.guardUntil>t)return play('brace',frame(1-(game.guardUntil-t)/.9),'shield')

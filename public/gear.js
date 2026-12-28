@@ -49,12 +49,13 @@ const newWeapons = [
   { id: 'crossbow', label: 'Crossbow', stat: 'bow', forms: ['Hand Crossbow', 'Crossbow', 'Cranequin', 'Arbalest', 'Starbreaker'] },
 ]
 export const slots = [...originalSlots, ...bodySlots, ...newWeapons]
-export const rightHand = ['sword', 'gun', 'staff', 'bow', 'wand', 'crossbow']
+export const weaponStyles = ['sword','gun','staff','bow']
+export const rightHand = [...weaponStyles,'wand','crossbow']
 export const weaponTool = slot => slot === 'wand' ? 'staff' : slot === 'crossbow' ? 'bow' : slot
 export const handNotes = {
   wand:'Casts in 20% less time. Each hit deals 15% less damage than a staff with equal Magic.',
   staff:'Full spell damage. Shares your spell choices with wands.',
-  crossbow:'Grants Iron crossbow and Pinning shot while worn. Switch to slot 7 for bolts.',
+  crossbow:'Grants Iron crossbow and Pinning shot in the Ranged slot. Use Q or 7 to draw it.',
   shield:'Reduces incoming damage and cuts the cost of guarding from 14 to 10 stamina.'
 }
 
@@ -154,17 +155,17 @@ export function gearInfo(id) {
   return info
 }
 
-const weaponStyle = s => s.slot === 6 ? 'bow' : rightHand.includes(s.style) ? s.style : 'sword'
-export function equippedWeapon(s) {
+export const weaponStyle = s => s.slot === 6 ? 'bow' : weaponStyles.includes(s.style) ? s.style : 'sword'
+export function equippedWeapon(s,tool=weaponStyle(s)) {
   const equipped = s.armory?.equipped
   if (!equipped) return
-  const slot = rightHand.find(key => equipped[key] != null)
+  const slot = rightHand.find(key => weaponTool(key) === tool && equipped[key] != null)
   if (slot) return gearInfo(equipped[slot])
 }
 
 // The comparison and equip actions must agree about which piece is replaced.
 export function conflict(s, item) {
-  return rightHand.includes(item.slot) ? equippedWeapon(s)?.id : s.armory.equipped[item.slot]
+  return rightHand.includes(item.slot) ? equippedWeapon(s,weaponTool(item.slot))?.id : s.armory.equipped[item.slot]
 }
 
 // Rebuild the saved inventory using only known catalogue IDs. Older saves have
@@ -185,12 +186,13 @@ export function initGear(s) {
     const code = saved.equipped?.[id]
     if (seen.has(code) && gearInfo(code).slot === id && !gearRequirement(s,gearInfo(code))) equipped[id] = code
   }
-  // Old saves wore one weapon of each type. Prefer the last active style
-  // and leave the others in the backpack, including all duplicate copies.
-  const active = weaponStyle(s)
-  const hand = equipped[active] != null ? active : rightHand.find(key => equipped[key] != null)
-  for (const key of rightHand) if (key !== hand) delete equipped[key]
-  if (hand === 'bow' && s.gear) s.gear.bow = 1
+  // Keep every valid assignment, resolving old same-family duplicates
+  // without removing their owned copies from the pack.
+  if (equipped.staff != null) delete equipped.wand
+  if (equipped.bow != null && equipped.crossbow != null) {
+    delete equipped[s.arts?.bow === 'crossbow' ? 'bow' : 'crossbow']
+  }
+  if (equipped.bow != null && s.gear) s.gear.bow = 1
   s.armory = { turn: count(saved.turn), stock, owned, equipped }
   return s.armory
 }
@@ -240,16 +242,18 @@ export function dropGear(s, source, drop) {
   return loot.join(' · ')
 }
 
-// A quick cast can use mana while a different attack is selected. Count
-// the gear being worn, independently of the active attack's damage stats.
+// Quick spells share a single reserve. Switching hands neither drains
+// mana nor stacks the Magic bonuses of four weapons.
 export function gearMana(s){
-  let magic=0
+  let magic=0,weapon=0
   const worn=s.armory?.equipped
   for(const slot in worn){
     const item=gearInfo(worn[slot])
-    if(item.level<=s.level)magic+=item.bonus.magic||0
+    if(item.level>s.level)continue
+    if(rightHand.includes(slot))weapon=Math.max(weapon,item.bonus.magic||0)
+    else magic+=item.bonus.magic||0
   }
-  return magic*manaGrowth.gear
+  return (magic+weapon)*manaGrowth.gear
 }
 export function maxMana(s){
   const magic=skillLevel(s.mastery?.staff||0)
@@ -257,12 +261,11 @@ export function maxMana(s){
 }
 export const guardStamina=s=>s.armory?.equipped?.shield!=null?10:14
 
-export function stats(s, tool = weaponStyle(s), technique = s.arts?.[tool]) {
+export function stats(s, tool = weaponStyle(s)) {
   const result = { attack: 0, defense: 0, magic: 0, gun: 0, bow: 0, wood: 0, ore: 0 }
   for (const id of Object.values(s.armory?.equipped ?? {})) {
     const item = gearInfo(id)
     if (rightHand.includes(item.slot) && weaponTool(item.slot) !== tool) continue
-    if (item.slot === 'crossbow' && technique !== 'crossbow') continue
     if (item.level <= s.level) for (const [k, n] of Object.entries(item.bonus)) result[k] += n
   }
   result.defense = Math.min(45, Math.round(result.defense * 100)) / 100
@@ -332,8 +335,8 @@ function changeLoadout(s,item,wearing){
     if(item.slot==='crossbow'&&!s.gear.bow&&s.slot===6)s.slot=0
   } else {
     if (rightHand.includes(item.slot)) {
-      for (const key of rightHand) delete a.equipped[key]
       const tool = weaponTool(item.slot)
+      for (const key of rightHand) if (weaponTool(key) === tool) delete a.equipped[key]
       if (tool === 'bow') {
         s.slot = 6
         if(item.slot === 'crossbow')s.arts.bow='crossbow'

@@ -36,7 +36,8 @@ import {Game,newGame,expandWorld,recipes,nextXP,weapons} from './game.js'
 import {skillPanel} from './skill-panel.js'
 import {craftPanel,displayCase,panelEmblems} from './panels.js'
 import {areaName,distance} from './world.js'
-import {card,gearInfo,materials} from './gear.js'
+import {card,gearInfo,materials,equippedWeapon,weaponStyle,weaponStyles} from './gear.js'
+import {gearArt} from './art/gear.js'
 import {heroPose} from './art/motion.js'
 import {courierPortrait} from './art/courier.js'
 import {mapPanel,galaxyPanel,updateMini,mapFocus} from './maps.js'
@@ -177,9 +178,18 @@ function buildBar(){
   const s=game.s
   $('#hotbar').replaceChildren()
   slots.slice(0,hasRangedWeapon(s)?7:6).forEach((name,i)=>{
-    const art=i===0||i===6?selected(s,i===6?'bow':s.style):null
-    const b=describe(btn('',()=>{game.hot(i);save();hud()},'slot'),(art?.name||slotNames[i])+' ('+(i+1)+')')
-    b.append(icon(art?.icon||name),el('small','',i+1),el('strong'))
+    const tool=i===6?'bow':i===0?s.style:null
+    const art=tool&&selected(s,tool),hand=tool&&equippedWeapon(s,tool)
+    const title=(hand?hand.name+' · ':'')+(art?.name||slotNames[i])
+    const b=describe(btn('',()=>{game.hot(i);save();hud()},'slot'),title+' ('+(i+1)+')')
+    b.dataset.gear=hand?.id??''
+    b.append(hand?gearArt(hand):icon(art?.icon||name))
+    if(hand&&tool==='staff'){
+      const spell=icon(art.icon)
+      spell.classList.add('boundSpell')
+      b.append(spell)
+    }
+    b.append(el('small','',i+1),el('strong'))
     $('#hotbar').append(b)
   })
   const spell=preparedSpell(s)
@@ -264,19 +274,24 @@ function hud(){
     if(act)prompt.append(el('kbd','','E'),document.createTextNode(act))
   }
   $('#dodge').style.opacity=game.dashCD?'.5':'1'
-  const tool=s.slot===6?activeTool(s):s.style,art=selected(s,tool)
-  const kit=[specialMove(s).art.relic,art.id,s.arts[s.style],selected(s,'bow').id,s.fighting.spell,s.fighting.special,s.fighting.skill].join('/')
+  const tool=weaponStyle(s),art=selected(s,tool)
+  const kit=[specialMove(s).art.relic,art.id,s.arts[s.style],selected(s,'bow').id,s.fighting.spell,s.fighting.special,s.fighting.skill,
+    equippedWeapon(s,s.style)?.id,equippedWeapon(s,'bow')?.id].join('/')
   if($('#switch').dataset.style!==kit){
     $('#switch').dataset.style=kit
     const special=specialMove(s),skill=movementSkills[s.fighting.skill]
     $('#special').title='F · '+special.art.special
     $('#blink').title='T · '+skill.name
     $('#blink').setAttribute('aria-label','Movement · '+skill.name)
-    $('#attack').title=art.name
+    const hand=equippedWeapon(s),name=(hand?hand.name+' · ':'')+art.name
+    $('#switch').dataset.gear=hand?.id??''
+    $('#switch').title='Q · Change weapon · '+name
+    $('#switch').setAttribute('aria-label','Change weapon · '+name)
+    $('#attack').title=name
     for(const [id,img] of [['switch',art.icon],['special',s.fighting.special?special.art.icon:({sword:'star',gun:'fire',staff:'moon',bow:'spark'})[tool]],['blink',s.fighting.skill],['attack',art.icon]]){
       const b=$('#'+id)
       b.querySelector('canvas')?.remove()
-      b.prepend(icon(img))
+      b.prepend(id==='switch'&&hand?gearArt(hand):icon(img))
     }
     buildBar()
   }
@@ -580,13 +595,13 @@ function openPanel(id){
   }
   if(id==='loadout'){
     body.append(action('Fighting book',()=>openPanel('grimoire'),true))
-    for(const type of ['sword','gun','staff','bow']){
+    for(const type of weaponStyles){
       if(type==='bow'&&!hasRangedWeapon(s))continue
-      const art=selected(s,type),name=art.id==='sword'?weapons[s.gear.blade]:art.name
+      const art=selected(s,type),hand=equippedWeapon(s,type)
+      const name=hand?hand.name+' · '+art.name:art.id==='sword'?weapons[s.gear.blade]:art.name
       const ready=(s.slot===0||s.slot===6)&&activeTool(s)===type
       body.append(row(art.icon,name,game.damageFor(type,art)+' damage · '+art.special,action(ready?'Ready':'Select',()=>{
-        if(type==='bow')s.slot=6
-        else{s.style=type;s.slot=0}
+        game.selectStyle(type)
         close()
       })))
     }

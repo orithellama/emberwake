@@ -43,6 +43,45 @@ test('the offhand follows equipped shield material, selected bow, wand, staff an
   delete s.armory.equipped.wand
   assert.equal(courier(g).pose,'strike:staff')
 })
+test('Q draws only the active weapon from four assigned families',()=>{
+  const g=new Game(newGame(111)),{s}=g
+  const kit=['sword','gun','wand','bow'].map(slot=>regaliaGear.find(item=>item.slot===slot))
+  s.armory.equipped=Object.fromEntries(kit.map(item=>[item.slot,item.id]))
+  s.gear.bow=1
+  s.mastery.sword=s.mastery.gun=1200
+  Object.assign(s.arts,{sword:'saber',gun:'rifle',bow:'crossbow'})
+  for(const [index,grip] of ['saber','rifle','wand','bow'].entries()){
+    const pose='idle:'+grip+'|weapon,u'+kit[index].uniform
+    assert.equal(heroPose(s),pose)
+    assert.equal(courier(g).pose,pose)
+    g.changeStyle()
+  }
+  assert.equal(courier(g).pose,'idle:saber|weapon,u'+kit[0].uniform)
+  assert.equal(s.arts.bow,'crossbow')
+})
+test('ranged attacks keep the assigned grip and fire the selected technique',()=>{
+  for(const [slot,technique,grip] of [
+    ['bow','crossbow','bow'],['bow','longbow','longbow'],
+    ['crossbow','bow','crossbow'],['crossbow','longbow','crossbow']
+  ]){
+    const g=new Game(newGame(111)),{s}=g
+    const item=regaliaGear.find(o=>o.slot===slot)
+    s.armory.equipped[slot]=item.id
+    s.gear.bow=1;s.mastery.gun=1200;s.arts.bow=technique
+    const enemy=g.zone.objects.find(o=>o.kind==='slime')
+    Object.assign(enemy,{x:s.x+24,y:s.y,hp:5000,max:5000})
+    const hand=':'+grip+'|weapon,u'+item.uniform
+    g.selectStyle('bow')
+    assert.equal(courier(g).pose,'idle'+hand)
+    g.attack(enemy)
+    assert.equal(g.swing.weapon,technique)
+    assert.equal(courier(g).pose,'strike'+hand)
+    g.time+=1
+    g.special()
+    assert.equal(g.swing.weapon,technique)
+    assert.equal(courier(g).pose,'special'+hand)
+  }
+})
 test('every forge design changes the worn sprite and pack upgrades show from the back',t=>{
   const previous=globalThis.document
   t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})

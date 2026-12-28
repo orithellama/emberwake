@@ -188,7 +188,7 @@ export function guidePages() {
     'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.',
     ['recipe-fire','creature-night-demon','creature-night-crawler','guide-respawn'])
   add('combat','Weapons & special powers',['icon','sword'],
-    'Open the fighting book with Y. Use Setup → Equipment to change your gear. Magic has ten schools with six ranks each. Choose your main spell, bind a quick spell to 8 and select a special from any unlocked discipline. Follow weapon makes F change with your weapon. Q cycles combat styles and 7 selects a bow or crossbow. Low gravity slows projectiles.',
+    'Open the fighting book with Y. Use Setup → Equipment to change your gear. Magic has ten schools with six ranks each. Choose your main spell, bind a quick spell to 8 and select a special from any unlocked discipline. Follow weapon makes F change with your weapon. Q cycles your saved Melee, Gun, Magic and Ranged weapons. Slot 7 draws a bow or crossbow directly. Low gravity slows projectiles.',
     {Special:'F · 20 stamina or 24 mana','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Movement:'T · Teleport, Roll or Jump',Teleport:'4 seconds, 2 after Highmere',Roll:'20 stamina · 2.5 seconds',Jump:'24 stamina · 4 seconds · stuns nearby foes on landing'},
     'Each damaging hit earns 3 mastery XP for that style. Reach level 2 with '+skillThreshold(2)+' XP. A guardian trophy stays active after you leave its realm.',
     ['skill-sword','skill-gun','guide-casting','guide-reach','art-firewave','art-bow','art-crossbow','guide-powers'])
@@ -203,9 +203,9 @@ export function guidePages() {
     'Open G → Forge to make either weapon. Equip it in your right hand and keep a shield on the left. Swapping weapons keeps your normal spell and quick spell. Choose both in Y → Magic.',
     ['item-staff','skill-staff','art-staff','guide-gear'])
   add('counter','Buying and selling',['icon','coin'],
-    'Select a listing to inspect it before paying. At a striped market stall, switch to Sell to see the merchant’s offer for items in your backpack. The total updates as each unit changes local supply.',
-    {Max:'Largest trade you can afford or supply',Prices:'Stock, local conditions, reputation and Diplomacy',Payment:'Crowns or the ingredients shown at the counter'},
-    'Visit town stalls, a caravan or the Vesper broker. Bakers, smiths, innkeepers, healers and captains have specialty counters.')
+    'Select a square to inspect its price and quantity. General stores buy any spare stack. Specialists pay more for their trade. Compare a sword at the weaponsmith or a wand at the arcane shop. Each trader has a separate purse. Buying refills it, selling spends it and midnight resets it.',
+    {Max:'Largest trade both sides can afford',Prices:'Stock, local conditions, reputation and Diplomacy',Payment:'Crowns',Bargaining:'Trade routes at Diplomacy 5, Guild contacts at 25 and Royal broker at 60'},
+    'Sell → Negotiate. Set a price for the whole lot and choose a reason. Try workmanship for a sword worth 5 crowns and ask for 7. The trader can accept, counter or refuse. Accept a better deal to earn bonus Diplomacy XP. Back keeps your items. Planet cargo has separate daily quotas.')
   add('powers','Trophy powers & blessings',['specimen','trophy',2],
     'Each guardian grants a permanent power. For a temporary advantage, buy a blessing from a town merchant. Taking a new blessing replaces the previous one.',
     {'Keen edge':'+3 attack at the forge','Bell ward':'+10% defense at the chapel','Moon bun':'+15% speed at the bakery',Duration:'2 game hours'},
@@ -225,7 +225,7 @@ export function guidePages() {
   add('gear','Gear, forging & drops',['gear',1999],
     'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. Switch to Outfits for 15 sets across Mage, Ranger, Knight, Gunner and Astronaut. The preview compares the selected piece to your current loadout. Green values show gains, red values show losses. Check the Courier and skill requirements before you forge. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
     {Designs:gearCount,'Gear types':slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
-    'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Carry a weapon on the right and a shield on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
+    'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Save one sword, one gun, a wand or staff and a bow or crossbow. The mint diamond marks your active weapon. Each attack uses its own style’s bonuses. Only the strongest weapon Magic bonus adds to max mana. Your shield stays on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
     ['gear-7237','guide-thrones','guide-guilds','guide-loot','place-forge','guide-money','guide-combat'])
   add('money','Wallet & exchange',['specimen','currency','bloom'],
     'Every fourth timber or ore harvest and every fourth kill earns local currency. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',

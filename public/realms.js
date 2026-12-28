@@ -5,6 +5,7 @@ import {transfer,afford,rank,points,describe} from './professions.js'
 import {terrainBlock,landscape} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
 import {fitsPack,packFull} from './pack.js'
+import {payShop,purseBalance,shortPurse} from './shop-purse.js'
 import {shipment,liveShipment,driveCoach} from './caravan.js'
 import {jobs,workShift,defense,hireLimit} from './household.js'
 import {raw,rawId,localIngredient,localYield} from './harvests.js'
@@ -289,7 +290,7 @@ export function price(s,id,site=nearestSite(s)){
   if(!key)return null
   return marketRates(s,key,site)(site.stock[key],rank(s,'diplomacy'))
 }
-export function quoteTrade(s,id,buy,quantity=1){
+export function quoteTrade(s,id,buy,quantity=1,store='general'){
   const key=stockKey(s,id)
   if(!key||typeof buy!=='boolean')return {total:0,max:0,error:'Invalid order.'}
   const site=nearestSite(s)
@@ -298,6 +299,7 @@ export function quoteTrade(s,id,buy,quantity=1){
   const limit=buy?stock:stockLimit-stock
   const item=localSupply(s,key)
   const rates=marketRates(s,key,site),{coin}=s.bag,held=s.bag[item]
+  const funds=buy?0:purseBalance(s,store,site)
   const fits=!buy||fitsPack(s,{[item]:1})
   // Match successive one-unit trades, even if a rank improves mid-order.
   // Only the simulated stock and XP can change while browsing a quote.
@@ -305,11 +307,14 @@ export function quoteTrade(s,id,buy,quantity=1){
   let sum=0,total=0,max=0
   for(let n=1;n<=limit;n++){
     const rate=rates(stock,rank(preview,'diplomacy'))
-    sum+=buy?rate.buy:rate.sell
     stock+=buy?-1:1
     preview.professions.diplomacy+=2
+    // A specialist pays more, up to one crown below the price the player
+    // could buy the item back for after restocking and gaining Diplomacy.
+    sum+=buy?rate.buy:store==='general'?rate.sell:
+      Math.min(rates(stock,rank(preview,'diplomacy')).buy-1,Math.ceil(rate.sell*1.6))
     if(n===quantity)total=sum
-    if(buy?fits&&sum<=coin&&held+n<=bagLimit:n<=held&&coin+sum<=bagLimit)max=n
+    if(buy?fits&&sum<=coin&&held+n<=bagLimit:n<=held&&coin+sum<=bagLimit&&sum<=funds)max=n
   }
   let error=''
   if(!Number.isSafeInteger(quantity)||quantity<1)error='Invalid quantity.'
@@ -317,7 +322,7 @@ export function quoteTrade(s,id,buy,quantity=1){
   else if(quantity>limit)error=limit?'Not enough stock.':'Sold out.'
   else if(!fits)error=packFull
   else if(quantity>max&&buy)error=coin<total?'Not enough crowns.':'Backpack full.'
-  else if(quantity>max)error=held<quantity?'Not enough items.':'Purse full.'
+  else if(quantity>max)error=held<quantity?'Not enough items.':coin+total>bagLimit?'Purse full.':shortPurse
   return {total,max,error}
 }
 export function trade(game,id,buy,quantity=1,expectedTotal){
@@ -326,7 +331,9 @@ export function trade(game,id,buy,quantity=1,expectedTotal){
   if(expectedTotal!==undefined&&expectedTotal!==total)return 'Price changed. Review your order.'
   const key=stockKey(s,id),coins={coin:total},items={[localSupply(s,key)]:quantity}
   if(!transfer(s,buy?coins:items,buy?items:coins))return 'Insufficient funds or supplies.'
-  nearestSite(s).stock[key]+=buy?-quantity:quantity
+  const site=nearestSite(s)
+  payShop(s,'general',site,buy?total:-total)
+  site.stock[key]+=buy?-quantity:quantity
   game.train('diplomacy',2*quantity);game.sound('loot');game.emit('save')
   return ''
 }

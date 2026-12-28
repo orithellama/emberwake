@@ -7,6 +7,10 @@ import {plants} from './botany.js'
 import {adjustStack,fitsPack,packFull,stacks} from './pack.js'
 import {design,slots,gearInfo,gearCount,bonuses,tiers} from './gear.js'
 import {goods,localSupply,nearestSite,quoteTrade} from './realms.js'
+import {shopDay as day,shopKey,purseBalance,payShop,shortPurse} from './shop-purse.js'
+import {negotiatedSale} from './bargain.js'
+
+export {shopKey}
 
 const departments={
   general:['General store','bag'],
@@ -18,9 +22,27 @@ const departments={
 }
 export const storeName=id=>departments[id][0]
 export const storeIcon=id=>departments[id][1]
-const planet=s=>s.inside==='moon'?'moon':planetIndex(s)
-const day=s=>Math.floor(s.minutes/1440)
+export const shopFunds=(s,store='general')=>Object.hasOwn(departments,store)?purseBalance(s,store,nearestSite(s)):0
 const lot=s=>hash(s.seed,planetIndex(s),s.i,s.j,177)
+const materialsWanted={
+  smith:['ore','copperOre','ironOre','copperBar','ironBar','coalheart','skyflint','parts'],
+  weapons:['parts','ironBar','copperBar','skyflint'],
+  archery:['wood','planks','quiver','leather','ironbark','resin'],
+  magic:['crystal','essence','focus','ward','potion','glowSalt','roseOil','starheart','pearl','riftstone'],
+  outfitter:['hide','cowhide','leather','nightlace','rainvine']
+}
+export function accepts(store,id){
+  if(!Object.hasOwn(departments,store)||typeof id!=='string')return false
+  if(store==='general')return true // Only spare inventory stacks can be quoted.
+  if(id.startsWith('gear:')){
+    const index=Number(id.slice(5))
+    if(!Number.isInteger(index)||index<0||index>=gearCount||id!=='gear:'+index)return false
+    const {slot}=gearInfo(index)
+    return departments[store].includes(slot,2)||(store==='archery'&&slot==='bow')
+  }
+  if(/^metal:(0|[1-9]\d*)$/.test(id))return store===['archery','smith','magic'][Number(id.slice(6))%3]
+  return materialsWanted[store].includes(raw[id]?.base||id)
+}
 export function storesAt({s,zone}){
   const types=['general'],type=zone.type
   if(s.inside==='moon')return [...types,'magic','weapons']
@@ -84,7 +106,6 @@ export function details(id){
 
 // A design is drawn from the existing catalogue. Never sell the exclusive
 // night weapons. A town's finite allotment refreshes at in-game midnight.
-function shopKey(s,store){return [planet(s),s.i,s.j,store].join('/')}
 export function specialty(game,store){
   const {s}=game
   if(store==='general'||!storesAt(game).includes(store))return []
@@ -120,7 +141,7 @@ export function buySpecial(game,store,id,count,expected){
   if(q.total!==expected)return 'Offer changed. Review your order.'
   if(!adjustStack(s,id,count))return packFull
   s.bag.coin-=q.total
-  if(s.shopOrders?.day!==day(s))s.shopOrders={day:day(s)}
+  payShop(s,store,nearestSite(s),q.total)
   const key=shopKey(s,store),code=id.slice(5)
   const sold=s.shopOrders.sold={...s.shopOrders.sold}
   const shop=sold[key]={...sold[key]}
@@ -130,40 +151,49 @@ export function buySpecial(game,store,id,count,expected){
   return ''
 }
 
-// The town pays its normal demand curve until its storehouse fills. Excess
-// units go to the general dealer for one crown, without overfilling stock.
-export function quoteSale(s,id,count=1){
+// Local staples follow the demand curve up to the storehouse limit. Beyond
+// that, the buyer can recycle the surplus for one crown per item.
+export function quoteSale(s,id,count=1,store='general'){
   if(!Number.isSafeInteger(count)||count<1||count>1e9)return invalid('Invalid quantity.')
+  if(!accepts(store,id))return invalid('Try the general store for this item.')
   const held=stacks(s).find(entry=>entry.id===id)?.count
   if(!held)return invalid('No spare copies in your pack.')
   const site=nearestSite(s)
   if(!site.health)return invalid('Market closed.')
   const staple=Object.keys(goods).find(key=>localSupply(s,key)===id)
   const room=staple?96-site.stock[staple]:0
-  const spare=1e9-s.bag.coin
-  let unit=appraisal(id),max=Math.min(held,Math.floor(spare/unit)),total=count*unit
+  const spare=1e9-s.bag.coin,funds=shopFunds(s,store),budget=Math.min(spare,funds)
+  let unit=Math.ceil(appraisal(id)*(store==='general'?1:1.6))
+  let max=Math.min(held,Math.floor(budget/unit)),total=count*unit
   if(staple){
     if(room>0){
-      const first=quoteTrade(s,id,false)
+      const first=quoteTrade(s,id,false,1,store)
       unit=first.total
       max=first.max
-      if(max===room)max+=Math.min(held-room,spare-quoteTrade(s,id,false,room).total)
-      total=quoteTrade(s,id,false,Math.min(count,room)).total+Math.max(0,count-room)
+      if(max===room)max+=Math.min(held-room,budget-quoteTrade(s,id,false,room,store).total)
+      total=quoteTrade(s,id,false,Math.min(count,room),store).total+Math.max(0,count-room)
     }else{
-      unit=1;max=Math.min(held,spare);total=count
+      unit=1;max=Math.min(held,budget);total=count
     }
   }
-  const error=count>held?'Not enough items.':count>max?'Purse full.':''
+  const error=count>held?'Not enough items.':total>spare?'Purse full.':total>funds?shortPurse:''
   return {max,total,unit,error,staple,restock:Math.min(room,count)}
 }
-export function sellStack(game,id,count,expected){
-  const {s}=game,q=quoteSale(s,id,count)
-  if(q.error)return q.error
-  if(q.total!==expected)return 'Offer changed. Review your order.'
+export function sellStack(game,id,count,expected,store='general',deal){
+  const {s}=game,base=quoteSale(s,id,count,store)
+  if(base.error)return base.error
+  if(store!=='general'&&!storesAt(game).includes(store))return 'Shop unavailable here.'
+  const q=deal?negotiatedSale(game,store,id,count,base,deal):base
+  if(q?.error)return q.error
+  if(!Number.isSafeInteger(q?.total)||q.total<1||q.total!==expected)return 'Offer changed. Review your order.'
+  if(q.total>shopFunds(s,store))return shortPurse
+  if(q.total>1e9-s.bag.coin)return 'Purse full.'
   if(!adjustStack(s,id,-count))return 'Not enough items.'
-  if(q.staple)nearestSite(s).stock[q.staple]+=q.restock
+  const site=nearestSite(s)
+  payShop(s,store,site,-q.total)
+  if(base.staple)site.stock[base.staple]+=base.restock
   s.bag.coin+=q.total
-  game.train('diplomacy',2*Math.min(count,10))
+  game.train('diplomacy',2*Math.min(count,10)+(q.xp||0))
   game.sound('loot');game.emit('save')
   return ''
 }
