@@ -1,0 +1,35 @@
+#world select:not([multiple]){
+  appearance:none;cursor:pointer;text-overflow:ellipsis;
+  padding-right:1.65em;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath fill='%231d132b' d='M0 2h14v4h-2v2h-2v2H4V8H2V6H0z'/%3E%3Cpath fill='%23ffd975' d='M0 1h14v2h-2v2h-2v2H8v2H6V7H4V5H2V3H0z'/%3E%3C/svg%3E");
+  background-position:right .52em center;background-size:.68em auto;background-repeat:no-repeat
+}
+#world select:focus-visible,#world select[aria-expanded=true]{
+  outline:2px solid var(--gold);outline-offset:1px
+}
+#gameChoices{
+  position:absolute;z-index:80;overflow-y:auto;overscroll-behavior:contain;touch-action:manipulation;
+  max-height:16em;padding:4px;border-radius:5px;border:2px solid #a9768b;
+  background:#2b1c37;color:var(--cream);line-height:1.08;
+  box-shadow:0 0 0 2px var(--ink),0 4px var(--ink),0 9px 20px #110b23a6;
+  scrollbar-width:thin;scrollbar-color:#c292a4 #23152e
+}
+#gameChoices [role=option]:not([hidden]){
+  display:flex;align-items:center;gap:.45em;min-height:1.95em;padding:.25em .55em;
+  border-radius:4px;cursor:pointer;touch-action:manipulation;
+}
+#gameChoices [role=option]:nth-child(even){background-color:#34243f}
+#gameChoices [role=option] span{flex:1;overflow-wrap:anywhere}
+#gameChoices [role=option] small{font-size:1em;color:var(--mint)}
+#gameChoices [role=option] small.empty{color:#d5b3ce}
+#gameChoices canvas{width:1.36em;height:1.36em;flex:none}
+#gameChoices [role=option][aria-selected=true]{color:var(--gold)}
+#gameChoices [role=option]::after{content:'';width:.7em}
+#gameChoices [role=option][aria-selected=true]::after{
+  content:'';background:var(--gold);width:.7em;height:.6em;flex:none;
+  clip-path:polygon(0 40%,25% 40%,25% 60%,40% 60%,40% 40%,55% 40%,55% 20%,72% 20%,72% 0,100% 0,100% 25%,85% 25%,85% 45%,70% 45%,70% 65%,55% 65%,55% 85%,40% 85%,40% 100%,25% 100%,25% 80%,12% 80%,12% 65%,0 65%)
+}
+#gameChoices [role=option].active{
+  background:#774254;color:#ffdf8a;box-shadow:inset 0 0 0 2px #eaaa67;text-shadow:var(--shadow)
+}
+#gameChoices [aria-disabled=true]{opacity:.52;cursor:default}

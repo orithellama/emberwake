@@ -20,7 +20,7 @@ import {initCargo,findCargo,cargo} from './cargo.js'
 import {attack,advanceShots,advanceBurns} from './combat.js'
 import {plants,initPlants,harvestId,brews} from './botany.js'
 import {initDisciplines,selected,wandPower,hasRangedWeapon} from './disciplines.js'
-import {nextXP,skillLevel,xpCurve,migrateProgression,manaGrowth} from './progression.js'
+import {nextXP,skillLevel,xpCurve,migrateProgression,manaGrowth,masterySteps} from './progression.js'
 import {initWaypoints,teleport} from './waypoints.js'
 import {hitsBase,occupiedBase} from './obstacles.js'
 import * as mates from './companions.js'
@@ -66,7 +66,14 @@ export const bladeRanks=[
   {cost:{ore:14,crystal:5,wood:8},craft:3},
   {cost:{ore:28,crystal:10,wood:16},craft:5}
 ]
-export const recipeFor=(s,rec)=>rec.id==='blade'?{...rec,...bladeRanks[s.gear.blade]}:rec
+export function recipeFor(s,rec){
+  if(rec.id==='blade')return {...rec,...bladeRanks[s.gear.blade]}
+  if(rec.id==='potion'){
+    const quantity=1+masterySteps(s.skill.craft)
+    if(quantity>1)return {...rec,quantity,title:'Brew '+quantity+' tonics'}
+  }
+  return rec
+}
 export const recipes=[
   {id:'potion',title:'Brew a tonic',desc:'Recover 36 HP. Use with 4.',cost:{shroom:2,flower:1},icon:'potion',output:'potion'},
   {id:'fire',title:'Light a campfire',desc:'Rest and set a new checkpoint.',cost:{wood:2},icon:'fire'},
@@ -135,7 +142,7 @@ export function expandWorld(old){
   Object.assign(s,{i:0,j:0,x:0,y:-42,inside:''})
   return s
 }
-export const maxHP=s=>45+s.level*5+3*Math.min(5,s.workshop?.lining||0)+15*(s.upgrades?.medbay||0)
+export const maxHP=s=>45+s.level*5+3*Math.min(5+masterySteps(s.professions?.tailoring),s.workshop?.lining||0)+15*(s.upgrades?.medbay||0)
 export {nextXP,skillLevel}
 const fieldSkills={wood:'woodcutting',ore:'mining',gather:'herbalism'}
 const weaponSkills={sword:'swordsmanship',gun:'archery',bow:'archery',staff:'magic'}
@@ -630,7 +637,7 @@ export class Game{
       this.emit('dialog',{title:'Treasure found',body:msg,treasure})
     }else if(k==='fire'){
       this.s.respawn={i:s.i,j:s.j,r:s.r,x:o.x,y:o.y+6,inside:s.inside}
-      s.hp=this.max;s.minutes+=120;this.hurt=3;adv.rest(this)
+      s.hp=this.max;s.minutes+=120-15*masterySteps(s.skill.fire);this.hurt=3;adv.rest(this)
       this.emit('toast','Rested  ·  Camp checkpoint saved');this.sound('heal')
       if(s.fishing.held.some(n=>n>0))this.dialog('By the fire','You feel rested. Your checkpoint is set.',[['Cook a meal',()=>cook(this)],['Continue',()=>{}]],{scene:{kind:'camp',label:'Campfire',phase:'Rested'}})
     }else if(k==='letter'){
@@ -702,7 +709,8 @@ export class Game{
     const issue=this.blocked(recipe,camp)
     if(issue)return this.emit('toast',issue)
     if(recipe.fee&&!spend(s,{[recipe.mint]:recipe.fee}))return
-    for(const [k,n] of Object.entries(costPlan(s,recipeFor(s,recipe).cost)))this.gain(k,-n)
+    const plan=recipeFor(s,recipe)
+    for(const [k,n] of Object.entries(costPlan(s,plan.cost)))this.gain(k,-n)
     if(id==='fire'){
       s.camps[this.zone.key]=camp
       this.zone.objects=this.zone.objects.filter(o=>!o.placed)
@@ -710,16 +718,16 @@ export class Game{
       s.respawn={i:s.i,j:s.j,r:s.r,x:camp.x,y:camp.y+(s.inside||!s.continent?3:6),inside:s.inside}
       s.hp=this.max
       updateNight(this,0)
-    }else if(recipe.output)this.gain(recipe.output,1)
+    }else if(recipe.output)this.gain(recipe.output,plan.quantity||1)
     else s.gear[id]=(s.gear[id]||0)+1
     if(id!=='fire')this.train(recipe.output==='potion'?'alchemy':id==='warp'?'engineering':'smithing',15)
     this.xp(15,id==='fire'?'fire':'craft');this.sound('mine')
-    this.emit('toast',id==='fire'?'Camp lit  ·  Checkpoint saved':id==='blade'?weapons[s.gear.blade]+' equipped':recipe.title+'  ·  Complete')
+    this.emit('toast',id==='fire'?'Camp lit  ·  Checkpoint saved':id==='blade'?weapons[s.gear.blade]+' equipped':plan.title+'  ·  Complete')
     this.emit('save')
   }
   blocked(recipe,camp){
     const s=this.s
-    const {id,output,planet,mint,fee,craft,cost:bill}=recipeFor(s,recipe)
+    const {id,output,planet,mint,fee,craft,cost:bill,quantity=1}=recipeFor(s,recipe)
     if(id==='fire'&&(this.zone.shop||this.zone.cabin))return 'Make camp outdoors'
     if(id==='fire'&&terrainBlock(this.zone,s.x,s.y-3)==='cliff')return 'Find level ground for a fire'
     if(id==='fire'&&this.zone.continent&&!s.inside&&
@@ -733,7 +741,7 @@ export class Game{
     if(craft&&skillLevel(s.skill.craft)<craft)return 'Requires Crafting Lv. '+craft
     const cost=costPlan(s,bill)
     if(Object.entries(cost).some(([k,n])=>n>(s.bag[k]||0)))return 'Missing materials'
-    if(output&&!fitsPack(s,{[output]:1},cost))return packFull
+    if(output&&!fitsPack(s,{[output]:quantity},cost))return packFull
     if(id==='fire'){
       const point=quickFire(this)
       if(!point)return 'Find clear ground beside the path'
@@ -763,7 +771,9 @@ export class Game{
     return Math.max(1,Math.round(this.damage(tool,tool==='bow',gathering,art.id)*art.power*strength))
   }
   damage(style,bow=false,gathering=this.s.slot===1||this.s.slot===2,technique){
-    const s=this.s,b=stats(s,gathering?'':bow?'bow':style,technique),bonus=skillLevel(s.mastery[bow?'gun':style])-1,boost=(this.blessing?.attack||0)+Math.min(s.workshop.rune,4)+(attuned(s)?5:0)+
+    const s=this.s,b=stats(s,gathering?'':bow?'bow':style,technique),bonus=skillLevel(s.mastery[bow?'gun':style])-1
+    const runes=Math.min(s.workshop.rune,4+masterySteps(s.professions.enchanting))
+    const boost=(this.blessing?.attack||0)+runes+2*masterySteps(s.skill.combat)+(attuned(s)?5:0)+
       (gathering?0:bow?(s.gear.kit_rainforest?4:0):style==='gun'?(s.gear.kit_obsidian?4:0):style==='staff'?(s.gear.kit_elfwood?5:0):(s.gear.kit_highlands?4:0))
     if(bow)return boost+9+s.level*2+b.gun+b.bow+bonus
     if(style==='gun')return boost+5+s.level+bonus+Math.ceil(b.gun*.65)
@@ -821,7 +831,6 @@ export class Game{
     if(enemy.boss&&!this.p.dungeon)return this.emit('toast',!onFrontier(s)?'Guardian asleep · Follow J → Story':'Two seals protect this guardian')
     if(special)courtEvent(this,'special')
     if(style==='bow'||style==='gun')courtEvent(this,style)
-    this.train(weaponSkills[style],2)
     if(s.progress[1].boss){
       damage+=3
       this.fx.push({x:enemy.x,y:enemy.y-8,nova:13,color:'#ff8245',ttl:.3,life:.3})
@@ -836,6 +845,10 @@ export class Game{
     damage=braceDamage(enemy,adv.outgoing(this,enemy,damage,style,element),style)
     const before=enemy.hp
     damage=applyDamage(this,enemy,damage);enemy.hit=.16;enemy.alert=this.time+3.4
+    // Reward fighting dangerous targets without counting overkill or passive burns.
+    const challenge=enemy.boss||enemy.profile||enemy.native?.lair||enemy.native?.veteran
+    const extra=challenge?Math.floor(Math.min(before,damage)/5):0
+    this.train(weaponSkills[style],2+extra)
     this.pop(enemy,'−'+damage,'#fffada',true)
     if(enemy.hp>0){
       if(burn)enemy.burn={remaining:4,next:enemy.burn?.next??1,power:burn==='infernal'?Math.min(50,(enemy.burn?.power||0)+10):5}

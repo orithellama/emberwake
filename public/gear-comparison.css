@@ -1,0 +1,51 @@
+/* Gear deltas use the same colors and words on parchment and in the pack.
+   A cheaper or faster action is a gain even when its number decreases. */
+.gearCompare{
+  --gain:#81f4c6;--loss:#ff9f90;--accent:#ffe087;
+  display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;
+  background:#27192f;border:1px solid #714b68;border-radius:5px;
+  color:#fff1d1;font-size:clamp(16px,.91em,21px);line-height:1.03;
+  min-width:0;padding:8px 10px;text-shadow:none
+}
+.gearCompare[data-kind=gain]{--accent:var(--gain)}
+.gearCompare[data-kind=loss]{--accent:var(--loss)}
+.gearCompare[data-kind=same]{--accent:#e4cfe9}
+.gearVerdict{color:var(--accent)}
+.gearLock{color:#ffb7a0}
+.gearWorn{width:100%;color:#d9bddd;overflow-wrap:anywhere}
+.gearChange{display:flex;align-items:baseline;gap:5px}
+.gearCompare:not(.compact) .gearChange{
+  flex:0 0 100%;min-width:0;border-top:1px solid #4c3454;padding-top:4px
+}
+.gearRange{margin-left:auto;color:#f1dbea;white-space:nowrap}
+.gearDelta{min-width:2.4em;text-align:right}
+.gearChange.gain .gearDelta{color:var(--gain)}
+.gearChange.loss .gearDelta{color:var(--loss)}
+.smithResult>.gearCompare{margin:6px 0 10px}
+.smithResult>.gearCompare .gearWorn{flex:1 1 11em;text-align:right}
+
+/* In the slot list, keep the full item row tappable and separate its
+   absolute attributes from the compact change against the worn piece. */
+.wearItem:has(>.gearCompare){display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+.wearItem>.gearCompare.compact{
+  grid-column:1/-1;grid-row:auto;width:100%;padding:5px 7px;gap:3px 11px;
+  font-size:.86em;line-height:1;background:#39263b;border:0;border-radius:3px
+}
+.gearCompare.compact .gearVerdict{background:var(--accent);color:#371f36;padding:2px 5px 3px;border-radius:2px}
+.gearCompare.compact .gearChange{gap:4px;white-space:nowrap}
+.gearCompare.compact .gearDelta{min-width:0}
+#panel .wearItem:disabled{opacity:1;filter:none;background:#e2bf91;border-color:#936057}
+#panel .wearItem .wearLock{color:#8b233c}
+#panel .wearItem:disabled em{color:#7e2b3d}
+@container (max-height:480px){
+  .gearCompare{gap:4px 8px;padding:5px 7px;font-size:16px}
+  .gearCompare:not(.compact) .gearChange{padding-top:3px}
+  .wearItem>.gearCompare.compact{font-size:15px;gap:3px 7px}
+}
+@container (max-height:420px){
+  .packCopy .packHero{padding-bottom:3px}
+  .packCopy .packHero .packMeta h3{font-size:1.05em}
+  .packCopy .gearWorn{flex:1 1 7em;text-align:right}
+  .packStage .wearItem:has(>.gearCompare){grid-template-columns:auto minmax(0,1fr)}
+  .packStage .wearItem>.gearCompare.compact{grid-row:3;margin-top:2px}
+}

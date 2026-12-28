@@ -60,9 +60,10 @@ const guides=[
   ['Gear & skills','bag','chest','Manage your backpack','B opens Items, Gear, Craft, Fish and Wallet. C opens crafting directly.',[
     ['Pack','Identical items stack. Worn gear takes no space. Use Upgrade to expand from 28 to 70 slots in six steps. The first costs 260 crowns at level 3.'],
     ['Equip','Open G → Equipped. Tap the courier to rotate. Select a slot for a weapon, shield or clothing. Menus → Relics shows your keepsakes and guardian powers.'],
+    ['Outfits','G → Forge → Outfits previews 15 sets. Choose a role, set and piece. Check the green gains, red losses and skill level before forging. Wear pieces separately or combine sets.'],
     ['Storage','Salvage spare gear or drop it. To store items, find the gold coin on the map and visit Crown Bank in any city or village.'],
     ['Trade','Visit a striped market stall to trade. Inspect the price and quantity before paying.'],
-    ['Skills','Press K or choose Menus → Skills to check XP and unlocks for all 27 skills. The 24 professions each unlock a supply recipe at level 2.']
+    ['Skills','Press K or choose Menus → Skills and open any skill for its level 1–99 guide. Choose Unlocks only to see rewards. The 24 professions each unlock a supply recipe at level 2.']
   ]],
   ['Map & towns','map','shrine','Find a route home','Open M to set a pin. In Places, name and save exact spots or search explored towns.',[
     ['Teleport','Travel from safe ground to a visited region. Recall returns you to your ship. Both share a 24 minute recharge that runs while you are away.'],

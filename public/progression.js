@@ -24,3 +24,13 @@ export function migrateProgression(s){
   for(const key of ['xp','cooking'])s.fishing[key]=Math.min(xpCap,s.fishing[key]*2)
   s.xpCurve=xpCurve
 }
+
+// Milestones are shared by the workshop, field actions and level guide.
+export const milestones=[10,25,50,75,99]
+const milestoneXP=milestones.map(skillThreshold)
+export function masterySteps(xp=0){
+  let n=0
+  while(n<milestoneXP.length&&xp>=milestoneXP[n])n++
+  return n
+}
+export const batchSizes=[1,2,3,5,10,25]

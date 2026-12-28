@@ -1,3 +1,4 @@
+import {regalia} from './regalia.js'
 import {campaignGuide} from './campaign-guide.js'
 import {campaign,firstVisit,placeName} from './kingdoms.js'
 import {biomes} from './frontier.js'
@@ -89,6 +90,17 @@ function gearPage(id) {
   }
   const {cost:stock,coin:coins,crystal:aether}=tiers[g.tier]
   const bill = stock+' '+mat.name+' · '+coins+' crowns'+(aether ? ' · '+aether+' aether' : '')+Object.entries(rareCost(g.tier)).map(([id,n])=>' · '+n+' '+rares[id].name).join('')
+  const set=regalia[g.uniform]
+  if(set){
+    const oxygen=set.style==='space'&&g.slot==='armor'?' Slows air consumption on Vesper and floors B3–B5. The pressure suit gives the same air bonus and the two do not stack.':''
+    return {id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],
+      description:set.lore+oxygen+(handNotes[g.slot]?' '+handNotes[g.slot]:''),
+      stats:{Outfit:set.name,Slot:g.slot==='pick'?'Pickaxe':g.type,Rarity:g.rarity,Level:g.level,
+        [g.skill+' level']:g.need,Material:mat.name,...lines,Forge:bill,'Forge levels':forgeSkills(tiers[g.tier])||'Courier '+g.level,
+        Salvage:salvageYield(g)+' '+mat.name,'Crafting XP':12+g.tier*6},
+      source:'G → Forge → Outfits → '+set.label+' → '+set.name+' → '+g.type+'. Each piece is forged separately. Wear at Courier '+g.level+' and '+g.skill+' '+g.need+'.',
+      related:[...set.pieces.map((_,i)=>'gear-'+(id-id%4+i)).filter(key=>key!=='gear-'+id),'guide-gear','profession-'+g.skill.toLowerCase(),'material-'+g.material]}
+  }
   const use=handNotes[g.slot]
   const related=['material-'+g.material,'planet-'+g.realm,'place-forge']
   if(handGuides[g.slot])related.unshift(handGuides[g.slot])
@@ -160,9 +172,9 @@ export function guidePages() {
   refs.Artisan.push(['Crafting','skill-craft'],['Firemaking','skill-fire'])
   pages.push({
     id:'guide-skills',name:'Skills and training',category:'Guides',art:['icon','book'],
-    description:'Press K or tap your portrait to see your XP and next unlock. Expand a group below and choose a skill for training tips. Mining ore also trains Engineering. Aether finds train Enchanting.',
+    description:'Press K or tap your portrait. Open a skill to see levels 1–99, XP thresholds and rewards. Select Unlocks only to skip levels without a new reward. Expand a group below and choose a skill for training tips. Mining ore also trains Engineering. Aether finds train Enchanting.',
     stats:{Skills:Object.values(refs).flat().length,Levels:'1–99','Level 2':skillThreshold(2)+' XP','Courier level':'Advances separately'},
-    refs,source:'At level 2 each of the '+trades.length+' professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. Combat, Crafting and Firemaking unlock actions at landmarks.',
+    refs,source:'At level 2 each of the '+trades.length+' professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. At levels 10, 25, 50, 75 and 99, most professions unlock batches of 2, 3, 5, 10 and 25. Tailoring and Enchanting raise the lining and rune limits. Combat increases damage, Crafting yields more tonics and Firemaking shortens camp rests.',
     related:['skill-level','guide-guilds','guide-trials','guide-combat','guide-menus']
   })
   add('night','Day and night',['icon','moon'],
@@ -183,7 +195,7 @@ export function guidePages() {
   add('reach','Training at range',['icon','bow'],
     'Bows, guns and spells now reach 24 pixels farther, including specials. Choose an attack in the fighting book (Y), then tap a foe to walk into range and keep attacking. Or face a foe and hold Space. In caves, line up a clear shot past pillars.',
     {'Comet bow':disciplines.bow[0].range+' px','Pulse pistol':disciplines.gun[0].range+' px','Arc staff':disciplines.staff[0].range+' px'},
-    'Each school has a casting symbol. Count the lights around it to read the rank. Try Earth spike to stun a charging foe, then switch to Spark to arc lightning between nearby enemies. Hits earn mastery XP. Misses give none.',
+    'Each school has a casting symbol. Count the lights around it to read the rank. Try Earth spike to stun a charging foe, then switch to Spark to arc lightning between nearby enemies. Hits earn mastery XP. Direct hits on veterans and bosses award 1 extra XP per 5 damage dealt.',
     ['guide-combat','guide-casting','art-earth','art-spark','art-longbow'])
   add('casting','Staff or wand?',['icon','wand'],
     'At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. If your staff hits for 100, your wand hits for 85. Compare their timing on each spell page.',
@@ -211,10 +223,10 @@ export function guidePages() {
     'Deposit and withdraw inside a bank. Enemy drops land on the ground. Press E nearby or tap a drop to pick it up. Right-click or touch and hold to inspect it.',
     ['guide-loot','guide-gear','guide-combat'])
   add('gear','Gear, forging & drops',['gear',1999],
-    'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. The preview shows bonuses and the minimum level. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
+    'Open Gear with G. In Forge, choose a material, slot, rarity and engraving. Switch to Outfits for 15 sets across Mage, Ranger, Knight, Gunner and Astronaut. The preview compares the selected piece to your current loadout. Green values show gains, red values show losses. Check the Courier and skill requirements before you forge. Forging spends your stock and crowns. Epic and Legendary designs need rare components. Check the preview for your exact bill.',
     {Designs:gearCount,'Gear types':slots.length,Materials:materials.length,Engravings:8,Rarities:rarities.length,'Gear defense cap':'45%'},
     'In Gear → Equipped, tap the courier to rotate the preview. Select a slot to equip or remove gear. Carry a weapon on the right and a shield on the left. Inspect a spare copy to salvage it for materials, drop it intact or deposit it inside a bank.',
-    ['guide-thrones','guide-guilds','guide-loot','place-forge','guide-money','guide-combat'])
+    ['gear-7237','guide-thrones','guide-guilds','guide-loot','place-forge','guide-money','guide-combat'])
   add('money','Wallet & exchange',['specimen','currency','bloom'],
     'Every fourth timber or ore harvest and every fourth kill earns local currency. Chests and guardians also pay out. Choose a lot size in Wallet to buy or sell for crowns. The displayed price covers the entire lot.',
     {Mints:5,'Lot sizes':'1, 5 or 10','Trader seal':'Better selling rates','Crate bonus':'+50% with a seal'},

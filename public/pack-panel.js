@@ -8,7 +8,8 @@ import {itemArt} from './pack-art.js'
 import {items} from './game.js'
 import {supplies} from './wiki-items.js'
 import {plants,usePlant} from './botany.js'
-import {gearInfo,gearRequirement,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,conflict,handNotes} from './gear.js'
+import {gearInfo,gearRequirement,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,handNotes} from './gear.js'
+import {compareGear} from './gear-comparison.js'
 import {equipment,gearPlaces} from './equipment.js'
 import {workshopItems} from './professions.js'
 import {rares} from './scarcity.js'
@@ -40,6 +41,7 @@ export function describe({id,count}){
     return {...item,gear:g,group:'Gear',name:g.name,color:g.color||tiers[g.tier].color,tier:g.tier,
       type:g.rarity+' · '+g.type+' · Lv. '+g.level,bonus:bonuses(g.bonus),
       text:g.mythic?g.passive+' · F '+g.special+' · '+g.effect+' · Requires '+g.skill+' '+g.need:
+        g.uniform!=null?g.skill+' '+g.need+' · '+g.lore:
         g.guild?g.lore+' · Guild quests → Workshop':g.nightfire?'Crawler fire. Hits with this weapon burn for 5 damage each second for 4 seconds. Hitting again refreshes the burn.':handNotes[g.slot]||materials[g.material].lore}
   }
   if(kind==='metal')return {...item,name:materials[n].name,
@@ -76,7 +78,7 @@ const orderings={
   'Name':(a,b)=>a.name.localeCompare(b.name)
 }
 
-function rowControls(shelf,grid,tools,rows,scroll,{btn,el}){
+function rowControls(shelf,grid,tools,scroll,{btn,el}){
   shelf.tabIndex=0
   shelf.setAttribute('aria-label','Backpack slots')
   const pager=el('div','packPager'), range=el('span')
@@ -89,7 +91,7 @@ function rowControls(shelf,grid,tools,rows,scroll,{btn,el}){
   // Restore after the footer has its final height, or the last row can
   // slip below the shelf when equipping an item on a short screen.
   shelf.scrollTop=scroll
-  let step=0
+  let step=0,rows=0
   function shift(direction){
     shelf.scrollTop=(Math.round(shelf.scrollTop/step)+direction)*step
     update()
@@ -107,7 +109,9 @@ function rowControls(shelf,grid,tools,rows,scroll,{btn,el}){
   }
   function measure(){
     if(!shelf.isConnected)return observer.disconnect()
-    step=parseFloat(getComputedStyle(grid.firstElementChild).height)+parseFloat(getComputedStyle(grid).rowGap)
+    const layout=getComputedStyle(grid)
+    rows=Math.ceil(grid.childElementCount/layout.gridTemplateColumns.split(' ').length)
+    step=parseFloat(getComputedStyle(grid.firstElementChild).height)+parseFloat(layout.rowGap)
     update()
   }
   const observer=new ResizeObserver(measure)
@@ -175,7 +179,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
       stage.replaceChildren(bar,forge)
       forgePanel(game,forge,draw,id=>{
         filter='Pack';selection='gear:'+id;sort='Newest';slot=0;draw()
-      })
+      },compareGear)
       return
     }
     let list=(armory?gear:all).map(describe)
@@ -188,20 +192,11 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
     frame.append(shelf)
     shelf.append(grid)
     function choose(label,options,value,fn){
-      const control=el('div','packPicker')
-      const toggle=btn(value+' ▾',()=>{
-        const closed=menu.hidden
-        for(const other of tools.querySelectorAll('.packOptions'))other.hidden=true
-        menu.hidden=!closed
-        toggle.setAttribute('aria-expanded',closed)
-      },'')
-      toggle.setAttribute('aria-label',label+' · '+value)
-      toggle.setAttribute('aria-expanded','false')
-      const menu=el('div','packOptions')
-      menu.hidden=true
-      for(const option of options)menu.append(btn(option,()=>{fn(option);draw()},''))
-      control.append(toggle,menu)
-      control.onfocusout=e=>{if(!control.contains(e.relatedTarget)){menu.hidden=true;toggle.setAttribute('aria-expanded','false')}}
+      const control=el('select','packPicker')
+      control.setAttribute('aria-label',label+' · '+value)
+      for(const option of options)control.append(new Option(option,option))
+      control.value=value
+      control.onchange=()=>{fn(control.value);draw()}
       tools.append(control)
     }
     choose('Sort',armory?['Newest','Rarest','Level','Name']:['Pack order','Rarest','Quantity','Name'],sort,v=>sort=v)
@@ -246,7 +241,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
       grid.append(cell)
       cells.push(cell)
     }
-    observer=rowControls(shelf,grid,tools,limit/7,scroll,{btn,el})
+    observer=rowControls(shelf,grid,tools,scroll,{btn,el})
     const nearby=visible[Math.min(index,visible.length-1)]||visible[0]
     function focusItem(id){
       selection=id
@@ -273,8 +268,12 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
       detail.style.setProperty('--tint',item.color)
       const copy=el('div','packCopy')
       const actions=el('div','packActions')
-      detail.append(top,copy,actions)
+      // The portrait can scroll away on a short screen while Equip stays put.
+      if(g)copy.append(top)
+      else detail.append(top)
+      detail.append(copy,actions)
       if(item.bonus)copy.append(el('div','packBonus',item.bonus))
+      if(g)copy.append(compareGear(s,g))
       copy.append(el('div','',item.text))
       function action(text,fn,disabled=false){
         const b=btn(text,fn,'action'+(actions.childElementCount?'':' primary'))
@@ -283,14 +282,10 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
         return b
       }
       if(g){
-        const current=conflict(s,g)
-        if(current!=null&&!worn){
-          const other=gearInfo(current)
-          copy.append(el('div','packCompare','Wearing · '+other.name),el('div','',bonuses(other.bonus)))
-        }
         if(!worn){
           const ready=canEquip(s,g.id)
-          action(gearRequirement(s,g)||(ready?'Equip':'Pack full'),()=>{if(equip(game,g.id))draw()},!ready)
+          const lock=gearRequirement(s,g)
+          action(lock?'Locked':ready?'Equip':'Pack full',()=>{if(equip(game,g.id))draw()},!ready).title=lock
         }
       }else if(raw[id]){
         const base=raw[id].base
@@ -316,6 +311,7 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
         action('Drop',()=>{
           if(available===1&&!g?.nightfire&&!g?.mythic)return drop(1)
           actions.replaceChildren()
+          copy.scrollTop=0
           copy.replaceChildren(el('div','packBonus','Leave '+item.name+' on the ground?'),
             el('div','','Pick it back up with E or tap the item.'))
           action('Drop one',()=>drop(1))

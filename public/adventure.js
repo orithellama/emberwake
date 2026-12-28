@@ -8,7 +8,7 @@ import {icon} from './art/icons.js'
 import {hasRangedWeapon} from './disciplines.js'
 import {available,costPlan,ingredientPlan,raw} from './harvests.js'
 import {cargoArt} from './cargo.js'
-import {maxMana} from './gear.js'
+import {guardStamina,maxMana,spaceSuit} from './gear.js'
 import {manaGrowth} from './progression.js'
 
 // All bars except mana range from 0 to 100. Hunger, thirst and exhaustion measure
@@ -147,6 +147,8 @@ function stormStrike(g,name){
   return Math.hypot(x-s.x,y-s.y)<28&&g.takeHit(5,{element,storm:true,x,y})
 }
 
+// Oxygen consumed per second outside shelter on a moon or deep floor.
+export const oxygenDrain=s=>(s.adventure?.outfit==='suit'||spaceSuit(s) ? .17 : .64)*(s.gear.kit_coast ? .7 : 1)
 export function tickAdventure(game,dt){
   const a=A(game),{s,zone:z,time:t}=game
   // The world clock can skip forward on inn sleep, meals or a bunk rest.
@@ -164,7 +166,7 @@ export function tickAdventure(game,dt){
   }
   a.exhaustion=clamp(a.exhaustion+dt*(sheltered?-.9:game.walking?.084:-.16))
   const airless=z.moon||z.depth>=3
-  a.oxygen=clamp(a.oxygen+dt*(airless&&!sheltered?(a.outfit==='suit'?-.17:-.64)*(s.gear.kit_coast?.7:1):6))
+  a.oxygen=clamp(a.oxygen+dt*(airless&&!sheltered?-oxygenDrain(s):6))
   const desired=climate(game,sheltered,severe)
   const step=Math.min(Math.abs(a.temperature-desired),dt*(sheltered?3:severe?.95:.53))
   a.temperature+=step*Math.sign(desired-a.temperature)
@@ -210,7 +212,7 @@ export function target(game,near){
 export function guard(game){
   const a=A(game)
   if(game.fallen||game.victory||game.guardReady>game.time)return false
-  const cost=game.s.armory?.equipped?.shield!=null?10:14
+  const cost=guardStamina(game.s)
   if(a.stamina<cost){game.emit('toast','Need '+cost+' stamina');return false}
   a.stamina-=cost;a.stealth=false
   game.guardUntil=game.time+.9;game.guardReady=game.time+1.25;game.parryUntil=game.time+.24

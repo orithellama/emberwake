@@ -1,6 +1,7 @@
 import {pastureCow} from './pasture.js'
 import {bloomActors} from './bloomreach.js'
 import {inks} from './gear.js'
+import {uniformHead} from './regalia.js'
 import {outfit,helmTint,crown,greaves,tunic,necklace,jewelry,weaponTint,fittings} from './outfit.js'
 
 // All coordinates are native sprite pixels. The renderer owns scaling and shadows.
@@ -98,11 +99,14 @@ export function surface(width, height, reverse, shade=false, offsetX=0, offsetY=
     }
     return canvas;
   }
-  return { put, box, line, poly, oval, stamp, finish };
+  return { put, box, line, poly, oval, stamp, finish, cells };
 }
 
 function hero(tier, f, dir, action='',worn={},seated=false) {
-  const body=surface(23,29,dir===3,true)
+  // A plume or a pointed hood needs extra room above the mask. Boots
+  // stay anchored to the same pixel regardless of the silhouette.
+  const tall=worn.helmet?.style
+  const body=tall?surface(27,33,dir===3,true,2,4):surface(23,29,dir===3,true)
   const { put, box, stamp, line, finish } = body
   const side = dir === 1 || dir === 3;
   const rear = dir === 2;
@@ -143,27 +147,28 @@ function hero(tier, f, dir, action='',worn={},seated=false) {
     stamp(x,y,boot,far?{U:'P',J:'U'}:{});
     greaves(body,worn,x,y,k,knee,bob,far)
   }
-  stamp(5, 16-bob, [
+  if(!worn.armor?.style)stamp(5, 16-bob, [
     '...UUUUPPP...', '..UJUUUUPPP..', '.IWSSSSSSUUP.', 'IWDIWIISDSSM.',
     'SSDIWISSDSSM.', 'MUDSSSSMDUUP.', 'PUDDDYYDDPPP.', '.DNUUDYUUPD..', '..NNPDPPPN...'
   ]);
-  tunic(body,worn,bob,side,rear)
-  if ((rear || side)&&!worn.pack) stamp(rear ? 8 : 5, 18-bob, [
+  tunic(body,worn,bob,side,rear,phase)
+  if ((rear || side)&&!worn.pack&&!worn.armor?.style) stamp(rear ? 8 : 5, 18-bob, [
     '.DDDDD.','DIWIISD','DIUUVSD','DSSSSMD','DMBBHMD','.DDDDD.'
   ]);
   if (!rear&&!action) sword();
   // The split tail of the scarf streams out behind the helmet.
   const tail = jumping?[0,1,2,2,1,0,-1,-2,-3,-3,-1,0][phase]:
     [0,-1,-1,-2,-2,-1,0,0,1,1,1,0][phase]-(run?2:0);
-  stamp(1, 15+tail-bob, [
+  if(!worn.armor?.style)stamp(1, 15+tail-bob, [
     'YFYY.......','..FFYYY....','...YYFFYYY.','..OYOOYYFY.','.OOH..OOOOY','H.....H....'
   ]);
-  stamp(6, 15-bob, [
+  if(!worn.armor?.style)stamp(6, 15-bob, [
     '.FFFFFYYYYY.', 'YFYYYYYYYOOY','YOYYYYYOOOH.', 'OOHHOOOOHH..','..OHYYOH....'
   ]);
   const head=4+(side&&moving?1:side&&striking?[0,-1,-1,0,1,1,1,1,0,0,0,0][phase]:0);
   const tint=helmTint(worn.helmet)
-  if (side) {
+  if(tall)uniformHead(body,worn.helmet,head,2-bob,side,rear,blink,phase)
+  else if (side) {
     stamp(head, 2-bob, [
       '.WW.........II.', '.WII..WWWW.IIS.', '.WIIIIWWWWWISS.', '.WIIIIIIIIIIIS.',
       '..IWWWWWWIIIIIS','..WIIWIIIISSSSS','..IIIIISSNNNNNN','..ISSSUDNNNNNNN',
@@ -199,7 +204,7 @@ function hero(tier, f, dir, action='',worn={},seated=false) {
       }
     }
   }
-  if(worn.helmet)crown(body,worn.helmet,head,bob,side,rear)
+  if(worn.helmet&&!tall)crown(body,worn.helmet,head,bob,side,rear)
   if(worn.charm)necklace(body,worn.charm,bob,side,rear)
   if(seated){
     // Near knee bent forward and one boot held in a brass stirrup. Leave
@@ -956,7 +961,7 @@ function equipped(tier,f,dir,pose,worn){
   const handLayer=surface(59,47,back,true)
   const {box,line,poly,stamp,finish}=handLayer
   const aim=side?0:rear?-80:68;
-  const idle=weapon==='staff'?-81:weapon==='wand'?-56:weapon==='longbow'?-10:ranged?-25:type==='sword'?-51:-65;
+  const idle=weapon==='staff'?-81:weapon==='wand'?-56:weapon==='longbow'||weapon==='bow'?-10:ranged?-25:type==='sword'?-51:-65;
   const wave=[0,1,2,2,1,1,0,-1,-2,-2,-1,-1][f];
   const walking=['run','walk','sneak','wade'].includes(action);
   const breath=f>=3&&f<8?1:0;
@@ -1053,6 +1058,7 @@ function equipped(tier,f,dir,pose,worn){
     if(side||!attack)hx=Math.min(42,hx+4);
     hy=Math.min(hy,45-Math.round(12*Math.abs(Math.cos(a))-2*Math.sin(a)));
   }else if(weapon==='bow'){
+    if(side||!attack)hx=Math.min(42,hx+5);
     hy=Math.min(hy,45-Math.round(9*Math.abs(Math.cos(a))-3*Math.sin(a)));
   }
   // Foreshorten weapons pointing toward the camera. The complete outline
@@ -1260,12 +1266,12 @@ function equipped(tier,f,dir,pose,worn){
   if(wading)sink+=4;
   const sway=walking&&!side?[1,1,1,0,0,-1,-1,-1,-1,0,0,1][f]:attack&&!ranged&&type==='sword'?
     (action==='return'?-1:1)*[0,-1,-2,-2,-1,1,2,2,1,0,0,0][f]:0;
-  const drawBody=()=>ctx.drawImage(body,18+(side?(back?-lean:lean):sway),18+sink);
+  const drawBody=()=>ctx.drawImage(body,(59-body.width)/2+(side?(back?-lean:lean):sway),47-body.height+sink);
   // The offhand follows the shoulder, with the shield strapped to the
   // back for two-handed actions. A guard transfers it to the raised wrist.
   const carried=rear||heavy||ranged&&weapon!=='gun'||fishing||weapon==='staff'&&attack
   let drawShield
-  if((attack||walking||action==='jump')&&!rear){
+  if((attack||walking||action==='jump')&&!rear&&!worn.armor?.style){
     // The two cloth tips lag behind the rushing shoulder, then curl forward
     // when the front boot plants. They pass behind the satchel and shield.
     const sign=back?-1:1
@@ -1319,12 +1325,25 @@ function equipped(tier,f,dir,pose,worn){
 function roll(f,dir,worn){
   const {box,stamp,finish}=surface(27,31,dir===3);
   const height=[20,19,18,17,16,15,15,15,16,17,18,19][f];
+  const t=(dir===2?-1:1)*f*Math.PI/6,cos=Math.cos(t),sin=Math.sin(t);
+  if(worn.helmet?.style){
+    // Curl the actual hood or visor into the tumble, including its plume.
+    const sprite=surface(27,27,false,false,2,4)
+    tunic(sprite,worn,0,false,false,f)
+    uniformHead(sprite,worn.helmet,4,2,false,false,false,f)
+    for(let y=-12;y<=12;y++)for(let x=-12;x<=12;x++){
+      const i=13+Math.round((y*cos-x*sin)*1.24)
+      const j=13+Math.round((x*cos+y*sin)*1.24)
+      const color=j>=0&&j<27&&sprite.cells[i*27+j]
+      if(color)box(color,13+x,height+y)
+    }
+    return finish()
+  }
   const mask=['..W.........I..','..II.WWWWW.II..','..WIWWWWWWIII..','.WIIIIIIIIIIIS.',
     'IWISSSSSSSSSSIS','IISNNNNNNNNNSIM','ISNNNTTNNNTTNNS','ISNNNCTNNNCTNNS',
     'MSNNNGTNNNGTNNS','.MUSNNNNNNNSUM.','..MSUUUUUUUSM..','..OMSSSSSSSMO..',
     '...YYYYFFFFY...','...UOOOYYUUU...','....UIMMIUU....','....JUPPUUJ....'];
-  stamp(1,height-5+f%4,['YFFYY....','..YYFFYY.','...OOYYYF','..OOH....']);
-  const t=(dir===2?-1:1)*f*Math.PI/6,cos=Math.cos(t),sin=Math.sin(t);
+  if(!worn.armor?.style)stamp(1,height-5+f%4,['YFFYY....','..YYFFYY.','...OOYYYF','..OOH....']);
   const tones=helmTint(worn.helmet)
   for(let y=-11;y<=11;y++)for(let x=-11;x<=11;x++){
     const i=7+Math.round(y*cos-x*sin),ch=mask[i]?.[7+Math.round(x*cos+y*sin)]

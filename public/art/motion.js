@@ -30,20 +30,24 @@ function activeWeapon(s){
 // The profile, HUD and world share a sprite key. Encode only visible pieces
 // so spare axes, bank changes and unequipped drops never invalidate a pose.
 export function heroPose(s,action='idle',weapon=activeWeapon(s)){
-  const worn=s.armory?.equipped
+  const worn=s.armory?.equipped||{}
+  const suit=s.adventure?.outfit==='suit'
   let key=action==='roll'?'roll':action+':'+weapon
   if(s.pack?.tier)key+='|pack,'+s.pack.tier
-  if(!worn)return key
   const visible=family[weapon]||weapon
   for(const slot of bodySlots){
     const id=worn[slot]
-    if(id==null)continue
+    if(id==null){
+      if(suit&&(slot==='helmet'||slot==='armor'||slot==='legs'))key+='|'+slot+',usuit'
+      continue
+    }
     const g=gearInfo(id)
-    key+='|'+slot+','+g.material+','+g.tier+','+g.rune
+    const set=g.uniform??(g.guild&&g.bonus.bow?'hide':null)
+    key+='|'+slot+','+(set!=null?'u'+set:g.material+','+g.tier+','+g.rune)
   }
   if(visible!=='shield'&&worn[visible]!=null){
     const g=gearInfo(worn[visible])
-    if(g.slot===visible)key+='|weapon,'+(g.nightfire?12:g.material)+','+g.tier+','+g.rune
+    if(g.slot===visible)key+='|weapon,'+(g.uniform!=null?'u'+g.uniform:(g.nightfire?12:g.material)+','+g.tier+','+g.rune)
   }
   return key
 }

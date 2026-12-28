@@ -8,6 +8,7 @@ import {courierFX,enemyFX,impactFX,bladeFX,burnFX} from '../public/art/battle.js
 import {projectile} from '../public/art/ballistics.js'
 import {disciplines} from '../public/disciplines.js'
 import {gearCount,gearInfo} from '../public/gear.js'
+import {regalia,regaliaGear} from '../public/regalia.js'
 import {actor} from '../public/art/actors.js'
 import {steer} from '../public/enemies.js'
 import {windUp,impact} from '../public/bosses.js'
@@ -81,6 +82,21 @@ test('every forge design changes the worn sprite and pack upgrades show from the
     assert.ok(!images.has(key),item.name+' repeated an earlier design')
     images.add(key)
   }
+  for(const [action,dir,f] of [['idle',0,0],['walk',1,5],['idle',2,0],['strike',3,4],['roll',1,6]]){
+    const uniforms=new Set()
+    for(const {index,slot,name} of regalia){
+      s.armory.equipped=Object.fromEntries(regaliaGear.filter(g=>g.uniform===index).map(g=>[g.slot,g.id]))
+      const pose=heroPose(s,action,slot)
+      assert.ok(pose.includes('|helmet,u'+index+'|armor,u'+index+'|legs,u'+index),name)
+      const key=actor('hero',0,f,dir,pose).key()
+      assert.ok(!uniforms.has(key),name+' repeated a '+action+' design')
+      uniforms.add(key)
+    }
+  }
+  s.adventure={outfit:'suit'}
+  s.armory.equipped={helmet:regaliaGear[0].id}
+  assert.equal(heroPose(s),'idle:sword|helmet,u0|armor,usuit|legs,usuit')
+  s.adventure.outfit=null
   const packs=new Set()
   s.armory.equipped={}
   for(s.pack.tier=0;s.pack.tier<=6;s.pack.tier++){

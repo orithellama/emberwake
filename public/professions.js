@@ -1,5 +1,5 @@
 import {guildSupplies} from './guild-supplies.js'
-import {skillProgress,skillLevel,xpCap,manaGrowth} from './progression.js'
+import {skillProgress,skillLevel,xpCap,manaGrowth,masterySteps,batchSizes} from './progression.js'
 import {fitsPack,packFull} from './pack.js'
 import {raw,costPlan,localYield,ingredientPlan} from './harvests.js'
 
@@ -42,8 +42,8 @@ const byId=Object.fromEntries(trades.map(t=>[t.id,t]))
 export const workshopItems={
   ...guildSupplies,
   planks:['Planks','wood','Wall and ship construction'],seed:['Seed','flower','Sow at the farm'],rations:['Rations','shroom','Feed livestock, recruits and companions'],
-  hide:['Hide','shield','Tailor a health lining'],parts:['Parts','gear','Robotics and industry'],lining:['Lining','shield','+3 max HP each, up to 5'],
-  rune:['Bound rune','relic','+1 attack each, up to 4'],focus:['Focus','star','+4 damage on the next hit'],quiver:['Quiver','bow','+5 ranged damage for 10 hits'],
+  hide:['Hide','shield','Tailor a health lining'],parts:['Parts','gear','Robotics and industry'],lining:['Lining','shield','+3 max HP each, 5 to 10 with Tailoring'],
+  rune:['Bound rune','relic','+1 attack each, 4 to 9 with Enchanting'],focus:['Focus','star','+4 damage on the next hit'],quiver:['Quiver','bow','+5 ranged damage for 10 hits'],
   ward:['Ward','shield','Halves the next hit taken'],bait:['Bait','shroom','Tame wild animals'],essence:['Essence','star','Hatch eggs or bind a spirit'],
   pilot:['Pilot','warp','Command a new fleet ship'],sentinel:['Sentinel','gear','Adds 2 defense to a settlement'],chart:['Star chart','compass','Jump to a reported event from safety']
 }
@@ -68,11 +68,13 @@ export function points(s,id){
 }
 export const rank=(s,id)=>skillLevel(points(s,id))
 // Keep the panel and the transaction on the same thresholds and XP cap.
+export const workshopMinutes=level=>Math.max(6,30-Math.floor(level/4))
 export function progress(s,id){
   const p=skillProgress(points(s,id)),{level}=p
-  const full=(id==='tailoring'&&s.workshop.lining>=5)||(id==='enchanting'&&s.workshop.rune>=4)
+  const bonus=masterySteps(p.xp)
+  const full=(id==='tailoring'&&s.workshop.lining>=5+bonus)||(id==='enchanting'&&s.workshop.rune>=4+bonus)
   return {...p,full,
-    minutes:Math.max(6,30-Math.floor(level/4))}
+    minutes:workshopMinutes(level)}
 }
 export function train(s,id,n){
   if(!Object.hasOwn(byId,id)||!Number.isSafeInteger(n)||n<=0)return 0
@@ -122,7 +124,15 @@ export function fieldStudy(game,event,source){
   }
 }
 
-export function practice(game,id,produce){
+export function workshopBatches(s,id){
+  if(id==='tailoring'||id==='enchanting')return [1]
+  return batchSizes.slice(0,1+masterySteps(points(s,id)))
+}
+export function batchRecipe(s,t,count){
+  const scaled=items=>Object.fromEntries(Object.entries(items).map(([k,n])=>[k,n*count]))
+  return {cost:scaled(t.cost),gain:localYield(s,scaled(t.gain))}
+}
+export function practice(game,id,produce,count=1){
   const s=game.s,t=byId[id]
   if(!Object.hasOwn(byId,id))return 'No such profession.'
   // Old saves and outstanding controls can only request a recipe.
@@ -131,13 +141,14 @@ export function practice(game,id,produce){
   const p=progress(s,id)
   if(p.level<2)return 'Requires level 2.'
   if(p.full)return 'Fully improved.'
-  const gain=localYield(s,t.gain)
-  if(!fitsPack(s,gain,costPlan(s,t.cost)))return packFull
-  if(!transfer(s,t.cost,gain)){
-    const missing=Object.entries(ingredientPlan(s,t.cost)).flatMap(([k,n])=>n>amount(s,k)?[[k,n-amount(s,k)]]:[])
+  if(!workshopBatches(s,id).includes(count))return 'Batch size locked.'
+  const {cost,gain}=batchRecipe(s,t,count)
+  if(!fitsPack(s,gain,costPlan(s,cost)))return packFull
+  if(!transfer(s,cost,gain)){
+    const missing=Object.entries(ingredientPlan(s,cost)).flatMap(([k,n])=>n>amount(s,k)?[[k,n-amount(s,k)]]:[])
     return 'Gather '+describe(Object.fromEntries(missing))+'.'
   }
-  s.minutes+=p.minutes
+  s.minutes+=p.minutes*count
   if(id==='tailoring')game.heal(3)
   game.sound('loot');game.advanceWorld();game.emit('save')
   return ''

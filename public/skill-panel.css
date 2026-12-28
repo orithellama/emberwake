@@ -53,7 +53,7 @@
 .skillRank .meter{flex:1;height:8px;border-width:2px;border-radius:2px}
 .skillStage button:focus-visible{outline-offset:-2px}
 .skillDetail{
-  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-rows:auto auto minmax(0,1fr) auto;
   padding:17px;gap:12px;background:linear-gradient(135deg,#462d4b,#2b203b 72%);
   box-shadow:inset 0 0 0 2px #a36c7a,inset 0 0 0 5px #51344f,0 3px #181024
 }
@@ -131,6 +131,84 @@
   .skillDetail{gap:4px}
   .skillSummary{font-size:15px}
   .skillFooter{gap:7px}
+}
+
+/* The selected skill opens in the same character sheet. */
+.skillStage.readingLevels{grid-template-columns:minmax(0,40fr) minmax(0,60fr)}
+.levelOpen,.levelTabs button,.levelTools button{
+  gap:6px;padding:5px 9px;min-height:35px;font-size:.95em;color:#ecd5e7;line-height:1;
+  border-radius:4px;background:#352442;box-shadow:inset 0 0 0 2px #785374,0 2px #160e1f
+}
+.levelOpen{
+  min-height:38px;color:var(--gold);background:linear-gradient(#864450,#6d3648);
+  box-shadow:inset 0 0 0 2px #f1b670,inset 0 4px #c67e61,0 2px #160e1f
+}
+.levelOpen canvas{height:1.2em}
+.readingLevels .levelOpen{background:#32213e;color:#ffe4b4;box-shadow:inset 0 0 0 2px #9f6c79,0 2px #160e1f}
+.levelGuide{
+  display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:9px;min-height:0;min-width:0;
+  background:#22172e;box-shadow:inset 0 0 0 2px #674465,0 2px #170f21;
+  border:2px solid #150d22;border-radius:7px;padding:11px
+}
+.levelTools,.levelTabs,.levelMeta,.levelReward{display:flex;align-items:center;gap:7px}
+.levelHeading{margin-right:auto;font-size:1.26em;color:var(--gold);text-shadow:var(--shadow)}
+.levelTabs button{flex:1;padding-inline:0}
+.levelGuide button[aria-pressed=true]{
+  background:#784454;color:var(--gold);
+  box-shadow:inset 0 0 0 2px #efa85c,inset 0 4px #ad6461,0 2px #160e1f
+}
+.levelList{
+  position:relative;overflow:auto;min-height:0;padding:4px 5px 4px 2px;
+  scrollbar-width:thin;scrollbar-color:#b27f97 #301e38;outline-offset:-2px
+}
+.levelEntry{
+  border-radius:4px;margin-bottom:5px;box-shadow:inset 0 0 0 1px #603f61;
+  background:linear-gradient(110deg,#422f4c,#352742);padding:8px 12px
+}
+.levelMeta{font-size:.92em;color:#d6bad6;gap:10px}
+.levelNumber{min-width:2.5em;color:#ffe4ad}
+.levelStatus{margin-left:auto}
+.levelEntry[data-status=Earned] .levelStatus{color:var(--mint)}
+.levelEntry[data-status=Current]{
+  background:linear-gradient(115deg,#623651,#442539);box-shadow:inset 0 0 0 2px #ffcb68;
+}
+.levelEntry[data-status=Current] .levelMeta,.levelEntry[data-status=Current] .levelNumber{color:var(--gold)}
+.levelEntry:has(.levelMeta:only-child){background:#2d203a;padding-block:6px}
+.levelReward{padding-top:6px;gap:10px;color:#fff0cf}
+.levelReward .levelPreview{
+  margin-left:auto;flex:none;background:#66425a;border:2px solid #e9a968;
+  padding:5px 8px;color:var(--gold);border-radius:4px;box-shadow:0 2px #170d21;font-size:.94em
+}
+.levelReward canvas{width:1.55em;flex:none;filter:drop-shadow(0 2px #170d1f)}
+.levelReward+.levelReward{border-top:1px solid #88607d7a;margin-top:6px}
+.levelInfo{color:#e8cdda;font-size:.9em;margin-top:3px}
+@container(max-height:570px) or (max-width:840px){
+  .skillStage.readingLevels{grid-template-columns:minmax(0,39fr) minmax(0,61fr)}
+  .levelGuide{padding:6px;gap:6px}
+  .levelTools,.levelTabs{gap:4px}
+  .levelOpen,.levelTabs button,.levelTools button{min-height:30px;padding:4px;font-size:.96em}
+  .levelHeading{font-size:1.13em}
+  .levelEntry{padding:7px 9px;margin-bottom:4px}
+  .levelMeta{font-size:.95em;gap:6px}
+  .levelReward{gap:6px}
+}
+@container(max-width:650px) or (max-height:360px){
+  .skillStage.readingLevels{grid-template-columns:minmax(0,41fr) minmax(0,59fr)}
+  .levelGuide{padding:4px}
+  .levelTools{gap:3px}
+  .levelOpen,.levelTabs button,.levelTools button{font-size:16px;min-height:27px}
+  .levelHeading{font-size:17px}
+  .levelReward{padding-top:4px}
+  .levelReward .levelPreview{
+  margin-left:auto;flex:none;background:#66425a;border:2px solid #e9a968;
+  padding:5px 8px;color:var(--gold);border-radius:4px;box-shadow:0 2px #170d21;font-size:.94em
+}
+.levelReward canvas{width:22px}
+  .levelMeta{gap:5px}
+  .levelEntry{padding:6px 8px}
+  .readingLevels .skillDetail{padding:8px;gap:4px}
+  .readingLevels .skillActions{flex-wrap:wrap}
+  .readingLevels .skillActions button{padding:4px;min-height:28px;line-height:.95}
 }
 
 /* Fishing journal and camp kitchen */

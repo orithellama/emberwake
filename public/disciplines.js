@@ -6,7 +6,9 @@ import {rank} from './professions.js'
 // equipped weapon's damage. Specials multiply that result by mult per target.
 const art=(id,name,level,stats)=>({id,name,level,icon:id,element:'',...stats})
 const round=n=>Math.round(n*100)/100
-const masteryOffsets=[0,2,4,6,8,11]
+// Introductory casts stay available early. The four advanced ranks span
+// the rest of the skill, ending with Paradise at Magic 99.
+const masteryOffsets=[0,2,14,34,59,89]
 const powerScale=[1,1.18,1.38,1.6,1.84,2.1]
 const manaIncrease=[0,2,4,6,9,12]
 
@@ -272,8 +274,9 @@ export function equipArt(s,tool,id){
   return true
 }
 export const wandPower=.85
+export const wandWindup=.8
 export function tempo(s,entry){
   const gravity=gravityAt(s)??1
-  const windup=entry.school && s.armory?.equipped?.wand!=null ? .8 : 1
+  const windup=entry.school && s.armory?.equipped?.wand!=null ? wandWindup : 1
   return {delay:Math.round(1000*entry.delay*windup/gravity**.08)/1000,speed:Math.round(entry.speed*gravity**.2)}
 }

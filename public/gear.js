@@ -1,5 +1,8 @@
 import {mythicGear} from './mythics.js'
 import {guildGear} from './guild-gear.js'
+import {regalia,regaliaGear} from './regalia.js'
+import {courierPortrait} from './art/courier.js'
+import {rank} from './professions.js'
 import {skillLevel,manaGrowth} from './progression.js'
 import {capacity,fitsPack,packFull,stacks} from './pack.js'
 import {rares,rareCost,missingRare,consumeRare} from './scarcity.js'
@@ -69,7 +72,7 @@ const runes = [
   ['Thunder', 'gun', 'attack'], ['Roots', 'attack', 'defense'],
 ]
 
-const labels = { attack: 'Melee', defense: 'Guard', gun: 'Gun', bow:'Bow', magic: 'Magic', wood: 'Wood', ore: 'Ore' }
+export const statNames = { attack: 'Melee', defense: 'Guard', gun: 'Gun', bow:'Bow', magic: 'Magic', wood: 'Wood', ore: 'Ore' }
 // Preserve the original seven-slot designs (0–3359) and the four night
 // weapons (3360–3363). New gear occupies a separate range after both.
 export const wearable=[...slots,{id:'bow',label:'Bow'}]
@@ -83,14 +86,21 @@ export const nightWeapons=['Staff','Gun','Sword','Bow'].map((type,index)=>{
 const bodyStart = nightStart + nightWeapons.length
 const weaponStart = bodyStart + bodySlots.length * designsPerSlot
 const uniqueStart = weaponStart + newWeapons.length * designsPerSlot
-const unique = [...mythicGear, ...guildGear]
+const unique = [...mythicGear, ...guildGear, ...regaliaGear]
 export const gearCount = uniqueStart + unique.length
-// Bow and firearm techniques train the same Archery record.
+export function gearSkill(item){
+  if(item.skill)return {id:item.skill.toLowerCase(),name:item.skill,level:item.need}
+}
 export function gearRequirement(s,item){
   if(s.level<item.level)return 'Requires Lv. '+item.level
-  if(item.mythic&&skillLevel(s.mastery?.[item.mastery==='bow'?'gun':item.mastery]||0)<item.need)
-    return 'Requires '+item.skill+' '+item.need
+  const req=gearSkill(item)
+  if(req&&rank(s,req.id)<req.level)return 'Requires '+req.name+' '+req.level
   return ''
+}
+export function spaceSuit(s){
+  const armor=s.armory?.equipped?.armor
+  if(armor==null)return false
+  return regalia[gearInfo(armor).uniform]?.style==='space'
 }
 const validId = id => Number.isInteger(id) && id >= 0 && id < gearCount
 const catalogue = new Map()
@@ -245,6 +255,7 @@ export function maxMana(s){
   const magic=skillLevel(s.mastery?.staff||0)
   return manaGrowth.base+((s.level||1)-1)*manaGrowth.courier+(magic-1)*manaGrowth.magic+gearMana(s)
 }
+export const guardStamina=s=>s.armory?.equipped?.shield!=null?10:14
 
 export function stats(s, tool = weaponStyle(s), technique = s.arts?.[tool]) {
   const result = { attack: 0, defense: 0, magic: 0, gun: 0, bow: 0, wood: 0, ore: 0 }
@@ -312,10 +323,10 @@ export function canEquip(s,id){
   return s.armory.owned.some(o=>o.id===outgoing&&o.count>1)||stacks(s).length<capacity(s)
 }
 
-export function equip(game, id) {
-  if(!canEquip(game.s,id))return false
-  const s = game.s, a = s.armory, item = gearInfo(id)
-  const wearing = a.equipped[item.slot] === id
+// A preview uses the same hand conflicts, attack style and technique as an
+// actual swap. It never moves items, spends mana or touches the live save.
+function changeLoadout(s,item,wearing){
+  const a = s.armory
   if (wearing) {
     delete a.equipped[item.slot]
     if(item.slot==='crossbow'&&!s.gear.bow&&s.slot===6)s.slot=0
@@ -332,8 +343,22 @@ export function equip(game, id) {
         s.slot = 0
       }
     }
-    a.equipped[item.slot] = id
+    a.equipped[item.slot] = item.id
   }
+}
+export function previewGear(s,item){
+  const next={
+    level:Math.max(s.level,item.level),style:s.style,slot:s.slot,adventure:{outfit:s.adventure?.outfit},
+    armory:{equipped:{...s.armory.equipped}},gear:{...s.gear},arts:{...s.arts}
+  }
+  changeLoadout(next,item,false)
+  return next
+}
+export function equip(game, id) {
+  if(!canEquip(game.s,id))return false
+  const s = game.s, item = gearInfo(id)
+  const wearing = s.armory.equipped[item.slot] === id
+  changeLoadout(s,item,wearing)
   // Apply the final loadout once. Swapping gear never restores spent mana.
   if(s.adventure)s.adventure.mana=Math.min(s.adventure.mana,maxMana(s))
   game.sound('loot')
@@ -361,7 +386,7 @@ export function salvage(game, id) {
 const ui = new WeakMap()
 export function bonuses(values, mana=(values.magic||0)*manaGrowth.gear) {
   const lines=Object.entries(values).filter(([, n]) => n).map(([k, n]) =>
-    `${labels[k]} +${k === 'defense' ? Math.round(n * 100) + '%' : n}`)
+    `${statNames[k]} +${k === 'defense' ? Math.round(n * 100) + '%' : n}`)
   if(mana)lines.push('Max mana +'+mana)
   return lines.join(' · ')
 }
@@ -376,14 +401,17 @@ function button(text, fn, cls = 'action') {
   b.onclick = fn
   return b
 }
-function picker(label, values, index, change) {
+function picker(label, values, index, change, preview) {
   const field = el('label', 'desc', label)
   field.style.minWidth = '0'
   const select = el('select', 'action')
   Object.assign(select.style, { display: 'block', width: '100%', marginTop: '3px', backgroundColor: '#281832' })
-  for (const text of values) select.append(el('option', '', text))
+  for (const [i,text] of values.entries()) {
+    const option = el('option', '', text)
+    option.dataset.preview = preview(i)
+    select.append(option)
+  }
   select.selectedIndex = index
-  select.onkeydown = e => e.stopPropagation()
   select.onchange = () => change(select.selectedIndex)
   field.append(select)
   return field
@@ -395,36 +423,82 @@ export function card(item, count = 1, equipped = false) {
   info.append(el('div', 'desc', `${equipped ? 'Equipped · ' : ''}${item.rarity} · ${item.type} · Lv. ${item.level}`))
   info.append(el('div', 'price', bonuses(item.bonus)))
   if(item.mythic)info.append(el('div','desc',item.skill+' '+item.need+' · '+item.passive+' F · '+item.special+' · '+item.effect))
+  if(item.uniform!=null)info.append(el('div','desc',item.skill+' '+item.need+' · '+item.lore))
   if(handNotes[item.slot])info.append(el('div','desc',handNotes[item.slot]))
   row.append(gearArt(item), info)
   return row
 }
 
-export function forgePanel(game, body, show, onForged) {
-  const s = game.s, a = s.armory
+function outfitPicker(body,s,view,update){
+  const {uniform,piece}=view,set=regalia[uniform]
+  const pieces=regaliaGear.slice(uniform*4,uniform*4+4)
+  function choice(label,active,fn){
+    const b=button(label,fn,'outfitChoice')
+    b.setAttribute('aria-pressed',active)
+    return b
+  }
+  const roles=el('div','outfitRoles')
+  for(const option of regalia.filter(o=>o.rank===set.rank)){
+    const b=choice(option.label,set===option,()=>update({uniform:option.index}))
+    const kit=regaliaGear.slice(4*option.index,4*option.index+4)
+    const equipped=Object.fromEntries(kit.map(g=>[g.slot,g.id]))
+    const preview={...s,gear:{...s.gear,bow:1},slot:option.slot==='pick'?2:option.style==='ranger'?6:0,
+      style:weaponTool(option.slot),armory:{equipped},arts:{bow:option.slot}}
+    b.prepend(courierPortrait(preview))
+    b.style.setProperty('--shine',option.accent)
+    roles.append(b)
+  }
+  const ranks=el('div','outfitRanks')
+  for(const o of regalia.filter(o=>o.style===set.style)){
+    ranks.append(choice(o.name,set===o,()=>update({uniform:o.index})))
+  }
+  const parts=el('div','outfitParts')
+  for(const [i,g] of pieces.entries()){
+    const b=choice(g.type,piece===i,()=>update({piece:i}))
+    b.prepend(gearArt(g))
+    b.title=g.name
+    parts.append(b)
+  }
+  body.append(roles,ranks,parts)
+  return pieces[piece]
+}
+
+function forgeView(game){
+  const s=game.s,a=s.armory
   if (!ui.has(game)) {
     const first = s.r * 3
     const material = [first,first+1,first+2].find(i => a.stock[i]) ?? first
-    ui.set(game, { material, slot:0, tier:0, rune:0 })
+    ui.set(game, { material, slot:0, tier:0, rune:0, outfits:false, uniform:0, piece:1 })
   }
-  const view = ui.get(game)
+  return ui.get(game)
+}
+export function selectOutfit(game,item){
+  const set=regalia[item.uniform]
+  if(set)Object.assign(forgeView(game),{outfits:true,uniform:set.index,piece:set.pieces.indexOf(item.name)})
+}
+
+export function forgePanel(game, body, show, onForged, compareGear) {
+  const s = game.s, a = s.armory
+  const view = forgeView(game)
   function update(patch) {
     Object.assign(view, patch)
     show()
   }
-  const fields = el('div', 'grid')
-  fields.append(
-    picker('Material · owned', materials.map((m, i) => m.name + ' ×' + a.stock[i]), view.material, material => update({ material })),
-    picker('Equipment', slots.map(o => o.label), view.slot, slot => update({ slot })),
-    picker('Quality', tiers.map(t => t.name), view.tier, tier => update({ tier })),
-    picker('Engraving', runes.map(([name]) => name), view.rune, rune => update({ rune })),
-  )
-  const item = gearInfo(design(view.material, view.slot, view.tier, view.rune))
-  const material = materials[view.material], price = tiers[view.tier]
+  const modes=el('div','forgeModes')
+  for(const [outfits,title] of [[false,'Custom gear'],[true,'Outfits']]){
+    const b=button(title,()=>update({outfits}),'outfitChoice')
+    b.setAttribute('aria-pressed',outfits===view.outfits)
+    modes.append(b)
+  }
+  const controls=el('div','smithControls'),result=el('div','smithResult')
+  body.append(controls,result)
+  controls.append(modes)
+  const item=view.outfits?outfitPicker(controls,s,view,update):customPicker(controls,view,a,update)
+  const material = materials[item.material], price = tiers[item.tier]
   const origin = worlds[item.realm].name
-  const source = ['Chop trees', 'Mine ore', 'Defeat monsters'][view.material % 3]
-  body.append(fields, card(item))
-  const cost = [`${material.name} ${a.stock[view.material]}/${price.cost}`, `Crowns ${s.bag.coin}/${price.coin}`]
+  const source = ['Chop trees', 'Mine ore', 'Defeat monsters'][item.material % 3]
+  result.append(card(item),compareGear(s,item))
+  const cost = [`${material.name} ${a.stock[item.material]}/${price.cost}`, `Crowns ${s.bag.coin}/${price.coin}`]
   if(price.smith)cost.unshift(forgeSkills(price))
   if (price.crystal) cost.push(`Aether ${s.bag.crystal}/${price.crystal}`)
   for(const [k,n] of Object.entries(rareCost(item.tier)))cost.push(rares[k].name+' '+s.drops[k]+'/'+n)
@@ -435,10 +509,20 @@ export function forgePanel(game, body, show, onForged) {
   make.disabled = Boolean(blocked)
   const actions = el('div', 'actions')
   actions.append(make)
-  body.append(el('div', 'price', cost.join(' · ')), actions, el('div', 'desc', source + ' in ' + origin + '.'))
-  body.append(el('p', 'desc', material.lore))
-  const current = conflict(s, item)
-  if (current != null && current !== item.id) {
-    body.append(el('small', '', 'In use'), card(gearInfo(current)))
-  }
+  result.append(el('div', 'price', cost.join(' · ')), actions, el('div', 'desc', source + ' in ' + origin + '.'))
+  if(item.slot==='armor'&&regalia[item.uniform]?.style==='space')result.append(el('div','desc','Sealed torso · Uses less oxygen on Vesper and on floors B3–B5.'))
+  if(!view.outfits)result.append(el('p', 'desc', material.lore))
+}
+
+function customPicker(body,view,a,update){
+  const fields = el('div', 'grid')
+  const preview = ({slot=view.slot,tier=view.tier,rune=view.rune}) => 'gear:'+design(view.material,slot,tier,rune)
+  fields.append(
+    picker('Material · owned', materials.map((m, i) => m.name + ' ×' + a.stock[i]), view.material, material => update({ material }), i=>'metal:'+i),
+    picker('Equipment', slots.map(o => o.label), view.slot, slot => update({ slot }), slot=>preview({slot})),
+    picker('Quality', tiers.map(t => t.name), view.tier, tier => update({ tier }), tier=>preview({tier})),
+    picker('Engraving', runes.map(([name]) => name), view.rune, rune => update({ rune }), rune=>preview({rune})),
+  )
+  body.append(fields)
+  return gearInfo(design(view.material, view.slot, view.tier, view.rune))
 }

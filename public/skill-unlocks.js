@@ -1,0 +1,76 @@
+import {ingredientPlan,localYield} from './harvests.js'
+import {workshopMinutes} from './professions.js'
+import {disciplines} from './disciplines.js'
+import {guildQuests,guildRecipes,guildLabel} from './guild-data.js'
+import {mythicGear} from './mythics.js'
+import {regalia,regaliaGear} from './regalia.js'
+import {tiers,forgeSkills} from './gear.js'
+import {charters} from './charters.js'
+import {milestones,batchSizes} from './progression.js'
+import {bladeRanks,recipes,weapons} from './game.js'
+
+const techniques={swordsmanship:['sword'],archery:['bow','gun'],magic:['staff']}
+const bill=cost=>Object.entries(cost).map(([id,n])=>n+' '+guildLabel(id)).join(' · ')
+const perks={
+  tailoring:n=>'Fit up to '+(5+n)+' linings · +3 HP each',
+  enchanting:n=>'Bind up to '+(4+n)+' runes · +1 attack each',
+  combat:n=>'+'+2*n+' base damage with every weapon',
+  fire:n=>'Rest at camp in '+(120-15*n)+' min',
+  craft:n=>'Brew '+(1+n)+' tonics per batch'
+}
+export function skillUnlocks(t,s){
+  const levels=[]
+  const ingredients=cost=>bill(s?ingredientPlan(s,cost):cost)
+  const add=(level,title,art=t.art,detail='',gear)=>levels.push({level,title,art,detail,gear})
+  add(1,t.name+' basics',t.art,t.desc+(techniques[t.id]?' Against veterans and bosses, direct hits earn 1 extra XP per 5 damage dealt.':''))
+  if(t.action){
+    add(2,t.action,t.art,'Professions · '+ingredients(t.cost)+' → '+bill(s?localYield(s,t.gain):t.gain))
+  }else add(2,t.reward,'compass')
+  milestones.forEach((level,i)=>{
+    if(perks[t.id])add(level,perks[t.id](i+1))
+    else add(level,t.action+' × '+batchSizes[i+1],t.art,'New batch size in Professions. Each set uses its usual materials and time.')
+  })
+  for(const tool of techniques[t.id]||[]){
+    for(const a of disciplines[tool]){
+      add(a.level,a.name+' · '+a.special+(tool==='bow'?' (bow required)':''),a.icon,
+        (a.rank?'Rank '+a.rank+' · '+a.cost+' MP · ':'')+a.detail+(a.id==='crossbow'?' An equipped crossbow also grants this technique at lower levels.':''))
+    }
+  }
+  for(const item of regaliaGear){
+    if(t.name!==item.skill||['helmet','legs'].includes(item.slot))continue
+    const set=regalia[item.uniform],suit=item.slot==='armor'
+    add(item.need,item.name,suit?'shield':t.art,
+      (suit?'Also '+set.pieces[0]+' and '+set.pieces[2]+'. ':'')+
+      'Courier '+item.level+' · Forge → Outfits → '+set.label+' → '+set.name,item)
+  }
+  for(const g of mythicGear)if(g.skill===t.name)add(g.need,g.name+' · '+g.special,t.art,
+    'Mythic '+g.type+' · Courier '+g.level+' · '+g.source+'. '+g.passive,g)
+  if(t.id==='craft'||t.id==='smithing'){
+    for(const tier of tiers)if(tier.smith)add(t.id==='craft'?tier.craft:tier.smith,
+      'Forge '+tier.name+' equipment','hammer',forgeSkills(tier))
+  }
+  if(t.id==='craft'){
+    bladeRanks.forEach((r,i)=>add(r.craft,'Temper blade · '+weapons[i+1],'sword',ingredients(r.cost)))
+    for(const r of recipes)if(r.craft&&r.id!=='blade')add(r.craft,r.title,r.icon,r.desc)
+  }
+  if(t.id==='construction'){
+    for(const c of charters)if(c.level)add(c.level,c.name+' charter','house',
+      (c.fee?c.fee.toLocaleString('en-US')+' crowns · ':'')+c.terms)
+  }
+  for(const r of guildRecipes)if(r.skill===t.id){
+    const prerequisite=guildQuests.find(q=>q.id===r.requires)
+    add(r.level,r.title,r.icon,'Guild workshop · '+bill(r.cost)+(prerequisite?' · Finish '+prerequisite.title:''))
+  }
+  for(const q of guildQuests)if(q.levels[t.id])add(q.levels[t.id],q.title,'mail',
+    q.tier+' guild quest · '+q.patron+'. See Guild quests for all requirements.')
+  if(['woodcutting','mining','herbalism'].includes(t.id)){
+    for(const n of [1,2,3])add(1+5*n,'+'+n+' per harvest')
+  }
+  if(t.id==='farming'){
+    for(let n=3;n<=99;n+=3)add(n,'Harvest '+(4+n/3)+' rations and '+(4+n/3)+' sunleaf','seed')
+  }
+  if(t.id==='cooking')add(2,'Glow stew','stew')
+  if(t.id==='fishing')add(11,'Maximum training bonus to catch rarity','fish')
+  if(t.action)for(let n=4;n<=96;n+=4)add(n,'Workshop time drops to '+workshopMinutes(n)+' min','gear')
+  return levels.sort((a,b)=>a.level-b.level)
+}

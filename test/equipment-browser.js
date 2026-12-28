@@ -40,6 +40,19 @@ async function check(browser,width,height){
   for(const id of [shield,wand]){
     await use(at('[data-item="gear:'+id+'"]'))
     assert.match(await at('.packBonus').innerText(),new RegExp('Max mana \\+'+gearInfo(id).bonus.magic*2))
+    const preview=at('.packDetail .gearCompare')
+    assert.equal(await preview.getAttribute('data-kind'),id===shield?'gain':'mixed')
+    const mana=preview.locator('.gearChange').filter({hasText:'Max mana'})
+    assert.equal(await mana.locator('.gearRange').textContent(),id===shield?'100 → 102':'102 → 108')
+    assert.ok(await preview.evaluate(box=>box.scrollWidth<=box.clientWidth+1))
+    if(id===wand){
+      await preview.locator('.gearChange').last().scrollIntoViewIfNeeded()
+      await shot('compare')
+      const [bottom,buttons]=await Promise.all([
+        preview.locator('.gearChange').last().boundingBox(),at('.packActions').boundingBox()
+      ])
+      assert.ok(bottom.y+bottom.height<=buttons.y+1)
+    }
     await press('Equip')
     assert.equal(await at('[data-item="gear:'+id+'"]').count(),0)
   }
@@ -50,6 +63,9 @@ async function check(browser,width,height){
   await press('Gear')
   await use(at('.packFilters button:has-text("Equipped")'))
   const equip=id=>press('Equip '+gearInfo(id).name)
+  const swap=page.getByRole('button',{name:'Equip '+gearInfo(staff).name,exact:true}).locator('.gearCompare')
+  assert.match(await swap.getAttribute('aria-label'),/Trade-off.*Spell power \+15%.*Cast time \+20%/)
+  assert.ok(await swap.evaluate(box=>box.scrollWidth<=box.clientWidth+1))
   await shot('wand')
   await equip(staff)
   assert.deepEqual((await saved()).armory.equipped,{shield,staff})

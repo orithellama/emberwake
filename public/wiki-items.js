@@ -28,9 +28,9 @@ export const supplies = {
 }
 const recipeNotes = {
   ...Object.fromEntries(brews.map(r=>[r.id,['Steep local produce with one glowshroom to preserve the healing broth without sunleaf.',{Output:'1 tonic'}]])),
-  potion: ['Turn two bright caps and a leaf into one portable dose.',{Output:'1 tonic'}],
+  potion: ['Brew a portable dose from two bright caps and a leaf. Add one dose at Crafting levels 10, 25, 50, 75 and 99.',{Output:'1–6 tonics'}],
   fire: ['A camp restores health and sets a return point. Rest there to cook fresh fish. A new fire replaces your earlier one in the same area.',
-    {Healing:'Full',Slot:6}],
+    {Healing:'Full',Rest:'120 minutes, down to 45 at Firemaking 99',Slot:6}],
   bow: ['Loose arrows of light without carrying ammunition. Bows, crossbows and pistols train Archery. At Archery 6, the Comet bow can use the Iron crossbow technique.',
     {Range:disciplines.bow[0].range+' px',Interval:disciplines.bow[0].delay+' s',Slot:7}],
   blade: ['Reheat your blade with star ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],

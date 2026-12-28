@@ -14,7 +14,8 @@ function encounter(tool,id,n=1){
   s.gear.bow=true
   s.hp=10
   assert.ok(equipArt(s,tool,id))
-  const foes=Array.from({length:n},(_,i)=>({kind:'slime',id:String(i),hp:999,max:999,x:s.x+17+i,y:s.y}))
+  // A rank VI special can kill a 999 HP target and trigger a level-up heal.
+  const foes=Array.from({length:n},(_,i)=>({kind:'slime',id:String(i),hp:9999,max:9999,x:s.x+17+i,y:s.y}))
   g.zone.objects=foes
   return {g,s,foes}
 }
@@ -29,11 +30,11 @@ test('all 69 techniques use their listed normal cost, speed, damage, target coun
     g.attack(foes[0])
     assert.equal(g.cd,art.delay)
     assert.equal(s.adventure[meter],100-art.cost)
-    if(art.speed)assert.equal(foes[0].hp,999)
+    if(art.speed)assert.equal(foes[0].hp,9999)
     advanceShots(g,.25)
     advanceShots(g,.25)
-    assert.equal(foes[0].hp,999-expected,art.id)
-    assert.equal(foes.filter(e=>e.hp<999).length,1+(art.chain||0),art.id)
+    assert.equal(foes[0].hp,9999-expected,art.id)
+    assert.equal(foes.filter(e=>e.hp<9999).length,1+(art.chain||0),art.id)
     if(art.heal)assert.equal(s.hp,10+art.heal)
     if(art.chill)assert.equal(foes[0].chilledUntil,art.chill)
     if(art.stun)assert.equal(foes[0].stunned,art.stun)
@@ -44,8 +45,8 @@ test('all 69 techniques use their listed normal cost, speed, damage, target coun
     assert.equal(trial.s.adventure[meter],tool==='staff'?76:80)
     trial.g.special()
     advanceShots(trial.g,.5)
-    assert.equal(trial.foes.filter(e=>e.hp<999).length,art.limit,art.special)
-    assert.equal(trial.foes[0].hp,999-Math.round(expected*art.mult),art.special)
+    assert.equal(trial.foes.filter(e=>e.hp<9999).length,art.limit,art.special)
+    assert.equal(trial.foes[0].hp,9999-Math.round(expected*art.mult),art.special)
     if(art.specialStun)assert.equal(trial.foes[0].stunned,art.specialStun)
     assert.equal(trial.s.hp,Math.min(trial.g.max,10+(art.specialHeal||0)))
     assert.equal(trial.s.adventure[meter],tool==='staff'?76:80)
@@ -54,6 +55,7 @@ test('all 69 techniques use their listed normal cost, speed, damage, target coun
 test('a quick spell is independent of the staff attack, hand, tool, bow and reload',()=>{
   const {g,s,foes:[foe]}=encounter('staff','ice')
   assert.equal(preparedSpell(s),undefined)
+  s.mastery.staff=skillThreshold(disciplines.staff.find(a=>a.id==='thunder').level)
   assert.ok(bindMove(s,'spell','thunder'))
   assert.equal(selected(s).id,'ice')
   assert.ok(equipArt(s,'staff','firewave'))
@@ -88,9 +90,9 @@ test('auto aim and specials use the extended reach without shortening flight tim
     g.attack()
     assert.equal(g.fx.find(f=>f.shot).to,e)
     advanceShots(g,(reach-2)/tempo(s,art).speed)
-    assert.equal(e.hp,999)
+    assert.equal(e.hp,9999)
     advanceShots(g,.01)
-    assert.ok(e.hp<999)
+    assert.ok(e.hp<9999)
     e.x=s.x+art.radius+1
     g.special()
     assert.equal(g.specialCD,0)
@@ -138,11 +140,11 @@ test('Thunder stuns and branches at half damage beyond the reach of Spark',()=>{
     const art=selected(s),damage=g.damageFor('staff',art)
     g.attack(a)
     advanceShots(g,.1)
-    assert.equal(a.hp,999-damage)
-    assert.equal(b.hp,999)
+    assert.equal(a.hp,9999-damage)
+    assert.equal(b.hp,9999)
     advanceShots(g,.1)
-    assert.equal(b.hp,id==='thunder'?999-Math.ceil(damage/2):999)
-    assert.equal(c.hp,999)
+    assert.equal(b.hp,id==='thunder'?9999-Math.ceil(damage/2):9999)
+    assert.equal(c.hp,9999)
     if(id==='thunder'){
       assert.ok(a.stunned>0)
       assert.equal(b.stunned,a.stunned)
@@ -174,7 +176,7 @@ test('pistol hits a stationary foe later under low gravity, at both 30 and 120 f
     const duration=127/tempo(s,selected(s)).speed
     for(let i=1;i<=fps;i++){
       g.tick(1/fps)
-      if(e.hp<999){
+      if(e.hp<9999){
         assert.ok(i/fps>=duration-1e-8&&i/fps<duration+1/fps)
         return i/fps
       }
@@ -203,6 +205,6 @@ test('a dead or unloaded target cannot award damage, mastery or lifesteal',()=>{
     g.attack(e)
     cancel(g,e)
     advanceShots(g,.5)
-    assert.deepEqual([s.hp,e.hp,s.mastery.staff],[10,999,4000])
+    assert.deepEqual([s.hp,e.hp,s.mastery.staff],[10,9999,4000])
   }
 })

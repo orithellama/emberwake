@@ -109,7 +109,7 @@ async function visit(browser,width,height){
   await click(at('[data-item="gear:3564"]'))
   assert.ok((await at('.packDetail').textContent()).includes(handNotes.shield))
   await click(at('[aria-label="Sort · Newest"]'))
-  await press('Name')
+  await click(at('#gameChoices').getByRole('option',{name:'Name',exact:true}))
   await click(at('.packFilters button:has-text("Equipped")'))
   assert.equal(await at('.wearSlot').count(),12)
   for(const part of ['helmet','boots','ring','shield']){

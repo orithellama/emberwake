@@ -1,4 +1,5 @@
 import {inks} from './gear.js'
+import {uniformParts,uniformCoat,uniformLegs} from './regalia.js'
 
 // Forge swatches, from shadow through the bevel highlight. The last row
 // belongs to Fire of the Night weapons, independent of their base metal.
@@ -13,6 +14,11 @@ export function outfit(parts){
   for(const token of parts){
     const [slot,index,rank,rune]=token.split(',')
     if(slot==='pack'){worn.pack=Number(index);continue}
+    if(index?.startsWith('u')){
+      const i=index.slice(1)
+      if(Object.hasOwn(uniformParts,i))worn[slot]=uniformParts[i]
+      continue
+    }
     const m=metal[index]
     if(!m)continue
     const tier=Number(rank),gem=gems[rune],trim=piping[tier]
@@ -82,9 +88,10 @@ export function greaves({box,line,put},worn,x,y,k,knee,bob,far){
   }
 }
 
-export function tunic({stamp,box,line,put},worn,bob,side,rear){
-  const y=17-bob
-  if(worn.armor){
+export function tunic(body,worn,bob,side,rear,phase){
+  const {stamp,box,line,put}=body,y=17-bob
+  if(worn.armor?.style)uniformCoat(body,worn.armor,y-2,side,rear,phase)
+  else if(worn.armor){
     const {m,tier:t,trim,gem,tones}=worn.armor
     stamp(5,y,[
       '.fedeeeeeddd.','feedddeeddcccb','ecccdddeedccba',
@@ -103,7 +110,8 @@ export function tunic({stamp,box,line,put},worn,bob,side,rear){
     if(t>0)line(trim,8,y+2,11,y+4,14,y+2)
     put(gem,side?14:11,y+3)
   }
-  if(worn.legs){
+  if(worn.legs?.style)uniformLegs(body,worn.legs,y+4,side,rear,phase)
+  else if(worn.legs){
     const {m,trim,gem,tier}=worn.legs
     for(const x of [7,12]){
       box(m[2],x,y+6,4,2);box(m[4],x,y+6,3)

@@ -2,7 +2,8 @@ import {icon} from './art/icons.js'
 import {actor} from './art/actors.js'
 import {heroPose} from './art/motion.js'
 import {gearArt} from './wiki-art.js'
-import {bonuses,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,gearMana,rightHand,stats,tiers,handNotes} from './gear.js'
+import {compareGear,loadoutStats} from './gear-comparison.js'
+import {bonuses,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,gearMana,rightHand,tiers,handNotes} from './gear.js'
 import {capacity,packUpgrades,stacks,upgradePack} from './pack.js'
 
 // The weapon hand accepts several weapon families, but only one physical item.
@@ -88,7 +89,7 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
     }
     const choices=s.armory.owned.map(o=>gearInfo(o.id)).filter(g=>id==='weapon'?rightHand.includes(g.slot):g.slot===id)
     choices.sort((a,b)=>Number(b.id===active)-Number(a.id===active)||b.tier-a.tier||a.level-b.level)
-    const totals=bonuses(stats(s),gearMana(s))
+    const totals=bonuses(loadoutStats(s),gearMana(s))
     if(totals)scroll.append(node('div','wearStats',totals))
     if(!choices.length){
       scroll.append(node('strong','','Empty slot'),node('div','wearNote',hints[id]||'This armor protects you from incoming attacks.'),
@@ -102,9 +103,17 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       const copy=node('span','',g.name)
       const allowed=canEquip(s,g.id)
       if(g.mythic)copy.append(node('small','',g.passive+' F · '+g.special+' · '+g.effect))
+      if(g.uniform!=null)copy.append(node('small','',g.lore))
+      if(g.nightfire)copy.append(node('small','','Burn · 5 damage per second for 4s'))
       const use=locked||(!allowed?'Pack full':wearing?'Remove':'Equip')
       copy.append(node('small','',bonuses(g.bonus)))
-      b.append(gearArt(g),copy,node('em','',use))
+      b.append(gearArt(g),copy,node('em','',locked?'Locked':use))
+      if(locked)copy.append(node('small','wearLock',locked))
+      if(!wearing){
+        const comparison=compareGear(s,g,true)
+        b.append(comparison)
+        b.setAttribute('aria-description',comparison.getAttribute('aria-label'))
+      }
       b.setAttribute('aria-label',use+' '+g.name)
       b.setAttribute('aria-pressed',String(wearing))
       b.disabled=!allowed

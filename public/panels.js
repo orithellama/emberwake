@@ -26,7 +26,7 @@ function split(body,el){
 }
 export function craftPanel(game,body,{el,btn}){
   const {s}=game,{list,right}=split(body,el)
-  const title=rec=>rec.id==='blade'?(weapons[s.gear.blade+1]||weapons[3]):rec.title
+  const title=rec=>rec.id==='blade'?(weapons[s.gear.blade+1]||weapons[3]):recipeFor(s,rec).title
   const cards=new Map(),filters=el('div','craftGroups')
   list.before(filters)
   const category=r=>r.group||(r.output||r.id==='fire'?'Camp':'Equipment')

@@ -25,9 +25,11 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s tr
 | [Starfall Trials](PLAY.md#quests-dungeons-and-loot) | Chase solo or party highscores across eight layers each of Bellspark Forge, The Midnight Still and Boss Rush. Bring two to four players on a private server. |
 | [Private co-op](#play-with-friends) | Up to 16 pilots can connect. Enter the shared Frontier for building, trade, guilds, raids and opt-in PvP. Each pilot progresses through the story and dungeon rematches independently. |
 
+**G → Forge → Outfits** previews [15 sets](docs/images/outfits.png) of mage robes, ranger leathers, knight plate, gunner rigs and space suits. Pick a piece to compare gains and losses against your gear.
+
 ## All 27 skills
 
-Open **Skills** with **K** or tap your portrait. Each skill levels from 1 to 99 through play. Your courier level advances separately.
+Open **Skills** with **K** or tap your portrait. Select a skill to see levels 1–99, XP thresholds and upcoming unlocks. Your courier level advances separately.
 
 | Group | Skills |
 | --- | --- |
@@ -81,7 +83,7 @@ Open the LAN address printed in the terminal. The phone layout is landscape, wit
 - **Choose a side.** Open **L → Villages** to check food, defenses and local trade needs. Defend settlements from bandits or attack outlying hamlets. A sealed letter in each world lets you decide who learns the truth.
 - **Find a screen.** Press **N** or tap the **Menus** grid, including from an open panel. Pick a destination such as **Ships**, **Professions** or **Companions**. The backpack keeps five tabs across the top for Items, Gear, Craft, Fish and Wallet.
 - **Follow a quest.** Press **J** to see the next objective, direction, rewards and story chapters. Track a quest or use the Fieldbook to find eight missing letter fragments. Press **H** for the illustrated Field guide and **K** to check XP and unlocks.
-- **Pack for the trip.** Press **B** to inspect items beside a 28-slot grid. Upgraded packs scroll in groups of seven while the selected item stays in view. Identical items stack. Worn gear takes no backpack space. Six upgrades add seven slots each, up to 70. Preview what you’ll recover before salvaging a spare. You can also drop one item or a stack, then tap the loot or press **E** to recover it. Excess rewards land at your feet.
+- **Pack for the trip.** Press **B** to inspect items beside a 28-slot grid. Slots stay square and the grid scrolls while the selected item stays in view. Identical items stack. Worn gear takes no backpack space. Six upgrades add seven slots each, up to 70. Preview what you’ll recover before salvaging a spare. You can also drop one item or a stack, then tap the loot or press **E** to recover it. Excess rewards land at your feet.
 - **Use Crown Bank.** Look for a gold coin on the map. Enter the branch and speak to the teller or open a wall vault to deposit and withdraw items. Branches across all realms share one vault.
 - **Dress your courier.** Choose **G → Equipped** or **Y → Setup → Equipment**. Tap your courier to rotate the preview. Put a weapon in your right hand and a shield in your left. A shield adds defense and cuts the cost of guarding from 14 stamina to 10. You can still wear Starplate.
 - **Choose a staff or wand.** At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. Swapping between the two keeps your normal spell and your quick spell. Choose **Y → Magic** to set them separately.
@@ -261,7 +263,7 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 A mint pin takes priority over the story arrow and clears when you arrive. Use **M → Places → Save here** to name a favorite spot. From safe ground outdoors, teleport to an explored area, visited town or saved spot on an unlocked planet. Lit waystones set a landing point. Recall returns you to the ship. Map travel and Recall share a **24-minute cooldown** that runs even while the game is closed. The short-range movement skill on **T** recharges separately.
 
-The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,228 equipment designs, including guild gear, the four crawler drops and all 13 Mythics. Compare gear bonuses, spell costs and attack timings across all four realms and Vesper.
+The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,288 equipment designs, including 60 outfit pieces, guild gear, the four crawler drops and all 13 Mythics. Compare gear bonuses, spell costs and attack timings across all four realms and Vesper.
 
 | Guardian | Permanent trophy |
 | --- | --- |

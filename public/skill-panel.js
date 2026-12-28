@@ -1,8 +1,11 @@
+import {selectOutfit} from './gear.js'
+import {gearArt} from './art/gear.js'
 import {icon} from './art/icons.js'
 import {courierPortrait} from './art/courier.js'
 import {nextXP,skillProgress,skillThreshold} from './progression.js'
 import {groups,trades,progress,describe} from './professions.js'
-import {disciplines} from './disciplines.js'
+import {skillUnlocks} from './skill-unlocks.js'
+import {ingredientPlan,localYield} from './harvests.js'
 import {skills} from './game.js'
 
 // The other eight field and weapon skills already back a profession.
@@ -11,7 +14,6 @@ const field=[
   {id:'craft',group:'Artisan',art:'hammer',desc:'Brew tonics, temper your blade or build your town. Visit the library for a daily reading reward.',reward:'Repair observatory gears and spot the marked cup at a fair'},
   {id:'fire',group:'Artisan',art:'fire',desc:'Light campfires with two heartwood on dry ground. A quick fire also sets your respawn point.',reward:'Kindle the sacred fire at a sanctuary'},
 ]
-const techniques={swordsmanship:['sword'],archery:['bow','gun'],magic:['staff']}
 const symbols={cooking:'stew',hunting:'bait',smithing:'parts',tailoring:'hide',engineering:'gear',
   robotics:'pilot',summoning:'essence',astronomy:'chart',enchanting:'focus',farming:'seed',diplomacy:'mail'}
 const activities={
@@ -24,6 +26,7 @@ const activities={
 const links={grimoire:'Fighting book',adventure:'Survival',upgrades:'Ship upgrades',hangar:'Hangar',
   fish:'Fishing',forge:'Forge',estate:'Town',domain:'Domain',companions:'Companions',
   map:'Map',craft:'Crafting',council:'Council',relics:'Keepsakes'}
+const rewardIcon=m=>m.gear?gearArt(m.gear):icon(m.art)
 const format=n=>n.toLocaleString('en-US')
 
 export function skillRows(s){
@@ -32,31 +35,7 @@ export function skillRows(s){
   return ['Combat',...groups.filter(g=>g!=='Combat')].flatMap(group=>all.filter(t=>t.group===group))
 }
 
-export function unlocks(t){
-  const levels=[]
-  const add=(level,title,art)=>levels.push({level,title,art})
-  if(t.action){
-    add(2,t.action,t.art)
-    // Workshop time decreases every fourth level until the six-minute cap.
-    const next=Math.max(4,4*(Math.floor(t.level/4)+1))
-    if(next<=96)add(next,'Workshop time drops to '+(30-next/4)+' min','gear')
-  }else add(2,t.reward,'compass')
-  for(const tool of techniques[t.id]||[]){
-    for(const a of disciplines[tool]){
-      if(a.level>1)add(a.level,a.name+' · '+a.special+(tool==='bow'?' (bow required)':''),a.icon)
-    }
-  }
-  if(['woodcutting','mining','herbalism'].includes(t.id)){
-    for(const n of [1,2,3])add(1+5*n,'+'+n+' per harvest',t.art)
-  }
-  if(t.id==='farming'){
-    const next=3*(Math.floor(t.level/3)+1)
-    if(next<=99)add(next,'Harvest '+(4+next/3)+' rations and '+(4+next/3)+' sunleaf','seed')
-  }
-  if(t.id==='cooking')add(2,'Glow stew','stew')
-  if(t.id==='fishing')add(11,'Maximum training bonus to catch rarity','fish')
-  return levels.sort((a,b)=>a.level-b.level)
-}
+export const unlocks=t=>skillUnlocks(t).filter(m=>m.level>1)
 
 export function skillPanel(game,body,{btn,el,openPanel}){
   const {s}=game,rows=skillRows(s)
@@ -94,7 +73,7 @@ export function skillPanel(game,body,{btn,el,openPanel}){
   totals.append(icon('star'),el('span','','Total level '+format(rows.reduce((sum,t)=>sum+t.level,0))),
     el('span','',format(rows.reduce((sum,t)=>sum+t.xp,0))+' skill XP'))
   foot.append(totals)
-  let selected=rows[0]
+  let selected=rows[0],gridTop=0
   const link=(name,art,to)=>{
     const b=btn(name,()=>openPanel(to),'skillLink')
     b.prepend(icon(art))
@@ -104,7 +83,16 @@ export function skillPanel(game,body,{btn,el,openPanel}){
   link('Professions','hammer','professions')
   link('Survival','heart','adventure')
 
-  function inspect(t){
+  function inspect(t,guide=false){
+    if(!left.hidden)gridTop=grid.scrollTop
+    stage.classList.toggle('readingLevels',guide)
+    if(guide){
+      left.hidden=true
+    }else{
+      stage.querySelector('.levelGuide')?.remove()
+      left.hidden=false
+      grid.scrollTop=gridTop
+    }
     selected=t
     for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.skill===t.id)
     const top=node('skillTop'),portrait=node('skillBadge'),summary=node('skillSummary')
@@ -122,18 +110,18 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     }
     const notes=node('skillNotes')
     notes.append(xp,node('skillDescription',t.desc))
-    const milestones=unlocks(t)
+    const milestones=skillUnlocks(t,s)
     const remaining=milestones.filter(m=>m.level>t.level)
-    const list=remaining.length?remaining:milestones
-    notes.append(node('skillLabel',remaining.length?'Next unlocks':'Unlocked'))
+    const list=remaining.length?remaining.slice(0,3):milestones.slice(-3)
+    if(list.length)notes.append(node('skillLabel',remaining.length?'Next unlocks':'Latest unlocks'))
     for(const m of list){
       const row=node('skillMilestone')
-      row.append(icon(m.art),el('span','','Lv. '+m.level),el('span','',m.title))
+      row.append(rewardIcon(m),el('span','','Lv. '+m.level),el('span','',m.title))
       notes.append(row)
     }
     if(t.action){
       notes.append(node('skillLabel',t.action+' · Lv. 2'),
-        node('skillRecipe',describe(t.cost)+' → '+describe(t.gain)))
+        node('skillRecipe',describe(ingredientPlan(s,t.cost))+' → '+describe(localYield(s,t.gain))))
     }
     const actions=node('skillActions')
     if(t.action)actions.append(btn('Workshop',()=>{
@@ -143,14 +131,97 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     },'action primary'))
     const to=activities[t.id]
     if(to)actions.append(btn(links[to],()=>openPanel(to),t.action?'action':'action primary'))
-    detail.replaceChildren(top,notes,actions)
+    const open=btn(guide?'All skills':'View levels 1–99',()=>{
+      if(!guide)return inspect(t,true)
+      inspect(t)
+      grid.querySelector('[aria-pressed=true]').focus()
+    },'levelOpen')
+    open.prepend(icon(guide?'star':'book'))
+    detail.replaceChildren(open,top,notes,actions)
+    if(guide)showGuide(t,milestones,open)
+  }
+  function showGuide(t,milestones,back){
+    const book=el('section','levelGuide'),tools=node('levelTools')
+    const tabs=node('levelTabs'),list=node('levelList')
+    const all=Array.from({length:99},(_,i)=>[])
+    for(const m of milestones)all[m.level-1].push(m)
+    list.tabIndex=0
+    list.setAttribute('role','list')
+    list.setAttribute('aria-label',t.name+' levels 1 to 99')
+    let onlyUnlocks=false
+    const toggle=btn('Unlocks only',()=>{
+      onlyUnlocks=!onlyUnlocks
+      draw(first().dataset.level)
+    },'')
+    const current=btn('My level',()=>{
+      if(!all[t.level-1].length&&onlyUnlocks){
+        onlyUnlocks=false
+        draw(t.level)
+      }else jump(t.level)
+    },'')
+    tools.append(node('levelHeading','Levels 1–99'),toggle,current)
+    for(let n=1;n<99;n+=20){
+      const last=Math.min(99,n+19)
+      tabs.append(btn(n+'–'+last,()=>jump(n),''))
+    }
+    book.append(tools,tabs,list)
+    stage.append(book)
+    function first(){
+      for(const row of list.children)if(row.offsetTop+row.offsetHeight>list.scrollTop+6)return row
+      return list.lastElementChild
+    }
+    function mark(){
+      const active=Math.floor((first().dataset.level-1)/20)
+      for(const [i,b] of [...tabs.children].entries())b.setAttribute('aria-pressed',i===active)
+    }
+    function jump(level){
+      const target=Array.from(list.children).find(n=>+n.dataset.level>=level)||list.lastElementChild
+      list.scrollTop=target.offsetTop-4
+      mark()
+    }
+    function draw(level){
+      toggle.setAttribute('aria-pressed',onlyUnlocks)
+      for(const [i,b] of [...tabs.children].entries())b.disabled=onlyUnlocks&&!all.slice(20*i,20*i+20).some(items=>items.length)
+      list.replaceChildren()
+      for(const [i,items] of all.entries()){
+        if(!items.length&&onlyUnlocks)continue
+        const n=i+1,earned=n<=t.level,xp=skillThreshold(n)
+        const row=node('levelEntry'),status=n===t.level?'Current':earned?'Earned':'Locked'
+        row.dataset.level=n
+        row.dataset.status=status
+        row.setAttribute('role','listitem')
+        if(n===t.level)row.setAttribute('aria-current','step')
+        const meta=node('levelMeta')
+        meta.append(el('span','levelNumber','Lv. '+n),el('span','levelCost',format(xp)+' XP'),el('span','levelStatus',status))
+        row.append(meta)
+        for(const m of items){
+          const reward=node('levelReward'),text=node('',m.title)
+          if(m.detail)text.append(node('levelInfo',m.detail))
+          reward.append(rewardIcon(m),text)
+          if(m.gear?.uniform!=null){
+            const preview=btn('Preview',()=>{
+              selectOutfit(game,m.gear)
+              openPanel('forge')
+            },'levelPreview')
+            preview.setAttribute('aria-label','Preview '+m.gear.name)
+            reward.append(preview)
+          }
+          row.append(reward)
+        }
+        list.append(row)
+      }
+      jump(level)
+    }
+    list.onscroll=mark
+    draw(t.level)
+    back.focus({preventScroll:true})
   }
   function filter(group){
     const visible=rows.filter(t=>group==='All'||group===t.group)
     for(const b of filters.children)b.setAttribute('aria-pressed',b.textContent===group)
     grid.replaceChildren()
     for(const t of visible){
-      const b=btn('',()=>inspect(t),'skillTile')
+      const b=btn('',()=>inspect(t,true),'skillTile')
       b.dataset.skill=t.id
       b.title=t.name+' · '+(t.toNext?format(t.toNext)+' XP to Lv. '+(t.level+1):'Mastered')
       b.setAttribute('aria-label',t.name+' · Level '+t.level)
@@ -168,10 +239,15 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     const delta={ArrowLeft:-1,ArrowRight:1,ArrowDown:columns,ArrowUp:-columns}[event.key]
     const to=grid.children[Array.from(grid.children).indexOf(event.target)+delta]
     event.preventDefault()
-    if(to){to.focus();to.click()}
+    if(to){to.focus();inspect(rows.find(t=>t.id===to.dataset.skill))}
   }
   for(const group of ['All',...new Set(rows.map(t=>t.group))]){
     filters.append(btn(group,()=>filter(group),''))
   }
   filter('All')
+  if(game.skillGuide){
+    const t=rows.find(t=>t.id===game.skillGuide)
+    delete game.skillGuide
+    if(t)inspect(t,true)
+  }
 }

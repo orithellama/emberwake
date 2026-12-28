@@ -4,7 +4,7 @@ import {vessel} from './flight.js'
 import {ready} from './airfield.js'
 import {realm,incident,incidentHP,price,stages,works,directive,incidents,caravan} from './realms.js'
 import {campingHint,charters,construction,governments,nextCharter,ratify,recognitionIssue,settlementStage,standing,surveyWorks,survival,trainingHint} from './charters.js'
-import {groups,trades,practice,progress,label,describe} from './professions.js'
+import {groups,trades,practice,progress,label,describe,workshopBatches,batchRecipe} from './professions.js'
 import {icon} from './art/icons.js'
 import {scenery} from './art/scenery.js'
 import {actor} from './art/actors.js'
@@ -142,11 +142,21 @@ export function realmPanel(id,game,body,ui){
     for(const group of groups)bar.append(action(group,()=>{game.guild=group;show(id)},(game.guild||groups[0])===group))
     for(const t of trades.filter(v=>v.group===(game.guild||groups[0]))){
       const make=action(t.action,work,true)
-      const n=row(t.art,'','',buttons(make))
+      const guide=action('Level guide',()=>{game.skillGuide=t.id;show('skills')})
+      guide.setAttribute('aria-label',t.name+' level guide')
+      const n=row(t.art,'','',buttons(make,guide))
       const name=el('div'),meter=el('div','meter'),fill=el('i')
       meter.setAttribute('role','progressbar')
       meter.setAttribute('aria-label',t.name)
       meter.append(fill)
+      const batch=el('select')
+      batch.setAttribute('aria-label',t.name+' batch size')
+      const sizes=workshopBatches(s,t.id)
+      for(const count of sizes)batch.append(new Option('× '+count,count))
+      if(sizes.length>1){
+        batch.onchange=()=>draw(progress(s,t.id))
+        make.before(batch)
+      }
       const next=el('div','recipeLine'),recipe=el('div','recipeLine'),result=el('div')
       result.setAttribute('role','status')
       n.querySelector('.info').append(name,meter,next,el('div','desc',t.desc),recipe,result)
@@ -159,14 +169,16 @@ export function realmPanel(id,game,body,ui){
         meter.setAttribute('aria-valuetext',goal)
         next.textContent=goal
         make.disabled=p.level<2||p.full
-        recipe.textContent=p.full?'Fully improved':describe(ingredientPlan(s,t.cost))+' → '+describe(localYield(s,t.gain))+' · '+p.minutes+'m'
+        const count=Number(batch.value),{cost,gain}=batchRecipe(s,t,count)
+        recipe.textContent=p.full?'Fully improved':describe(ingredientPlan(s,cost))+' → '+describe(gain)+' · '+(p.minutes*count)+'m'
       }
       function work(){
-        const reason=practice(game,t.id,true)
+        const count=Number(batch.value),{gain}=batchRecipe(s,t,count)
+        const reason=practice(game,t.id,true,count)
         if(reason){result.textContent=reason;return}
         heading.textContent='Workshop · '+s.bag.coin+' crowns'
         draw(progress(s,t.id))
-        result.textContent=describe(localYield(s,t.gain))
+        result.textContent=describe(gain)
       }
       draw(progress(s,t.id))
       body.append(n)

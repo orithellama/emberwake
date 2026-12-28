@@ -1,3 +1,4 @@
+import {regaliaGear} from '../public/regalia.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalogue, categories, byId, pageSize, planetPages, searchCatalogue, slots, gearGroups } from '../public/catalogue.js'
@@ -137,11 +138,12 @@ test('gear facets include every wearable slot and the four drop-only weapons', (
   for (const slot of slots) {
     const category='Gear'
     const forgeable=slot!=='Bow', crawler=['Sword','Gun','Staff','Bow'].includes(slot)
-    const unique=[...mythicGear,...guildGear].filter(g=>g.type===slot)
+    const unique=[...mythicGear,...guildGear,...regaliaGear].filter(g=>(g.type==='Pick'?'Pickaxe':g.type)===slot)
     assert.equal(searchCatalogue({category,slot}).count,(forgeable?480:0)+(crawler?1:0)+unique.length)
     for (const {name:material} of materials) {
       const match = searchCatalogue({category,slot,rarity:'Legendary',material})
-      assert.equal(match.count,(forgeable?8:0)+(crawler&&material==='Nightglass'?1:0))
+      const outfits=unique.filter(g=>g.rarity==='Legendary'&&materials[g.material].name===material)
+      assert.equal(match.count,(forgeable?8:0)+(crawler&&material==='Nightglass'?1:0)+outfits.length)
       for (const p of match.entries) {
         assert.equal(p.stats.Slot,slot)
         assert.equal(p.stats.Material,material)
@@ -152,7 +154,7 @@ test('gear facets include every wearable slot and the four drop-only weapons', (
 })
 
 test('staffs and wands have separate listings, shields explain guarding and crossbows show both unlock routes',()=>{
-  assert.equal(gearCount,7204+mythicGear.length+guildGear.length)
+  assert.equal(gearCount,7204+mythicGear.length+guildGear.length+regaliaGear.length)
   assert.equal(byId.get('gear-3360').name,'Fire of the Night Staff')
   assert.equal(byId.get('gear-6244').stats.Slot,'Wand')
   assert.equal(byId.get('gear-6284').stats.Slot,'Crossbow')

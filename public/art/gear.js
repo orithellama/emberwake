@@ -1,4 +1,6 @@
 import {mythicIcon} from './mythic-icons.js'
+import {regalia} from '../regalia.js'
+import {outfitIcon} from './regalia-icons.js'
 
 // Six paint values for each raw material, in the same order as the forge.
 const inks=[
@@ -80,8 +82,10 @@ function grid(){
 export function gearArt(item){
   if(item.mythic)return mythicIcon(item,grid(),inks)
   const {tier:t,slot,rune:id,material}=item
-  const m=item.nightfire?[0x190f2a,0x321934,0x532348,0xa03456,0xec5142,0xffbc63]:inks[material]
-  const glow=item.nightfire?0xffdb68:rays[id],trim=t===4?gold:t>=2?steel:inks[7]
+  const suit=regalia[item.uniform]
+  const m=suit?suit.palette.map(c=>parseInt(c.slice(1),16)):item.nightfire?[0x190f2a,0x321934,0x532348,0xa03456,0xec5142,0xffbc63]:inks[material]
+  const glow=suit?parseInt(suit.accent.slice(1),16):item.nightfire?0xffdb68:rays[id],trim=t===4?gold:t>=2?steel:inks[7]
+  if(suit&&['helmet','armor','legs'].includes(slot))return outfitIcon(suit,slot,grid(),m,glow)
   const {p,b,l,o,star,jewel,disc,rune,finish}=grid()
   function shaft(start,end){
     l(start,47-start,end,47-end,m[0],3)

@@ -62,14 +62,16 @@ Press **Y** or tap **Fighting book**. The book opens on **Setup**. To try Air da
 
 | Chapter | Unlocks |
 | --- | --- |
-| Magic | Ten schools with six ranks each. Arc and Air start at level 1. Water, Earth, Lightning, Fire and Ice open at levels 2–6. Firewave opens at 7. Death, Hell and Heaven open at 8–10 |
+| Magic | Ten schools with six ranks each. Arc and Air start at level 1. Water, Earth, Lightning, Fire and Ice open at levels 2–6. Firewave opens at 7. Death, Hell and Heaven open at 8–10. Ranks III, IV, V and VI begin at 15, 35, 60 and 90. Paradise opens at Magic 99 |
 | Melee | Courier blade, Tide saber and Thorn dagger at Swordsmanship levels 1, 3 and 6 |
 | Ranging | Craft a Comet bow at Archery 1. Learn Kite longbow at 3 and Iron crossbow at 6. Equipping a crossbow grants its technique even before Archery 6 |
 | Shooting | Pulse pistol, Rail rifle and Scattergun at Archery levels 1, 3 and 6 |
 
 Press **Q** to cycle your selected melee weapon, firearm and spell. Slot **7** draws your bow or crossbow. Each has a different **F** special. The book shows timing at your current gravity and base damage before enemy resistance, armor and temporary combat effects. Projectiles deal damage when they arrive. Low gravity slows them down. Check **Wiki** to compare worlds.
 
-Open **Menus → Forge** to make equipment. Legendary forging requires Courier 17, Crafting 5, Smithing 4, 880 crowns, 34 units of the chosen material, 16 aether and rare drops. In **G → Equipped**, tap your courier to rotate the preview. Choose a right-hand weapon and a left-hand shield.
+Press **G → Forge → Outfits**. Pick Mage, Ranger, Knight, Gunner or Astronaut, choose one of three sets, then select a piece. Compare the gains and losses before forging. A trade-off means some stats improve and others fall. For **Robes of Death**, choose **Mage → Death → Torso**. Wearing them requires Courier 17 and Magic 72. The matching wand, Last Whisper, requires Magic 84. Astronaut torsos conserve oxygen on Vesper and floors B3–B5.
+
+Open **Menus → Forge → Custom gear** to make engraved equipment. Legendary forging requires Courier 17, Crafting 5, Smithing 4, 880 crowns, 34 units of the chosen material, 16 aether and rare drops. In **G → Equipped**, tap your courier to rotate the preview. Choose a right-hand weapon and a left-hand shield.
 
 - A staff hits harder. At equal Magic, a wand has a 20% shorter attack interval and deals 15% less damage per hit. Both use the same spells. Choose your normal spell and quick spell in **Y → Magic**.
 - A crossbow fires heavy bolts. Use **Pinning shot** to hold a foe in place for two seconds.
@@ -194,11 +196,13 @@ Each planet offers four field jobs. Press **J** and choose **Field jobs**. On su
 
 ### Train your skills
 
-Press **K** or tap your portrait. Choose one of 27 skills to see its field activities and next unlock. Each goes up to level 99. Search the wiki for **Skills and training** to browse all four groups.
+Press **K** or tap your portrait. Choose one of 27 skills to see field activities and every XP threshold from level 1 to 99. Choose **Unlocks only** to browse rewards or **My level** to return to your progress. Search the wiki for **Skills and training** to browse all four groups.
+
+Direct hits on veteran enemies and bosses earn one extra weapon skill XP per five damage dealt. Burns and excess damage after a kill do not count.
 
 Six complete tree harvests earn the 48 Woodcutting XP needed for **Split timber**. Break ore veins for Mining and Engineering. An aether find also trains Enchanting. Search unexplored regions to train Astronomy and travel with a fed Tinker beetle to train Robotics.
 
-At level 2, each of the 24 professions unlocks a supply recipe in **Menus → Professions**. These cost supplies and game time and grant no XP. Recipes in **J → Guild quests → Workshop** award the listed skill XP. The three remaining skills, Combat, Crafting and Firemaking, unlock actions at landmarks.
+At level 2, each of the 24 professions unlocks a supply recipe in **Menus → Professions**. These cost supplies and game time and grant no XP. Recipes in **J → Guild quests → Workshop** award the listed skill XP. At levels 10, 25, 50, 75 and 99 choose batches of 2, 3, 5, 10 and 25 in Professions. Each batch costs the same time and materials as making the recipes separately. Tailoring and Enchanting instead raise the lining and rune limits by one per milestone. Each milestone also grants Combat +2 base damage, Crafting one more tonic per brew or Firemaking a 15-minute shorter camp rest when you reach it in that skill.
 
 ### Refill your water flask
 

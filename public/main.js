@@ -50,6 +50,9 @@ import {fishPanel} from './fishing.js'
 import {hangar,flight,shipNames,vessel} from './flight.js'
 import {logo} from './art/logo.js'
 
+import {compareGear} from './gear-comparison.js'
+import './dropdowns.js'
+
 const $=q=>document.querySelector(q)
 const el=(tag,cls='',content='')=>{
   const n=document.createElement(tag);n.className=cls;n.textContent=content;return n
@@ -370,7 +373,7 @@ function dialog({title,body,buttons,treasure,speaker,shop,scene}){
     n.append(goods)
     if(treasure.stored)n.append(el('div','price','Backpack full · Extra loot on the ground'))
     // Game.interact settles the entire chest, including overflow, once.
-    for(const item of loot)n.append(card(item))
+    for(const item of loot)n.append(card(item),compareGear(game.s,item))
     if(treasure.relic)n.append(row('relic',treasure.relic.name,treasure.relic.description))
   }else if(speaker){
     for(const line of body.split('\n\n'))n.append(el('p','',line))
@@ -774,7 +777,7 @@ function audio(){
 }
 window.addEventListener('keydown',e=>{
   if(inFlight||game.building||game.fallen||game.victory)return
-  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches?.('input,textarea,select'))return
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches?.('input,textarea')||e.target.matches?.('select')&&e.key!=='Escape')return
   const k=e.key.toLowerCase()
   if((k===' '||k.startsWith('arrow'))&&modal.hidden&&landing.hidden)e.preventDefault()
   if(e.repeat)return
@@ -863,6 +866,7 @@ function inspectDrop([,target,cell]){
     line.append(item.art(),name)
     const info=el('div','lootInfo',item.text)
     if(item.bonus)info.prepend(el('strong','',item.bonus))
+    if(item.gear)info.append(compareGear(game.s,item.gear))
     info.hidden=true
     const controls=el('div','lootControls')
     const inspect=btn('Inspect',()=>{
