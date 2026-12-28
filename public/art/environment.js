@@ -1,5 +1,5 @@
 import {W,H,hash,random} from '../world.js'
-import {weather,forecastAge} from '../climate.js'
+import {weather,forecastAge,weatherLayers} from '../forecast.js'
 import {bloodMoon} from '../night.js'
 import {surfacePalette,waterStart,waterKind} from './continents.js'
 import {surfaceStyle} from './surface-style.js'
@@ -413,8 +413,8 @@ export function pressureWaves(effects,ox,oy){
 }
 
 function plants(g,v,data,l,b){
-  const {q,t,kind,h,w,heroX,heroY}=v
-  const gust=kind==='wind'||kind==='rain'?2:1
+  const {q,t,h,w,heroX,heroY,breeze}=v
+  const gust=.76+Math.abs(breeze)
   g.globalAlpha=.87
   for(const p of data.grass){
     const x=l+p.x,y=b+p.y
@@ -435,7 +435,7 @@ function plants(g,v,data,l,b){
       const k=abs(Math.sqrt(dx*dx+dy*dy)-r)
       if(k<12)push=(dx<0?-1:1)*4*wave.power*(1-k/12)
     }
-    const sway=sin(t*2.7+p.phase)*.56+sin(t*1.86-(x+v.cx)*.057-(y+v.cy)*.022)*gust
+    const sway=1.5*breeze+sin(t*2.7+p.phase)*.56+sin(t*1.86-(x+v.cx)*.057-(y+v.cy)*.022)*gust
     const bend=round(sway+push),height=(p.reed?8:4)+(p.n>>5&1)-floor(abs(push)*.45)
     stalk(g,p,x,y,bend,height)
   }
@@ -607,6 +607,7 @@ export function paintEnvironment(g,game,w,h,ox,oy,list,q=2,kind=weather(game.s),
   const m=s.minutes%1440
   const wading=!(game.dash>0)&&list.some(item=>item.o.kind==='hero')&&game.ground==='water'
   const v={w,h,q,list,s,kind,night:m<360||m>=1080,...deposits(s,kind),
+    breeze:reduced?.matches?0:weatherLayers(s).reduce((n,l)=>n+l.opacity*l.wind*l.direction,0),
     tracks:[],pressure:q>1&&!reduced?.matches&&game.fx?pressureWaves(game.fx,ox,oy):[],
     wading,boat:wading&&canSail(game,'water'),face:game.walking&&!reduced?.matches&&game.face,
     heroX:ox+s.x,heroY:oy+s.y,cx:s.i*W-ox,cy:s.j*H-oy,

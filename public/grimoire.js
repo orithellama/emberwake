@@ -1,3 +1,4 @@
+import {shortcutKey} from './hotbar.js'
 import {icon} from './art/icons.js'
 import {activeTool,artLevel,disciplines,equipArt,selected,tempo,bindMove,movementSkills,specialMove,preparedSpell,schools,learned,hasRangedWeapon} from './disciplines.js'
 import {equippedWeapon,weaponStyle} from './gear.js'
@@ -110,7 +111,7 @@ export function grimoire(game,body,{btn,close,openPanel}){
     for(const [key,name,value,img,hot] of [
       ['weapon','Weapon',tool==='staff'?focus+' · '+primary.name:primary.name,tool==='staff'?focus.toLowerCase():primary.icon,'Space'],
       ['gear','Equipment',worn.length+' equipped','shield','G'],
-      ['spell','Quick spell',spell?.name||'Unassigned',spell?.icon||'staff','8'],
+      ['spell','Quick spell',spell?.name||'Unassigned',spell?.icon||'staff',shortcutKey(s,'spell')||'–'],
       ['special','Special',special.art.special,'star','F'],
       ['skill','Movement',skill.name,s.fighting.skill,'T']
     ]){
@@ -143,9 +144,12 @@ export function grimoire(game,body,{btn,close,openPanel}){
     if(slot==='special')option('star','Follow weapon','Use the special of your current weapon.',!s.fighting.special,()=>{
       bindMove(s,slot,'');update()
     })
-    if(slot==='spell')option('grimoire','Clear slot','Remove the spell shortcut from your belt.',!spell,()=>{
-      bindMove(s,slot,'');update()
-    })
+    if(slot==='spell'){
+      if(!shortcutKey(s,'spell'))option('editBar','Edit hotbar','Assign Quick spell to a number key.',false,()=>openPanel('hotbar'))
+      option('grimoire','Clear slot','Remove your prepared spell.',!spell,()=>{
+        bindMove(s,slot,'');update()
+      })
+    }
     for(const [style,entries] of Object.entries(disciplines)){
       if(style==='bow'&&!hasRangedWeapon(s)||slot==='spell'&&style!=='staff')continue
       if(style==='staff'&&slot==='weapon'){
@@ -263,7 +267,8 @@ export function grimoire(game,body,{btn,close,openPanel}){
       if(magic&&!locked){
         const row=make('div','bookActions')
         const quick=preparedSpell(s)===entry
-        const bind=btn(quick?'Clear slot 8':'Quick spell · 8',()=>{
+        const key=shortcutKey(s,'spell')
+        const bind=btn(quick?'Clear quick spell':key?'Quick spell · '+key:'Prepare quick spell',()=>{
           if(bindMove(s,'spell',quick?'':entry.id)){
             game.emit('save')
             inspect(entry)

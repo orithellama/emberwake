@@ -20,6 +20,7 @@ const descriptions={
   shroom:'Eat to recover 14 HP and ease hunger, or brew into a tonic.',
   flower:'Brew tonics, cook glow stew or help a neighbor with a fever.',
   potion:'Drink from your quick slots to recover up to 36 HP.',
+  manaPotion:'Restore 40% of maximum mana. Drink from your backpack or a quick slot.',
 }
 const node=(tag,cls,text='')=>{
   const n=document.createElement(tag)

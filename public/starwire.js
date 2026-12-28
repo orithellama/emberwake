@@ -19,7 +19,7 @@ export function connected({s,zone}){
 export function listings(s){
   const n=planetIndex(s),variant=hash(s.seed,n,72)
   const gear=slot=>'gear:'+design(s.r*3+(slot+n)%3,slot,(variant+slot)%2,(variant+slot)%8)
-  return [...['tree','ore','flower','shroom'].map(node=>rawId(s,node)),s.inside==='moon'?'crystal':localCargo(s).id,'potion',gear(0),gear(1),gear(2)]
+  return [...['tree','ore','flower','shroom'].map(node=>rawId(s,node)),s.inside==='moon'?'crystal':localCargo(s).id,'potion','manaPotion',gear(0),gear(1),gear(2)]
 }
 function price(s,id,turn){
   const n=planetIndex(s),base=appraisal(id),wear=id.startsWith('gear:')

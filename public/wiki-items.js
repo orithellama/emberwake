@@ -44,19 +44,22 @@ export const supplies = {
   crystal: [16,'A bright shard of condensed starlight. Keep one for the warp drive and another for the forge.',
     'Select Star ore or another refinable ore in Backpack → Refine → Refine one. Also found in chests, from the daily library riddle and from guardians.',{'Refining ore':'25%',Guardian:3}],
   shroom: [4,'Soft caps that glow through a coat pocket. Eat one in a pinch or save two for a tonic.',
-    'Gather clusters in the wild, grow them in a garden or buy them at market.',{Healing:'14 HP',Cluster:'1 base',Slot:5}],
+    'Gather clusters in the wild, grow them in a garden or buy them at market.',{Healing:'14 HP',Cluster:'1 base','Default slot':5}],
   flower: [5,'These leaves hold the heat of the afternoon. Mix one into glow stew or bring one to a chapel to heal.',
     'Gather small flowers in meadows and forests. Gardens produce sunleaf every three minutes of active play.',{Plant:'1 base',Skill:'Herbalism'}],
   potion: [14,'A corked bottle of concentrated mushroom broth. A quick drink can turn a losing fight.',
-    'Brew a tonic, open chests, buy one at market or defeat every seventh foe.',{Healing:'36 HP',Slot:4}],
+    'Brew a tonic, open chests, buy one at market or defeat every seventh foe.',{Healing:'36 HP','Default slot':4}],
+  manaPotion: [20,'Aether gives the blue infusion its glow. Drink from your backpack or a quick slot. At full mana you keep the bottle.',
+    'Buy at a general store or brew in Craft → Camp with one Aether and two Sunleaf or other native flowers.',{Mana:'40% of maximum MP, rounded up',Limit:'Missing mana'}],
 }
 const recipeNotes = {
   ...Object.fromEntries(brews.map(r=>[r.id,['Steep local produce with one glowshroom to preserve the healing broth without sunleaf.',{Output:'1 tonic'}]])),
   potion: ['Brew a portable dose from two bright caps and a leaf. Add one dose at Crafting levels 10, 25, 50, 75 and 99.',{Output:'1–6 tonics'}],
+  manaPotion: ['Steep two flowers in aether. Native flowers from different worlds can share a batch.',{Output:'1 mana potion',Alchemy:'15 XP'}],
   fire: ['A camp restores health and sets a return point. Rest there to cook fresh fish. A new fire replaces your earlier one in the same area.',
-    {Healing:'Full',Rest:'120 minutes, down to 45 at Firemaking 99',Slot:6}],
+    {Healing:'Full',Rest:'120 minutes, down to 45 at Firemaking 99','Default slot':6}],
   bow: ['Loose arrows of light without carrying ammunition. Bows, crossbows and pistols train Archery. At Archery 6, the Comet bow can use the Iron crossbow technique.',
-    {Range:disciplines.bow[0].range+' px',Interval:disciplines.bow[0].delay+' s',Slot:7}],
+    {Range:disciplines.bow[0].range+' px',Interval:disciplines.bow[0].delay+' s','Default slot':7}],
   blade: ['Reheat your blade with ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],
   shield: ['Fit a permanent plate under your coat. You can still carry a shield in your left hand. Its Guard bonus combines with the plate’s protection.',{Mitigation:'30%'}],
   warp: ['Fit Moth’s cooling loop at the wreck and defeat the Briar Stag to finish Act I. Craft the drive to reach Cinderdeep. Check the chart for later chapter and equipment requirements.',{Requires:'Seed Sigil'}],
@@ -71,8 +74,8 @@ const sigilUses = [
   'Completes the set. Return to the landing site on the Hush to ring the last bell.',
 ]
 const namedTools = [
-  ['axe','Axe','Hold the action button by a tree to keep swinging. The last chop gives one piece of the wood shown in the prompt.',{Slot:2,Skill:'Woodcutting'}],
-  ['pick','Pickaxe','Break a Star ore deposit in three strikes for one piece. Refine it in your backpack for Rose iron and a chance of aether.',{Slot:3,Skill:'Mining'}],
+  ['axe','Axe','Hold the action button by a tree to keep swinging. The last chop gives one piece of the wood shown in the prompt.',{'Default slot':2,Skill:'Woodcutting'}],
+  ['pick','Pickaxe','Break a Star ore deposit in three strikes for one piece. Refine it in your backpack for Rose iron and a chance of aether.',{'Default slot':3,Skill:'Mining'}],
   ['gun','Pulse pistol','Fast shots at long range. Barrage strikes up to four foes for five times normal damage.',
     {Range:disciplines.gun[0].range+' px',Interval:disciplines.gun[0].delay+' s',Special:'Barrage',Stamina:'2 per shot · 20 per special'}],
   ['staff','Arc staff','An arc jumps to a nearby second enemy for half damage. Combine elements within four seconds on the same target to trigger a reaction.',
@@ -99,6 +102,8 @@ export function itemPages() {
   const pages = []
   function add(id,name,category,description,stats,art,source) {
     const related=[]
+    if(id==='item-manaPotion')related.push('recipe-manaPotion','guide-potions')
+    if(id==='recipe-manaPotion')related.push('item-manaPotion','item-crystal','item-flower')
     if(stats['Craft → Nature'])related.push('guide-nature','guide-processing')
     if(stats['Refine one'])related.push('guide-refining','guide-harvesting')
     pages.push({id,name,category,description,stats,art,source,...(related.length?{related}:{})})
@@ -141,7 +146,7 @@ export function itemPages() {
       i ? 'Use Temper blade on the '+previous+' in Backpack → Craft.' : 'Carried from the start.')
   }
   for (const [id,name,text,stats] of namedTools) {
-    add('item-'+id,name,'Supplies',text,{...stats},pic(id),stats.Slot ?
+    add('item-'+id,name,'Supplies',text,{...stats},pic(id),stats['Default slot'] ?
       'Available in your quick slots from the start.' : 'Available from the start. Cycle fighting styles with Q or the weapon icon.')
   }
 

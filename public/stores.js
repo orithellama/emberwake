@@ -28,7 +28,7 @@ const materialsWanted={
   smith:['ore','copperOre','ironOre','copperBar','ironBar','coalheart','skyflint','parts'],
   weapons:['parts','ironBar','copperBar','skyflint'],
   archery:['wood','planks','quiver','leather','ironbark','resin'],
-  magic:['crystal','essence','focus','ward','potion','glowSalt','roseOil','starheart','pearl','riftstone'],
+  magic:['crystal','essence','focus','ward','potion','manaPotion','glowSalt','roseOil','starheart','pearl','riftstone'],
   outfitter:['hide','cowhide','leather','nightlace','rainvine']
 }
 export function accepts(store,id){
@@ -88,7 +88,7 @@ export function appraisal(id){
 export function category(id){
   if(id.startsWith('gear:'))return 'Gear'
   const key=raw[id]?.base||id
-  if(id.startsWith('fish:')||id.startsWith('meal:')||plants[key]||['shroom','rations','potion'].includes(key))return 'Food'
+  if(id.startsWith('fish:')||id.startsWith('meal:')||plants[key]||['shroom','rations','potion','manaPotion'].includes(key))return 'Food'
   return 'Goods'
 }
 export function details(id){

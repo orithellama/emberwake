@@ -16,7 +16,7 @@ export const packUpgrades=[
   {name:'Astral pack',level:25,coin:7200},
 ]
 export const capacity=s=>28+7*(s.pack?.tier||0)
-const staples=['potion','shroom','crystal','wood','ore','flower',...Object.keys(plants),...Object.keys(cargo),...Object.keys(raw),...Object.keys(fieldMaterials).filter(id=>!raw[id])]
+const staples=['potion','manaPotion','shroom','crystal','wood','ore','flower',...Object.keys(plants),...Object.keys(cargo),...Object.keys(raw),...Object.keys(fieldMaterials).filter(id=>!raw[id])]
 // Permanent bonuses live on the character. Only expendable supplies take space.
 const fixed=new Set(['lining','rune','sentinel'])
 const previous=new WeakMap()

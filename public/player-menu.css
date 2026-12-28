@@ -75,7 +75,7 @@
     --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)
   }
   #modal[data-panel] #panel:has(>.playerRail),
-  #modal:is([data-panel=map],[data-panel=bank],[data-panel=settings],[data-panel=friends],[data-panel=exchange]) #panel,
+  #modal:is([data-panel=map],[data-panel=hotbar],[data-panel=bank],[data-panel=settings],[data-panel=friends],[data-panel=exchange]) #panel,
   #modal #menuIndex{
     width:100%;max-width:none;height:100%;max-height:none;
     border-radius:0;--rim:clamp(9px,2cqh,20px);

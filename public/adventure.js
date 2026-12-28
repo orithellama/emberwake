@@ -1,6 +1,7 @@
 import {courtEvent} from './delves.js'
 import {monsters} from './world.js'
-import {weather,localBiome,forecastRoll,forecastLabel} from './climate.js'
+import {weather,localBiome,conditions,forecastLabel,outlook} from './climate.js'
+import {skyIcon} from './forecast.js'
 import {wards} from './districts.js'
 import {bloodMoon,fireDistance,generatorPoint,nightRules} from './night.js'
 import {crackArmor} from './bosses.js'
@@ -103,16 +104,13 @@ const canDrink=a=>a.water>=1&&a.thirst>=1
 export function storm(game){
   const {s,zone:z}=game
   if(s.inside||town(z)||s.minutes<540)return ''
-  const sky=weather(s)
-  if(sky==='clear'||sky==='mist')return ''
-  if(forecastRoll(s,825)%3!==0)return ''
-  return sky==='ash'?'Cinder storm':sky==='snow'?'Blizzard':sky==='wind'?'Gale':'Thunderstorm'
+  return conditions(s).storm
 }
 
 function climate(game,sheltered,stormName){
   const {s,zone:z}=game,a=A(game)
   if(sheltered)return 50
-  const sky=weather(s),night=s.minutes%1440<360||s.minutes%1440>1080
+  const {sky,intensity,wind}=conditions(s),night=s.minutes%1440<360||s.minutes%1440>1080
   let heat=z.moon?15:underground(z)?(s.r===1?83:34):[50,89,14,39][s.r]
   if(!s.inside){
     const biome=localBiome(s,z)
@@ -122,9 +120,9 @@ function climate(game,sheltered,stormName){
     if(biome==='rainforest')heat+=26
     if(biome==='sulfur')heat+=s.gear.kit_sulfur?-21:7
     if(night)heat-=6
-    if(sky==='ash')heat+=6
-    if(sky==='snow'||sky==='rain'||game.wet)heat-=8
-    if(stormName)heat+=sky==='ash'?11:-10
+    if(sky==='ash')heat+=3+6*intensity
+    if(sky==='snow'||sky==='rain'||game.wet)heat-=4+6*intensity+wind*2
+    if(stormName)heat+=stormTypes[stormName].temperature
   }
   if(a.outfit==='suit'&&z.moon)return 50
   if(a.outfit==='cloak')heat+=35
@@ -146,11 +144,20 @@ export function pace(game){
   return (a.stealth?.68:1)*(a.exhaustion>80?.85:1)*(game.guardUntil>game.time?.65:1)
 }
 
+const stormTypes={
+  Thunderstorm:{element:'spark',sound:'thunder',temperature:-8},
+  'Ion storm':{element:'spark',sound:'thunder',temperature:-5},
+  'Solar flare':{element:'fire',sound:'solarFlare',temperature:20},
+  'Cinder storm':{element:'fire',sound:'cinderStorm',temperature:11},
+  'Dust storm':{element:'fire',sound:'dustStorm',temperature:9},
+  Blizzard:{element:'frost',sound:'iceStorm',temperature:-14},
+  Gale:{element:'frost',sound:'gale',temperature:-8}
+}
 // A storm strike tracks the marked floor point. Running away, stepping into
 // a shelter or raising an elemental shield are all useful responses.
 function stormStrike(g,name){
   const {zone:z,s,time:t}=g
-  if(g.tempest&&(g.tempest.key!==z.key||!name)){
+  if(g.tempest&&(g.tempest.key!==z.key||g.tempest.name!==name)){
     g.tempest.fx.life=0;g.tempest=null;g.nextStrike=null
   }
   if(!name){g.nextStrike=null;return false}
@@ -158,15 +165,15 @@ function stormStrike(g,name){
     g.nextStrike??=t+8
     if(t<g.nextStrike)return false
     const ttl=1.65,r=28,fx={x:s.x,y:s.y,zones:[{x:s.x,y:s.y,r}],ttl,life:ttl}
-    g.tempest={key:z.key,fx,end:t+ttl}
-    g.fx.push(fx);g.sound('bow')
+    g.tempest={key:z.key,fx,end:t+ttl,name}
+    g.fx.push(fx);g.sound('stormWarning')
   }
   if(t<g.tempest.end)return false
   const {x,y}=g.tempest.fx
   g.tempest=null;g.nextStrike=t+14
-  const element=name==='Cinder storm'?'fire':name==='Blizzard'?'frost':'spark'
-  g.fx.push({x,y,nova:28,ttl:.32,life:.32,color:colors[element]})
-  g.sound('staff')
+  const {element,sound}=stormTypes[name]
+  g.fx.push({x,y,nova:28,ttl:.42,life:.42,color:colors[element],weatherImpact:name})
+  g.sound(sound)
   return Math.hypot(x-s.x,y-s.y)<28&&g.takeHit(5,{element,storm:true,x,y})
 }
 
@@ -512,7 +519,27 @@ export function adventurePanel(game,body,show,close){
       const trend=Math.round(climate(game,sheltered,forecast))
       const danger=crisis(a)
       group(danger||(sheltered?'Sheltered':forecast||'Field supplies'))
-      if(!s.inside)list.append(note(forecastLabel(s)))
+      if(!s.inside){
+        const skies=outlook(s),now=skies[0],rows=part('outlook')
+        for(const entry of skies){
+          const row=part('skyRow'),text=part('',entry.name)
+          if(entry.hazard)text.append(node('small',entry.storm&&entry.time==='Now'?
+            'Eases at '+entry.ends:entry.hazard+' · '+entry.strikeAt+'–'+entry.ends,'low'))
+          row.append(node('span',entry.time),icon(skyIcon(entry)),text)
+          rows.append(row)
+        }
+        const risk=skies.find(e=>e.hazard)?.hazard
+        const gear=risk?protective[stormTypes[risk].element]:null
+        const breeze=now.wind<.22?'Light':now.wind<.6?'Moderate':'Strong'
+        const advice=risk?outfits[gear]+' reduces damage. '+(sheltered?'You are sheltered here.':'Dodge marked circles or shelter by a fire.'):
+          now.sky==='rain'?'Fill your flask and water beds for free in the rain.':'Forecasts are local. Crossing into another climate can change the sky.'
+        choice('weather',skyIcon(now),'Weather','','Wind · '+breeze+' toward the '+(now.direction>0?'east':'west'),
+          [rows,note(advice)],
+          gear?[button('View '+outfits[gear].toLowerCase(),()=>draw('Kit',gear),false,true)]:[])
+        const card=entries.at(-1).card
+        card.lastChild.remove()
+        card.querySelector('span').append(node('small',forecastLabel(s),'craftOrigin'))
+      }
       if(s.hp>0&&s.hp<game.max){
         const wait=Math.ceil(a.recoveryIn),amount=Math.min(game.max-s.hp,recoveryAmount(game.max))
         list.append(note('Next +'+amount+' HP after '+Math.floor(wait/60)+':'+String(wait%60).padStart(2,'0')+' out of combat'))
@@ -564,6 +591,7 @@ export function adventurePanel(game,body,show,close){
         [button('Combat basics',()=>draw('Combat'))],a.exhaustion>=80)
       if(!selected&&danger)selected=['oxygen','temperature','thirst','hunger','exhaustion']
         .find(id=>entries.some(entry=>entry.id===id&&entry.warning))
+      if(!selected&&!s.inside&&!conditions(s).storm&&!conditions(s).approaching)selected='hunger'
     }else if(tab==='Kit'){
       const bag=part('survivalStock')
       for(const key of ['wood','ore','shroom','flower','crystal']){
@@ -731,15 +759,6 @@ function weatherEffects(g,game,w,h,t){
       g.fillRect(left,top,1,1+i%2)
     }
   }
-  const storm=game.stormName
-  if(!storm||game.s.inside||reducedMotion?.matches)return
-  g.fillStyle=storm==='Cinder storm'?'#ff8b6042':'#c3fcff42'
-  for(let i=0;i<16;i++){
-    const left=Math.round((t*(154+i*6)+i*127)%(w+24))-24
-    const top=Math.round((i*179+t*9)%h)
-    g.fillRect(left,top,6+i%9,1)
-    g.fillRect(left+6+i%9,top+1,3,1)
-  }
 }
 
 // The stage and HUD are separate canvases. Punch light into this overlay
@@ -823,8 +842,8 @@ export function adventurePages(){
       'Per Magic point on gear':'+'+manaGrowth.gear+' mana'},'Open Survival → Combat to see your reserves. Rest to refill mana. Equipping gear raises the limit without refilling it.')
   add('night','Blood moon','moon','From the fourth evening onward, every fourth night draws stronger hunters. They vanish when you reach a campfire, generator or town. A torch improves visibility but hunters can still track you.',
     {Hunt:'20:00–05:00',Shelter:'72 px',Hunters:'Up to five'},'Carry two logs to light a fire, or deploy a generator.')
-  add('storms','Storm hazards','crystal','Blizzards, gales, cinder storms and thunderstorms mark a patch of ground before they strike. Leave the red circle or return to shelter.',
-    {Warning:'1.65 seconds',Radius:'28 px',Weather:'Local'},'Watch the sky in the wilderness. Fire, frost and spark resistance reduce storm damage.')
+  add('storms','Storm hazards','crystal','Open Survival → Needs → Weather to check the local outlook. A storm builds and fades within a forecast. If a red circle appears, move off the marked ground or take shelter near a fire, a generator or in a settlement.',
+    {Warning:'1.65 seconds',Radius:'28 px','Heat mantle':'Solar flares, dust and cinder storms','Fleece cloak':'Blizzards and gales','Pressure suit':'Thunderstorms and ion storms'},'Light rain, mist and distant lightning are safe. Check your temperature when the wind picks up.')
   add('guard','Blocking and parrying','shield','Face an attacker or incoming bolt. Time a guard to parry the hit and power up your next strike. Hold your ground through a later hit to block most of the force.',
     {Cost:'14 stamina, 10 with shield',Guard:'0.9 seconds',Parry:'First 0.24 seconds',Counter:'Within 2 seconds'},'Tap guard or press R just before a blow lands.')
   add('sneak','Sneaking and backstabs','sword','Moving sets your aim. Enemies notice quiet footsteps at a much shorter range behind them. Approach along a patrol route and strike an unaware foe from behind. Guardians cannot be backstabbed.',

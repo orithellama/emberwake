@@ -33,6 +33,8 @@
     "test:villages": "node test/villages-browser.js",
     "test:shops": "node test/shops-browser.js",
     "test:pack": "node test/pack-browser.js",
+    "test:hotbar": "node test/hotbar-browser.js",
+    "test:weather": "node test/weather-browser.js",
     "test:nature": "node test/nature-browser.js",
     "test:courier": "node test/courier-browser.js",
     "test:equipment": "node test/equipment-browser.js",

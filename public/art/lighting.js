@@ -1,4 +1,4 @@
-import {weather} from '../climate.js'
+import {weatherLayers} from '../forecast.js'
 import {W,H} from '../world.js'
 import {nightRules} from '../night.js'
 import {treeColors} from './surface-style.js'
@@ -12,15 +12,24 @@ const neonLights=new Set(['house','bank','inn','forge','chapel','library','guild
 // The sun crosses the northern sky. Shadows swing across the south-facing
 // ground, where they stay visible below the canopies, even near noon.
 export function daylight(s){
-  const m=s.frontier===9||s.frontier===12||s.frontier===14?0:s.minutes%1440,sky=weather(s)
+  const m=s.frontier===9||s.frontier===12||s.frontier===14?0:s.minutes%1440
+  const layers=weatherLayers(s),sky=layers[0].sky
+  let exposure=0,breeze=0,rain=0
+  for(const layer of layers){
+    const {sky,wind,direction,opacity,intensity,surge,effect}=layer
+    breeze+=opacity*direction*wind
+    const cover=sky==='clear'?0:sky==='wind'?(effect==='solar'?0:surge):1
+    exposure+=opacity*(1-cover*(.34+intensity*.43))
+    if(sky==='rain')rain+=opacity*intensity
+  }
   const p=clamp((m-324)/816),elevation=sin(p*PI)
   const sun=s.inside?0:smooth((m-324)/73)*smooth((1140-m)/72)
-  const clear=sky==='clear'||sky==='wind'
+  const clear=exposure>.66
   const edge=max(0,1-elevation)
-  const golden=sun*(clear?1:.34)*smooth((.78-elevation)/.6)
+  const golden=sun*exposure*smooth((.78-elevation)/.6)
   const dusk=m<720?1-smooth((m-311)/71):smooth((m-1055)/68)
-  return {m,sky,sun,golden,dusk,clear,inside:!!s.inside,neon:s.frontier===15,angle:cos(p*PI),
-    strength:sun*(clear?.29:.14),
+  return {m,sky,sun,golden,dusk,clear,exposure,breeze,rain,inside:!!s.inside,neon:s.frontier===15,angle:cos(p*PI),
+    strength:sun*(.055+.235*exposure),
     dx:cos(p*PI)*(.43+.58*edge),dy:.25+.21*edge}
 }
 
@@ -196,7 +205,7 @@ export function castShadows(g,mask,list,day,w,h,time,q=2){
       // Sun flecks follow the projected canopy instead of the camera.
       const phase=(reduced?.matches?0:time*1.4)+o.x
       const u=round(x+image.height*day.dx*.71),v=round(y+image.height*day.dy*.71)
-      const drift=round(sin(phase)*(day.sky==='wind'?3:1))
+      const drift=round(sin(phase)*(1+2*abs(day.breeze)))
       g.globalAlpha=.48*day.strength
       g.fillStyle=day.golden>.15?'#ffd68a':'#fff5c2'
       for(let i=0;i<(q===3?12:7);i++){
@@ -238,7 +247,7 @@ export function atmosphere(g,game,day,w,h,q){
         const a=x+start+round(sin(t*.49+start)*3)
         const d=round(dir*h)
         if(a+width+max(0,d)<-35||a+min(0,d)>w)continue
-        g.globalAlpha=day.sun*(.065+.118*day.golden)*strength*(.8+.2*sin(t*.6+start))
+        g.globalAlpha=day.sun*smooth((day.exposure-.66)/.34)*(.065+.118*day.golden)*strength*(.8+.2*sin(t*.6+start))
         g.beginPath();g.moveTo(a,0);g.lineTo(a+width,0)
         g.lineTo(a+width*1.8+d,h);g.lineTo(a+d-6,h);g.fill()
       }
@@ -337,7 +346,7 @@ export function streetLight(g,item,day,time,night,glow,q){
   }
   // A sheet of rain hits the pitched roof, then runs off the two eaves.
   // Anchor each stream to the actual sprite rather than the screen.
-  if(q>1&&day.sky==='rain'&&o.doorway&&image&&!reduced?.matches){
+  if(q>1&&day.rain>.01&&o.doorway&&image&&!reduced?.matches){
     const rise=round(image.height*.54)
     g.fillStyle=day.neon?'#82f6ff':'#c5edff'
     for(let i=0;i<q*3;i++){
@@ -345,24 +354,24 @@ export function streetLight(g,item,day,time,night,glow,q){
       if(phase>.65)continue
       const dx=((i*37+abs(o.x))%63-31)*.01
       const u=x+round(dx*image.width),v=y-rise-round((.24-.48*abs(dx))*image.height)
-      g.globalAlpha=.83-phase
+      g.globalAlpha=(.83-phase)*day.rain
       for(const d of [-1,1])g.fillRect(u+d*round(4*phase),v-round(19*phase*(.65-phase)),1,1)
     }
     for(const d of [-1,1]){
       const k=(t*1.86+abs(o.y*.31)+d*.23+1)%1
       const u=x+d*round(image.width*.39)
       if(k<.8){
-        g.globalAlpha=.58
+        g.globalAlpha=.7*day.rain
         g.fillRect(u,y-rise+round(k*k*rise/.64),1,3)
       }else{
-        g.globalAlpha=3*(1-k)
+        g.globalAlpha=3*(1-k)*day.rain
         const w=round((k-.8)*21)
         g.fillRect(u-w,y,2,1);g.fillRect(u+w,y,2,1)
       }
     }
   }
   if(q>1&&!day.neon&&smokeSockets[o.kind]){
-    const gust=day.sky==='wind'?32:day.sky==='rain'?21:10
+    const gust=reduced?.matches?0:40*day.breeze
     for(const [dx,dy] of smokeSockets[o.kind]){
       for(let k=0;k<6;k++){
         const p=(t*.31+k/6+abs(o.x*.1))%1
@@ -382,16 +391,16 @@ const bentTrees=new WeakMap()
 const rigid=new Set(['metal','copper','synth','opal','ivory','salt','mirror','frost'])
 // A passing gust first tips the crown, then lifts the lower boughs.
 // Keep a bounded set of cels for each silhouette, anchoring the roots.
-export function movingTree(src,o,time,sky,q,cell={}){
+export function movingTree(src,o,time,sky,q,cell={},breeze){
   const cuts=o.cuts||0,side=o.chopSide||1
   let lean=0,flutter=0
   if(q>1&&!reduced?.matches){
     const phase=(o.x+(cell.i||0)*W)*.023+(o.y+(cell.j||0)*H)*.016
     const kick=clamp((o.shake-time)/.23)||0
-    const strong=sky==='wind'||sky==='rain'
+    const wind=breeze??(sky==='wind'||sky==='rain'?.7:.16)
     const gust=sin(time*.91-phase)+.46*sin(time*2.51-phase*.7)+.22*sin(time*4.5-phase*1.4)
     const hard=rigid.has(treeColors(o,cell).tree)
-    const swing=kick?-side*sin(kick*PI*2)*3:hard?0:gust*(strong?2.05:1.14)
+    const swing=kick?-side*sin(kick*PI*2)*3:hard?0:wind*1.65+gust*(.83+abs(wind)*1.16)
     lean=round(max(-3,min(3,swing)))
     if(!hard&&!cuts&&q===3)flutter=round(sin(time*3.4-phase)*.84)
   }
@@ -445,8 +454,7 @@ export function shakingLeaves(g,x,y,item,time,q=2,day={}){
   const reef=wood.tree==='coral'||wood.tree==='abyss'
   const frost=wood.tree==='frost'||(!wood.id&&(o.habitat||cell?.biome)==='tundra')
   const phase=(o.x*13+o.y*5&255)/256
-  const wind=day.sky==='wind'||day.sky==='rain'
-  const drift=(time*(wind?.38:.23)+phase)%1
+  const drift=(time*.3+phase)%1
   if(!struck&&drift>=.65)return
   g.save()
   if(struck){
@@ -462,7 +470,7 @@ export function shakingLeaves(g,x,y,item,time,q=2,day={}){
     // Wind carries petals and snow out from under the canopy. Reef bubbles
     // and the embers caught in coalpine bark travel in the other direction.
     const d=drift/.65,side=phase<.5?1:-1
-    const u=round(x+image.width*.23*side+d*(wind?28:5)+7*sin(d*7+phase*PI))
+    const u=round(x+image.width*.23*side+d*(day.breeze??.15)*34+7*sin(d*7+phase*PI))
     const v=round(y-image.height*.58+d*image.height*(hot||reef?-.55:.61)+2*cos(d*13))
     g.globalAlpha=.88*sin(PI*d)
     if(rigid.has(wood.tree)&&!frost){

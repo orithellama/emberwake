@@ -12,7 +12,7 @@ import {jobs,workShift,defense,hireLimit} from './household.js'
 import {raw,rawId,localIngredient,localYield,ingredientPlan} from './harvests.js'
 import {charterLevel,construction,governments,recognitionIssue,registerLand,repairDistrict} from './charters.js'
 
-export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14}
+export const goods={wood:4,ore:9,crystal:16,flower:5,shroom:4,potion:14,manaPotion:20}
 const stockLimit=96,bagLimit=1e9
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 const val=(v,alt=0,max=1e6,min=0)=>Number.isSafeInteger(v)?clamp(v,min,max):alt

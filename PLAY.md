@@ -152,7 +152,13 @@ Elites, lair keepers and bosses have a 1 in 240 chance to drop an Ancient piece.
 
 ## Learn a spell or weapon
 
-Press **Y** or tap **Fighting book**. The book opens on **Setup**. To try Air dart, open **Magic → Air**, choose the first rank and set it as your main spell. Choose **Quick spell · 8** for a separate cast. In **Setup**, assign a special to **F** and a movement skill to **T**. Land hits to train mastery. Locked entries show the level you need.
+Tap the **pencil** beside the hotbar to change any of the eight shortcuts. You can also right-click a slot or press and hold it on a touchscreen. Choose a slot, then select an action. A numbered action swaps places with the selected slot. **Clear slot** leaves it empty. **Reset** restores the original eight shortcuts. The layout saves automatically with your courier.
+
+- To keep mana handy, select **Items → Mana potion**. Brew one in **Craft → Camp** with one aether and two flowers, or buy one at a general store. Each blue bottle restores 40% of maximum MP, rounded up. A full mana bar leaves it untouched.
+- Choose **Gear** to draw the weapon equipped for a particular style. Use **Actions** for guard, dodge, specials, movement, campfires and more.
+- Choose **Spells** to pin a learned spell directly. **Quick spell** follows the Fighting book instead. All casts use the usual mana and attack cooldown. Choose **Menus** for direct access to frequently used pages.
+
+Press **Y** or tap **Fighting book**. The book opens on **Setup**. To try Air dart, open **Magic → Air**, choose the first rank and set it as your main spell. Choose **Quick spell** for a separate cast (slot 8 by default). In **Setup**, assign a special to **F** and a movement skill to **T**. Land hits to train mastery. Locked entries show the level you need.
 
 | Chapter | Unlocks |
 | --- | --- |
@@ -163,7 +169,7 @@ Press **Y** or tap **Fighting book**. The book opens on **Setup**. To try Air da
 
 Open **G → Equipped**. Pick **Melee**, **Gun**, **Magic** or **Ranged**, then equip a weapon. A staff and a wand share the Magic slot. A bow and a crossbow share Ranged. A mint diamond marks the active weapon. Assigned weapons stay out of the backpack. Replacing one returns it to the pack.
 
-Press **Q** or tap the weapon icon to cycle Melee → Gun → Magic → Ranged. The first three use starter weapons until you equip better ones. Ranged joins the cycle when you have a bow or crossbow. Slot **7** draws it directly. Only the active weapon adds stats and max mana. Armor and accessories keep their bonuses. A quick spell cast while holding a gun gets no staff or wand bonus. Switching to a lower mana cap trims excess mana. Switching back never refills it.
+Press **Q** or tap the weapon icon to cycle Melee → Gun → Magic → Ranged. The first three use starter weapons until you equip better ones. Ranged joins the cycle when you have a bow or crossbow. The default shortcut **7** draws it directly. Only the active weapon adds stats and max mana. Armor and accessories keep their bonuses. A quick spell cast while holding a gun gets no staff or wand bonus. Switching to a lower mana cap trims excess mana. Switching back never refills it.
 
 Use **Y** to choose techniques for your weapons. Each has a different **F** special. The book shows timing at your current gravity and base damage before enemy resistance, armor and temporary combat effects. Projectiles deal damage when they arrive. Low gravity slows them down. Check **Wiki** to compare worlds.
 
@@ -214,7 +220,9 @@ Each world keeps six order slots and the last eight receipts. **L → Local vill
 
 ## Roads, rivers and campfires
 
-The camera keeps you centered while walking. Check **Survival → Needs** outdoors for the weather. Each planet’s forecast updates at 03:00, 09:00, 15:00 and 21:00, six game hours apart or about three minutes of active play. Crossing a map square keeps the same forecast. Local climates can still bring snow to the peaks or rain to the jungle.
+The camera keeps you centered while walking. Outdoors, press **X** and open **Needs → Weather** for local wind, the next two forecasts and advice on protective gear. Forecasts update at 03:00, 09:00, 15:00 and 21:00, about three minutes of active play apart. Crossing a map square keeps the same forecast. A wet morning in Bloomreach can mean drizzle in the woods, rain in the jungle and snow in the mountains.
+
+Most forecasts pass without a storm. If one develops, the panel shows when it starts or eases. Distant lightning is harmless. **Move out of a red circle** before the strike lands, or shelter by a fire, a powered generator or in town. The pressure suit helps against thunderstorms and ion storms, the fleece cloak against blizzards and gales, and the heat mantle against solar flares, dust and cinders.
 
 - Follow the main trails between river valleys. Tap below a cliff to go around it. You can stand on a flat ledge and use the steps where a trail crosses a steep face.
 - Pick a gap between fences and walk down the center aisle of a farm. You can still gather a plant or log by tapping it. Forests have more timber, quarries have more ore, and deserts have fewer supplies.
@@ -399,7 +407,7 @@ Keep your computer and sharing on to reopen a local HTTP game. Sharing closes af
 
 ## More help and multiplayer
 
-Use **B** for the backpack, **U** for town building and **6** to light a fire for two wood. Stay near fire or inside a settlement between 20:00 and 05:00 to avoid night demons. Pin the capital from the journal to visit King Orren. Repair Moth to unlock the shuttle to Vesper.
+Use **B** for the backpack, **U** for town building and the campfire shortcut (default **6**) to light a fire for two wood. Stay near fire or inside a settlement between 20:00 and 05:00 to avoid night demons. Pin the capital from the journal to visit King Orren. Repair Moth to unlock the shuttle to Vesper.
 
 Open **Journal → Wiki** for equipment, potions, special powers, monster tactics and planets. Use **Menus → Friends** on a private host to join a shared seed. To host one on this computer, run `node server.js --friends` and open the printed address. Read [the setup guide](DEPLOYMENT.md) for HTTPS on other devices.
 

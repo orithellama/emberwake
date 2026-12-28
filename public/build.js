@@ -29,7 +29,7 @@ const catalog={...plans,camp:{
 function layout(type,x,y,flip){
   return type==='camp'?[{type:'tent',x:x+(flip?32:-32),y:y-24},{type:'fire',x,y}]:[{type,x,y}]
 }
-const goods={wood:'Heartwood',ore:'Star ore',flower:'Sunleaf',shroom:'Glowshroom',crystal:'Aether',potion:'Tonic'}
+const goods={wood:'Heartwood',ore:'Star ore',flower:'Sunleaf',shroom:'Glowshroom',crystal:'Aether',potion:'Tonic',manaPotion:'Mana potion'}
 const supplyNames={...goods,...Object.fromEntries(Object.entries(raw).map(([k,v])=>[k,v.name]))}
 const categories={wood:'timber',ore:'ore',shroom:'mushrooms',flower:'flowers'}
 const costText=(cost,names=supplyNames)=>Object.entries(cost).map(([k,n])=>n+' '+(names[k]||supplyNames[k]).toLowerCase()).join(' · ')

@@ -18,6 +18,15 @@ const value = [1, 2, 4, 9]
 const dishes = [
   ['Grilled fillet', 18], ['Crisp skewers', 24], ['Salt roast', 30], ['Feast platter', 40], ['Glow stew', 48],
 ]
+export function eatMeal(game,id){
+  const {s}=game
+  if(!s.fishing.meals[id]||!dishes[id]||(s.hp>=game.max&&s.adventure.hunger<1))return false
+  s.fishing.meals[id]--
+  nourish(game,35+id*10)
+  if(s.hp<game.max)game.heal(Math.min(dishes[id][1],game.max-s.hp))
+  game.emit('save')
+  return true
+}
 // Surplus catches can supply longer journeys or lure the next shoal.
 export const fishByproduct=id=>[(id+Math.floor(id/4))%2?'rations':'bait',1+Math.floor(id%4/2)]
 const hasFire = game => game.zone.objects.some(o => o.kind === 'fire' && !o.gone && distance(o, game.s) < 35)
@@ -540,12 +549,7 @@ export function fishPanel(game, body, show, close=show) {
       if (!n) return
       const [name, hp] = dishes[id]
       const eat = button('Eat', () => {
-        if ((s.hp >= game.max && s.adventure.hunger < 1) || !f.meals[id]) return
-        f.meals[id]--
-        nourish(game, 35 + id * 10)
-        if(s.hp < game.max)game.heal(Math.min(hp, game.max - s.hp))
-        game.emit('save')
-        show()
+        if(eatMeal(game,id))show()
       }, s.hp >= game.max && s.adventure.hunger < 1)
       body.append(row('heart', `${name} × ${n}`, `Restores ${hp} HP · −${35+id*10} hunger`, eat))
     })

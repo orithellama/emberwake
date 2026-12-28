@@ -1,7 +1,7 @@
 import {rollStrike,wound,tickWound} from './bloodsteel.js'
 import {mythicFor} from './mythics.js'
 import {applyDamage} from './delves.js'
-import {activeTool,selected,tempo,disciplines,specialMove,preparedSpell} from './disciplines.js'
+import {activeTool,selected,tempo,disciplines,specialMove,preparedSpell,unlocked} from './disciplines.js'
 import {distance,monsters} from './world.js'
 import {target,spend,colors,engage} from './adventure.js'
 import {drawnStyle,ignites,wieldingWand} from './gear.js'
@@ -21,7 +21,8 @@ export function attack(game,preferred,special=false,quickCast=false){
   const gathering=!special&&!quickCast&&(s.slot===1||s.slot===2)
   const move=special?specialMove(s):null
   const tool=quickCast?'staff':move?.tool||activeTool(s)
-  const art=quickCast?preparedSpell(s):move?.art||(gathering?disciplines.sword[0]:selected(s,tool))
+  const art=quickCast?(quickCast===true?preparedSpell(s):unlocked(s,'staff',quickCast)):
+    move?.art||(gathering?disciplines.sword[0]:selected(s,tool))
   if(!art)return game.emit('toast','Prepare a spell in the fighting book')
   const weapon=drawnStyle(s)===tool&&mythicFor(s,tool)
   const relic=weapon?weapon.id-7204:-1

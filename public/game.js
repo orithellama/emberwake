@@ -22,6 +22,7 @@ import {initCargo,cargo} from './cargo.js'
 import {evade,markElites,eliteDamage} from './bloodsteel.js'
 import {rollHeirloom} from './heirlooms.js'
 import {attack,advanceShots,advanceBurns} from './combat.js'
+import {initHotbar} from './hotbar.js'
 import {plants,initPlants,harvestId,brews} from './botany.js'
 import {initDisciplines,selected,wandPower,hasRangedWeapon} from './disciplines.js'
 import {nextXP,skillLevel,xpCurve,migrateProgression,manaGrowth,masterySteps} from './progression.js'
@@ -65,9 +66,12 @@ import {puddleAt} from './art/environment.js'
 
 const hostileTypes=new Set(monsters)
 export const skills={combat:'Combat',wood:'Woodcutting',ore:'Mining',fire:'Firemaking',craft:'Crafting',gather:'Herbalism'}
-export const items={wood:'Heartwood',ore:'Star ore',crystal:'Aether',shroom:'Glowshroom',flower:'Sunleaf',potion:'Tonic',coin:'Crowns',
+export const items={wood:'Heartwood',ore:'Star ore',crystal:'Aether',shroom:'Glowshroom',flower:'Sunleaf',potion:'Tonic',manaPotion:'Mana potion',coin:'Crowns',
   ...Object.fromEntries(Object.entries(plants).map(([id,plant])=>[id,plant.name]))}
 export const weapons=['Courier blade','Ember sabre','Astral edge','Dawnbringer']
+export function manaPotionGain(s,max=maxMana(s)){
+  return Math.max(0,Math.min(max-Math.floor(s.adventure.mana),Math.ceil(max*.4)))
+}
 export const bladeRanks=[
   {cost:{ore:6,crystal:2,wood:4},craft:2},
   {cost:{ore:14,crystal:5,wood:8},craft:3},
@@ -82,7 +86,8 @@ export function recipeFor(s,rec){
   return rec
 }
 export const recipes=[
-  {id:'potion',title:'Brew a tonic',desc:'Recover 36 HP. Use with 4.',cost:{shroom:2,flower:1},icon:'potion',output:'potion'},
+  {id:'potion',title:'Brew a tonic',desc:'Recover 36 HP. Quick slot 4 by default.',cost:{shroom:2,flower:1},icon:'potion',output:'potion'},
+  {id:'manaPotion',title:'Brew a mana potion',desc:'Restore 40% of your maximum mana. Drink from the backpack or assign to a quick slot.',cost:{crystal:1,flower:2},icon:'manaPotion',output:'manaPotion'},
   {id:'fire',title:'Light a campfire',desc:'Rest and set a new checkpoint.',cost:{wood:2},icon:'fire'},
   {id:'bow',title:'Comet bow',desc:'Fire stars from a distance. Endless arrows.',cost:{wood:4,ore:2,crystal:1},icon:'bow'},
   {id:'blade',title:'Temper blade',desc:'Increase melee damage. Three upgrades.',...bladeRanks[0],icon:'sword'},
@@ -187,6 +192,9 @@ export class Game{
     initCargo(state)
     initHarvests(state)
     initNurseries(state)
+    // Keep this stack optional in the original save schema.
+    const manaPotions=state.bag.manaPotion
+    state.bag.manaPotion=Number.isSafeInteger(manaPotions)&&manaPotions>0?Math.min(manaPotions,1e9):0
     for(const k of Object.keys(fieldMaterials))if(!Number.isSafeInteger(state.bag[k])||state.bag[k]<0)state.bag[k]=0
     initCrown(state);initMoney(state);initUpgrades(state)
     initDelves(state)
@@ -204,6 +212,7 @@ export class Game{
     state.hero=normalizeHero(state)
     adv.initAdventure(state)
     initDisciplines(state)
+    initHotbar(state)
     this.specialCD=0;this.blinkCD=0
     initPack(state,gearCount);mates.initCompanions(state)
     this.s=state;this.zones=new Map();this.fx=[];this.time=0
@@ -734,7 +743,8 @@ export class Game{
       updateNight(this,0)
     }else if(recipe.output)this.gain(recipe.output,plan.quantity||1)
     else s.gear[id]=(s.gear[id]||0)+1
-    if(id!=='fire')this.train(recipe.output==='potion'?'alchemy':id==='warp'?'engineering':'smithing',15)
+    const brewing=recipe.output==='potion'||recipe.output==='manaPotion'
+    if(id!=='fire')this.train(brewing?'alchemy':id==='warp'?'engineering':'smithing',15)
     this.xp(15,id==='fire'?'fire':'craft');this.sound('mine')
     this.emit('toast',id==='fire'?'Camp lit  ·  Checkpoint saved':id==='blade'?weapons[s.gear.blade]+' equipped':plan.title+'  ·  Complete')
     this.emit('save')
@@ -763,6 +773,18 @@ export class Game{
     }
     return ''
   }
+  drinkMana(){
+    const s=this.s,max=maxMana(s),gain=manaPotionGain(s,max)
+    if(s.hp<=0)return false
+    if(gain<=0){this.emit('toast','Mana is full');return false}
+    if(!s.bag.manaPotion){this.emit('toast','No mana potions · Brew in Craft → Camp');return false}
+    this.gain('manaPotion',-1)
+    s.adventure.mana=Math.min(max,s.adventure.mana+gain)
+    this.pop(s,'+'+gain+' MP','#92dcff')
+    this.sound('heal')
+    this.emit('save')
+    return true
+  }
   hot(slot,activate=false,mushroom){
     const s=this.s
     if(slot<=2){s.slot=slot;capMana(s);if(activate)this.attack();return}
@@ -779,7 +801,7 @@ export class Game{
   }
   attack(preferred){attack(this,preferred)}
   special(){attack(this,null,true)}
-  cast(){attack(this,null,false,true)}
+  cast(spell=true){attack(this,null,false,spell)}
   damageFor(tool,art,gathering=false){
     const strength=tool==='staff'&&wieldingWand(this.s)?wandPower:1
     return Math.max(1,Math.round(this.damage(tool,tool==='bow',gathering)*art.power*strength))

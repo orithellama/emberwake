@@ -8,6 +8,12 @@
 .survivalBook button:focus-visible{outline-offset:-2px}
 .survivalBook .meter{height:14px}
 .survivalBook .low{color:#ff987c}
+.outlook{display:grid;gap:4px}
+.skyRow{display:grid;grid-template-columns:2.4em 1.4em minmax(0,1fr);align-items:center;gap:8px;padding:6px 8px;background:#261a33;border-radius:4px}
+.skyRow:first-child{background:#50334c;box-shadow:inset 3px 0 #efa65b}
+.skyRow span{color:var(--gold)}
+.skyRow canvas{width:100%;image-rendering:pixelated}
+.skyRow small{display:block;font-size:.86em;margin-top:2px}
 .survivalBook .meter.low i{background:#eb465b;border-color:#ffaf79}
 .survivalNote{
   color:#d9bcd9;background:#2a1c35;border-radius:5px;padding:10px;
@@ -31,6 +37,9 @@
   .survivalBook{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
   .survivalBook .pageGroup,.survivalBook .pageList .survivalNote{padding:3px 2px 6px;font-size:17px}
   .survivalNote{padding:6px}
+  .skyRow{padding:3px 7px;gap:4px;grid-template-columns:2.4em 1.2em minmax(0,1fr)}
+  .outlook{gap:2px}
+  .outlook+.survivalNote{font-size:16px;padding:4px 6px}
   .survivalBook .meter{height:10px;border-width:2px}
   .survivalActions{gap:4px}
   .survivalStock{padding:0 0 5px;font-size:17px;flex-wrap:wrap}

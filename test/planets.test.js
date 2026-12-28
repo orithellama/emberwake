@@ -187,8 +187,8 @@ test('Neon Meridian keeps a fixed address and an independent, fileable survey on
   assert.equal(game.w.town,'Gridspire')
   assert.equal(game.w.village,'Low Circuit')
   assert.equal(areaName(game.at(...game.goals.cave,'cave')),'Line Zero')
-  assert.equal(weather({...s,minutes:10}),'rain')
-  assert.equal(weather({...s,minutes:540}),'mist')
+  const skies=new Set(Array.from({length:80},(_,i)=>weather({...s,minutes:540+i*360})))
+  assert.deepEqual(skies,new Set(['rain','mist','wind','clear']))
   const sites=scanSites(game)
   assert.deepEqual(sites.map(o=>o.name),['Trace the feeder cable','Read the subway archive','Tune the aerial'])
   for(const {i,j} of sites){

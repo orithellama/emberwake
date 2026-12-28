@@ -1,18 +1,9 @@
-import { W, H, hash, random } from './world.js'
-import {climateSample,terrains} from './geography.js'
+import { W, H, random } from './world.js'
 import { walkable, surfaceAt } from './art/terrain.js'
 import { waterKind } from './art/continents.js'
-import { mistBanks, flurry } from './art/weather.js'
-
-// Follow the player across the landscape. A streamed region edge is
-// neither a climate boundary nor a reason to switch fog on all at once.
-export function climateUnderfoot(s){
-  return climateSample(s.seed,s.r,s.i+(s.x??0)/W,s.j+(s.y??0)/H)
-}
-export function localBiome(s,z){
-  return s.continent&&!s.inside&&!Number.isInteger(s.frontier)?
-    terrains[climateUnderfoot(s)&15]:z?.biome
-}
+import { mistBanks, flurry, stormSky, weatherStrikes } from './art/weather.js'
+import { weather, weatherLayers, forecastAge, forecastMinutes } from './forecast.js'
+export {climateUnderfoot,localBiome,weather,forecastLabel,forecastMinutes,forecastWatch,forecastAge,conditions,outlook} from './forecast.js'
 
 // Sample at the existing audio update rate, including just off either
 // side of a bridge. No neighbouring region or canvas needs to be loaded.
@@ -23,45 +14,6 @@ export function nearbyWater(game) {
   const {x,y}=s
   return waterKind(z,x,y)||waterKind(z,x+18,y)||waterKind(z,x-18,y)||
     waterKind(z,x,y+18)||waterKind(z,x,y-18)
-}
-
-// All regions of a planet share a weather system. The local climate decides
-// how it feels. Changes fall at 03:00, 09:00, 15:00 and 21:00 on the world clock.
-export const forecastMinutes=360
-export const forecastWatch=s=>Math.floor((s.minutes+180)/forecastMinutes)
-export const forecastAge=s=>s.minutes+180-forecastWatch(s)*forecastMinutes
-export function forecastRoll(s,salt){
-  return hash(s.seed,forecastWatch(s),Number.isInteger(s.frontier)?s.frontier+4:s.r,salt)
-}
-export function forecastLabel(s){
-  const sky=weather(s)
-  const label=sky[0].toUpperCase()+sky.slice(1)
-  if(s.inside)return label
-  const biome=localBiome(s)
-  if([1,6,7,10].includes(s.frontier)||(!s.r&&['tundra','desert','highlands'].includes(biome)))return label+' · Local climate'
-  const hour=((forecastWatch(s)+1)*forecastMinutes-180)%1440/60
-  return label+' · Next forecast '+String(hour).padStart(2,'0')+':00'
-}
-export function weather(s) {
-  if (s.inside) return 'cave'
-  if(s.frontier===15)return forecastWatch(s)%3===2?'mist':'rain'
-  if(s.frontier===7||s.frontier===10)return 'mist'
-  if(s.frontier===6)return 'rain'
-  if(s.frontier===1)return 'snow'
-  if(s.frontier===0)return forecastWatch(s)%4===0?'rain':'wind'
-  const roll = forecastRoll(s,811) % 100
-  if(s.continent&&!s.r&&!Number.isInteger(s.frontier)){
-    const zone=localBiome(s)
-    if(zone==='rainforest')return roll<68?'rain':roll<89?'mist':'clear'
-    if(zone==='tundra')return 'snow'
-    if(zone==='elfwood')return roll<30?'rain':'mist'
-    if(zone==='desert'||zone==='highlands')return 'wind'
-  }
-  if (!s.r && !Number.isInteger(s.frontier) && s.minutes < 540) return 'clear'
-  if (s.r === 1) return roll < 75 ? 'ash' : roll < 90 ? 'wind' : 'clear'
-  if (s.r === 2) return roll < 72 ? 'snow' : roll < 90 ? 'wind' : 'clear'
-  if (s.r === 3) return roll < 81 ? 'mist' : 'clear'
-  return roll < 30 ? 'rain' : roll < 62 ? 'wind' : 'clear'
 }
 
 // Look back only one weather watch. This is long enough for coals to soak
@@ -107,155 +59,160 @@ function glint(g, x, y, light, tint) {
   g.fillRect(x, y, 1, 1)
 }
 
-function rain(g, game, w, h, count, t, quality, ox, oy) {
-  const { s, zone } = game
-  const neon=s.frontier===15
-  g.fillStyle = neon?'#270b584a':'#2424592b'
-  g.fillRect(0, 0, w, h)
-
-  // One soft, far-off sheet of lightning. Keep the flash in the upper sky.
-  if (!motion?.matches && quality > 1) {
-    const pulse = wrap(t + s.seed % 23, 27 + s.seed % 11)
-    if (pulse < .85) {
-      g.fillStyle = neon?'#ff94e9':'#b7dfff'
-      for (let i = 0; i < 10; i++) {
-        g.globalAlpha = (.17 - i * .017) * sin(pulse / .85 * Math.PI) ** 2
-        g.fillRect(0, i * 14, w, 14)
-      }
+function rain(g,game,w,h,count,t,q,ox,oy,cx,cy,layer){
+  const {s,zone}=game
+  const {effect,intensity,wind,direction,opacity}=layer
+  const neon=effect==='electric'
+  const slope=direction*(.05+.57*wind)
+  for(let i=0;i<count;i++){
+    const p=grains[i],depth=.55+p.depth*.6
+    // A change in gust strength tilts the drops towards a fixed splash
+    // point. Advancing the lap moves that point for the next drop only.
+    const cycle=t*(.89+p.depth*.56)+p.turn
+    const lap=floor(cycle),f=cycle-lap
+    const dx=wrap((p.x+lap*.38197)*(w+224)-cx,w+224)-112
+    const dy=wrap((p.y+lap*.61803)*(h+180)-cy,h+180)-8
+    if(f<.76){
+      const fall=(1-f/.76)*185*depth
+      const x=round(dx-fall*slope),y=round(dy-fall)
+      if(x< -8||x>w+8||y<0||y>h+12)continue
+      const len=round(2+intensity*8*depth)
+      g.globalAlpha=opacity*(.16+.36*p.depth)*(.6+.4*intensity)
+      g.fillStyle=neon?(i%4?'#62faff':'#ff65de'):'#a6dafa'
+      for(let j=2;j<len;j+=2)g.fillRect(x-round(j*slope),y-j-1,1,2)
+      g.fillStyle='#dbfaff'
+      g.fillRect(x,y-1,1,2)
+      continue
+    }
+    const landX=round(dx),landY=round(dy)
+    if(!zone||landX<0||landY<0||landX>=w||landY>=h)continue
+    const x=landX-ox,y=landY-oy
+    if(Math.hypot(x-s.x,y-s.y+12)<14)continue
+    const wet=surfaceAt(x,y,zone.seed,s.r,'',zone.type==='harbor',zone)==='water'
+    if(!wet&&!walkable(x,y,zone.seed,'',zone))continue
+    const age=(f-.76)/.24
+    const radius=1+round(age*(wet?8:4)*(.5+.5*intensity))
+    g.globalAlpha=opacity*(1-age)*(wet?.95:.7)*(.48+.52*intensity)
+    g.fillStyle='#ccf5ff'
+    g.fillRect(landX-radius,landY,2,1)
+    g.fillRect(landX+radius-1,landY,2,1)
+    if(age<.48){
+      const lift=round(sin(age*6.55)*3)
+      g.fillRect(landX-radius,landY-lift,1,1)
+      g.fillRect(landX+radius,landY-lift-1,1,1)
+    }
+    if(wet||q===3){
+      const half=Math.max(1,radius>>1)
+      g.fillRect(landX-half,landY+round(radius*.35),half*2,1)
+      g.fillRect(landX-half,landY-round(radius*.35),half*2,1)
     }
   }
-  for (let i = 0; i < count; i++) {
-    const p = grains[i]
-    const depth = .55 + p.depth * .6
-    // Let each streak fall all the way to its own landing point. When its
-    // cycle repeats, shift the landing site to avoid a fixed wall of rain.
-    const cycle = t * (.89 + p.depth * .56) + p.turn
-    const lap = floor(cycle), f = cycle - lap
-    const dx = wrap((p.x + lap * .38197) * (w + 96) - s.x, w + 96) - 48
-    const dy = wrap((p.y + lap * .61803) * (h + 180) - s.y, h + 180) - 8
-    const landX = round(dx), landY = round(dy)
-    if (f < .76) {
-      const fall = (1 - f / .76) * 185 * depth
-      const x = round(dx + fall * .32), y = round(dy - fall)
-      if (x < -4 || x > w || y < 0 || y > h + 10) continue
-      g.globalAlpha = .24 + p.depth * .35
-      g.fillStyle = neon?(i%4?'#62faff':'#ff65de'):'#b6e4ff'
-      g.fillRect(x + 1, y - 5, 1, 3)
-      if (depth > .9) g.fillRect(x + 2, y - 8, 1, 3)
-      g.fillStyle = '#dbfaff'
-      g.fillRect(x, y - 2, 1, 3)
-    } else {
-      if (!zone || landX < 0 || landY < 0 || landX >= w || landY >= h) continue
-      const x = landX - ox, y = landY - oy
-      if (Math.hypot(x - s.x, y - s.y + 12) < 14) continue
-      const wet = surfaceAt(x, y, zone.seed, s.r, '', zone.type === 'harbor',zone) === 'water'
-      if (!wet && !walkable(x, y, zone.seed, '',zone)) continue
-      const age = (f - .76) / .24
-      const radius = 1 + round(age * (wet ? 8 : 4))
-      g.globalAlpha = (1 - age) * (wet ? .95 : .7)
-      g.fillStyle = '#ccf5ff'
-      g.fillRect(landX - radius, landY, 2, 1)
-      g.fillRect(landX + radius - 1, landY, 2, 1)
-      if (age < .48) {
-        const lift = round(sin(age * 6.55) * 3)
-        g.fillRect(landX - radius, landY - lift, 1, 1)
-        g.fillRect(landX + radius, landY - lift - 1, 1, 1)
+}
+
+function breeze(g,p,x,y,a,palette){
+  const edge=sin(a)
+  const color=p.turn>.58?3:edge>0?1:0
+  g.fillStyle=palette[color]
+  g.fillRect(x,y,2,1)
+  if(Math.abs(edge)<.24||p.depth<.35)return
+  const offset=cos(a)<0?1:-1
+  g.fillRect(x+offset,y-1,2,1)
+  g.fillStyle=edge>0?palette[2]:palette[1]
+  g.fillRect(x-offset,y+1,2,1)
+  g.fillStyle='#fff4c9'
+  g.fillRect(x+offset,y-1,1,1)
+}
+
+const flecks={dust:'#ffcc88',solar:'#ffe16c',toxic:'#d0f964',electric:'#67ecff',
+  sea:'#c4f8ff',ember:'#ff9957',frost:'#e4f8ff',plain:'#fff1dc'}
+const veils={dust:'#ac532b',solar:'#ffae49',toxic:'#94ad22',electric:'#8620ca',
+  sea:'#5497bb',ember:'#df4c26',frost:'#95b9db',plain:'#533786'}
+function currents(g,game,w,h,count,t,cx,cy,layer){
+  const {sky,effect,opacity,wind,direction,drift}=layer
+  const loose=sky==='wind'||sky==='clear'
+  const ash=sky==='ash'||effect==='ember'
+  const color=flecks[effect]
+  for(let i=0;i<count;i++){
+    const p=grains[i],a=p.phase+t*(1+p.turn),d=.42+.77*p.depth
+    let x=p.x*(w+96)+(drift-cx)*d+6*cos(a)
+    let y=p.y*(h+36)-cy*d
+    if(ash||effect==='solar')y-=(ash?22:13)*t*d+5*cos(a)
+    else if(loose)y+=9*d*t+(6+wind*5)*sin(a)
+    else y-=5*t*d+5*cos(a)
+    x=round(wrap(x,w+96))-48
+    y=round(wrap(y,h+36))-18
+    if(x< -42||x>w+42||y< -4||y>h+4)continue
+    if(wind>.37&&p.depth>.64&&loose&&!motion?.matches){
+      const length=round(wind*33),offset=round(cos(a)*2)
+      const u=x-direction*length
+      g.fillStyle=color
+      g.globalAlpha=opacity*wind*(.2+.13*sin(a))
+      g.fillRect(Math.min(u,x),y,length,1)
+      g.fillRect(u-direction*6,y+offset,6,1)
+      if(wind>.8)g.fillRect(u-direction*10,y+2*offset,4,1)
+    }
+    g.globalAlpha=opacity*(.38+.47*p.depth)
+    if(ash){
+      if(p.turn>.56){
+        g.fillStyle='#ff6745a0'
+        g.fillRect(x-1,y,3,3)
+        g.fillStyle=sin(a*2)>0?'#fff29f':'#ffae4f'
+        g.fillRect(x,y,1,2)
+      }else{
+        g.fillStyle=p.depth>.52?'#503346':'#f7c0a3'
+        g.fillRect(x,y,2,1)
       }
-      if (wet || quality === 3) {
-        const half = Math.max(1, radius >> 1)
-        g.fillRect(landX - half, landY + round(radius * .35), half * 2, 1)
-        g.fillRect(landX - half, landY - round(radius * .35), half * 2, 1)
+    }else if(effect==='dust'||effect==='sea'){
+      g.fillStyle=p.turn>.3?color:effect==='dust'?'#bc5f36':'#86deea'
+      g.fillRect(x,y,1+round(3*wind*p.depth),1)
+      if(p.depth>.75)g.fillRect(x-direction*3,y+1,1,1)
+    }else if(loose&&effect==='plain'){
+      breeze(g,p,x,y,a,petals[game.s.r]||petals[0])
+    }else{
+      g.globalAlpha=opacity*(.44+.4*sin(a))
+      const tint=sky==='cave'?'#a9fff9':effect==='plain'?'#ebafff':color
+      if(p.depth>.72&&sin(a)>.75)glint(g,x,y,'#fffbea',tint)
+      else if(effect==='toxic'&&p.depth>.65){
+        g.fillStyle=tint
+        g.fillRect(x-1,y-2,3,1);g.fillRect(x-1,y+2,3,1)
+        g.fillRect(x-2,y-1,1,3);g.fillRect(x+2,y-1,1,3)
+      }else{
+        g.fillStyle=tint
+        g.fillRect(x,y,1,2)
       }
     }
   }
 }
 
-function breeze(g, p, x, y, a, wind, palette) {
-  if (wind && p.depth > .8) {
-    g.fillStyle = '#fff2de57'
-    g.fillRect(x - 26, y + 1, 9, 1)
-    g.fillRect(x - 17, y, 13, 1)
-    g.fillRect(x - 35, y + 2, 5, 1)
-  }
-  const edge = sin(a)
-  const color = p.turn > .58 ? 3 : edge > 0 ? 1 : 0
-  g.fillStyle = palette[color]
-  g.fillRect(x, y, 2, 1)
-  if (Math.abs(edge) < .24 || p.depth < .35) return
-  const offset = cos(a) < 0 ? 1 : -1
-  g.fillRect(x + offset, y - 1, 2, 1)
-  g.fillStyle = edge > 0 ? palette[2] : palette[1]
-  g.fillRect(x - offset, y + 1, 2, 1)
-  g.fillStyle = '#fff4c9'
-  g.fillRect(x + offset, y - 1, 1, 1)
-}
-
-const density = { clear: 16, wind: 43, rain: 174, snow: 124, ash: 58, mist: 23, cave: 26 }
-export function weatherFX(g, game, w, h, quality = 2, night = 0, kind = weather(game.s), ox = round(w / 2 - game.s.x), oy = round(h * .53 - game.s.y)) {
-  const { s } = game
-  const t = game.time * (motion?.matches ? .42 : 1)
-  const scale = motion?.matches ? .35 : quality === 1 ? .57 : quality === 3 ? 1.24 : 1
-  const count = Math.min(grains.length, Math.ceil(density[kind] * scale * w * h / (520 * 320)))
-  const cx = w/2 - ox + s.i * W, cy = h*.53 - oy + s.j * H
+// Density changes with the weather independently of the graphics setting.
+// During a regional or hourly transition each sample fades in its own layer.
+const density={clear:16,wind:68,rain:235,snow:196,ash:114,mist:31,cave:26}
+export function weatherFX(g,game,w,h,quality=2,night=0,kind=weather(game.s),ox=round(w/2-game.s.x),oy=round(h*.53-game.s.y)){
+  const {s}=game,still=motion?.matches
+  const t=still?0:game.time
+  const scale=(still?.34:quality===1?.55:quality===3?1.19:1)*w*h/(520*320)
+  const cx=w/2-ox+s.i*W,cy=h*.53-oy+s.j*H
+  const layers=weatherLayers(s)
   g.save()
-  if (kind === 'rain') {
-    rain(g, game, w, h, count, t, quality, ox, oy)
-    g.restore()
-    return
-  }
-  if (kind === 'mist' || kind === 'snow') {
-    if (kind === 'mist') {
-      g.fillStyle = s.frontier === 15 ? '#ae1ef320' : s.frontier === 7 ? '#8bb72019' :
-        s.frontier === 10 ? '#ffbe2022' : '#52338416'
-      g.fillRect(0, 0, w, h)
+  for(const region of layers){
+    if(region.opacity<.004)continue
+    const layer=still?{...region,drift:0}:region
+    const {sky,effect,opacity,intensity,surge,hazard}=layer
+    const strength=sky==='clear'||sky==='cave'?1:.18+.82*intensity
+    const count=Math.min(grains.length,Math.ceil(density[sky]*scale*strength))
+    const tint=sky==='rain'?.2:sky==='mist'||sky==='ash'?.09+.04*surge:.13*surge
+    if(tint){
+      g.fillStyle=sky==='rain'?(effect==='electric'?'#270b58':'#242459'):veils[effect]
+      g.globalAlpha=opacity*strength*tint
+      g.fillRect(0,0,w,h)
     }
-    const drift = motion?.matches ? 0 : t
-    mistBanks(g, game, w, h, drift, cx, cy, quality, night, kind)
-    if (kind === 'snow') {
-      flurry(g, game, w, h, drift, cx, cy, grains, count, night, motion?.matches)
-      g.restore()
-      return
-    }
+    if(sky==='mist'||sky==='snow'||sky==='ash'||effect==='dust'||effect==='toxic'||(surge&&hazard==='Gale'))
+      mistBanks(g,game,w,h,t,cx,cy,quality,night,sky,layer)
+    if(sky==='snow')flurry(g,game,w,h,t,cx,cy,grains,count,night,still,layer)
+    else if(sky==='rain')rain(g,game,w,h,count,t,quality,ox,oy,cx,cy,layer)
+    else currents(g,game,w,h,count,t,cx,cy,layer)
+    if(surge)stormSky(g,w,h,t,layer,quality,still,cx,cy)
   }
-  if (kind === 'ash') {
-    g.fillStyle = '#fa643011'
-    g.fillRect(0, 0, w, h)
-  }
-  const wind = kind === 'wind'
-  const gust = (wind ? 76 : 11) * t + (wind ? 22 : 4) * sin(t * 1.35)
-  for (let i = 0; i < count; i++) {
-    const p = grains[i]
-    const a = p.phase + t * (1 + p.turn)
-    const d = .42 + .77 * p.depth
-    let x = p.x * (w + 80) - cx * d, y = p.y * (h + 36) - cy * d
-    if (wind || kind === 'clear') {
-      x += gust * d + 6 * cos(a)
-      y += (wind ? 12 : 8) * d * t + (wind ? 11 : 6) * sin(a)
-    } else {
-      x += gust * d * (kind === 'ash' ? 1.5 : .32) + 5 * sin(a)
-      y -= (kind === 'ash' ? 22 : 5) * t * d + 5 * cos(a)
-    }
-    x = round(wrap(x, w + 80)) - 40
-    y = round(wrap(y, h + 36)) - 18
-    if (x < -4 || x > w + 36 || y < -4 || y > h + 4) continue
-    g.globalAlpha = .38 + .47 * p.depth
-    if (wind || kind === 'clear') breeze(g, p, x, y, a, wind, petals[s.r])
-    else if (kind === 'ash') {
-      if (p.turn > .56) {
-        g.fillStyle = '#ff6745a0'
-        g.fillRect(x - 1, y, 3, 3)
-        g.fillStyle = sin(a * 2) > 0 ? '#fff29f' : '#ffae4f'
-        g.fillRect(x, y, 1, 2)
-      } else {
-        g.fillStyle = p.depth > .52 ? '#503346' : '#f7c0a3'
-        g.fillRect(x, y, 2, 1)
-      }
-    } else {
-      g.globalAlpha = .44 + .4 * sin(a)
-      const glow = kind === 'mist' ? (s.frontier===7?'#caff43':s.frontier===10?'#ffde7b':'#ebafff') : '#a9fff9'
-      if (p.depth > .72 && sin(a) > .75) glint(g, x, y, '#fffbea', glow)
-      else { g.fillStyle = glow; g.fillRect(x, y, 1, 2) }
-    }
-  }
+  if(game.fx?.length)weatherStrikes(g,game.fx,w,h,ox,oy,quality,still)
   g.restore()
 }

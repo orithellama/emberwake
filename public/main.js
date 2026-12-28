@@ -10,7 +10,7 @@ import {milestones} from './milestones.js'
 import {menuIndex,shortcuts,attachRail} from './navigation.js'
 import {counter,face} from './counter.js'
 import {grimoire} from './grimoire.js'
-import {activeTool,selected,specialMove,preparedSpell,movementSkills,hasRangedWeapon} from './disciplines.js'
+import {activeTool,selected,specialMove,movementSkills,hasRangedWeapon} from './disciplines.js'
 import {packPanel,bankPanel,describe as stackDetails} from './pack-panel.js'
 import {settlePack} from './pack.js'
 import {adventurePanel,guard,sneak} from './adventure.js'
@@ -50,12 +50,15 @@ import {actor} from './art/actors.js'
 import {vista} from './art/vista.js'
 import {icon} from './art/icons.js'
 import {unlock,mix,play,step,ambience} from './sound.js'
-import {firePower,weather,nearbyWater,localBiome,forecastLabel} from './climate.js'
+import {firePower,conditions,nearbyWater,localBiome,forecastLabel} from './climate.js'
+import {skyIcon} from './forecast.js'
 import {fishPanel} from './fishing.js'
 import {hangar,flight,shipNames,vessel} from './flight.js'
 import {logo} from './art/logo.js'
 
 import {compareGear} from './gear-comparison.js'
+import {useSlot} from './hotbar.js'
+import {buildSlots,refreshSlots,editSlots} from './hotbar-ui.js'
 import './dropdowns.js'
 
 const $=q=>document.querySelector(q)
@@ -183,32 +186,15 @@ function updatePortrait(s){
   avatar.dataset.look=key
   avatar.replaceChildren(courierPortrait(s,pose))
 }
-const slots=['sword','axe','pick','potion','shroom','fire','bow']
-const slotNames=['Sword','Wood axe','Pickaxe','Drink tonic','Eat shroom','Light campfire · 2 wood','Comet bow']
+function editBar(index=0){openPanel('hotbar',index)}
+function activateSlot(index){
+  if(!modal.hidden||!landing.hidden||inFlight||game.building||game.fallen||game.victory)return
+  if(!game.s.hotbar[index])return editBar(index)
+  useSlot(game,index,cancelPath)
+  hud()
+}
 function buildBar(){
-  const s=game.s
-  $('#hotbar').replaceChildren()
-  slots.slice(0,hasRangedWeapon(s)?7:6).forEach((name,i)=>{
-    const tool=i===6?'bow':i===0?s.style:null
-    const art=tool&&selected(s,tool),hand=tool&&equippedWeapon(s,tool)
-    const title=(hand?hand.name+' · ':'')+(art?.name||slotNames[i])
-    const b=describe(btn('',()=>{game.hot(i);save();hud()},'slot'),title+' ('+(i+1)+')')
-    b.dataset.gear=hand?.id??''
-    b.append(hand?gearArt(hand):icon(art?.icon||name))
-    if(hand&&tool==='staff'){
-      const spell=icon(art.icon)
-      spell.classList.add('boundSpell')
-      b.append(spell)
-    }
-    b.append(el('small','',i+1),el('strong'))
-    $('#hotbar').append(b)
-  })
-  const spell=preparedSpell(s)
-  if(spell){
-    const cast=describe(btn('',()=>{cancelPath(game);game.cast()},'slot quickCast'),'Cast '+spell.name+' (8)')
-    cast.append(icon(spell.icon),el('small','','8'),el('strong'))
-    $('#hotbar').append(cast)
-  }
+  buildSlots($('#hotbar'),game,activateSlot,editBar,{btn,el})
 }
 function label(id,text){
   const a=$(id)
@@ -250,9 +236,11 @@ function hud(){
   const barrier=game.blockedUntil>game.time?(game.barrier==='cliff'?'Cliff · Find steps or go around':'Deep water · Find a bridge'):''
   const alarm=game.zone.alarm
   const fighting=alarm&&game.zone.objects.filter(o=>o.raid&&!o.gone).length
-  label('#buff',fighting?(alarm==='defend'?'Raiders':'Town guard')+' · '+fighting+' left':warning||barrier||buff||(s.adventure.stealth?'Sneaking':game.zone.veteran?'Veteran '+game.zone.veteran+' · Hunting grounds':''))
-  $('#buff').classList.toggle('danger',!!alarm||!night.safe)
-  const sun=$('#clock i'),kind=hour>=6&&hour<19?'sun':'moon'
+  const sky=conditions(s)
+  const weatherAlert=sky.approaching?sky.approaching+' approaching':sky.storm
+  label('#buff',fighting?(alarm==='defend'?'Raiders':'Town guard')+' · '+fighting+' left':warning||barrier||weatherAlert||buff||(s.adventure.stealth?'Sneaking':game.zone.veteran?'Veteran '+game.zone.veteran+' · Hunting grounds':''))
+  $('#buff').classList.toggle('danger',!!alarm||!night.safe||!!weatherAlert)
+  const sun=$('#clock i'),kind=skyIcon(sky,hour<6||hour>=19)
   if(sun.dataset.icon!==kind){sun.dataset.icon=kind;sun.replaceChildren(icon(kind))}
   const pinned=s.pin?.r===s.r&&!s.inside&&(!game.isPinnedHere()||s.pin.dispatch)
   const run=runOf(s)
@@ -273,12 +261,6 @@ function hud(){
     $('#bossBar i').style.width=100*boss.hp/boss.max+'%'
   }
   $('#region').title=game.ground+'  ·  '+forecastLabel(s)
-  if($('#hotbar').children.length!==(hasRangedWeapon(s)?7:6)+(s.fighting.spell?1:0))buildBar()
-  Array.from($('#hotbar').children).forEach((b,i)=>{
-    b.classList.toggle('active',i===s.slot)
-    const n=i===3?s.bag.potion:i===4?countSupplies(s,'shroom'):i===5?Math.floor(countSupplies(s,'wood')/2):''
-    if(b.lastChild.textContent!==String(n))b.lastChild.textContent=n
-  })
   const prompt=$('#prompt'),act=game.action
   if(prompt.dataset.act!==act){
     prompt.dataset.act=act;prompt.replaceChildren()
@@ -286,8 +268,9 @@ function hud(){
   }
   $('#dodge').style.opacity=game.dashCD?'.5':'1'
   const tool=weaponStyle(s),art=selected(s,tool)
-  const kit=[specialMove(s).art.relic,art.id,s.arts[s.style],selected(s,'bow').id,s.fighting.spell,s.fighting.special,s.fighting.skill,
-    equippedWeapon(s,s.style)?.id,equippedWeapon(s,'bow')?.id].join('/')
+  const kit=[specialMove(s).art.relic,art.id,s.style,s.arts.sword,s.arts.gun,s.arts.staff,selected(s,'bow').id,
+    s.fighting.spell,s.fighting.special,s.fighting.skill,hasRangedWeapon(s),
+    ...weaponStyles.map(tool=>equippedWeapon(s,tool)?.id)].join('/')
   if($('#switch').dataset.style!==kit){
     $('#switch').dataset.style=kit
     const special=specialMove(s),skill=movementSkills[s.fighting.skill]
@@ -305,7 +288,7 @@ function hud(){
       b.prepend(id==='switch'&&hand?gearArt(hand):icon(img))
     }
     buildBar()
-  }
+  }else refreshSlots($('#hotbar'),game)
   for(const [id,cd] of [['special',game.specialCD],['blink',game.blinkCD]]){
     const b=$('#'+id)
     b.disabled=cd>0
@@ -554,7 +537,7 @@ function departure(body,action){
   frame.append(stage,info)
   body.append(frame,buttons)
 }
-const titles={hero:'My courier',collection:'Collection',exchange:'Starwire Exchange',milestones:'Milestones',village:'Local villages',realm:'Realm',dispatch:'World reports',professions:'Professions',domain:'Settlement growth',adventure:'Survival',council:'War & aid',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'My settlement',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
+const titles={hotbar:'Edit hotbar',hero:'My courier',collection:'Collection',exchange:'Starwire Exchange',milestones:'Milestones',village:'Local villages',realm:'Realm',dispatch:'World reports',professions:'Professions',domain:'Settlement growth',adventure:'Survival',council:'War & aid',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'My settlement',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
 function openPanel(id,realmPage=0){
   if(id==='menus')return showMenus()
   const forge=id==='forge',wearing=id==='equipment'
@@ -579,6 +562,10 @@ function openPanel(id,realmPage=0){
     body.prepend(activityBar(btn,openPanel))
   }
   if(id==='departure')departure(body,action)
+  if(id==='hotbar'){
+    panel.querySelector('#heading').prepend(icon('editBar'))
+    editSlots(game,body,realmPage,{el,btn,close,save,refresh:buildBar})
+  }
   if(id==='trade')counter(game,body,{btn,openPanel,close})
   if(id==='bank')bankPanel(game,body,{btn,el,openPanel})
   if(id==='grimoire')grimoire(game,body,{btn,close,openPanel})
@@ -677,6 +664,7 @@ function openPanel(id,realmPage=0){
       const values=[1,1.2,.85],v=values[(values.indexOf(+(localStorage.getItem('ember:zoom')||1))+1)%values.length]
       localStorage.setItem('ember:zoom',v);view.updateSize();if(landing.hidden)view.render(game);openPanel('settings')
     })))
+    if(landing.hidden)display.append(row('editBar','Hotbar','Assign items, spells and actions to slots 1–8.',action('Edit hotbar',()=>editBar())))
     world.append(el('h3','',landing.hidden?'World '+s.seed:'Saved games'))
     if(landing.hidden){
       world.append(el('p','desc','Your progress saves automatically in this browser.'))
@@ -781,7 +769,8 @@ function audio(){
   }
   mix(s.muted,document.hidden,s.r,s.inside,fire)
   if(document.hidden)return
-  ambience(landing.hidden?weather(s):'off',game.time,landing.hidden?nearbyWater(game):'',game.zone?.cavern,game.diving,localBiome(s,game.zone),s)
+  const sky=landing.hidden?conditions(s):null
+  ambience(sky?.sky||'off',game.time,landing.hidden?nearbyWater(game):'',game.zone?.cavern,game.diving,localBiome(s,game.zone),s,sky)
 }
 window.addEventListener('keydown',e=>{
   if(inFlight||game.building||game.fallen||game.victory)return
@@ -812,9 +801,19 @@ window.addEventListener('keydown',e=>{
     else if(modal.hidden||panelName!=='dialog')openPanel(shortcuts[k])
     return
   }
+  if(panelName==='hotbar'&&!directory&&/^[1-8]$/.test(k)){
+    e.preventDefault()
+    panel.querySelector('.barPreview').children[Number(k)-1].click()
+    return
+  }
   if(!modal.hidden)return
+  if(/^[1-8]$/.test(k)){
+    e.preventDefault()
+    activateSlot(Number(k)-1)
+    return
+  }
   keys.add(k)
-  if(['e',' ','shift','t','f','8'].includes(k))cancelPath(game)
+  if(['e',' ','shift','t','f'].includes(k))cancelPath(game)
   if(k==='r')guard(game)
   if(k==='v')sneak(game)
   if(k==='z')build()
@@ -823,9 +822,7 @@ window.addEventListener('keydown',e=>{
   if(k==='shift')game.dodge()
   if(k==='q')game.changeStyle()
   if(k==='t')game.mobility()
-  if(k==='8')game.cast()
   if(k==='f')game.special()
-  if(/^[1-7]$/.test(k))game.hot(Number(k)-1)
 })
 window.addEventListener('keyup',e=>{
   if(e.key.toLowerCase()==='e')cutting=null

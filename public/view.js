@@ -606,7 +606,7 @@ export class View{
       }
       if(o.kind==='villager'||o.kind==='market'||o.citizen)item.image=townSprite(item.image,o,game,f)
       if(item.cell&&!item.cell.inside&&!o.camp&&!o.native&&!o.trail)item.image=biomeSprite(item.image,o,item.cell,f)
-      if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q,item.cell)
+      if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q,item.cell,day.breeze)
       else if(o.kind==='ore')item.image=oreMotion(o.guildOre?seamSprite(item.image,o.guildOre):item.image,o,t,q,item.cell)
       if(!aerial&&(o.doorway||overhead.includes(o.kind))&&Math.abs(x-ox-s.x)<item.image.width*.46&&y>=oy+s.y&&y<oy+s.y+item.image.height-10){
         const original=item.image

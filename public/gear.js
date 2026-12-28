@@ -56,7 +56,7 @@ export const weaponTool = slot => slot === 'wand' ? 'staff' : slot === 'crossbow
 export const handNotes = {
   wand:'Casts in 20% less time. Each hit deals 15% less damage than a staff with equal Magic.',
   staff:'Full spell damage. Shares your spell choices with wands.',
-  crossbow:'Grants Iron crossbow and Pinning shot in the Ranged slot. Use Q or 7 to draw it.',
+  crossbow:'Grants Iron crossbow and Pinning shot in the Ranged slot. Use Q or the Ranged shortcut (7 by default).',
   shield:'Reduces incoming damage and cuts the cost of guarding from 14 to 10 stamina.'
 }
 

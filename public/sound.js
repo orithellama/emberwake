@@ -281,6 +281,65 @@ export function step(surface, foot = 0, speed = 1, water = '', {mounted,wet,quie
   }
 }
 
+// A close ground strike has a sharp attack. Distant lightning uses only the
+// rolling tail, timed by the visible flash in ambience().
+function thunderTail(side,level){
+  const pitch=.88+Math.random()*.22
+  transient('noise',206*pitch,54,.86,.28*level,0,.049,side,.56)
+  transient('sine',83*pitch,39,.75,.078*level,.018,.075,side)
+  transient('noise',141*pitch,65,.97,.20*level,.29,.19,effects,.46)
+  transient('noise',97*pitch,44,.92,.124*level,.66,.21,side,.42)
+}
+
+function stormImpact(name,v){
+  switch(name){
+    case 'stormWarning':
+      // Audible over low wind, with a rising second pulse before the hit.
+      transient('sine',480,860,.19,.077,0,.022)
+      transient('sine',610,1270,.25,.068,.16,.04)
+      transient('noise',350,2550,.44,.084,0,.25)
+      break
+    case 'thunder':
+      transient('noise',3920*v,330,.19,.32)
+      transient('noise',1770*v,124,.43,.34,.033)
+      transient('triangle',158*v,45,.34,.15,.015)
+      thunderTail(effects,1)
+      break
+    case 'solarFlare':
+      transient('triangle',1630*v,124,.44,.084)
+      transient('noise',680,5690,.5,.20,0,.047)
+      transient('sine',158,58,.57,.126,.04)
+      transient('noise',2620,330,.77,.13,.085,.09)
+      break
+    case 'iceStorm':
+      transient('noise',4750,1010,.31,.22)
+      transient('sine',370*v,98,.22,.09)
+      for(let i=0;i<4;i++){
+        const hz=(1510+Math.random()*1760)*v
+        transient('sine',hz,hz*.89,.23,.044,.016+i*.061,.002,sides[i&1])
+      }
+      break
+    case 'dustStorm':
+      transient('noise',740*v,113,.58,.27,0,.012)
+      transient('sine',136,49,.2,.105)
+      for(let i=0;i<5;i++)
+        transient('noise',2380+Math.random()*1580,690,.094,.102,.04+i*.044,.006,sides[i&1],2)
+      break
+    case 'cinderStorm':
+      transient('noise',315*v,75,.64,.29)
+      transient('triangle',113*v,43,.43,.12)
+      transient('noise',920,3060,.58,.19,.02,.095)
+      for(let i=0;i<3;i++)
+        transient('noise',3010*v,295,.077,.156,.057+i*.1+Math.random()*.052)
+      break
+    case 'gale':
+      transient('noise',217,1940*v,.55,.225,0,.093,sides[0])
+      transient('noise',1060*v,139,.8,.275,.093,.13,sides[1])
+      transient('noise',510,320,.67,.117,.08,.20,effects,8)
+      break
+  }
+}
+
 export function play(name) {
   if (!ctx || silent || paused || ctx.state === 'closed') return
   const t = ctx.currentTime
@@ -299,6 +358,15 @@ export function play(name) {
   const v = .91 + .18 * Math.random()
   const fx = transient
   switch (name) {
+    case 'stormWarning':
+    case 'thunder':
+    case 'solarFlare':
+    case 'iceStorm':
+    case 'dustStorm':
+    case 'cinderStorm':
+    case 'gale':
+      if(outdoors&&!inside)stormImpact(name,v)
+      break
     case 'step':
       step(inside ? 'stone' : 'dirt')
       break
@@ -433,6 +501,7 @@ const beds={
   dive:[213,.205,0],trench:[105,.232,0],sub:[130,.184,0]
 }
 let weatherNodes, acoustic, nextEcho=0, nextWarning=0
+let outdoors=true, lastLightning, nextAccent=0
 // Sparse, off-centre sounds rather than a looping sample of identifiable
 // events. Deeper shafts have longer reflections and less high end.
 function echo(kind,depth,style){
@@ -543,9 +612,87 @@ function wildSound(zone,state,weather){
   }
 }
 
-export function ambience(kind,t,water='',cavern,diving,zone,state){
-  if(!ctx||silent||paused)return
-  if(zone&&state&&!state.inside&&!diving&&!cavern&&kind!=='off')wildSound(zone,state,kind)
+// Poll the flash's age in game time. A timer on the audio clock could
+// deliver thunder after a pause, a trip indoors or a dive.
+function distantThunder({id,age,x}){
+  if(id===lastLightning)return
+  const delay=.61+Math.abs(id%9)*.15
+  if(age<delay)return
+  lastLightning=id
+  if(age<delay+.6)thunderTail(sides[x<.5?0:1],.67-delay*.13)
+}
+
+function weatherDetails(t,conditions){
+  const {sky:kind,wind,direction,intensity,effect,storm,lightning}=conditions
+  if(lightning)distantThunder(lightning)
+  // Vary drop position and filter independently of the steady rain bed.
+  if(kind==='rain'||kind==='mist'){
+    const density=kind==='mist' ? .10 : .17+.72*intensity
+    if(Math.random()<density){
+      const count=kind==='mist'?1:1+Math.floor(intensity*2)
+      for(let i=0;i<count;i++){
+        const hz=1840+Math.random()*2640
+        transient('noise',hz,hz*.35,.052+.049*Math.random(),
+          (kind==='mist' ? .012 : .019+.035*intensity),i*.072+Math.random()*.051,
+          .002,sides[Math.random()<.5?0:1],1.22)
+      }
+    }
+  }
+  // One sparse, windblown accent at a time, on the same stereo buses
+  // used by footsteps. Keep room for melee and incoming attack cues.
+  if(ctx.currentTime<nextAccent||active.size>48)return
+  const strength=Math.max(wind,intensity)
+  nextAccent=ctx.currentTime+(storm?1.14:2.6)+Math.random()*2.6+(1-strength)*1.6
+  const lee=direction<0?0:1,amount=.28+.72*strength
+  const air=(a,b,d,g,attack,delay=0,q=.8)=>
+    transient('noise',a,b,d,g*amount,delay,attack,sides[lee],q)
+  if(wind>.56){
+    const peak=640+810*wind+120*Math.sin(t*.71)
+    transient('noise',235,peak,.75,.082*wind,0,.34,sides[1-lee],1.6)
+    air(peak,317,.87,.096,.16,.28,1.6)
+  }
+  switch(effect){
+    case 'dust':
+      for(let i=0;i<4;i++)air(2800+Math.random()*1520,1130,.117,.056,.011,.077*i,2.4)
+      break
+    case 'solar':
+      air(520,3270,.86,.082,.35,0,3)
+      transient('triangle',372,163,.74,.017*amount,.18,.13,sides[lee])
+      break
+    case 'electric':
+      air(4810,1360,.043,.056,.002)
+      air(2950,410,.16,.08,.002,.057)
+      air(4200,1270,.077,.058,.003,.17)
+      break
+    case 'toxic':
+      air(1670,2650,.72,.061,.25)
+      transient('sine',240,693,.108,.022*amount,.13,.018,sides[lee])
+      break
+    case 'sea':
+      air(163,477,.95,.14,.27)
+      air(1990,970,.76,.047,.16,.24)
+      break
+    case 'frost':
+      air(1290,391,.61,.059,.16,0,8)
+      air(2170,532,.13,.062,.006,.24)
+      break
+    case 'ember':
+      air(313,88,.63,.085,.09)
+      for(let i=0;i<3;i++)air(2830,520,.056,.074,.002,.12+i*.09+Math.random()*.055)
+      break
+  }
+}
+
+export function ambience(kind,t,water='',cavern,diving,zone,state,conditions){
+  if(!ctx||silent||paused||ctx.state==='closed')return
+  outdoors=kind!=='off'&&kind!=='cave'&&!inside&&!state?.inside&&!diving&&!cavern
+  const surface=outdoors&&conditions
+  if(surface)kind=surface.sky
+  if(kind==='off'){
+    if(!weatherNodes)return
+    water=''
+  }
+  if(zone&&state&&outdoors)wildSound(zone,state,kind)
   if(!weatherNodes){
     const sample=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate)
     const data=sample.getChannelData(0)
@@ -555,9 +702,12 @@ export function ambience(kind,t,water='',cavern,diving,zone,state){
       filter.type=i?'highpass':'bandpass'
       filter.Q.value=i?.2:1.75;gain.gain.value=0
       src.loop=true;src.buffer=sample
-      src.connect(filter);filter.connect(gain);gain.connect(master)
+      // Only the wind layer pans. The water and precipitation stay wide.
+      const pan=!i&&ctx.createStereoPanner?.()
+      src.connect(filter);filter.connect(gain);gain.connect(pan||master)
+      if(pan)pan.connect(master)
       src.start(0,i*1.77)
-      return {gain,filter}
+      return {gain,filter,pan}
     })
   }
   let depth=0
@@ -573,18 +723,32 @@ export function ambience(kind,t,water='',cavern,diving,zone,state){
     acoustic=kind
     nextEcho=ctx.currentTime+.65
   }
-  const gust=(.69+.19*Math.sin(t*.73)+.11*Math.sin(t*1.51))*(diving?.paused ? .45 : 1)
   const [cutoff,volume,hiss]=beds[kind]||[300,.02,0]
+  let low,high,hz
+  if(surface){
+    // Follow the gust moving the trees and precipitation on screen.
+    const {wind,intensity,storm}=surface
+    low=volume*(.15+.43*intensity)+wind*(storm ? .105 : .074)
+    hz=cutoff*(.55+.37*intensity)+wind*(storm?425:270)
+    high=hiss*(.09+.91*intensity)+wind*.005
+    weatherDetails(t,surface)
+  }else{
+    const swell=(.69+.19*Math.sin(t*.73)+.11*Math.sin(t*1.51))*(diving?.paused ? .45 : 1)
+    low=volume*swell
+    hz=cutoff*(.68+swell*.45-depth*.06)
+    high=hiss
+  }
   // Shape the existing noise bed into slow surf or a continuous current,
   // with no additional looping sources on mobile.
   const sea=water==='sea',river=water==='river',stream=water==='stream'
   const wash=sea?.019+.012*Math.sin(t*1.4):river?.023:stream?.013:water?.005:0
   const highpass=sea?1060:river?1780:stream?3050:3600
-  for(const [i,{gain,filter}] of weatherNodes.entries()){
-    gain.gain.setTargetAtTime(i?hiss+wash:volume*gust,ctx.currentTime,.5)
-    filter.frequency.setTargetAtTime(i?highpass:cutoff*(.68+gust*.45-depth*.06),ctx.currentTime,.65)
+  for(const [i,{gain,filter,pan}] of weatherNodes.entries()){
+    gain.gain.setTargetAtTime(i?high+wash:low,ctx.currentTime,.5)
+    filter.frequency.setTargetAtTime(i?highpass:hz,ctx.currentTime,.65)
+    if(pan)pan.pan.setTargetAtTime(surface?surface.direction*surface.wind*.25:0,ctx.currentTime,.48)
   }
-  if(kind==='rain'&&Math.random()<.66)transient('noise',3800,1200,.08,.04)
+  if(!surface&&kind==='rain'&&Math.random()<.66)transient('noise',3800,1200,.08,.04)
   if(stream&&Math.random()<.29)transient('noise',1550,3400,.112,.063,0,.016)
   if(water==='lake'&&Math.random()<.13)transient('sine',440,860,.105,.026)
   if(!diving?.paused&&(diving||cavern)&&kind!=='off')echo(kind,depth,cavern?.style)

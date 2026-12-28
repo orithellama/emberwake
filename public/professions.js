@@ -19,7 +19,7 @@ const entries=[
   ['Hunting','bow','Defeat monsters, then use bait to tame wild companions.','Lay a snare',{wood:1},{hide:2}],
   ['Herbalism','shroom','Gather wild plants or mushrooms. Collect more at levels 6, 11 and 16.','Spore culture',{flower:1},{shroom:2}],
   ['Smithing','hammer','Forge blades and armor in Crafting. Repair a worn weapon in Survival.','Cast fittings',{ore:2},{parts:2}],
-  ['Alchemy','potion','Gather mushrooms outdoors, then brew tonics in Crafting.','Distil a tonic',{shroom:2},{potion:1}],
+  ['Alchemy','potion','Gather mushrooms and flowers, then brew tonics or mana potions in Craft → Camp.','Distil a tonic',{shroom:2},{potion:1}],
   ['Cooking','fire','Cook a catch near fire. Cooking 2 unlocks glow stew.','Bake travel bread',{shroom:1},{rations:3}],
   ['Construction','house','Place structures and complete civic works. In the campaign, fell trees, mine ore and repair districts in War & aid → Public works.','Run the sawmill',{wood:2},{planks:7}],
   ['Tailoring','shield','Strip fibre from berry bushes and cacti. Sew travel clothes in Survival. A lining raises maximum health.','Fit lining',{hide:2},{lining:1}],
@@ -48,7 +48,7 @@ export const workshopItems={
   pilot:['Pilot','warp','Command a new fleet ship'],sentinel:['Sentinel','gear','Adds 2 defense to a settlement'],chart:['Star chart','compass','Jump to a reported event from safety']
 }
 const materials=workshopItems
-const labels={coin:'Crowns',flower:'Sunleaf',ore:'Star ore',wood:'Heartwood',shroom:'Glowshroom',potion:'Tonic',crystal:'Aether'}
+const labels={coin:'Crowns',flower:'Sunleaf',ore:'Star ore',wood:'Heartwood',shroom:'Glowshroom',potion:'Tonic',manaPotion:'Mana potion',crystal:'Aether'}
 export {xpCap}
 const clean=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,1e9):0
 export function initBook(s){

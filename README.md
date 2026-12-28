@@ -51,7 +51,9 @@ Every pilot starts beside Moth on Bloomreach. Follow the gold arrow to the child
 
 Solo and Friends use the same six acts and unlock requirements. Each pilot chooses whom to trust and how the last bell will ring.
 
-Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. The camera keeps your courier centered as you walk. Each planet gets a forecast every six game hours, about three minutes of active play. Local climates shape what you see as you move from the rainforest into the mountains. [Explore Bloomreach](PLAY.md#explore-bloomreach)
+Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. The camera keeps your courier centered as you walk. [Explore Bloomreach](PLAY.md#explore-bloomreach)
+
+Open **X → Needs → Weather** for local wind, storm warnings and the next two forecasts. The same weather system can bring drizzle to a forest and snow to higher ground. Watch for dust storms in the desert, solar flares on the Solar salt flats and ion storms over Neon Meridian. [See nine weather scenes](docs/images/weather.png)
 
 ## From the forest to the forge
 
@@ -109,7 +111,7 @@ Open the LAN address printed in the terminal. The phone layout is landscape, wit
 - **Dress your courier.** Choose **G → Equipped** or **Y → Setup → Equipment**. Tap your courier to rotate the preview. Save a sword, gun, staff or wand, and bow or crossbow in four slots. **Q** cycles the available weapons while your shield stays equipped. Only the active weapon adds stats and max mana. A shield adds defense and cuts the cost of guarding from 14 stamina to 10. You can still wear Starplate.
 - **Choose a staff or wand.** At equal Magic, a wand shortens the attack interval by 20% and deals 15% less damage per hit. Swapping between the two keeps your normal spell and your quick spell. Choose **Y → Magic** to set them separately.
 - **Try a crossbow.** Forge one in **G → Forge** or find one as loot. Equip it to fire heavy bolts and pin a target for two seconds with Pinning shot. At Archery 6 you can also use the Iron crossbow technique with your Comet bow.
-- **Choose your fighting style.** Press **Y** to compare nine weapon techniques and 60 spells across ten schools. Each school has six Magic ranks. Prepare a spell for **8** and a special for **F** independently of your weapon. Lightning branches between enemies, Thunder also stuns, and higher Hell spells set foes alight.
+- **Choose your fighting style.** Press **Y** to compare nine weapon techniques and 60 spells across ten schools. Each school has six Magic ranks. Prepare a spell for the hotbar (default **8**) and a special for **F** independently of your weapon. Lightning branches between enemies, Thunder also stuns, and higher Hell spells set foes alight.
 - **Hunt the night crawler.** Dodge its marked slam or parry just before impact. Each kill has a 1 in 1,000 chance to drop one of four legendary Fire of the Night weapons. These require courier level 8 and burn targets for four seconds.
 
 Levels take more XP, enemies have more health and tameable wildlife is rarer. Regional fruits and herbs have distinct uses. In **Survival → Needs**, drink water or mix a flask drink with one aether for Ion fizz to restore mana and hydration.
@@ -205,7 +207,7 @@ Each world seed places the four story landmarks at different bearings and distan
 Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Earn regional money from chests, kills and every fourth tree or ore vein outside the guild. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
 
 - **Make a home.** Reach Construction 15 and buy a 500-crown deed in open country. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → My settlement**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
-- **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. Slot 6 makes a campfire from any two pieces of wood. Ordinary enemies remain dangerous.
+- **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. The campfire shortcut (default **6**) uses any two pieces of wood. Ordinary enemies remain dangerous.
 - **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Repair Moth before taking the shuttle to Vesper. Your decisions determine the ending and its daily reward.
 - **Explore the ship.** Press **E** near your repaired ship and choose **Board**. Visit the hold, exchange currency or sleep in your bunk to set a checkpoint.
 - **Intercept pirates.** Between planets, steer around comets and shoot the pirate escorts and flagship. Board the disabled ship, find both deck relays and reach the treasury. You can skip the encounter and land without the bounty.
@@ -251,6 +253,10 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 ## Controls
 
+**Customize all eight slots** with the pencil beside the hotbar. Pin supplies, combat actions, weapons, learned spells or menus. Choose an action already on the bar to swap positions. Each save remembers its own layout.
+
+**Mana potions** restore 40% of maximum MP. Brew one from one aether and two flowers in **Craft → Camp**, or buy one at a general store. Drink from the backpack or assign it under **Edit hotbar → Items**.
+
 | Action | Desktop | Touch |
 | --- | --- | --- |
 | All menus | N | Menus grid |
@@ -266,11 +272,12 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 | Professions and companions | N | Menus → Professions or Companions |
 | Build a camp or village | Z | Menus → Build mode |
 | Change fighting style | Q | Weapon icon |
-| Cast prepared spell | 8 | Spell on the quick bar |
+| Cast prepared spell | 8 by default | Spell on the quick bar |
 | Special attack | F | Special icon |
 | Dodge | Shift | Boots |
 | Teleport forward, roll or jump | T | Selected movement skill |
-| Select tools and use supplies | 1–7 | Quick slots |
+| Use a hotbar shortcut | 1–8 | Tap a slot |
+| Edit hotbar | Right-click a slot or click the pencil | Hold a slot or tap the pencil |
 | Inventory, gear and crafting | B, G, C | Backpack tabs |
 | Skills | K | Menus → Skills |
 | Quest log, story, letters and Fieldbook | J | Journal |
@@ -351,7 +358,7 @@ Run `npm run test:kingdoms` for campaign decisions, local jobs, chart locks, the
 
 Install both engines with `npx playwright install chromium webkit` for the desktop and phone layout checks. Run `npm run test:pack` for inventory, banking and loadouts, `npm run test:panels` for the journal, guide and character menus, and `npm run test:places` for saved destinations and teleportation.
 
-Run `npm run test:graphics` for fixed river crossings, lighting, weather, animation, touch layouts and the Canvas fallback. Set `WEBKIT` to a Playwright WebKit executable to repeat in that engine.
+Run `npm run test:hotbar` to check the editor, shortcuts and potion use on desktop and touch layouts. Run `npm run test:graphics` for fixed river crossings, lighting, weather, animation, touch layouts and the Canvas fallback. Run `npm run test:weather` to check local forecasts, storm effects and rain collection and capture a gallery in `test-results/weather/`. Set `WEBKIT` to a Playwright WebKit executable to repeat in that engine.
 
 Use `npm run test:build-mode`, `npm run test:estate` and `npm run test:companions` to check placement, recruitment, pet storage and save continuity in Playwright.
 

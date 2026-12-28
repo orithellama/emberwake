@@ -6,11 +6,11 @@ import {cargo} from './cargo.js'
 import {bestBuyer} from './imports.js'
 import {icon} from './art/icons.js'
 import {itemArt} from './pack-art.js'
-import {items} from './game.js'
+import {items,manaPotionGain} from './game.js'
 import {supplies} from './wiki-items.js'
 import {plants,usePlant} from './botany.js'
 import {rarityOrder} from './heirlooms.js'
-import {gearInfo,gearRequirement,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,handNotes} from './gear.js'
+import {gearInfo,gearRequirement,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,handNotes,maxMana} from './gear.js'
 import {compareGear} from './gear-comparison.js'
 import {equipment,gearPlaces} from './equipment.js'
 import {workshopItems} from './professions.js'
@@ -57,6 +57,8 @@ export function describe({id,count}){
   if(guildSupplies[id])return {...item,name:guildSupplies[id][0],type:'Guild supply',text:guildSupplies[id][3],bonus:guildSupplies[id][2]}
   if(workshopItems[id])return {...item,name:workshopItems[id][0],type:'Workshop supply',text:workshopItems[id][2]+'.'}
   if(plants[id])return {...item,name:plants[id].name,group:'Food',type:'Wild harvest',text:plants[id].description,bonus:plants[id].source}
+  if(id==='manaPotion')return {...item,name:items[id],group:'Food',type:'Consumable',color:'#92dcff',
+    text:'Restores 40% of max mana. Use here or in a quick slot.'}
   const heal=id==='potion'||id==='shroom'
   return {...item,name:items[id],group:heal?'Food':'Materials',type:heal?'Consumable':id==='flower'?'Herb':'Crafting material',
     text:supplies[id][1],bonus:heal?(id==='potion'?'+36 HP':' +14 HP · −20 hunger'):supplies[id][2]}
@@ -297,6 +299,10 @@ export function packPanel(game,body,{btn,el,openPanel,close},armory,forge,wearin
         if(!refinement(id))action('Village market',()=>openPanel('village'))
       }else if(plants[id]){
         action('Use',()=>{usePlant(game,id);draw()})
+      }else if(id==='manaPotion'){
+        const max=maxMana(s),mana=Math.floor(s.adventure.mana)
+        copy.prepend(el('div','packBonus',mana>=max?'Mana is full':'Mana '+mana+' / '+max+' · +'+manaPotionGain(s,max)+' MP now'))
+        action('Drink mana potion',()=>{if(game.drinkMana())draw()},mana>=max)
       }else if(id==='potion'||id==='shroom'){
         action(id==='potion'?'Drink tonic':'Eat shroom',()=>{game.hot(id==='potion'?3:4);draw()},
           s.hp>=game.max&&(id==='potion'||!s.adventure.hunger))

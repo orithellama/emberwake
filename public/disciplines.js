@@ -211,7 +211,7 @@ export function learned(s,tool,entry){
   }
   return artLevel(s,tool)>=entry.level
 }
-function unlocked(s,tool,id){
+export function unlocked(s,tool,id){
   if(typeof tool!=='string'||!Object.hasOwn(disciplines,tool))return
   const entry=byTool[tool].get(id)
   if(entry&&learned(s,tool,entry))return entry

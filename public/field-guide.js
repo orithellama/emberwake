@@ -41,19 +41,21 @@ const guides=[
   ]],
   ['Combat','sword','guardian','Prepare your attacks','Open the fighting book with Y. Choose a weapon, a spell, a special and a movement skill.',[
     ['Hunting grounds','Use M → Train to find veteran packs. Ranks I to IV start at 8, 12, 18 and 26 regions. Ordinary enemies return after five minutes of play once you move clear. Lair bosses stay defeated.'],
-    ['Attack','Hold Space or the attack button. Q cycles Melee, Gun, Magic and Ranged once you have a bow or crossbow. Press 7 to draw it directly.'],
-    ['Magic','Choose one of ten schools, then a rank. Set your main spell for Space and a separate Quick spell for 8. Wands cast in 20% less time for 15% less damage per hit. Switching between wands and staves keeps both selections.'],
-    ['Crossbows & shields','Forge a crossbow for heavy bolts on 7 and the Pinning shot special. At Archery 6 you can use this technique with any bow. Equip a shield in your left hand to reduce damage and guard for 10 stamina instead of 14.'],
-    ['Abilities','8 casts your spell. F activates your special. T uses your movement skill. Shift or the boots button dodges independently.'],
+    ['Attack','Hold Space or the attack button. Q cycles Melee, Gun, Magic and Ranged once you have a bow or crossbow. The default ranged slot is 7.'],
+    ['Magic','Choose one of ten schools, then a rank. Set your main spell for Space and a separate Quick spell on the hotbar. Wands cast in 20% less time for 15% less damage per hit. Switching between wands and staves keeps both selections.'],
+    ['Crossbows & shields','Forge a crossbow for heavy bolts and the Pinning shot special. At Archery 6 you can use this technique with any bow. Equip a shield in your left hand to reduce damage and guard for 10 stamina instead of 14.'],
+    ['Abilities','Slot 8 casts your quick spell by default. F activates your special. T uses your movement skill. Shift or the boots button dodges independently.'],
     ['Defense','R guards and parries. V toggles sneaking. Low gravity slows projectile travel and attacks but lengthens dodges.']
   ]],
   ['Survival','heart','fire','Stay fed, hydrated and warm','Open Survival with X. Use Needs to drink water or prepare a restorative drink.',[
     ['Recovery','After five minutes out of combat, recover 1% of max HP every 10 seconds, at least 1 HP. Enemy pursuit, attacks and damage restart the wait. Gathering is safe.'],
     ['Drink','Choose Survival → Needs → Water flask → Refill flask in town, aboard ship, in shallow water, in rain or near a generator. Water lowers thirst by 55. Ion fizz uses one drink and one aether to lower thirst by 80 and restore 35 mana.'],
-    ['Night','Hunters appear after 12 seconds outside firelight from 20:00 to 05:00. Use slot 6 to light a fire with any two pieces of wood.'],
+    ['Night','Hunters appear after 12 seconds outside firelight from 20:00 to 05:00. Light a campfire with two wood. Its default slot is 6.'],
     ['Shelter','Stay near a fire or return to town to banish hunters. Rain dims campfires. Rest at one to heal and save a checkpoint.']
   ]],
-  ['Tools & fishing','fish','villager','Gather and cook supplies','Use quick slots 1–7 to change tools, heal or make camp.',[
+  ['Tools & fishing','fish','villager','Gather and cook supplies','Use quick slots 1–8 to change tools, heal or make camp.',[
+    ['Edit hotbar','Tap the pencil, right-click a slot or press and hold it. Choose a number and an action. Picking an action already on the bar swaps the two shortcuts.'],
+    ['Mana potion','Brew 1 aether and 2 flowers in Craft → Camp or buy a potion at a general store. Drink from your backpack or put it on the hotbar to restore 40% of maximum mana.'],
     ['Harvest','Hold E or the action button for four or five chops to fell a tree. Each tree, log or vein gives one piece of the named material. Skill levels, tools and kits add XP when you finish a tree or vein.'],
     ['Refine','Select timber or ordinary ore in Backpack → Refine → Refine one. You spend one piece to make forge stock. Refined ore has a 25% chance to give aether.'],
     ['Harvest log','Open My courier → Collection → Harvests for wood and ore counts and where to find each material.'],

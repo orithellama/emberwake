@@ -107,9 +107,12 @@ test('survey weather persists through watch changes and wet streetside ground pr
       assert.equal(weather(game.s),kind)
       return trace(game).filter(c=>c[0]==='deposit')
     }
-    const first=deposits(179)
+    let boundary=540
+    while(boundary<50000&&[boundary-1,boundary+1].some(minutes=>weather({...game.s,minutes})!==kind))boundary+=forecastMinutes
+    assert.ok(boundary<50000)
+    const first=deposits(boundary-1)
     assert.ok(first.length)
-    assert.deepEqual(deposits(181),first)
+    assert.deepEqual(deposits(boundary+1),first)
     if(kind==='rain'){
       const [x,y]=first[0].slice(-4)
       assert.ok(puddleAt(game.zone,x+14-W/2,y+3-H/2,game))

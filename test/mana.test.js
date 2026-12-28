@@ -1,11 +1,89 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Game,newGame,nextXP} from '../public/game.js'
+import {Game,newGame,nextXP,manaPotionGain} from '../public/game.js'
+import {validate} from '../public/voyage.js'
+import {capacity,stacks,dropStack,takeLoot} from '../public/pack.js'
+import {trade,nearestSite} from '../public/realms.js'
+import {category,accepts} from '../public/stores.js'
 import {skillThreshold} from '../public/progression.js'
 import {design,equip,gearInfo,maxMana,nightWeapons,slots,stats} from '../public/gear.js'
 import {equipArt} from '../public/disciplines.js'
 import {rest,spend,supply,tickAdventure} from '../public/adventure.js'
 import {usePlant} from '../public/botany.js'
+
+test('mana potions use the active mana pool and spend one bottle only if it helps',()=>{
+  const old=newGame(10)
+  delete old.bag.manaPotion
+  validate(old)
+  const g=new Game(old),s=g.s,a=s.adventure
+  assert.equal(s.bag.manaPotion,0)
+  a.mana=0
+  assert.equal(g.drinkMana(),false)
+  assert.equal(a.mana,0)
+  s.bag.manaPotion=3
+  s.hp=30
+  assert.equal(g.drinkMana(),true)
+  assert.equal(a.mana,40)
+  assert.equal(s.hp,30)
+  assert.equal(s.bag.potion,2)
+  s.level=8
+  const staff=nightWeapons.find(w=>w.slot==='staff')
+  s.armory.owned=[{id:staff.id,count:1}]
+  assert.ok(equip(g,staff.id))
+  const max=maxMana(s),gain=Math.ceil(max*.4)
+  assert.ok(gain>40)
+  a.mana=.25
+  assert.equal(manaPotionGain(s),gain)
+  assert.ok(g.drinkMana())
+  assert.equal(a.mana,gain+.25)
+  a.mana=max-.25
+  assert.equal(manaPotionGain(s),1)
+  assert.ok(g.drinkMana())
+  assert.equal(a.mana,max)
+  s.bag.manaPotion=1
+  assert.equal(g.drinkMana(),false)
+  assert.equal(s.bag.manaPotion,1)
+})
+
+test('mana potions accept mixed local flowers, respect pack limits and train Alchemy',()=>{
+  const g=new Game(newGame(14)),s=g.s
+  s.bag.flower=3
+  s.armory.owned=Array.from({length:capacity(s)-stacks(s).length},(_,id)=>({id,count:1}))
+  assert.equal(stacks(s).length,capacity(s))
+  const before=structuredClone(s.bag)
+  g.craft('manaPotion')
+  assert.deepEqual(s.bag,before)
+  s.bag.flower=1
+  s.armory.owned.pop()
+  s.bag.raw1flower=1
+  g.craft('manaPotion')
+  assert.equal(s.bag.manaPotion,1)
+  assert.equal(s.bag.crystal,before.crystal-1)
+  assert.equal(s.bag.raw1flower+s.bag.flower,0)
+  assert.equal(s.skill.craft,15)
+  assert.equal(s.professions.alchemy,15)
+  assert.equal(s.professions.smithing,0)
+  assert.equal(stacks(s).length,capacity(s)-1)
+})
+
+test('the same bottle can be traded, dropped and recovered after a reload',()=>{
+  const g=new Game(newGame(14)),s=g.s,id='manaPotion'
+  s.bag.coin=200
+  const stock=nearestSite(s).stock[id]
+  assert.equal(category(id),'Food')
+  assert.ok(accepts('magic',id))
+  assert.equal(trade(g,id,true,2),'')
+  assert.equal(nearestSite(s).stock[id],stock-2)
+  assert.ok(dropStack(g,id))
+  validate(s)
+  const h=new Game(structuredClone(s))
+  assert.equal(h.s.bag[id],1)
+  assert.ok(takeLoot(h,h.zone.objects.find(o=>o.item===id)))
+  assert.equal(h.s.bag[id],2)
+  assert.equal(trade(h,id,false,2),'')
+  assert.equal(nearestSite(h.s).stock[id],stock)
+  assert.equal(h.s.bag[id],0)
+})
 
 test('Courier and Magic levels grow the pool independently',()=>{
   const g=new Game(newGame(10)),s=g.s

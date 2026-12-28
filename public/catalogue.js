@@ -223,14 +223,19 @@ export function guidePages() {
       'Highway ambush':'Catch a travelling merchant on open ground. Choose Caravan in their shop. Fight the attackers for 42 crowns and 4 standing, or the escorts for 85 crowns and −9 standing. One contract per day.'},
     'Keep an eye out for extra lost couriers in the wilderness. The coach moves while you travel. Reopen the Fieldbook for its latest position.',
     ['guide-night','rare-resin','rare-pearl','rare-starheart'])
+  add('hotbar','Custom hotbar',['icon','editBar'],
+    'Tap the pencil next to the eight slots, right-click a shortcut or hold it on a touchscreen. Select a number, then choose an item, action, weapon, spell or menu. Picking a numbered action swaps the two slots.',
+    {'Default 1–3':'Main weapon · Axe · Pickaxe','Default 4–6':'Tonic · Mushroom · Campfire','Default 7–8':'Bow or crossbow · Quick spell',Items:'Shows remaining supplies',Spells:'Unlocked spells share your attack cooldown',Reset:'Restores the original shortcuts'},
+    'Quick spell follows the Fighting book. Assign a named spell to cast it independently. Assigning a weapon draws whatever you have equipped for that style. Your layout stays with your saved courier.',
+    ['guide-menus','guide-combat','guide-potions','item-manaPotion','recipe-manaPotion'])
   add('menus','Menus & shortcuts',['icon','menus'],
     'Press N or tap the grid to open Menus. You can jump from one panel to another or choose Back to return. Press Esc to close a panel.',
     {Inventory:'B Items · G Gear · C Craft · Wallet',Character:'K Skills · Y Fighting book · X Survival · Companions',
       Journal:'J Quest log · Story · Guild quests · Dungeons · Twelve Thrones · Starfall Trials · Letters · Fieldbook',Activities:'Professions · Fish · Forge · Z Build mode',
       Realm:'L Realm overview · U My settlement · Growth · War & aid',Travel:'M World map · Ships · Ship upgrades · Take off',
       System:'H Guide · P Friends · Esc Settings'},
-    'The backpack also has tabs for Gear, Craft, Fish and Wallet. To trade at a shop or use Crown Bank, visit the building in person.',
-    ['guide-skills','guide-pack','guide-gear','guide-housing','ship-moth','guide-coop'])
+    'Use the pencil beside the hotbar to customize all eight shortcuts. To trade at a shop or use Crown Bank, visit the building in person.',
+    ['guide-hotbar','guide-skills','guide-pack','guide-gear','guide-housing','ship-moth','guide-coop'])
   const refs={Combat:[],Gathering:[],Artisan:[],Advanced:[]}
   for(const t of trades)refs[t.group].push([t.name,'profession-'+t.id])
   refs.Combat.push(['Combat','skill-combat'])
@@ -248,12 +253,12 @@ export function guidePages() {
     'Landing sites, settlements, player towns and interiors are safe from night spawns. Ordinary monsters can still guard a cave or a chest.',
     ['guide-shelter','place-inn','station-bunk'])
   add('shelter','Campfires & night demons',['entity','fire',0,0],
-    'Press 6 or tap the fire slot to light a campfire. Return to its shelter to banish night demons and crawlers and reset exposure. A nearby fire across a region boundary still counts.',
+    'Tap the fire shortcut (6 by default) to light a campfire. Return to its shelter to banish night demons and crawlers and reset exposure. A nearby fire across a region boundary still counts.',
     {Fuel:'2 pieces of any wood',Protection:n.shelter+' px','Maximum glow':n.campGlow+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
     'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.',
     ['recipe-fire','creature-night-demon','creature-night-crawler','guide-respawn'])
   add('combat','Weapons & special powers',['icon','sword'],
-    'Open the fighting book with Y. Use Setup → Equipment to change your gear. Magic has ten schools with six ranks each. Choose your main spell, bind a quick spell to 8 and select a special from any unlocked discipline. Follow weapon makes F change with your weapon. Q cycles your saved Melee, Gun, Magic and Ranged weapons. Slot 7 draws a bow or crossbow directly. Low gravity slows projectiles.',
+    'Open the fighting book with Y. Use Setup → Equipment to change your gear. Magic has ten schools with six ranks each. Choose your main spell, prepare a quick spell (8 by default) and select a special from any unlocked discipline. Follow weapon makes F change with your weapon. Q cycles your saved Melee, Gun, Magic and Ranged weapons. The bow shortcut defaults to 7. Low gravity slows projectiles.',
     {Special:'F · 20 stamina or 24 mana','Special recharge':'5 s, or 2.5 s with tier 3 warp core',Dodge:'Shift or boots',Movement:'T · Teleport, Roll or Jump',Teleport:'4 seconds, 2 after Highmere',Roll:'20 stamina · 2.5 seconds',Jump:'24 stamina · 4 seconds · stuns nearby foes on landing'},
     'Direct hits earn 3 mastery XP plus 1 XP per 4 damage to elites, 5 to veterans and bosses or 12 to other native creatures with at least 100 HP. Overkill and wounds earn no bonus. Reach level 2 with '+skillThreshold(2)+' XP. Critical strikes deal 1.5× base damage. Sword criticals cause bleeding for three seconds. Specials ignore evasion. Check your character for accuracy, critical and dodge chances.',
     ['skill-sword','skill-gun','guide-casting','guide-reach','art-firewave','art-bow','art-crossbow','guide-powers'])
@@ -277,10 +282,10 @@ export function guidePages() {
     'Check the timer beneath the clock. Find the four guardian powers in Menus → Relics.',
     ['trophy-0','trophy-1','trophy-2','trophy-3'])
   add('potions','Potions, food & healing',['icon','potion'],
-    'Brew a tonic in Craft with two glowshrooms and one sunleaf. Drink it from quick slot 4. In a hurry, eat a raw glowshroom with slot 5. Tonics restore missing health. Meals can also relieve hunger at full health.',
-    {Recovery:'After 5 minutes out of combat, regain 1% of max HP every 10 seconds, rounded to at least 1 HP. Hits and pursuit reset the wait.',Tonic:'36 HP',Glowshroom:'14 HP','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 sunleaf'},
+    'In Craft → Camp, mix two glowshrooms and one sunleaf for a tonic or one aether and two flowers for a mana potion. General stores sell both drinks. Use the backpack or assign them to quick slots. The default bar puts tonics on 4 and glowshrooms on 5.',
+    {Recovery:'After 5 minutes out of combat, regain 1% of max HP every 10 seconds, rounded to at least 1 HP. Hits and pursuit reset the wait.',Tonic:'36 HP','Mana potion':'40% of max MP',Glowshroom:'14 HP','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 sunleaf'},
     'Bring a fresh catch to a fire, cook it and open Fish → Meals to eat. At Cooking level 2 add a leaf and a mushroom for glow stew.',
-    ['item-potion','recipe-potion','item-shroom','meal-4'])
+    ['item-manaPotion','recipe-manaPotion','item-potion','recipe-potion','item-shroom','meal-4'])
   add('pack','Backpack & bank',['icon','bag'],
     'Open the backpack with B. Each distinct design or ingredient takes one slot. Equipped gear stays on your character. Only spare copies stack in the bag. Wallet balances and permanent upgrades use no slots. Choose Upgrade to expand your pack.',
     {Start:'28 slots',...Object.fromEntries(packUpgrades.map(({level,coin,name},i)=>
@@ -319,7 +324,7 @@ export function guidePages() {
     ['guide-villagers','domain-wall','domain-barracks','civic-civic'])
   add('respawn','Respawn & checkpoints',['entity','shrine',0,0],
     'A fall returns you to a safe point in your current realm with full health and your belongings. Use My settlement → Respawn to select home, a crafted camp or the ship landing.',
-    {Settlement:'U',Camp:'Quick slot 6',Bunk:'4 hours of rest',Home:'8 hours of rest'},
+    {Settlement:'U',Camp:'Quick slot 6 by default',Bunk:'4 hours of rest',Home:'8 hours of rest'},
     'Resting at a fire or sleeping in the cabin changes your checkpoint. A checkpoint in another realm defaults to the current landing site.',
     ['station-bunk','guide-housing','guide-shelter'])
   add('maps','Maps, gravity & fast travel',['icon','map'],

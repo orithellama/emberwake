@@ -42,7 +42,7 @@ Wild trees and veins yield one piece each. Tools, training and field kits grant 
 
 You start with two beds on each planet. Farming levels 5, 10, 15 and 20 add one each. Cropland adds two more, for a maximum of eight. Vesper has no open soil.
 
-**Planning around rain.** Check **Survival → Needs**. The world seed, planet and clock determine the forecast. It updates at 03:00, 09:00, 15:00 and 21:00, every three minutes of active play. Resting advances the clock. Travelling across a region boundary keeps the same forecast. A change in climate can still bring rain in the jungle or snow in the high country.
+**Planning around rain.** Check **Survival → Needs → Weather** for current conditions and the next two forecasts. The world seed, planet and clock determine the forecast. It updates at 03:00, 09:00, 15:00 and 21:00, every three minutes of active play. Resting advances the clock. Travelling across a region boundary keeps the same forecast. A change in climate can still bring rain in the jungle or snow in the high country. Drizzle, rain and downpours all let you water beds for free.
 
 ## Native species by world
 
