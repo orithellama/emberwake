@@ -53,6 +53,13 @@ try{
   await once(host.stdout,'data',{signal:AbortSignal.timeout(15000)})
   browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
   const a=await pilot(browser,'Oak'),b=await pilot(browser,'Pine',true),c=await pilot(browser,'Elm')
+  const count=(player,n)=>player.page.waitForFunction(
+    n=>document.querySelector('#worldOnline').textContent===n+' online',n)
+  await Promise.all([a,b,c].map(p=>count(p,3)))
+  const title=await browser.newPage()
+  await title.goto(origin)
+  await title.getByText('Players online · 3',{exact:true}).waitFor()
+  await title.close()
   await a.invite('Pine')
   await b.press('Decline')
   await b.button('Join party').waitFor({state:'hidden'})
@@ -89,6 +96,9 @@ try{
   await a.partyLog.waitFor({state:'hidden'})
   assert.equal(await a.button('Leave party').count(),0)
   assert.deepEqual(c.messages.filter(e=>e.kind==='party').map(e=>e.text),['Ready for the raid'])
+  await c.page.close()
+  await count(a,2)
+  await count(b,2)
   assert.deepEqual(errors,[])
   console.log('Party invite, decline, join, private chat, roster updates, departure and disband passed.')
 }finally{

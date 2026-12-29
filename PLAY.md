@@ -26,6 +26,8 @@ In **PvE only**, fight monsters together without player attacks or duels. In **P
 3. Run `node server.js`. Keep that terminal open.
 4. Visit [http://127.0.0.1:4281](http://127.0.0.1:4281/) and choose **Create courier** or **New Game**.
 
+**Players online** on the main menu counts people in official worlds. During play the count below the clock is for your current world or private server. A small portrait beside a name marks a real player. Friends have a green portrait. Right-click a player or press and hold their name on a phone to inspect, trade or chat.
+
 Click or tap the ground to walk. Select a person, door, chest, tree, ore vein or enemy to approach and act automatically. Move manually to stop. Walk north from the ship to visit town. Use **WASD** or the arrow keys to move. Press **E** to interact, **Space** to attack, **J** for the journal and **M** for the map. **H** opens the full field guide.
 
 ## Browse the wiki

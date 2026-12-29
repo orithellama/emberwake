@@ -75,7 +75,8 @@ async function phone(browser,viewport,insets){
   await page.goto(origin)
   await logo()
   assert.match(await page.locator('#landing').evaluate(el=>getComputedStyle(el).backgroundImage),/title\.webp/)
-  for(const id of ['#subtitle','#titleCreate','#titleServers','#titleScores','#titleWiki','#titlePlay','#titleSettings','#titleGuide','#titleSound','#version'])await check(id)
+  await page.getByText(/^Players online · 0$/).waitFor()
+  for(const id of ['#titleOnline','#subtitle','#titleCreate','#titleServers','#titleScores','#titleWiki','#titlePlay','#titleSettings','#titleGuide','#titleSound','#version'])await check(id)
   for(const [toggle,last] of [['#titleSettings','#zoom'],['#titleGuide','#guide a']]){
     await tap(toggle)
     await check('#panel',{wide:true})
@@ -120,6 +121,8 @@ async function phone(browser,viewport,insets){
   await page.waitForURL(origin+'/?world=1')
   for(const id of ['#loading','#landing'])await page.locator(id).waitFor({state:'hidden'})
   await ready()
+  await page.getByText(/^1 online$/).waitFor()
+  await check('#worldOnline')
   await check('#player',{wide:true})
   for(const id of ['#region','#quest','#worldPilots','#minimap','#joystick','#attack','#use','#dodge','#guard','#switch','#special','#blink','#quickTray','#editBar'])await check(id)
   assert.equal(await page.locator('#hotbar .slot').count(),8)

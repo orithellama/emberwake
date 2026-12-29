@@ -57,6 +57,32 @@ qualities.forEach((button,i)=>button.onclick=()=>set('quality',i+1))
 $('adaptive').onclick=()=>set('adaptive',read('adaptive')==='off'?'on':'off')
 $('zoom').onclick=()=>set('zoom',zooms[(zooms.indexOf(+read('zoom')||1)+1)%zooms.length])
 const demo=document.querySelector('meta[name="emberwake-online"]')?.dataset.auth==='local'
+// Only poll while the menu is visible. The same cached directory powers
+// world selection. Never infer population from highscores or nearby players.
+let populationTimer,populationRequest
+async function refreshPopulation(){
+  clearTimeout(populationTimer)
+  populationRequest?.abort()
+  if(document.hidden)return
+  const request=populationRequest=new AbortController()
+  const timeout=setTimeout(()=>request.abort(),10000)
+  try{
+    const response=await fetch('/api/worlds',{cache:'no-store',signal:request.signal})
+    if(!response.ok)throw Error()
+    const {worlds}=await response.json()
+    const count=worlds.reduce((sum,w)=>sum+w.online,0)
+    if(request!==populationRequest||!Number.isSafeInteger(count))return
+    const text='Players online · '+count.toLocaleString()
+    if($('titleOnline').textContent!==text)$('titleOnline').textContent=text
+  }catch{
+    if(request===populationRequest&&!document.hidden)$('titleOnline').textContent='Online count unavailable'
+  }finally{
+    clearTimeout(timeout)
+    if(request===populationRequest&&!document.hidden)populationTimer=setTimeout(refreshPopulation,20000)
+  }
+}
+void refreshPopulation()
+document.addEventListener('visibilitychange',refreshPopulation)
 let statusCheck
 async function refreshPlay(){
   statusCheck?.abort()

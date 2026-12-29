@@ -17,6 +17,8 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   const demo=document.querySelector('meta[name="emberwake-online"]')?.dataset.auth==='local'
   const destination=server===undefined?'/worlds.html':'/my-servers.html'
   let socket,session,serial=0,closed=false,leaving=false,syncing=false
+  const population=document.getElementById('worldOnline')
+  let lastCount
   let foundPit=false,seq=0,inputTimer
   let inputs=[]
   // Predict locally, then send compact input batches in socket order. Never
@@ -220,6 +222,12 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       if(closed||leaving)return
       if(wounded)correct(wounded,'hit')
       updatePeers(current(),players)
+      if(population&&online!==lastCount&&Number.isSafeInteger(online)){
+        lastCount=online
+        population.textContent=online+' online'
+        population.title=server===undefined?'Players in World '+world:'Players on this private server'
+        population.hidden=false
+      }
       social.sync(events,revision)
       const g=current()
       if(session.mode!=='pve'&&!foundPit&&!g.s.inside&&localBiome(g.s,g.zone)==='desert'){

@@ -2,6 +2,7 @@ import { actor } from './art/actors.js'
 import { townscape } from './art/townscape.js'
 import { scenery } from './art/scenery.js'
 import { icon } from './art/icons.js'
+import { paintPlayerLabels,playerAt } from './player-labels.js'
 import { play } from './sound.js'
 
 const labels={coin:'Crowns',wood:'Quay oak',ore:'Tide iron',tonic:'Tonics',shard:'Shards'}
@@ -153,12 +154,14 @@ function scene(canvas,locations) {
     }
     for(let i=0;i<18;i++)sprite(ctx,picture(i%3?'bush':'flower'),roll(500),277+roll(10))
   }
+  const signs=[]
   function label(x,y,text,color='#fff4c9',font=13) {
     g.font=font+'px Jersey,monospace'
     g.textAlign='center'
     const half=g.measureText(text).width/2+4
     x=Math.round(Math.max(half,Math.min(500-half,x)))
     y=Math.round(Math.max(10,y))
+    signs.push({left:x-half,right:x+half,top:y-font+2,bottom:y+4})
     dot(g,x-half,y-font+2,'#1b1229de',Math.ceil(half*2),font+2)
     g.fillStyle=color
     g.fillText(text,x,y)
@@ -174,6 +177,7 @@ function scene(canvas,locations) {
     dot(g,x-15,y+1,me?'#6ef5c4':'#ff676b',Math.ceil(30*p.hp/p.max),3)
   }
   return (s,cursor,received,target) => {
+    signs.length=0
     backdrop(s)
     const time=performance.now(), frame=Math.floor(time/148)%4, t=s.t+Math.min(280,time-received)
     g.drawImage(base,0,0)
@@ -238,6 +242,7 @@ function scene(canvas,locations) {
     }
     if(cursor)circle(cursor.x,cursor.y,5,'#fff6ac','#33204266')
     const pilots=s.players.filter(p=>p.zone===s.zone)
+    const nameplates=[]
     const visible=new Set(pilots.map(p=>p.id))
     for(const id of locations.keys())if(!visible.has(id))locations.delete(id)
     for(const p of [...foes,...pilots].sort((a,b)=>a.y-b.y)) {
@@ -263,8 +268,8 @@ function scene(canvas,locations) {
         g.beginPath();g.moveTo(x,y-15);g.lineTo(p.slash.x,p.slash.y-13);g.stroke()
       }
       life(x,y-art.height-6,p,me||p.ally)
-      if(player&&p.skulled)g.drawImage(skull,Math.round(x+14),Math.round(y-art.height-6),17,17)
-      if(player)label(x,y+12,p.name.slice(0,14),me?'#ffde68':(s.zone==='arena'||s.zone==='wilderness')&&!p.ally&&!p.safe?'#ff9697':'#afffef',13)
+      if(player)nameplates.push({id:p.id,name:p.name,x,y,head:y-art.height-6,me,friend:p.ally,skull:p.skulled&&skull,
+        hostile:(s.zone==='arena'||s.zone==='wilderness')&&!p.ally&&!p.safe})
     }
     if(deep||s.zone==='raid') {
       const boss=s.raid.foes[0]
@@ -273,6 +278,7 @@ function scene(canvas,locations) {
       label(250,16,s.raid.until?'Cleared · Next '+(deep?'sector':'raid')+' in '+Math.max(0,Math.ceil((s.raid.until-t)/1000))+'s':
         stage+(s.raid.number+1)+' · '+health,'#ffe287',15)
     }
+    return paintPlayerLabels(g,nameplates,23,signs)
   }
 }
 
@@ -443,6 +449,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
   root.replaceChildren()
   root.classList.add('frontier')
   const locations=new Map()
+  let playerLabels
   const board=surface(), paint=scene(board,locations), toolbar=n('div','','frontBar'), panel=n('div','','frontSheet')
   board.setAttribute('aria-label','Lantern Quay. Tap the ground to move, or use WASD.')
   const stage=n('div','','frontStage'), footer=n('div','','frontBar'), info=n('div','','frontStats')
@@ -655,6 +662,8 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
       {x:(e.clientX-box.left)*500/box.width,y:(e.clientY-box.top)*280/box.height}
   }
   function hit(target){
+    const label=playerAt(playerLabels,target.x,target.y)
+    if(label)return s.players.find(p=>p.id===label.id&&p.id!==s.id&&p.zone===s.zone)
     return s.players.find(p=>{
       const at=locations.get(p.id)
       return at&&p.id!==s.id&&p.zone===s.zone&&Math.abs(at.x-target.x)<16&&target.y>=at.y-34&&target.y<=at.y+10
@@ -729,7 +738,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
   window.addEventListener('blur',()=>{keys.clear();aim=null;sweep=null;auto=false;stop=true},options)
   function draw() {
     if(!root.isConnected){dispose();return}
-    if(s&&!document.hidden)paint(s,aim,received,targetId)
+    if(s&&!document.hidden)playerLabels=paint(s,aim,received,targetId)
     frame=requestAnimationFrame(draw)
   }
   async function poll() {

@@ -5,6 +5,7 @@ import {heirloomFor} from './heirlooms.js'
 import {combatLevel} from './hero.js'
 import {marked,markLabel,refugeRadius} from './city-watch.js'
 import {icon} from './art/icons.js'
+import {paintPlayerLabels,playerAt} from './player-labels.js'
 import {threatFX,threatLabel,relicLight} from './art/bloodsteel.js'
 import {sealCircle,courtAura,relicBurst} from './art/thrones.js'
 import {trailSprite,cistern,trailGlint} from './art/expeditions.js'
@@ -450,6 +451,8 @@ export class View{
   }
   pickPilot(e){
     const {px,py}=this.screenPoint(e)
+    const label=playerAt(this.playerLabels,px,py)
+    if(label)return {id:label.id,name:label.name}
     for(let i=this.list.length-1;i>=0;i--){
       const {x,y,o}=this.list[i]
       if(o.kind==='peer'&&Math.abs(x-px)<=15&&py>=y-40&&py<=y+3)return {id:o.id,name:o.name}
@@ -711,7 +714,9 @@ export class View{
     if(!aerial)battleLight(g,game,ox,oy,glow,q)
 
     atmosphere(g,game,day,w,h,q)
+    this.playerLabels=null
     if(aerial)return
+    this.signs=game.peers?.size?[]:null
     // Keep warnings, target bars and the quest marker above the weather.
     if(!roomView&&!z.moon){
       veil(g,game,w,h,cx,cy,night,day.sky)
@@ -749,6 +754,7 @@ export class View{
     if(courier&&game.guardUntil>t)guardFX(rect,game,courier.x,courier.y-10)
     if(!afloat(game))courierFX(rect,glow,courier?.riderLift?{...courier,y:courier.y-courier.riderLift}:courier,game,colors,q)
     const inquiry=['king','guard','archive','archive','lunar','relay','lunar','king'][s.crown?.stage??0]
+    const pilots=[]
     for(const item of list){
       const {o,x,y,image,cell}=item
       if(o.kind==='pickup'){
@@ -788,8 +794,9 @@ export class View{
         if(!o.state)this.text('☾',x,y-image.height-7,'#ffb2b4',13)
       }
       if(o.kind==='peer'){
-        this.text(o.name,x,y-36,'#9bffe6',12)
-        if(o.skulled)g.drawImage(this.skullIcon??=icon('skull'),x-10,y-60,20,20)
+        // The extra 18 pixels in an equipped sprite are for weapon swings.
+        if(!item.offscreen)pilots.push({id:o.id,name:o.name,x,y,head:y-29,friend:o.v,
+          skull:o.skulled&&(this.skullIcon??=icon('skull'))})
         continue
       }
       if(o.kind==='watch'){
@@ -907,6 +914,12 @@ export class View{
         if(glow)rect(x+1,y-1,1,3,'#fff8cd')
       }else rect(x,y,c>.4?2:1,1,['#ffa2aabb','#ff8534','#fff4d8','#e567f4','#58d1f6'][skyR])
     }
+    if(pilots.length){
+      if(courier)pilots.push({x:courier.x,y:courier.y,
+        head:courier.y-(skull?55:33)-(courier.riderLift||0)})
+      this.playerLabels=paintPlayerLabels(g,pilots,36,this.signs)
+    }
+    this.signs=null
     for(const o of game.fx){
       const x=o.x+ox,y=o.y+oy,f=1-o.life/o.ttl
       if(o.sigil!=null){
@@ -988,6 +1001,10 @@ export class View{
     const g=this.g
     g.textAlign='center';g.textBaseline='middle'
     g.font=size+'px Jersey, monospace';g.lineWidth=2;g.strokeStyle='#22162e'
+    if(this.signs){
+      const half=g.measureText(label).width/2
+      this.signs.push({left:x-half,right:x+half,top:y-size/2,bottom:y+size/2})
+    }
     g.strokeText(label,round(x),round(y));g.fillStyle=color;g.fillText(label,round(x),round(y))
   }
 }

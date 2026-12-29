@@ -389,3 +389,8 @@ a.action{display:inline-flex;align-items:center;color:var(--cream);text-decorati
 }
 
 a.action.sourceLink{white-space:nowrap;min-height:42px;color:var(--mint)}
+
+.playerCount{white-space:nowrap;color:var(--mint);text-shadow:var(--shadow);line-height:1.05}
+.playerCount::before{content:'';display:inline-block;width:.41em;height:.41em;vertical-align:.09em;margin-right:.38em;background:currentColor;box-shadow:0 0 0 2px var(--ink)}
+#titleOnline{margin-left:1em;font-size:1.13em}
+#worldOnline{font-size:clamp(15px,1.35cqw,20px)}
