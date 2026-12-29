@@ -375,29 +375,45 @@ export function seriesOf(p) {
 const normalize = text => String(text).normalize('NFKD').toLowerCase()
   .replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim()
   .replace(/\bcow ?hides?\b/g,'cowhide').replace(/\barmour\b/g,'armor').replace(/\bhigh scores?\b/g,'highscore')
-const index = catalogue.map(p=>({
-  page:p, title:normalize(p.name), body:normalize([p.name,p.category,p.category==='Gear'?gearLabels[p.stats.Slot]:'',
+// Keep browsing independent of the full text index. On smaller devices
+// normalizing thousands of recipes can otherwise hold up the first paint.
+const index = new WeakMap()
+function indexed(p){
+  if(index.has(p))return index.get(p)
+  const record={title:normalize(p.name),body:normalize([p.name,p.category,p.category==='Gear'?gearLabels[p.stats.Slot]:'',
     p.description,p.source,p.rumor,p.history,p.caption,...Object.entries(p.stats).flat(),questSeries[p.series],
     ...Object.entries(p.refs||{}).flatMap(([label,rows])=>[label,...rows.map(([text])=>text)]),
-    ...(p.steps||[]).flatMap(step=>[step.text,step.guide])].join(' ')),
-}))
+    ...(p.steps||[]).flatMap(step=>[step.text,step.guide])].join(' '))}
+  index.set(p,record)
+  return record
+}
+export function warmIndex(start,limit){
+  const end=Math.min(start+limit,catalogue.length)
+  for(let i=start;i<end;i++)indexed(catalogue[i])
+  return end
+}
 const number = n => Number.isSafeInteger(Number(n)) && +n>0 ? Number(n) : 1
 
-export function searchCatalogue({q='',category='',slot='',rarity='',material='',series='',tier='',page=1,saved}={}) {
+export function matchingEntries({q='',category='',slot='',rarity='',material='',series='',tier='',saved}={}) {
   const text = normalize(String(q).slice(0,100)), tokens = text.split(' ').filter(Boolean)
   const all = !category || category==='All'
+  if(!tokens.length&&all)return catalogue
   const exact=[],prefix=[],names=[],others=[]
-  for (const {page:p,title,body} of index) {
+  for (const p of catalogue) {
     if (!all && (category==='Saved' ? !saved?.has(p.id) : p.category!==category)) continue
     if (category==='Gear' && ((slot && p.stats.Slot!==slot) || (rarity && p.stats.Rarity!==rarity) || (material && p.stats.Material!==material))) continue
     if (category==='Quests' && ((series && seriesOf(p)!==series) || (series==='Guild' && tier && tier!==p.tier))) continue
-    if (!tokens.length) others.push(p)
-    else if (title===text) exact.push(p)
+    if (!tokens.length) { others.push(p);continue }
+    const {title,body}=indexed(p)
+    if (title===text) exact.push(p)
     else if (title.startsWith(text)) prefix.push(p)
     else if (tokens.every(t=>title.includes(t))) names.push(p)
     else if (tokens.every(t=>body.includes(t))) others.push(p)
   }
-  const matches = [...exact,...prefix,...names,...others]
+  return [...exact,...prefix,...names,...others]
+}
+export function searchCatalogue({page=1,...filters}={}) {
+  const matches=matchingEntries(filters)
   const count = matches.length, pages = Math.ceil(count/pageSize)
   const current = Math.min(number(page),pages || 1), start = (current-1)*pageSize
   return {entries:matches.slice(start,start+pageSize), count, page:current, pages}

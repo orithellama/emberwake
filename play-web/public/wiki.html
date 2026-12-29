@@ -17,14 +17,14 @@
   <a class="skip" href="#results">Skip to entries</a>
   <header>
     <div class="top wrap">
-      <a class="brand" href="./wiki.html" aria-label="Emberwake Wiki home"><canvas id="logo" width="160" height="37"></canvas><span>Wiki</span></a>
+      <a class="brand" href="./wiki.html" aria-label="Emberwake Wiki home"><img id="logo" src="./wiki-logo.png" width="160" height="37" alt="Emberwake"><span>Wiki</span></a>
       <button id="saved" aria-pressed="false" aria-label="Show saved entries"><i data-icon="star"></i><span>Saved</span><strong>0</strong></button>
       <a class="play" href="./index.html"><i></i>Play<span> game</span></a>
     </div>
   </header>
   <main class="wrap">
     <section class="banner" aria-label="Wiki search">
-      <canvas id="horizon" width="680" height="105" aria-hidden="true"></canvas>
+      <img id="horizon" src="./wiki-horizon.png" width="680" height="105" fetchpriority="high" alt="">
       <h1>The courier’s field guide</h1>
       <div class="search" role="search">
         <label for="query" aria-label="Search the wiki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></label>
@@ -36,13 +36,24 @@
       <nav class="categories" aria-label="Browse wiki categories">
         <h2>Categories</h2>
         <div id="sections"></div>
-        <select id="category" aria-label="Choose a category"></select>
+        <select id="category" aria-label="Choose a category"><option value="" disabled>Categories</option></select>
       </nav>
       <section id="results" tabindex="-1" aria-labelledby="heading">
+        <section id="welcome" aria-labelledby="welcomeTitle" hidden>
+          <div>
+            <h2 id="welcomeTitle">Your first day on Bloomreach</h2>
+            <p>You’re a courier searching for your sister Nell. Her ship, Moth, has returned after seven years. Follow the gold arrow to the child beside the wreck to start the story.</p>
+            <nav aria-label="Start playing">
+              <a href="?category=Guides#guide-start">Getting started</a>
+              <a href="?category=Quests&amp;series=Story#kingdoms-chapter-1">First quest ›</a>
+              <a href="?category=Quests&amp;series=Story">Story walkthroughs ›</a>
+            </nav>
+          </div>
+          <img src="./wiki-scenes/kingdoms-chapter-1.webp" width="432" height="264" loading="lazy" decoding="async" alt="Moth in the landing meadow on Bloomreach">
+        </section>
         <div class="bar">
           <h2 id="heading">All entries</h2>
           <span id="count" role="status"></span>
-          <nav class="pagination compact" aria-label="Results pages"></nav>
         </div>
         <div id="filters" hidden>
           <select id="slot" aria-label="Gear slot"></select>
@@ -54,14 +65,18 @@
           <select id="tier" aria-label="Guild quest difficulty" hidden></select>
         </div>
         <div id="grid"><p>Opening the field guide…</p></div>
-        <nav class="pagination full" aria-label="More results"></nav>
+        <button id="more" type="button" hidden>Show more entries</button>
       </section>
+      <section id="reading" aria-labelledby="title" hidden></section>
     </div>
-    <section id="reading" aria-labelledby="title" hidden></section>
     <noscript>Enable JavaScript to browse the illustrated index.</noscript>
   </main>
   <footer class="wrap"><span>Emberwake · The Lost Letters</span><a href="./index.html">Return to game</a></footer>
   </div>
+  <dialog id="viewer" aria-labelledby="sceneTitle">
+    <div><h2 id="sceneTitle"></h2><button type="button" aria-label="Close image" autofocus>×</button></div>
+    <div class="pan"><button type="button" class="zoom" aria-label="Zoom in" aria-pressed="false"><img alt=""></button></div>
+  </dialog>
   <script type="module" src="./wiki.js"></script>
 </body>
 </html>

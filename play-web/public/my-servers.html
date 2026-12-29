@@ -20,17 +20,20 @@
       <a href="/" aria-label="Emberwake game menu"><canvas id="logo" width="160" height="37"></canvas></a>
       <a href="/worlds.html"><i data-icon="map"></i>Worlds</a>
       <a href="/my-servers.html" aria-current="page"><i data-icon="house"></i>My servers</a>
+      <a href="/highscores.html"><i data-icon="crown"></i>Highscores</a>
       <a href="/wiki.html"><i data-icon="book"></i>Wiki</a>
     </nav>
   </header>
   <main class="wrap">
     <article id="servers" class="panel">
       <div class="gateHeading">
-        <h1>My servers</h1>
+        <div class="pageTitle">
+          <h1>My servers</h1>
+          <p class="hint">Each server has its own progress. Only official worlds count toward highscores.</p>
+        </div>
         <span id="who"></span>
-        <button id="refresh" class="link">Refresh</button>
+        <button id="refresh">Refresh</button>
       </div>
-      <p class="hint">Servers have separate progress. Only official worlds count toward highscores.</p>
       <noscript>Enable JavaScript to manage your servers.</noscript>
       <p id="status" role="status">Checking your account…</p>
       <section id="directory" hidden>

@@ -1,5 +1,6 @@
 // Run npm run build:online first. Use isolated browsers and no cloud credentials.
 import {chromium} from 'playwright'
+import {checkPublicFrame} from './public-frame.js'
 import {fork} from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
@@ -32,6 +33,7 @@ async function pilot(name,touch){
   await press('#createPilot')
   await page.waitForURL(origin+'/my-servers.html'+(touch?'':'#create'))
   await page.locator('#directory').waitFor()
+  await checkPublicFrame(page)
   if(process.env.PRIVATE_SCREENSHOTS)await page.screenshot({path:'/tmp/ew-private-'+name+'.png'})
   const play=async()=>{
     await press('.play')
@@ -60,6 +62,7 @@ try{
   await owner.page.fill('#password','fictitious')
   await owner.press('#newServer button')
   await owner.press('#rooms summary')
+  await checkPublicFrame(owner.page)
   assert.equal(await owner.page.inputValue('#password'),'')
   await owner.page.fill('.credentials input','test-password')
   await owner.press('.credentials button')

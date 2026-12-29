@@ -50,6 +50,8 @@ Harvest a bed to train Farming. Process its crop in **Craft → Nature** for 12 
 
 ## The Kingdoms That Time Forgot
 
+Start with [your first day on Bloomreach](https://wiki.emberwake.world/?category=Guides#guide-start) or [browse story walkthroughs](https://wiki.emberwake.world/?category=Quests&series=Story). Each of the 82 chapters has a location screenshot and a matching map from World 1. Tap a picture to open it, then tap again to zoom. The wiki has step-by-step directions for all 193 quest entries. Checklists stay in your browser and are separate from in-game progress.
+
 Every pilot starts beside Moth on Bloomreach. Follow the gold arrow to the child at the wreck. **J → Story** shows your next chapter, the choices you made and the cases offered by the five orders. The galaxy chart marks your current destination with a star.
 
 Online, solo and private co-op use the same six acts and unlock requirements. Each pilot chooses whom to trust and how the last bell will ring.

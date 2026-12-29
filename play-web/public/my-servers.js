@@ -1,6 +1,5 @@
 import {logo} from './art/logo.js'
 import {icon} from './art/icons.js'
-import {drawPlanet} from './art/planet.js'
 
 const $=id=>document.getElementById(id)
 const status=$('status')
@@ -19,11 +18,28 @@ function note(text='',error=false){
 function play(id){
   location.assign('/?world=1&server='+encodeURIComponent(id))
 }
+// Generating a planet's terrain is expensive. Show the actionable room
+// list first, then paint only visible previews, one per animation frame.
+const previews=new IntersectionObserver(async entries=>{
+  const visible=entries.filter(entry=>entry.isIntersecting).map(entry=>entry.target)
+  if(!visible.length)return
+  for(const canvas of visible)previews.unobserve(canvas)
+  const art=await import('./art/planet.js').catch(()=>null)
+  if(!art)return
+  for(const canvas of visible){
+    await new Promise(requestAnimationFrame)
+    if(!canvas.isConnected)continue
+    const seed=Number(canvas.dataset.seed)
+    art.drawPlanet(canvas.getContext('2d'),25,25,21,seed===413?0:seed%7,0,seed)
+  }
+})
 function room(s,available=false){
   const node=$('room').content.firstElementChild.cloneNode(true)
   const find=name=>node.querySelector('.'+name)
   node.dataset.id=s.id
-  drawPlanet(node.querySelector('canvas').getContext('2d'),25,25,21,s.seed===413?0:s.seed%7,0,s.seed)
+  const canvas=node.querySelector('canvas')
+  canvas.dataset.seed=s.seed
+  previews.observe(canvas)
   node.querySelector('h2').textContent=s.name
   find('hint').textContent=(available?'Hosted by '+s.host:s.owner?'Owner':'Guest')+' · Seed '+s.seed
   find('mode').textContent=s.mode==='pve'?'PvE':'PvP'
@@ -109,6 +125,7 @@ async function update(action,nextPage=page){
     $('who').textContent=pilot
     $('directory').hidden=false
     $('setup').hidden=servers.some(s=>s.owner)
+    previews.disconnect()
     $('rooms').replaceChildren(...servers.map(s=>{
       const element=room(s)
       if(s.owner&&(s.id===expanded||first&&create))element.querySelector('details').open=true
@@ -155,6 +172,7 @@ $('next').onclick=()=>update(null,page+1)
 $('prev').onclick=()=>update(null,page-1)
 window.addEventListener('pageshow',e=>{if(e.persisted)update()})
 window.addEventListener('pagehide',()=>{
+  previews.disconnect()
   $('rooms').replaceChildren()
   $('discover').replaceChildren()
   $('directory').hidden=true

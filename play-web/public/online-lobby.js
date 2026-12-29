@@ -1,54 +1,25 @@
 import {dyes,lenses,masks} from './art/heraldry.js'
-import {logo} from './art/logo.js'
-import {icon} from './art/icons.js'
-import {sky} from './art/sky.js'
-import {mountains} from './art/mountains.js'
-import {actor} from './art/actors.js'
-import {scenery} from './art/scenery.js'
-import {royal} from './art/royal.js'
+import {paintHeader,request,warning} from './lobby-ui.js'
 import {validName} from './pilot-name.js'
 
 const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-US')
 const key = 'emberwake:online:'
-const ranking = Boolean($('scores'))
 
-if(matchMedia('(pointer:coarse)').matches){
-  // The shared dropdown uses #world as the fixed landscape drawing area.
-  // Keep the normal document scroller on desktop.
-  if(ranking)document.body.id='world'
-  else if(window.visualViewport){
-    const viewport=window.visualViewport
-    // On iOS the keyboard resizes the visual viewport, not the layout.
-    // Follow it without overriding the user's pinch zoom.
-    function fit(){
-      if(viewport.scale!==1)return
-      document.body.style.setProperty('--view-h',viewport.height+'px')
-      document.body.style.setProperty('--view-y',viewport.offsetTop+'px')
-      if(document.activeElement.matches('input'))
-        document.activeElement.scrollIntoView({block:'nearest',inline:'nearest'})
-    }
-    viewport.addEventListener('resize',fit)
-    viewport.addEventListener('scroll',fit)
-    fit()
+if(matchMedia('(pointer:coarse)').matches&&window.visualViewport){
+  const viewport=window.visualViewport
+  // On iOS the keyboard resizes the visual viewport, not the layout.
+  // Follow it without overriding the user's pinch zoom.
+  function fit(){
+    if(viewport.scale!==1)return
+    document.body.style.setProperty('--view-h',viewport.height+'px')
+    document.body.style.setProperty('--view-y',viewport.offsetTop+'px')
+    if(document.activeElement.matches('input'))
+      document.activeElement.scrollIntoView({block:'nearest',inline:'nearest'})
   }
-}
-
-function warning(message=''){
-  $('warning').textContent=message
-  $('warning').hidden=!message
-}
-
-async function request(path,options={}){
-  const response=await fetch('/api/'+path,{cache:'no-store',signal:AbortSignal.timeout(12000),...options})
-    .catch(()=>{throw new Error('Can’t reach the world server. Check your connection and refresh.')})
-  const data=await response.json().catch(()=>null)
-  if(!response.ok||!data){
-    const error=new Error(data?.error||'The world server is unavailable. Try refreshing in a moment.')
-    error.status=response.status
-    throw error
-  }
-  return data
+  viewport.addEventListener('resize',fit)
+  viewport.addEventListener('scroll',fit)
+  fit()
 }
 
 const post=(path,body={})=>request('auth/'+path,{
@@ -105,8 +76,11 @@ function lobby(){
     message('')
   }
 
-  // Use the sprite layer directly so opening this page loads no game simulation.
-  function portrait(canvas,{dye=0,mask=0,eyes=0}={},dir=0){
+  // Guests should reach the email form without loading any character art.
+  async function portrait(canvas,{dye=0,mask=0,eyes=0}={},dir=0){
+    const sprites=await import('./art/actors.js').catch(()=>null)
+    if(!sprites)return
+    const {actor}=sprites
     const frame=actor('hero',0,0,dir,'idle:sword|look,'+[dye,mask,eyes,0].join(','))
     const ctx=canvas.getContext('2d')
     ctx.clearRect(0,0,canvas.width,canvas.height)
@@ -267,7 +241,7 @@ function lobby(){
     show('directory')
     drawDirectory()
   }
-  async function account(){
+  async function account(session){
     const check=++revision
     if(mode==='supabase'&&hash)return show('confirmLink')
     if(mode==='local'){
@@ -279,7 +253,7 @@ function lobby(){
     }
     const user=mode==='local'?
       (localToken?await request('pilot',{headers:demoHeaders(localToken)}):{}):
-      await request('auth/session')
+      session??await request('auth/session')
     if(check!==revision)return
     if(mode==='supabase'&&!user.authenticated){
       if(stage!=='verify')signedOut()
@@ -400,12 +374,18 @@ function lobby(){
     refreshing=true
     $('refresh').setAttribute('aria-busy','true')
     try{
-      const data=await request('worlds')
+      // A local demo is always HTTP loopback. On HTTPS the session and
+      // world directory are independent. Never spend a sign-in link on load.
+      const current=revision
+      const checkSession=(!stage||checkAccount)&&!hash&&location.protocol==='https:'
+      const [data,session]=await Promise.all([
+        request('worlds'),checkSession?request('auth/session'):null
+      ])
+      if(current!==revision)return
       worlds=data.worlds
-      update($('seed'),'Select a world to play.')
       mode=data.auth.mode
       if(busy)return
-      if(!stage||checkAccount)await account()
+      if(!stage||checkAccount)await account(session)
       if(stage==='directory'){
         drawDirectory()
         await onlineFriends()
@@ -435,125 +415,5 @@ function lobby(){
   refresh()
 }
 
-async function highscores(){
-  const metric=$('metric'),table=document.querySelector('table')
-  const limit=25,body=$('scores'),head=table.tHead.rows[0]
-  const standard={rank:'Rank',name:'Pilot',level:'Lv.',xp:'Online XP',wins:'Beacon Hill',clears:'Clears',depth:'Best depth'}
-  const pit={rank:'Rank',name:'Pilot',duels:'Wins',losses:'Losses',draws:'Draws'}
-  const requested=new URLSearchParams(location.search).get('metric')
-  if([...metric.options].some(o=>o.value===requested))metric.value=requested
-  const hint=$('scoreHint').textContent,help=$('empty').querySelector('p')
-  const defaultHelp=help.textContent
-  let offset=0,revision=0,loading=false,displayed
-  // Keep the table, scroll position and controls mounted during polling.
-  function update(row,columns,values){
-    const header=row===head
-    for(const [index,field] of Object.keys(columns).entries()){
-      let cell=row.cells[index]
-      if(!cell){
-        cell=document.createElement(header?'th':'td')
-        if(header)cell.scope='col'
-        row.append(cell)
-      }
-      const selected=field===metric.value
-      cell.classList.toggle('highlight',selected)
-      if(header){
-        if(selected)cell.setAttribute('aria-sort','descending')
-        else cell.removeAttribute('aria-sort')
-      }
-      const value=header||field==='name'?values[field]:fmt(values[field])
-      if(cell.textContent===value)continue
-      cell.textContent=value
-      if(!header&&field==='rank'&&values.rank<=3)cell.prepend(icon('crown'))
-    }
-    while(row.cells.length>Object.keys(columns).length)row.deleteCell(-1)
-  }
-  async function load(start=0,background=false){
-    const current=++revision
-    const query=new URLSearchParams({metric:metric.value,offset:start,limit:limit+1})
-    loading=true
-    try{
-      const {rows}=await request('highscores?'+query)
-      if(current!==revision)return
-      if(!rows.length&&start)return load(0,background)
-      warning()
-      const columns=metric.value==='duels'?pit:standard
-      if(displayed!==metric.value){
-        displayed=metric.value
-        table.classList.toggle('pitRankings',columns===pit)
-        update(head,columns,columns)
-        $('scoreHint').textContent=columns===pit?'Sunscar Pit · Ranked wins only · M → Teleports → Duel Arena':hint
-        help.textContent=columns===pit?'Open the map with M, choose Teleports → Duel Arena and challenge a pilot in your world.':defaultHelp
-      }
-      if(!background&&start!==offset)$('scoreHeading').scrollIntoView({block:'start'})
-      offset=start
-      const page=rows.slice(0,limit)
-      page.forEach((score,i)=>update(body.rows[i]||body.insertRow(),columns,score))
-      while(body.rows.length>page.length)body.deleteRow(-1)
-      $('empty').hidden=Boolean(rows.length)
-      const range=page.length?'Pilots '+(offset+1)+'–'+(offset+page.length):''
-      if($('range').textContent!==range)$('range').textContent=range
-      $('next').hidden=rows.length<=limit
-      $('previous').hidden=!offset
-    }catch(error){
-      if(current!==revision)return
-      if(!background||!displayed)warning(error.message)
-      if(!displayed)$('range').textContent=''
-    }finally{
-      if(current===revision)loading=false
-    }
-  }
-  metric.onchange=()=>load()
-  $('refresh').onclick=()=>load(offset)
-  $('previous').onclick=()=>load(offset-limit)
-  $('next').onclick=()=>load(offset+limit)
-  load()
-  const retry=setInterval(()=>{
-    if(!document.hidden&&!loading)load(offset,true)
-  },15000)
-  window.addEventListener('pagehide',()=>clearInterval(retry),{once:true})
-  try{
-    const {auth}=await request('worlds')
-    if(auth.mode==='local')$('scoreHeading').append(' · Local test')
-  }catch{}
-}
-
-function artwork(){
-  logo($('logo'))
-  for(const el of document.querySelectorAll('[data-icon]')){
-    el.setAttribute('aria-hidden','true')
-    el.append(icon(el.dataset.icon))
-  }
-  if(!ranking)return
-  const c=$('horizon'),g=c.getContext('2d')
-  const realm=ranking?3:0
-  g.imageSmoothingEnabled=false
-  g.drawImage(sky(c.width,126,realm),0,0)
-  g.drawImage(mountains(c.width,106,realm),0,3)
-  function place(img,x,y,scale=1){
-    const w=Math.round(scale*img.width),h=Math.round(scale*img.height)
-    g.drawImage(img,x-Math.floor(w/2),y-h,w,h)
-  }
-  place(royal('palace'),506,87,.65)
-  place(scenery('house',2),555,93,.62)
-  place(scenery('tree',2),463,93,.72)
-  place(scenery('tree',1),371,95,.87)
-  place(scenery('tree',3),590,102,1.15)
-  for(let x=0;x<c.width;x++){
-    const y=Math.round(91+Math.sin(x*.063)*2+Math.cos(x*.17))
-    g.fillStyle='#311e38'
-    g.fillRect(x,y,1,14)
-    g.fillStyle=x%6?'#db6c74':'#ffc470'
-    g.fillRect(x,y,1,1)
-    if(x%9===0)g.fillRect(x,y-(x%4),1,3)
-  }
-  place(scenery('bush'),562,96,.75)
-  place(scenery('flower'),534,94,.86)
-  place(scenery('bush'),379,98,.95)
-  place(actor('hero',0,1,1),410,92,1.25)
-  place(actor(ranking?'chest':'fire',0,1,0),440,94,.86)
-}
-
-if(ranking)highscores()
-else lobby()
-artwork()
+lobby()
+paintHeader()

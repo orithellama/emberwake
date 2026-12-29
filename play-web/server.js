@@ -18,6 +18,7 @@ if(useDist && !existsSync(new URL('./dist/index.html',import.meta.url))) {
 const friends=process.argv.includes('--friends')
 const local=process.argv.includes('--online-local')
 const online=local||process.argv.includes('--online')
+const guide=online&&await import('./public/guide-links.js')
 const fly=online&&!local&&process.env.EMBER_PROXY==='fly'
 if(fly&&!process.env.FLY_APP_NAME)throw Error('Fly Proxy mode requires a Fly app.')
 if(online&&(friends||process.argv.includes('--lan')||local&&process.argv.includes('--online')))throw Error('Run online behind a loopback proxy, separately from Friends or LAN.')
@@ -76,7 +77,7 @@ const handle=async (req,res) => {
       return res.writeHead(421).end()
     }
     if(req.url==='/wiki.html'||req.url.startsWith('/wiki.html?'))
-      return res.writeHead(302,{Location:'https://wiki.emberwake.world/'+new URL(req.url,origin).search}).end()
+      return res.writeHead(302,{Location:guide.hostedWiki+new URL(req.url,origin).search}).end()
   }
   res.setHeader('Content-Security-Policy',standardPolicy)
   if(online&&req.url.startsWith('/api/'))return network.http(req,res)
@@ -94,11 +95,12 @@ const handle=async (req,res) => {
     if (!type) throw Error()
     const asset=new URL(file,import.meta.url)
     if(online && path==='/sw.js')throw Error()
-    if(online && (path==='/index.html'||path==='/title.html')){
+    if(online && (path==='/index.html'||path==='/title.html'||(!useDist&&['/worlds.html','/highscores.html','/my-servers.html'].includes(path)))){
       const mode=local?'local':'supabase'
       const regional=path==='/title.html'&&edgeTitle
       if(regional)res.setHeader('Content-Security-Policy',titlePolicy)
       let html=(regional||await readFile(asset,'utf8')).replace('<head>','<head>\n<meta name="emberwake-online" content="true" data-auth="'+mode+'">')
+      if(!useDist)html=guide.hostedLinks(html)
       if(path==='/title.html'){
         // Render the correct label on the very first paint, even after a refresh.
         // Auth errors must never prevent the public title from loading.

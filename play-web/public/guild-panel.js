@@ -1,3 +1,4 @@
+import {guideURL} from './guide-links.js'
 import {guildQuests,guildRecipes,guildLabel,guildSkill,guildWorld,guildSupplies,guildIngredients,ingredientName} from './guild-data.js'
 import {guildSites,guildPoints,guildLevel,guildLock,acceptGuild,deliveryIssue,finishGuild,
   solveGuild,guildById,makeGuild,recipeIssue} from './guild.js'
@@ -45,7 +46,7 @@ export function guildPanel(game,body,{el,btn,openPanel,close,toast}){
   function wiki(id){
     const a=el('a','guildWiki','Guide ↗')
     a.target='_blank';a.rel='noopener'
-    a.href='./wiki.html?category='+(crafting?'Crafting#guild-recipe-':'Quests&series=Guild#guild-quest-')+id
+    a.href=guideURL('?category='+(crafting?'Crafting#guild-recipe-':'Quests&series=Guild#guild-quest-')+id)
     return a
   }
   function status(q){

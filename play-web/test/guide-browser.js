@@ -1,6 +1,6 @@
 import {chromium,webkit} from 'playwright'
 import assert from 'node:assert/strict'
-import {catalogue,pageSize,slots,searchCatalogue} from '../public/catalogue.js'
+import {catalogue,slots,searchCatalogue} from '../public/catalogue.js'
 import {gearCount,tiers} from '../public/gear.js'
 import {disciplines} from '../public/disciplines.js'
 
@@ -22,7 +22,9 @@ try{
   }
   await page.click('[data-id="guide-weather"]')
   await page.locator('#title').waitFor()
-  assert.equal(await page.locator('.layout').isVisible(),false)
+  assert.ok(await page.locator('#sections').isVisible())
+  assert.ok(await page.locator('#results').isHidden())
+  assert.ok(await page.locator('#query').isVisible())
   assert.ok((await page.locator('.article').boundingBox()).width>1000)
   await page.screenshot({path:'test-results/wiki-weather.png'})
   await page.locator('.refs a[href$="#weather-0"]').click()
@@ -122,22 +124,32 @@ try{
   await page.selectOption('#slot','Sword')
   await page.locator('.card').first().click()
   await page.screenshot({path:'test-results/wiki-sword.png'})
-  // Go through the live paginated grid. Read the actual rendered image, so
+  await page.goto(url)
+  await page.locator('.card').first().waitFor()
+  // Walk every batch using the keyboard-accessible fallback. Read the actual rendered image, so
   // a missing canvas or a fully transparent sprite fails this test.
   const seen=await page.evaluate(async()=>{
-    const {catalogue,pageSize}=await import('./catalogue.js')
+    const {catalogue}=await import('./catalogue.js')
     const result=new Set(),blank=[],gear=new Set(),spells=new Set()
     const spellIds=new Set(catalogue.filter(p=>p.art[0]==='icon'&&p.art[1].startsWith('spell-')).map(p=>p.id))
-    for(let i=1;i<=Math.ceil(catalogue.length/pageSize);i++){
-      history.replaceState({},'','?page='+i)
-      window.dispatchEvent(new PopStateEvent('popstate'))
-      for(const row of document.querySelectorAll('.card')){
+    const more=document.querySelector('#more')
+    for(let i=0;i<catalogue.length;i++){
+      for(const row of document.querySelectorAll('.batch:last-child .card')){
         const id=row.dataset.id,image=row.querySelector('.art canvas')
         result.add(id)
+        const photo=row.querySelector('img.preview')
+        if(photo){
+          photo.loading='eager'
+          await photo.decode()
+          continue
+        }
         if(!image||!image.getContext('2d').getImageData(0,0,image.width,image.height).data.some((v,i)=>i%4===3&&v>0))blank.push(id)
         if(id.startsWith('gear-'))gear.add(image.toDataURL())
         if(spellIds.has(id))spells.add(image.toDataURL())
       }
+      if(more.hidden)break
+      more.click()
+      if(i%5===4)await new Promise(resolve=>requestAnimationFrame(resolve))
     }
     return {count:result.size,designs:gear.size,spells:spells.size,blank}
   })
@@ -156,13 +168,8 @@ try{
   if(await page.locator('#category').isVisible())await page.selectOption('#category','Planets')
   else await page.click('[data-cat="Planets"]')
   const worlds=catalogue.filter(p=>p.category==='Planets')
-  const planets=new Set()
-  for(let i=0;i<Math.ceil(worlds.length/pageSize);i++){
-    if(i)await page.locator('[aria-label="Next page"]:visible').first().click()
-    const ids=await page.locator('.card').evaluateAll(rows=>rows.map(row=>row.dataset.id))
-    assert.equal(ids.length,Math.min(pageSize,worlds.length-i*pageSize))
-    ids.forEach(id=>planets.add(id))
-  }
+  while(await page.locator('#more').isVisible())await page.locator('#more').click()
+  const planets=new Set(await page.locator('.card').evaluateAll(rows=>rows.map(row=>row.dataset.id)))
   assert.deepEqual(planets,new Set(worlds.map(o=>o.id)))
   assert.equal([...planets].filter(id=>id.startsWith('space-survey-')).length,16)
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
@@ -179,10 +186,9 @@ try{
   assert.equal(await page.textContent('#count'),countFor('Sword'))
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   await page.screenshot({path:'test-results/wiki-types-mobile.png'})
-  await page.locator('.pagination.full select').click()
-  await page.keyboard.press('End')
-  await page.keyboard.press('Enter')
-  const lastCard=page.locator('.card').last()
+  await page.locator('#more').scrollIntoViewIfNeeded()
+  await page.locator('.batch').nth(1).waitFor()
+  const lastCard=page.locator('.batch').nth(1).locator('.card').nth(3)
   await lastCard.scrollIntoViewIfNeeded()
   const y=await page.evaluate(()=>window.scrollY),lastUrl=page.url()
   assert.ok(y>0)

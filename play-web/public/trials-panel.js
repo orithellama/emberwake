@@ -1,3 +1,4 @@
+import {guideURL} from './guide-links.js'
 import {trialGuides,trialById,trialLayers,trialBosses,herbs,counters,beginTrial,tickTrial,trialInput,rankTrials,
   needle,bandWidth,attackTime} from './trials.js'
 import {icon} from './art/icons.js'
@@ -97,7 +98,7 @@ export function trialsPanel({game,body,party,el,action,openPanel,save}){
   function now(){return clock()+offset}
   function guideLink(){
     const a=el('a','trialGuide','Wiki guide ↗')
-    a.href='./wiki.html?category=Minigames#trial-'+mode
+    a.href=guideURL('?category=Minigames#trial-'+mode)
     a.target='_blank';a.rel='noopener'
     return a
   }

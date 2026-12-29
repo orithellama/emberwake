@@ -10,8 +10,7 @@
   <link rel="stylesheet" href="/online.css">
   <link rel="stylesheet" href="/duel.css">
   <link rel="stylesheet" href="/dropdowns.css">
-  <script type="module" src="/online-lobby.js"></script>
-  <script type="module" src="/dropdowns.js"></script>
+  <script type="module" src="/highscores.js"></script>
 </head>
 <body class="wiki">
   <div class="pageScroll">
@@ -19,6 +18,7 @@
     <nav class="wrap" aria-label="Emberwake">
       <a href="/" aria-label="Emberwake game menu"><canvas id="logo" width="160" height="37"></canvas></a>
       <a href="/worlds.html"><i data-icon="map"></i>Worlds</a>
+      <a href="/my-servers.html"><i data-icon="house"></i>My servers</a>
       <a href="/highscores.html" aria-current="page"><i data-icon="crown"></i>Highscores</a>
       <a href="/wiki.html"><i data-icon="book"></i>Wiki</a>
     </nav>
@@ -27,13 +27,16 @@
     <section class="banner">
       <canvas id="horizon" width="600" height="100" aria-hidden="true"></canvas>
       <h1>Highscores</h1>
-      <p>Earn XP anywhere online. Solo play stays private.</p>
+      <p>Only official worlds count toward highscores.</p>
     </section>
     <noscript>Enable JavaScript to see the rankings.</noscript>
     <p role="alert" id="warning" hidden></p>
     <section aria-labelledby="scoreHeading">
-      <div class="heading">
-        <h2 id="scoreHeading"><i data-icon="crown"></i>Online</h2>
+      <div class="heading scoreControls">
+        <div class="pageTitle">
+          <h2 id="scoreHeading"><i data-icon="crown"></i>Pilot rankings</h2>
+          <p id="scoreHint" class="hint">Updates every 15 seconds.</p>
+        </div>
         <select id="metric" aria-label="Rank by">
           <option value="xp">Online XP</option>
           <option value="wins">Beacon Hill wins</option>
@@ -43,7 +46,6 @@
         </select>
         <button id="refresh">Refresh</button>
       </div>
-      <p id="scoreHint" class="hint">All official worlds · Updates every 15 seconds.</p>
       <div class="panel rankings">
         <table aria-labelledby="scoreHeading">
           <thead>

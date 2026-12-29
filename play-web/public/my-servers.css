@@ -1,24 +1,20 @@
-.lobby main.wrap{width:min(920px,94%);align-items:stretch}
-#servers{background:linear-gradient(145deg,#392742fa,#241830fa);border:none;box-shadow:0 10px 24px #10071f55}
-#servers button{border:0;box-shadow:none;padding-inline:16px;background:#57405e}
+#servers button:where(:not(#refresh)){border:0;box-shadow:none;padding-inline:16px;background:#57405e}
 #servers .primary{background:#ffcb6e;flex:none;margin:0;width:auto;padding:6px 21px}
-#servers h1{margin-right:auto}
-#who{color:var(--mint)}
-#servers .hint{margin:6px 0}
-#servers #refresh{margin:0;padding:5px 12px}
+#who{color:var(--mint);max-width:34%;overflow-wrap:anywhere}
+#servers #directory .hint:not(#empty){margin:6px 0}
 #status{color:var(--mint);margin-top:12px}
 #status:empty,#rooms:empty{display:none}
 #status.error{color:#ffb1a3}
 #rooms,#discover{display:grid;gap:12px;margin-top:16px}
-#servers .server,#setup{padding:14px 18px;border-radius:8px;background:#21152fa6}
+#servers .server,#setup{padding:14px 18px;border:1px solid #76516e;border-radius:7px;background:#21152fa6}
 #servers #rooms .server{background:linear-gradient(120deg,#5d3553,#412d51)}
 #servers form label{display:block;margin:0;min-width:0}
-#servers .options{display:grid;grid-template-columns:1fr 1fr 110px 110px;gap:12px;margin-top:12px}
+#servers .options{display:grid;grid-template-columns:1fr 1fr 130px 130px;gap:12px;margin-top:12px}
 #servers input{margin-top:5px;border:0;box-shadow:none;padding:9px 10px}
 #servers input:not([type=radio]){min-width:0;background:#170f24}
 .roomBar,.guest,.modes,.submitRow,.credentials,.browse,.unlock,#search{display:flex;align-items:center;gap:12px}
 .browse,.submitRow,.guest{justify-content:space-between}
-.browse{margin-top:25px}
+.browse{margin:22px 0 13px;border-top:1px solid #775575;padding-top:20px}
 .browse h2{flex:none}
 #servers #search{width:min(400px,53%)}
 #servers #search input,.credentials input,.unlock input{margin:0;min-width:0;flex:1}
@@ -33,8 +29,7 @@
 .roomBar canvas{width:72px}
 .roomBar .mode{color:var(--mint)}
 .roomBar .pvp{color:#ffb1a3}
-#servers #empty{padding:10px 0;text-align:left}
-#setup{margin-top:14px}
+#rooms:not(:empty)+#setup{margin-top:14px}
 #setup summary{display:flex;align-items:center;gap:9px;color:var(--gold);font-size:25px}
 #setup summary::after{content:"+";margin-left:auto}
 #setup[open] summary::after{content:"−"}
@@ -44,7 +39,7 @@
 .guest{margin-top:8px}
 .guest .blocked{color:#ffb1a3}
 #servers h3{margin:18px 0 8px;font-size:25px;font-weight:400}
-.backHome{align-self:flex-start;border:0}
+#discover:empty{display:none}
 @container(max-width:730px){
   #servers .options{grid-template-columns:1fr 1fr 90px 100px;gap:8px}
   .roomBar{gap:7px}
@@ -56,6 +51,9 @@
   #servers .options{grid-template-columns:1fr 1fr}
   .browse,.submitRow,.unlock{flex-wrap:wrap}
   #servers #search{width:100%}
+  #who{max-width:65%}
+  .credentials,.guest{flex-wrap:wrap}
+  #servers .credentials input{flex:1 1 120px}
   #servers .unlock .hint{flex-basis:100%}
   .roomBar{display:grid;grid-template-columns:auto 1fr auto auto}
   .title{grid-column:2/4}
@@ -63,15 +61,19 @@
   .roomBar .mode{grid-column:2}
   .roomBar canvas{grid-row:1/3}
 }
+@container(max-width:480px){
+  #servers .modes{flex-direction:column;gap:8px}
+  #servers .server,#setup{padding:12px}
+  #servers .submitRow button{width:100%}
+}
 @container(max-height:530px){
-  .lobby main.wrap{width:min(96%,920px)}
-  #servers{padding:12px}
   #servers h1{font-size:30px}
-  #servers .hint{margin:4px 0;font-size:17px}
+  #servers .hint{font-size:17px}
   #servers form label{font-size:19px}
   #servers input{padding:6px;min-height:39px}
   #servers .primary{font-size:21px;min-height:41px}
-  #rooms,#discover,#setup,.browse{margin-top:9px;gap:9px}
+  #rooms,#discover,.browse{margin-top:9px;gap:9px}
+  .browse{padding-top:10px;margin-bottom:9px}
   #servers .server,#setup{padding:10px}
   #servers .modes label{padding:8px}
   #servers .modes small{font-size:16px}

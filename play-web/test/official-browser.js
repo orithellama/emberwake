@@ -4,6 +4,7 @@ import {fork} from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
+import {checkPublicFrame} from './public-frame.js'
 import {newGame} from '../public/game.js'
 
 const port='4362',origin='http://127.0.0.1:'+port
@@ -75,15 +76,21 @@ async function checkReturningPilot(browser){
   }))
   await page.goto(origin+'/worlds.html')
   await page.locator('#email').fill(email)
+  await checkPublicFrame(page)
+  await page.setViewportSize({width:1512,height:795})
+  await checkPublicFrame(page)
+  assert.ok((await page.locator('#email').boundingBox()).width<=450)
   assert.equal(await page.locator('#directory').isVisible(),false)
   assert.equal(await page.locator('#create').isVisible(),false)
   await button(page,'Email me a code').click()
   await page.locator('#code').fill('00000000')
+  await checkPublicFrame(page)
   await button(page,'Verify code').click()
   await page.getByText('Invalid code').waitFor()
   await page.locator('#code').fill('0123 4567')
   await button(page,'Verify code').click()
   await page.locator('#name').fill('Robin')
+  await checkPublicFrame(page)
   assert.equal(await page.locator('#directory').isVisible(),false)
   const original=await page.locator('#preview').evaluate(c=>c.toDataURL())
   await button(page,'Amethyst mask').click()
@@ -96,6 +103,9 @@ async function checkReturningPilot(browser){
   await button(page,'Create pilot').click()
   await page.locator('#directory').waitFor()
   assert.equal(await page.locator('#pilotName').textContent(),'Finch')
+  await checkPublicFrame(page)
+  await page.setViewportSize({width:390,height:844})
+  await checkPublicFrame(page)
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('emberwake:online:token')),null)
   await page.locator('#signout').click()
   await page.locator('#email').waitFor()
@@ -134,6 +144,30 @@ async function checkReturningPilot(browser){
   await page.locator('#w2').waitFor({state:'detached'})
   await page.locator('.friend[data-world="2"]').waitFor({state:'detached'})
   assert.equal(await page.locator('#w1').isEnabled(),true)
+  await page.close()
+}
+
+async function checkRankingStartup(browser){
+  const page=await browser.newPage()
+  const requests=[]
+  page.on('request',req=>{
+    const url=new URL(req.url())
+    if(url.pathname.startsWith('/api/'))requests.push(url.pathname+url.search)
+  })
+  // The ranking and controls must work if the optional banner cannot load.
+  const html=await (await page.request.get(origin+'/highscores.html')).text()
+  await page.route('**/ew-*.js',route=>html.includes(new URL(route.request().url()).pathname)
+    ?route.continue():route.abort())
+  await page.goto(origin+'/highscores.html?metric=duels')
+  await page.locator('#scoreHeading').filter({hasText:'Local test'}).waitFor()
+  await checkPublicFrame(page)
+  assert.match(await page.locator('.banner p').innerText(),/Only official worlds/)
+  assert.deepEqual(requests,['/api/highscores?metric=duels&offset=0&limit=26'])
+  assert.equal(await page.locator('#metric').inputValue(),'duels')
+  await page.locator('#metric').click()
+  const refreshed=page.waitForResponse(res=>res.url().includes('/api/highscores?metric=xp&'))
+  await page.getByRole('listbox').getByRole('option',{name:'Online XP'}).click()
+  assert.equal((await refreshed).status(),200)
   await page.close()
 }
 
@@ -222,6 +256,7 @@ async function pilot(browser,name,touch=false){
   await page.goto(origin)
   await act('Play online')
   await page.waitForURL(origin+'/worlds.html')
+  await checkPublicFrame(page)
   assert.equal(await page.getByText(/Play solo|Host a private world/i).count(),0)
   await join(1)
   assert.equal(joins[0].campaign.seed,413)
@@ -233,6 +268,7 @@ let browser
 try{
   await ready()
   browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
+  await checkRankingStartup(browser)
   await checkReturningPilot(browser)
   const a=await pilot(browser,'Kite')
   const b=await pilot(browser,'Wren',true)

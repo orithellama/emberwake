@@ -30,6 +30,9 @@ try {
     const path = join(file.parentPath, file.name)
     const name = relative(source, path)
     if (!file.isFile() || name.split(/[/\\]/).some(part => part.startsWith('.'))) continue
+    // Hosted links and old bookmarks go to the standalone wiki. Local games
+    // keep the entire illustrated field guide available offline.
+    if(process.argv.includes('--online')&&name.startsWith('wiki-scenes/'))continue
     if (!['.html','.css','.js','.svg','.png','.wav','.webp','.webmanifest'].includes(extname(file.name))) {
       throw new Error('Review unexpected public asset before packaging ' + name)
     }

@@ -81,7 +81,7 @@ async function localChat(){
 async function smoke(){
   await localChat()
   const assets=new Set()
-  for(const path of ['/','/?menu=1','/index.html','/?world=1','/?solo=1','/worlds.html','/highscores.html']){
+  for(const path of ['/','/?menu=1','/index.html','/?world=1','/?solo=1','/worlds.html','/highscores.html','/my-servers.html']){
     const res=await fetch(origin+path)
     assert.equal(res.status,200)
     const html=await res.text()
@@ -103,6 +103,8 @@ async function smoke(){
       for(const field of ['email','code','createPilot','friends','choices'])assert.ok(html.includes('id="'+field+'"'))
     }
     if(html.includes('/ew-')){
+      assert.ok(html.includes('href="https://wiki.emberwake.world/"'),path)
+      assert.doesNotMatch(html,/href="\.?\/wiki\.html/)
       assert.equal(html.match(/rel="stylesheet"/g)?.length,1)
       assert.doesNotMatch(html,/three\.(core|module)\.js/)
       for(const [,asset] of html.matchAll(/(?:href|src)="(\/ew-[\w-]+\.(?:css|js))"/g))assets.add(asset)
@@ -138,6 +140,7 @@ async function smoke(){
   assert.deepEqual(await create(profile,200),profile)
   await create(profile,409)
   assert.deepEqual(await get('pilot',200,otherAuth),profile)
+  assert.deepEqual((await get('highscores?limit=1')).auth,{mode:'local'})
   await get('highscores?metric=cheat',400)
   await get('highscores?world=11',400)
   await get('highscores?limit=200',400)

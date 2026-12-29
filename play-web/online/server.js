@@ -123,7 +123,7 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
       }
       if(!['xp','wins','clears','depth','duels'].includes(metric))fail(400,'Invalid ranking.')
       const args=[metric,number('world',1,10,null),number('limit',1,100,50),number('offset',0,1000000,0)]
-      return {rows:await publicRead(args.join('/'),()=>store.highscores(...args))}
+      return {auth:auth.public,rows:await publicRead(args.join('/'),()=>store.highscores(...args))}
     }
     fail(404,'Unknown API.')
   }

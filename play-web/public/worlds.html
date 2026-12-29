@@ -18,6 +18,7 @@
     <nav class="wrap" aria-label="Emberwake">
       <a href="/" aria-label="Emberwake game menu"><canvas id="logo" width="160" height="37"></canvas></a>
       <a href="/worlds.html" aria-current="page"><i data-icon="map"></i>Worlds</a>
+      <a href="/my-servers.html"><i data-icon="house"></i>My servers</a>
       <a href="/highscores.html"><i data-icon="crown"></i>Highscores</a>
       <a href="/wiki.html"><i data-icon="book"></i>Wiki</a>
     </nav>
@@ -25,8 +26,18 @@
   <main class="wrap">
     <article id="gate" class="panel">
       <div class="gateHeading">
-        <h1 id="pageTitle" tabindex="-1">Play online</h1>
-        <button id="signout" class="link" hidden>Sign out on this device</button>
+        <div class="pageTitle">
+          <h1 id="pageTitle" tabindex="-1">Play online</h1>
+          <p class="hint" id="worldHint">Your pilot and gear travel with you across official worlds.</p>
+        </div>
+        <div class="pilotBar">
+          <canvas id="portrait" width="43" height="36" aria-hidden="true"></canvas>
+          <div>
+            <p id="pilotName"></p>
+            <button id="signout" class="link" hidden>Sign out on this device</button>
+          </div>
+        </div>
+        <button id="refresh">Refresh</button>
       </div>
       <noscript>Enable JavaScript to sign in and choose a world.</noscript>
       <p role="alert" id="warning" hidden></p>
@@ -67,11 +78,6 @@
         <button class="primary" id="createPilot">Create pilot</button>
       </form>
       <section id="directory" hidden>
-        <div class="pilotBar">
-          <canvas id="portrait" width="43" height="36" aria-hidden="true"></canvas>
-          <div><p id="pilotName"></p><p class="hint" id="seed"></p></div>
-          <button id="refresh">Refresh</button>
-        </div>
         <div class="lists">
           <section aria-labelledby="worldHeading">
             <div class="heading">

@@ -28,6 +28,8 @@ The project `orithellama/emberwake-wiki` serves a static build of the field guid
 
 After `npm ci`, run `npm run build:wiki` to regenerate `wiki-site/dist/` from the current source. To preview, run `python3 -m http.server 4369 --bind 127.0.0.1 --directory wiki-site/dist` and open [the local wiki](http://127.0.0.1:4369/). With Chromium installed for Playwright, run `npm run test:wiki-site` in a second terminal.
 
+The 82 chapter screenshots and their matching maps use World 1, seed 413. When changing the campaign or terrain, run `node scripts/wiki-scenes.js` from `play-web` and review the updated `public/wiki-scenes.js` and WebPs before rebuilding. Run `node scripts/wiki-banner.js` to refresh the illustrated header after artwork changes. Both scripts use Playwright Chromium and accept a `CHROMIUM` executable path. The capture scripts run only during asset maintenance. Visitors load pictures as they browse.
+
 To publish, sign in to Vercel with access to the project and run these commands from the checkout. Check the dry run for only `vercel.json` and the contents of `wiki-site/dist/`.
 
 ```sh

@@ -1,3 +1,4 @@
+import {guideURL} from './guide-links.js'
 import {installTouchControls,byStick} from './touch-controls.js'
 import {updateTouchAction} from './touch-action.js'
 import {validate,readVoyage,writeVoyage,checkpointKey} from './voyage.js'
@@ -102,7 +103,7 @@ const party=online||friends({current:()=>game,show:()=>openPanel('friends'),toas
 })
 function wiki(){
   const link=el('a','action','Wiki ↗')
-  link.href='./wiki.html';link.rel='noopener'
+  link.href=guideURL();link.rel='noopener'
   link.target='_blank'
   return link
 }

@@ -1,3 +1,4 @@
+import {hostedLinks} from '../public/guide-links.js'
 import {shareTags} from './share.js'
 // Build the hosted app from exactly the staged client files. Keep the bundles
 // at the root so the sound and map worker URLs relative to import.meta.url work.
@@ -9,7 +10,7 @@ import {createHash} from 'node:crypto'
 export async function bundleOnline(stage){
   const options={absWorkingDir:stage,bundle:true,format:'esm',target:'es2022',minify:true}
   const {metafile:{outputs}}=await build({...options,
-    entryPoints:['main.js','online-lobby.js','dropdowns.js','title.js','my-servers.js'],
+    entryPoints:['main.js','online-lobby.js','highscores.js','title.js','my-servers.js'],
     outdir:stage,entryNames:'ew-[name]-[hash]',chunkNames:'ew-chunk-[hash]',
     metafile:true,splitting:true
   })
@@ -36,6 +37,6 @@ export async function bundleOnline(stage){
     await writeFile(join(stage,sheet),code)
     const links=['<link rel="stylesheet" href="/'+sheet+'">',...[...preload].map(src=>'<link rel="modulepreload" href="/'+src+'">')]
     html=html.replace('</head>',links.join('\n')+'\n</head>')
-    await writeFile(file,shareTags(page,html))
+    await writeFile(file,shareTags(page,hostedLinks(html)))
   }
 }

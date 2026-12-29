@@ -1,3 +1,4 @@
+import {guideURL} from './guide-links.js'
 import {pointTo} from './path.js'
 import {thrones,mythicGear} from './mythics.js'
 import {task,advanceTask,victories,runOf,escapeDungeon,replay,redeem,floorStats} from './delves.js'
@@ -31,7 +32,7 @@ export function delvePanel(game,body,id,{btn,el,openPanel,close}){
   const buttons=()=>el('div','courtActions')
   const link=hash=>{
     const a=el('a','action','Wiki guide ↗')
-    a.href='./wiki.html'+hash;a.target='_blank';a.rel='noopener'
+    a.href=guideURL(hash);a.target='_blank';a.rel='noopener'
     return a
   }
   const play=(name,fn)=>{
