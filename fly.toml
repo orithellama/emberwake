@@ -1,0 +1,37 @@
+app = "emberwake-world1"
+primary_region = "nrt"
+kill_signal = "SIGTERM"
+kill_timeout = "40s"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "4360"
+  EMBER_PROXY = "fly"
+  EMBER_ORIGIN = "https://emberwake.world"
+  EMBER_WORLDS = "1"
+  EMBER_DB_CA = "online/deploy/supabase-ca.crt"
+
+# One process owns the world. Start replacements only after stopping it.
+[deploy]
+  strategy = "immediate"
+
+[http_service]
+  internal_port = 4360
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "15s"
+    method = "GET"
+    timeout = "4s"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-8x"
+  memory = "4gb"

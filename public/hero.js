@@ -1,6 +1,7 @@
 import {skillLevel} from './progression.js'
 import {rank,trades} from './professions.js'
 import {regalia,regaliaGear} from './regalia.js'
+import {validName as validPilotName} from './pilot-name.js'
 
 // Only choices are saved. Skill levels, titles and bonuses are derived again on load.
 export const paths=[
@@ -34,11 +35,12 @@ export function masteries(s){
     name:['Combat','Crafting','Firemaking'][i],level:skillLevel(s.skill?.[id]||0)
   }))]
 }
+export const validCourierName=name=>typeof name==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,17}$/u.test(name)
 export function normalizeHero(s,raw=s.hero){
   const pick=(n,size)=>Number.isInteger(n)&&n>=0&&n<size?n:0
   const name=typeof raw?.name==='string'?raw.name.trim():''
   const title=pick(raw?.title,7),cape=pick(raw?.cape,trades.length+4)
-  return {name:/^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,17}$/u.test(name)?name:'Courier',
+  return {name:validCourierName(name)||validPilotName(name)?name:'Courier',
     title:title&&titles(s)[title][2]?title:0,cape:cape&&masteries(s)[cape-1]?.level===99?cape:0,
     dye:pick(raw?.dye,6),mask:pick(raw?.mask,5),eyes:pick(raw?.eyes,6),
     path:combatLevel(s)>=10?pick(raw?.path,paths.length):0}

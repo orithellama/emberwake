@@ -1,0 +1,7 @@
+# Only the allowlisted server build and its deployment instructions.
+**
+!Dockerfile
+!fly.toml
+!release/
+release/**
+!release/Emberwake-World1.tar.gz

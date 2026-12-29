@@ -1,0 +1,23 @@
+[Unit]
+Description=Emberwake World 1
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=emberwake
+Group=emberwake
+WorkingDirectory=/srv/emberwake
+EnvironmentFile=/etc/emberwake/online.env
+Environment=NODE_ENV=production PORT=4360
+ExecStart=/usr/bin/node server.js --online --dist
+Restart=on-failure
+RestartSec=8
+TimeoutStopSec=40
+LimitNOFILE=8192
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

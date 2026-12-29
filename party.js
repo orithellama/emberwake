@@ -42,7 +42,7 @@ function validScores(rows){
   }
   return true
 }
-function position(input){
+export function position(input){
   if(!input||typeof input!=='object')reject(400,'Position missing')
   const {x,y,i,j,r,frontier,inside,dir,style}=input
   if(!Number.isFinite(x)||Math.abs(x)>280||!Number.isFinite(y)||Math.abs(y)>220||
@@ -127,7 +127,7 @@ export function createParty({ml,invite,origin,seed=413,dir,now=Date.now}){
     take('player:'+p.id,18,1000)
     if(op==='leave'){disconnect(p);return {}}
     if(op==='trials'){
-      if(frontier.active(p.id))reject(409,'Leave the shared frontier before entering a trial.')
+      if(frontier.active(p.id))reject(409,'Leave Lantern Quay before entering a trial.')
       return trials.handle(p,data)
     }
     if(op==='frontier'){

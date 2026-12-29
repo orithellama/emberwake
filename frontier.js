@@ -1,4 +1,4 @@
-// Private server simulation. Every mutation runs synchronously on the host.
+// Shared server simulation. Every mutation runs synchronously on the host.
 // Motion is transient. Inventories, escrow, guilds, territory and raid progress
 // are written together so an interrupted exchange cannot credit just one side.
 import { worldStore } from './world-store.js'
@@ -16,6 +16,14 @@ const projects = [
   {kind:'inn',name:'Inn',x:426,y:87,cost:{wood:5,coin:9},need:4,help:'Each raid victory restores 20 health.'},
 ]
 const labels = {coin:'crowns',wood:'Quay oak',ore:'Tide iron',tonic:'tonics',shard:'shards'}
+const banks = {
+  village:{x:249,y:186,radius:44},
+  wilderness:{x:249,y:220,radius:40}
+}
+const guards = [{x:148,y:169},{x:350,y:169}]
+const wildReach=96, skullDuration=3600000, strikeDelay=600
+const guardDamage=p=>24+3*(p.courierLevel||p.level)
+const inBank=a=>!!banks[a.zone]&&distance(a,banks[a.zone])<=banks[a.zone].radius
 const territories = [
   {id:'spring',name:'Tidewell',x:93,y:155,radius:46,perk:'+15 HP per tonic'},
   {id:'beacon',name:'Beacon',x:250,y:119,radius:52,perk:'+2 crowns per bounty'},
@@ -83,6 +91,10 @@ function validWorld(world){
     !Array.isArray(world.plots)||world.plots.length!==projects.length||
     !world.plots.every((n,i)=>count(n)&&n<=projects[i].need)||
     !Array.isArray(world.guilds)||!Array.isArray(world.orders))return false
+  // Duel standings are independent of Beacon Hill kills and campaign gear.
+  if(world.duels!==undefined&&(!record(world.duels)||!Object.values(world.duels).every(row=>
+    record(row)&&[row.duels,row.losses,row.draws].every(count)&&record(row.rematches)&&
+    Object.values(row.rematches).every(count))))return false
   const known=id=>typeof id==='string'&&Object.hasOwn(world.people,id)
   const groups=new Map()
   const unique=(list,test)=>Array.isArray(list)&&new Set(list).size===list.length&&list.every(test)
@@ -104,6 +116,8 @@ function validWorld(world){
       p.guild!=null&&!groups.get(p.guild)?.members.includes(id))return false
     if(p.payouts!=null&&![p.payouts.boss,p.payouts.minion,p.payouts.until].every(count))return false
     if(p.expeditions!=null&&(!count(p.expeditions)||!count(p.deepest)))return false
+    for(const field of ['skullUntil','strikeReady','guardReady','courierLevel','storyXP'])if(p[field]!==undefined&&!count(p[field]))return false
+    if(p.vault!==undefined&&(!record(p.vault)||!Object.keys(labels).every(k=>count(p.vault[k]))))return false
   }
   if(world.owners!=null&&(!record(world.owners)||!Object.values(world.owners).every(id=>id==null||group(id))))return false
   if(world.owner!=null&&!group(world.owner))return false
@@ -117,10 +131,11 @@ function validWorld(world){
   return validWave(world.raid,known)&&(world.expedition===undefined||validWave(world.expedition,known))
 }
 
-export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
+export function createFrontier({dir,seed,now=Date.now,records,hidden,initialState,onSave,tickMs=0}) {
   const store=worldStore(dir,seed,'frontier',validWorld,1)
   const live=new Map()
-  const world=store.value??{version:1,next:1,people:{},plots:[0,0,0,0],guilds:[],orders:[],owners:{},raid:wave(0)}
+  if(initialState!=null&&!validWorld(initialState))throw Error('Invalid Frontier checkpoint.')
+  const world=initialState??store.value??{version:1,next:1,people:{},plots:[0,0,0,0],guilds:[],orders:[],owners:{},raid:wave(0)}
   // Keep the original single-beacon claim when the host upgrades.
   world.owners??={beacon:world.owner}
   delete world.owner
@@ -156,8 +171,9 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
       store.save(world)
     } catch {
       halted=true
-      fail(503,'The frontier is paused. The host could not save progress.')
+      fail(503,'Lantern Quay is paused. The host could not save progress.')
     }
+    onSave?.(world)
     dirty=false
     lastSave=now()
   }
@@ -167,8 +183,8 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
   }
   function travel(a,zone) {
     const hunt=zone==='raid'||zone==='expedition'
-    const x=hunt?64:249,y=hunt?145:zone==='arena'?238:186
-    Object.assign(a,{zone,x,y,dest:null,walking:false,firing:false,slash:null,pvpAt:0})
+    const x=hunt?64:249,y=hunt?145:zone==='arena'?238:banks[zone].y
+    Object.assign(a,{zone,x,y,dest:null,walking:false,firing:false,target:null,slash:null,pvpAt:0})
     if(zone==='village')pilot(a.id).hp=maximum(pilot(a.id))
     dirty=true
   }
@@ -180,12 +196,54 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
     if(p.hp>0)return
     p.defeats++
     if(attacker) {
-      pilot(attacker.id).wins++
-      report(attacker.id,'Territory duel won')
+      // Prevent two pilots farming the public duel board by taking turns
+      // respawning. The victim cooldown survives disconnects and restarts.
+      const counts=!onSave||!(p.nextRankedDuel>now())
+      if(counts){
+        pilot(attacker.id).wins++
+        if(onSave)p.nextRankedDuel=now()+120000
+      }
+      report(attacker.id,counts?'Territory duel won':'Duel won · Recent defeat, unranked')
     }
     travel(a,'village')
     p.recover=now()+4500
-    report(a.id,'Back at the well · Rest for a moment. You kept your supplies.')
+    report(a.id,'Back at the bank · Rest for a moment. You kept your supplies.')
+  }
+  // Wilderness attacks require a named target. Never redirect a shot to
+  // someone else when the target leaves, takes shelter or becomes an ally.
+  function wilderness(a,t){
+    const p=pilot(a.id),target=live.get(a.target)
+    if(!a.firing||a.input<t-750||p.strikeReady>t||a.cool>t||!target||target===a||
+       target.zone!=='wilderness'||!seen(a.id,target.id)||allies(p.guild,pilot(target.id).guild)||
+       inBank(a)||inBank(target)||distance(a,target)>wildReach)return
+    const fresh=!(p.skullUntil>t)
+    p.skullUntil=t+skullDuration
+    p.strikeReady=a.cool=t+strikeDelay
+    a.slash={x:target.x,y:target.y,at:t}
+    if(fresh){
+      delete p.guardReady
+      report(a.id,'Skulled for 1 hour · City guards will attack outside the bank.')
+    }
+    // Unranked combat. Only Beacon Hill grants territory wins.
+    damage(target,Math.ceil(attack(p,true)*.75))
+    if(target.zone==='village')report(a.id,name(target.id)+' returned to the bank.')
+    if(fresh||target.zone==='village')save()
+  }
+  function watch(a,t){
+    const p=pilot(a.id)
+    if(!(p.skullUntil>t)||inBank(a)||p.guardReady>t)return
+    if(!p.guardReady){
+      p.guardReady=t+1400
+      dirty=true
+      report(a.id,'Guard warning · Get inside the bank ring!')
+      return
+    }
+    const guard=guards[a.x<249?0:1]
+    a.guardShot={x:a.x,y:a.y,at:t,from:guard}
+    p.guardReady=t+1600
+    const hit=guardDamage(p)
+    report(a.id,'City guard · −'+hit+' HP · Take cover at the bank!')
+    damage(a,hit)
   }
   function loot(e,t,run) {
     const boss=e.id===0,deep=run===world.expedition
@@ -274,13 +332,18 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
     for(const a of actors) {
       const moving=a.dest && a.input>t-3000
       a.walking=!!moving&&approach(a,a.dest,dt*102)
-      if(!a.firing||a.input<t-750||a.cool>t||a.zone==='village')continue
+      if(!a.firing||a.input<t-750||a.cool>t||a.zone==='village'||a.zone==='wilderness')continue
       const run=world[a.zone]
       const ward=a.zone==='expedition'&&shielded(run)
       const targets=a.zone!=='arena'?run.foes.filter(o=>o.hp>0&&(!ward||o.id)):
         arena.filter(b=>b.zone==='arena'&&b!==a&&seen(a.id,b.id)&&!allies(pilot(a.id).guild,pilot(b.id).guild))
       const target=targets.sort((x,y)=>distance(a,x)-distance(a,y))[0]
       if(target&&distance(a,target)<=96)fight(a,target,t)
+    }
+    // Resolve bank protection after all movement for this tick.
+    for(const a of actors){
+      if(a.zone==='wilderness')wilderness(a,t)
+      else if(a.zone==='village')watch(a,t)
     }
     hunt('raid',actors,t,dt)
     hunt('expedition',actors,t,dt)
@@ -306,6 +369,8 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
     dirty=true
   }
   function tick(t) {
+    // In crowded worlds, group requests for the same simulation frame.
+    if(t-last<tickMs)return
     for(const [id,a] of live)if(!active(id))live.delete(id)
     if(!live.size)claims.clear()
     if(t>last && live.size)battle(t,Math.min(.4,(t-last)/1000))
@@ -407,13 +472,27 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
   function command(a,c,t) {
     const id=a.id,p=pilot(id)
     if(c.kind==='travel') {
-      if(!['village','raid','expedition','arena'].includes(c.zone))return 'Unknown destination.'
-      if(c.zone==='arena'&&c.optIn!==true)return 'Confirm PvP before crossing.'
+      if(!['village','raid','expedition','arena','wilderness'].includes(c.zone))return 'Unknown destination.'
+      if((c.zone==='arena'||c.zone==='wilderness')&&c.optIn!==true)return 'Confirm PvP before crossing.'
       if(c.zone===a.zone)return 'Already here.'
       if(c.zone!=='village'&&p.recover>t)return 'Recover in the village for a few seconds.'
       travel(a,c.zone)
       if(c.zone==='expedition')return sector(world.expedition).hint
-      return c.zone==='arena'?'PvP enabled here only. Return to the village to leave.':c.zone==='raid'?'Fight together. Move out of red circles.':'Welcome to Lantern Quay.'
+      if(c.zone==='wilderness')return 'Bank sanctuary · PvP starts outside the ring.'
+      if(c.zone==='village'&&p.skullUntil>t)return 'Skulled · Stay inside the bank ring to avoid guards.'
+      return c.zone==='arena'?'Territory PvP · Return to the village to leave.':c.zone==='raid'?'Fight together. Move out of red circles.':'Welcome to Lantern Quay.'
+    }
+    if(c.kind==='deposit'||c.kind==='withdraw'){
+      if(!inBank(a))return 'Stand inside a bank ring first.'
+      const {item}=c
+      if(typeof item!=='string'||!Object.hasOwn(labels,item))return 'Choose a supply.'
+      p.vault??=Object.fromEntries(Object.keys(labels).map(k=>[k,0]))
+      const [from,to]=c.kind==='deposit'?[p.bag,p.vault]:[p.vault,p.bag]
+      const qty=from[item]
+      if(!qty||!count(to[item]+qty))return 'No supplies to transfer.'
+      to[item]+=qty
+      from[item]=0
+      return (c.kind==='deposit'?'Deposited ':'Withdrew ')+qty+' '+labels[item]
     }
     if(c.kind==='tonic') {
       if(!p.bag.tonic||p.hp>=maximum(p))return 'No tonic needed or available.'
@@ -446,14 +525,15 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
     }
     if(['list','cancel','take'].includes(c.kind))return market(id,c,t)
     if(['found','joinGuild','leaveGuild','invite','pact','break'].includes(c.kind))return society(id,c)
-    return 'Unknown frontier command.'
+    return 'Unknown activity.'
   }
   function snapshot(id,t) {
     const p=pilot(id), me=live.get(id)
     const players=[...live.values()].filter(a=>seen(id,a.id)).map(a=>{
       const q=pilot(a.id)
       return {id:a.id,name:name(a.id),zone:a.zone,x:a.x,y:a.y,walking:a.walking,hit:a.hit,slash:a.slash,
-        hp:q.hp,max:maximum(q),guild:q.guild,ally:allies(q.guild,p.guild)}
+        hp:q.hp,max:maximum(q),guild:q.guild,ally:allies(q.guild,p.guild),
+        skulled:q.skullUntil>t,safe:inBank(a),guardShot:a.guardShot?.at>t-300?a.guardShot:null}
     })
     const guilds=world.guilds.filter(g=>seen(id,g.leader)||g.members.includes(id)).map(g=>({
       id:g.id,name:g.name,leader:seen(id,g.leader)?g.leader:null,invited:g.invites.includes(id),
@@ -469,7 +549,9 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
     })
     const run=me.zone==='expedition'?world.expedition:world.raid
     const site=sector(world.expedition)
-    return {id,t,players,me:{...p,max:maximum(p),attack:attack(p,me.zone==='arena'),tonic:tonic(p),upgradeCost:forgeBill(p.power)},notice:me.notice,serial:me.serial,
+    const pvp=me.zone==='arena'||me.zone==='wilderness'
+    return {id,t,players,me:{...p,max:maximum(p),attack:attack(p,pvp),tonic:tonic(p),upgradeCost:forgeBill(p.power)},notice:me.notice,serial:me.serial,
+      bank:banks[me.zone],watch:me.zone==='village'?{guards,damage:guardDamage(p)}:undefined,wildReach,
       zone:me.zone,resources,projects:projects.map((o,i)=>({...o,count:world.plots[i]})),guilds,orders,
       territories:areas,owner:areas[1].owner,claim:areas[1].claim,
       expedition:{name:site.name,hint:site.hint,ward:shielded(world.expedition),leaders:leaderboard(id)},
@@ -477,12 +559,12 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
   }
   function leave(id){live.delete(id);save()}
   function handle(user,body) {
-    if(halted)fail(503,'Frontier paused by host.')
+    if(halted)fail(503,'Lantern Quay paused by host.')
     const {id}=user,t=now()
     if(body.exit===true){leave(id);return {}}
     tick(t)
     if(!live.has(id)) {
-      if(!world.people[id])world.people[id]=newPilot()
+      if(!world.people[id]){world.people[id]=newPilot();dirty=true}
       const a={id,serial:0,last:t}
       travel(a,'village')
       live.set(id,a)
@@ -495,7 +577,8 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
       if(!Number.isFinite(x)||!Number.isFinite(y))fail(400,'Invalid waypoint.')
       a.dest={x:Math.min(484,Math.max(16,x)),y:Math.min(262,Math.max(a.zone==='village'?100:48,y))}
     }else if(body.stop===true)a.dest=null
-    a.firing=body.attack===true
+    a.firing=body.attack===true&&!inBank(a)
+    a.target=a.firing&&typeof body.target==='string'?body.target:null
     a.input=t
     const c=body.command
     if(c) {
@@ -507,5 +590,31 @@ export function createFrontier({dir,seed,now=Date.now,records,hidden}) {
     }
     return snapshot(id,t)
   }
-  return {handle,leave,active}
+  function cancelBetween(a,b){
+    for(const o of [...world.orders]){
+      if(o.owner===a&&o.buyer===b||o.owner===b&&o.buyer===a)cancel(o)
+    }
+    save()
+  }
+  function nearby(a,b,radius){
+    const first=live.get(a),second=live.get(b)
+    return active(a)&&active(b)&&first.zone===second.zone&&distance(first,second)<=radius
+  }
+  // Keep the character's level and verified gains attached to their server
+  // record. The activity kit is balanced separately for group encounters.
+  function courier(id,s,earned=0){
+    const p=world.people[id]??=newPilot()
+    if(p.courierLevel!==s.level||earned||s.skullUntil>(p.skullUntil||0)){
+      p.courierLevel=s.level
+      p.storyXP=(p.storyXP||0)+earned
+      if(s.skullUntil>(p.skullUntil||0))p.skullUntil=s.skullUntil
+      dirty=true
+    }
+    return {skullUntil:p.skullUntil,xp:p.exp+16*p.level*(p.level-1)}
+  }
+  function recordDuels(standings){
+    world.duels=standings
+    dirty=true
+  }
+  return {handle,leave,active,save,cancelBetween,nearby,recordDuels,courier}
 }

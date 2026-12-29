@@ -3,10 +3,27 @@ import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {xpCap,skillThreshold} from '../public/progression.js'
 import {heroPose} from '../public/art/motion.js'
-import {combatLevel,masteries,titles,normalizeHero,combatPerks,suitBonus} from '../public/hero.js'
+import {combatLevel,masteries,titles,normalizeHero,combatPerks,suitBonus,validCourierName} from '../public/hero.js'
+import {validName as validPilotName} from '../public/pilot-name.js'
 import {combatOdds} from '../public/bloodsteel.js'
 import {readVoyage,writeVoyage,checkpointKey,validate} from '../public/voyage.js'
 
+test('A saved hero keeps hosted pilot names and local courier names under their own rules',()=>{
+  for(const name of ['Kite.Wings_123456789','_Lark','...']){
+    assert.ok(validPilotName(name))
+    assert.ok(!validCourierName(name))
+    const game=new Game({...newGame(413),hero:{name}})
+    assert.equal(game.s.hero.name,name)
+    assert.equal(normalizeHero(game.s,{...game.s.hero,dye:3}).name,name)
+  }
+  const solo='Érin O’Rourke'
+  assert.ok(validCourierName(solo))
+  assert.ok(!validPilotName(solo))
+  assert.equal(normalizeHero({},{name:solo}).name,solo)
+  for(const name of ['Kite.Wings_1234567890','<tag>','!invalid']){
+    assert.equal(normalizeHero({},{name}).name,'Courier')
+  }
+})
 test('A courier can save their own name and appearance, with earned titles and capes',()=>{
   const {s}=new Game(newGame(321))
   assert.equal(combatLevel(s),1)

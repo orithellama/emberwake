@@ -1,0 +1,82 @@
+# World 1 transport
+
+The production client and game service share `https://emberwake.world`. The online title at `/` or `/index.html` loads a small menu. **Play online** opens `/worlds.html`. The lobby checks the session, signs the player in if needed and asks new accounts to create a courier. Selecting a world loads `/?world=1` and opens `wss://emberwake.world/ws/1`. Returning players keep their campaign. The public rankings are at `/highscores.html`. Solo saves and private servers use separate installations.
+
+## HTTP
+
+Send same-origin JSON POSTs with `Content-Type: application/json` and the matching Origin. Request bodies are limited to 1,024 bytes. Production uses a host-only session cookie. Only the temporary loopback demo uses a name as a test token. Responses are marked `no-store`.
+
+| HTTP | Request and result |
+| --- | --- |
+| GET /api/worlds | Public. Returns the shared seed, `auth.mode` and worlds with `id`, `capacity`, `online` and `available`. Check capacity separately from host availability. |
+| POST /api/auth/otp | Send `{"email":"pilot@example.org"}`. Supabase emails a one-time code and confirmation link through Resend. |
+| POST /api/auth/verify | Send `email` and `code` as strings or `hash` from the confirmation fragment after explicit confirmation. The production template uses eight digits. A successful response sets the session cookie. |
+| GET /api/auth/session | Returns `{"authenticated":false}` or `authenticated: true` with `name: null` for a new account or the saved name and appearance. |
+| POST /api/auth/logout | Send `{}`. Ends that browser session, expires its cookie and closes its live sockets. |
+| GET /api/pilot | Authenticated. Returns `{"name":null}` when uncreated or `{name,hero}`. |
+| POST /api/pilot | Authenticated. Send `{"name":"Piper","hero":{"mask":2,"dye":4,"eyes":1}}`. Use integers 0–4 for mask and 0–5 for dye and eyes. Creates a pilot and campaign together, without occupying a seat. Returns the profile. A taken name or a second creation returns 409. |
+| GET /api/friends/online | Authenticated. Returns `{"friends":[{"name":"Wren","world":1}]}`. Requires mutual friendship, an unexpired seat and a live enabled world. |
+| GET /api/highscores | Public. Choose `metric=xp` (default), `wins`, `clears`, `depth` or `duels`. Optional `world` (1–10), `limit` (1–100) and zero-based `offset` (up to 1,000,000). Returns `rows`. Ties share rank. |
+
+## WebSocket
+
+Only IDs hosted by this process in `EMBER_WORLDS` accept upgrades at `/ws/{id}`. Host and Origin must match. Production checks the cookie on join. Supabase tokens remain on the server. Send UTF-8 JSON text with a positive integer `requestId` for each message. The first join must complete within ten seconds. Replies include the request ID and either `result`, or `error` with `status`.
+
+The following example performs one step and requests a checkpoint. Each line is a separate frame.
+
+```jsonl
+{"op":"join","requestId":1,"world":1,"name":"Piper","delta":true}
+{"op":"play","requestId":2,"seq":1,"inputs":[["step",1,0,false]]}
+{"op":"sync","requestId":3}
+{"op":"chat","requestId":4,"text":"Anyone heading to the quay?"}
+{"op":"save","requestId":5}
+{"op":"leave","requestId":6}
+```
+
+| Operation | Meaning |
+| --- | --- |
+| `join` | Send the selected world and pilot name. Production requires an existing pilot. The server loads the saved identity, seed and campaign after securing one seat. The reply includes public ID, name and `canRename`. A missing or invalid campaign fails the join. |
+| `play` | Send the next `seq` and a batch of control inputs. The server replays the inputs and acknowledges that sequence. |
+| `sync` | Poll for nearby players, online count, revision and queued chat or notices. The server computes positions and rejects a supplied `pos`. With `delta:true` on join, maintain independent maps for `sync` and `frontier`. Remove IDs in `gone` and replace rows in `updates`. |
+| `social` | Get the online roster, contacts, requests and the caller’s block list. |
+| `chat` | Send up to 240 printable characters in `text`. Omit `target` for local chat. Supply a friend’s public ID to whisper in the same world. |
+| `request`, `accept`, `decline`, `remove`, `block`, `unblock` | Send the other pilot’s public ID in `target`. Blocking breaks friendship and cancels outstanding direct offers between the two. |
+| `rename` | Send `name` once after creation. Names use 2–20 ASCII letters, digits, spaces, periods, underscores or hyphens, with no surrounding whitespace. Unique ignoring case. |
+| `inspect` | Send `target` for a visible online pilot. Returns name, equipped gear, skill levels, total level and that world’s highscore summary. |
+| `tradeInvite` | Invite the target to meet in Lantern Quay. No items change hands until a trade is accepted. |
+| `frontier` | Enter, update or leave Lantern Quay activities. Commands have their own sequence described below. |
+| `duel` | Poll or act in Sunscar Pit. Each match has its own token and rounds. |
+| `save` | Request a checkpoint of dirty server state. Send only `op` and `requestId`. Supplying a `campaign` is rejected. |
+| `leave` | Finish pending writes and release the seat. The client should wait for acknowledgement before navigating away. |
+
+### Campaign replay
+
+The browser predicts locally and sends ordered batches roughly every 100 ms. Start `seq` at 1 on each join and increment once per `play` batch. A batch holds 1–60 inputs. The server validates each input and applies time and action budgets. The game advances in fixed 1/30-second steps regardless of display refresh. Idle wall time cannot accumulate more than a second of simulation credit.
+
+- `["step",x,y,attacking]` uses joystick axes from −1 to 1 plus a held-attack flag. Keyboard presses arrive separately.
+- `key`, `point` and `control` carry keyboard, map targeting and menu actions. `viewport` supplies logical screen dimensions for aiming building blueprints. `release` clears held controls and `dismiss` closes a panel. Use the paired [browser recorder](../public/campaign-input.js) and [server replay handler](campaign.js) from one build. The control indices depend on that build.
+- Every twentieth batch can carry the client’s `check`. The server compares its own fingerprint and may return `state` to correct a mismatch. Only the simulated campaign is eligible for persistence. The fingerprint detects prediction drift. It grants no permissions or rewards.
+- The socket accepts at most 12,000 bytes per inbound message and 36 frames per second. Chat allows five messages per five seconds. Additional limits apply to social, activity, save and duel actions. A rejected sequence, disconnection or expired session may require a fresh join.
+
+### Shared activities and results
+
+**P** opens social controls. For activities, players open the map with **M** or press **E** at a waystone and choose **Teleports**. **Trade & raids** opens Lantern Quay and **Wilderness** opens its PvP warning. **Duel Arena** opens Sunscar Pit.
+
+Send `{"op":"frontier","requestId":7}` while connected to open Lantern Quay. Send `move` as a waypoint or `stop:true` to cancel movement. Use `command.sequence = me.sequence + 1` from the latest activity response. A `travel` command accepts `village`, `raid`, `expedition`, `arena` or `wilderness`. Both PvP destinations require `optIn:true`. Send `exit:true` before resuming the personal campaign.
+
+- In the Wilderness, `attack:true` also requires the chosen rival’s ID in `target`. The server checks visibility, range, cooldowns, allies and bank boundaries. Each successful hit renews a one-hour skull. The mint rings protect both sides of the boundary. Guard attacks scale with level.
+- A `deposit` or `withdraw` command at the bank moves the entire stack of `item`. In town, `list` takes `item`, `qty`, `want`, `price` and `buyer` (null for a public listing). `take` and `cancel` identify the order. The [activity simulation](../frontier.js) controls supplies, levels, raid rewards, guilds and territory.
+- Poll `duel` without an action for Sunscar Pit status. Use `action:"challenge"` with `target`. Answer with `accept` or `decline` and the match token. A `move` action requires `token`, `round` and a choice of `strike`, `guard` or `feint`. `yield` forfeits and `dismiss` closes the result. See [duel rules](duel.js).
+- XP combines verified campaign gains since server replay was introduced with group activity XP. Raid XP also advances the courier and counts once. Territory wins, expedition clears and depth have separate metrics. Sunscar Pit standings return wins as `duels`, plus `losses` and `draws`. Local and private progress never enters the official board.
+
+## Verification
+
+Run `npm ci` and `npm run build:online` before the socket and browser tests. The ordinary `npm run build` command restores the offline distribution.
+
+- `npm test` runs the game unit tests. The isolated database suite requires `PG_BIN`.
+- `npm run test:online` covers admission, origin checks, privacy, channel boundaries, combat, scores and reconnect.
+- `npm run test:online:load` fills 100 loopback sockets, rejects the next pilot, exercises activity updates and checks cleanup. It uses memory storage. This short benchmark does not measure production capacity.
+- `npm run test:online:browser`, `npm run test:online:social`, `npm run test:online:campaign` and `npm run test:online:duel` exercise the full browser routes using Playwright Chromium.
+- `npm run test:phone-landscape` and `npm run test:phone-landscape -- --webkit` check both orientations with simulated iPhone 16 Pro safe areas. Run them separately. Physical device checks are still valuable for Safari toolbars, the keyboard and cutouts.
+- `PG_BIN=/path/to/postgresql/bin node --test test/online-db.test.js` creates an isolated PostgreSQL 15+ cluster as a non-root user. It tests schema setup, access controls, campaigns, views, links, renaming, rankings, stale hosts and admission races.
+- `PG_BIN=/path/to/postgresql/bin node test/online-proxy.js` also requires NGINX and OpenSSL. It uses temporary TLS certificates, real HTTPS/WSS, a mock Auth response and the production server with a disposable database. No cloud credentials are read.

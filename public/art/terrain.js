@@ -65,11 +65,16 @@ export function walkable(x,y,seed,interior='',z) {
 }
 
 // Store polar coordinates once so generating further tiles takes no atan2s.
-const angles=new Uint16Array(W*H),radii=new Float32Array(W*H)
-for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
-  const i=y*W+x,u=(x-X)/RX,v=(y-Y)/RY
-  angles[i]=angleIndex(u,v)
-  radii[i]=Math.sqrt(u*u+v*v)
+let angles,radii
+function preparePolar(){
+  if(angles)return
+  angles=new Uint16Array(W*H)
+  radii=new Float32Array(W*H)
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const i=y*W+x,u=(x-X)/RX,v=(y-Y)/RY
+    angles[i]=angleIndex(u,v)
+    radii[i]=Math.sqrt(u*u+v*v)
+  }
 }
 
 // Dark to light ramps. The final three colours of each ground ramp form
@@ -173,6 +178,7 @@ function track(size,phase,amplitude,landing) {
   })
 }
 function surface(g,seed,interior) {
+  preparePolar()
   const {pixels,rng,grass,rock,distance,road,top,bottom,floor,palette}=g
   const ring=profile(seed,interior)
   const cloud=noiseField(rng)

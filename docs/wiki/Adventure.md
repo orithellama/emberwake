@@ -134,29 +134,59 @@ Have the host start a friends server with npm run friends. Open the host’s add
 - **Range** 90 steps in the same area
 - **Cooldown** 30 seconds
 - **Chat** Online friends only
-- **Lantern Quay** In the shared frontier, each tree gives one Quay oak and each vein one Tide iron.
+- **Lantern Quay** Each tree gives one Quay oak and each vein one Tide iron.
 
 The host can read chat. Messages clear on disconnect. You follow the same story as in solo play. Your chapters, decisions and gear stay in your own Friends save. Leave the session to return to solo play.
 
-## The shared frontier
+## Lantern Quay
 
-Join a private server and choose Enter frontier in Friends. Lantern Quay has its own pilot, supplies, village, shop listings and guilds. The host saves them for this pilot and server seed.
+Open the map with M or press E at a waystone. Choose Teleports → Trade & raids. On a private server, choose Friends → Enter Lantern Quay. The town has its own supplies, shops, guilds and activity levels for each pilot and world.
 
 - **Movement** Tap ground or use WASD
 - **Gather** Tap a resource or use E
 - **Healing** Q or Tonic
 
-Use Friends to return to your personal campaign. Keep using the same browser identity on the same host to recover your frontier pilot.
+Leave Lantern Quay to return to your personal campaign. Rejoin the same world to resume your town activities.
 
 ## Beyond the Quay
 
-Choose Expedition in the shared frontier. Defeat every sentry to expose the guardian. Ashfall strikes twice, Rime Shelf freezes a wide area, Sunken Vault drains life and Starless Spire targets every pilot.
+Choose Expedition in Lantern Quay. Defeat every sentry to expose the guardian. Ashfall strikes twice, Rime Shelf freezes a wide area, Sunken Vault drains life and Starless Spire targets every pilot.
 
 - **Reach** 96 px
 - **Next sector** 12 seconds
 - **Guardian bounty** 22 crowns and 1–2 shards
 
 Strike the guardian within 30 seconds of victory to record a clear. Each circuit increases the challenge. Bounty limits are shared with Briar Hollow. Open ? for the server records.
+
+## Beacon Hill territories
+
+Confirm PvP to enter Beacon Hill. Hold any marked ring with your guild for eight seconds. Rival pilots inside interrupt the capture. Allies share each territory’s perk.
+
+- **Beacon** +2 crowns per bounty
+- **Tidewell** +15 HP per tonic
+- **Redoubt** +3 raid damage
+- **Defeat** No inventory loss
+
+Beacon Hill is sanctioned PvP. Territory fights grant no skull. Return to the village to leave.
+
+## The Wilderness
+
+Choose Teleports → Wilderness on the map or PvP in Lantern Quay. Confirm with Enter Wilderness. Outside the bank ring, tap a rival to target them. Press Attack or Space to fire. Each hit marks the attacker with a skull for one real hour from the latest hit, even across sign-outs.
+
+- **Reach** 96 px
+- **Cooldown** 0.6 seconds
+- **Defeat** Keep supplies, no ranked wins
+
+Guards attack marked pilots at Lantern Quay, in towns and at ports. Take shelter inside a bank or its mint ring. In other towns, dodge the red circle. Guard shots deal 24 plus three times your local level before armor.
+
+## Bank sanctuaries
+
+Lantern Quay and the Wilderness share one personal vault. Stand inside a mint ring and select Bank to deposit or withdraw whole stacks of supplies.
+
+- **Protection** No attacks in or out
+- **Storage** Per pilot and world
+
+The town vault is separate from the bank in your personal campaign. You keep all supplies on defeat.
 
 ## Settings & local saves
 

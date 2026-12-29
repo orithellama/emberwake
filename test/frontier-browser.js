@@ -17,7 +17,7 @@ const button=(context,name)=>context.getByRole('button',{name,exact:true})
 const panel=page=>page.locator('.frontier')
 const click=(page,name)=>button(panel(page),name).click()
 const status=(page,text)=>panel(page).getByText(text,{exact:true}).waitFor()
-const closeMenu=page=>click(page,'Close frontier menu')
+const closeMenu=page=>click(page,'Close activity menu')
 const load=async()=>JSON.parse(await readFile(join(root,'.friends','frontier-'+seed+'.json'),'utf8'))
 
 function ready(child){
@@ -51,7 +51,7 @@ async function pilot(browser,name,touch=false){
   await button(page,'Join server').click()
   await page.locator('#landing').waitFor({state:'hidden'})
   await page.keyboard.press('p')
-  await button(page,'Enter frontier').click()
+  await button(page,'Enter Lantern Quay').click()
   await panel(page).getByText(/Lantern Quay/).waitFor()
   return page
 }
@@ -89,6 +89,29 @@ async function check(browser){
   assert.equal((await load()).orders.length,0)
   await closeMenu(a)
   await closeMenu(b)
+
+  for(const page of [a,b]){
+    await click(page,'PvP')
+    await click(page,'Enter Wilderness')
+    await button(panel(page),'Bank').waitFor()
+  }
+  await click(a,'Bank')
+  const ore=panel(a).locator('.frontSheet .row').filter({hasText:'Tide iron'})
+  await button(ore,'Deposit').click()
+  await count(a,'Tide iron',0)
+  await button(ore,'Withdraw').click()
+  await count(a,'Tide iron',1)
+  await closeMenu(a)
+  await Promise.all([walk(a,310,187),walk(b,367,186,true)])
+  await Promise.all([a,b].map(page=>button(panel(page),'Target').waitFor()))
+  await click(a,'Target')
+  await button(panel(a).locator('.frontSheet'),'Target').click()
+  await click(a,'Attack')
+  await panel(b).locator('.frontStats strong').filter({hasText:/^(?!80\/)\d+\/80 HP/}).waitFor()
+  assert.ok(Object.values((await load()).people).some(p=>p.skullUntil>Date.now()))
+  await Promise.all([click(a,'Village'),click(b,'Village')])
+  await status(a,'Lantern Quay · 2 here')
+  await button(panel(a),'Bank').waitFor()
 
   await click(a,'Guild')
   await panel(a).getByLabel('Guild name').fill('Star Runners')
@@ -133,7 +156,7 @@ async function check(browser){
   await status(a,'Expedition records')
   await closeMenu(a)
   await click(a,'‹ Friends')
-  await button(a,'Enter frontier').click()
+  await button(a,'Enter Lantern Quay').click()
   await count(a,'Quay oak',0)
   await count(a,'Tide iron',1)
   for(const page of [a,b]){
@@ -152,7 +175,7 @@ try{
   await ready(server)
   browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
   await check(browser)
-  console.log('Shared frontier passed for a desktop pilot and a touch pilot.')
+  console.log('Lantern Quay passed for a desktop pilot and a touch pilot.')
 }finally{
   try{await browser?.close()}finally{
     if(server&&server.exitCode===null&&server.signalCode===null){

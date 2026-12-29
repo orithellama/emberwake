@@ -7,6 +7,8 @@ test-results/
 .sound/
 Emberwake.zip
 dist/
+wiki-site/.vercel/
+wiki-site/.stage-*/
 public/vendor/
 .friends/
 *.key
@@ -15,5 +17,19 @@ public/vendor/
 release/
 .env
 .env.*
-!.env.example
 Emberwake-*.json
+
+# Local provider state, environment backups and DNS exports
+*.env
+*.env.*
+!.env.example
+!online/deploy/example.env
+.dev.vars
+.dev.vars.*
+.npmrc
+.vercel/
+.wrangler/
+supabase/.temp/
+*.zone
+*.p12
+*.pfx

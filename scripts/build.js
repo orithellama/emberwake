@@ -1,6 +1,6 @@
 import {makeWorker} from './offline.js'
 import './vendor.js'
-import { readFile, writeFile, copyFile, mkdir, readdir, rename, mkdtemp, rm } from 'node:fs/promises'
+import { readFile, writeFile, copyFile, mkdir, readdir, rename, mkdtemp, rm, chmod } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -38,7 +38,14 @@ try {
   for (const [dest, src] of Object.entries(extras)) await copy(join(root, src), dest)
   const mit=await readFile(join(root,'LICENSE'),'utf8')
   await writeFile(join(stage,'licenses/qrcode-generator.txt'),mit.replace(/^Copyright.*$/m,'Copyright (c) 2009 Kazuhiko Arase'))
-  await writeFile(join(stage,'sw.js'),await makeWorker(stage))
+  if(process.argv.includes('--online')){
+    const {bundleOnline}=await import('./bundle-online.js')
+    const {buildAuthority}=await import('./build-authority.js')
+    await Promise.all([bundleOnline(stage),buildAuthority()])
+    // The systemd service runs as a different user from the deployer.
+    // mkdtemp makes the directory private even when every asset is readable.
+    await chmod(stage,0o755)
+  }else await writeFile(join(stage,'sw.js'),await makeWorker(stage))
   await rm(output, { recursive: true, force: true })
   await rename(stage, output)
   console.log('Built local static files in dist/')

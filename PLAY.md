@@ -1,5 +1,13 @@
 # Play Emberwake
 
+At [emberwake.world](https://emberwake.world/) choose **Play online**, sign in with your email code and select **World 1**. New players create a character once. Click a friend's world to join them.
+
+Use **M → Teleports** or interact with a lit waystone. **Trade & raids** takes you to Lantern Quay. **Duel Arena** opens ranked duels in Sunscar Pit. **Wilderness** asks before you enter PvP. Attacking another player there marks you with a skull for an hour. City guards hunt marked players. Banks are safe.
+
+Use **P** for friends and **Enter** for nearby chat. Only online play counts toward the [highscores](https://emberwake.world/highscores.html).
+
+## Play privately on your computer
+
 [Download Emberwake v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip). You need Node.js 22 or newer. The ZIP includes the game, its runtime libraries, the font and the illustrated wiki.
 
 1. Extract the entire ZIP.
@@ -419,9 +427,9 @@ Use **B** for the backpack, **U** for town building and the campfire shortcut (d
 
 Open **Journal → Wiki** for equipment, potions, special powers, monster tactics and planets. Use **Menus → Friends** on a private host to join a shared seed. To host one on this computer, run `node server.js --friends` and open the printed address. Read [the setup guide](DEPLOYMENT.md) for HTTPS on other devices.
 
-Choose **Friends → Enter frontier** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. At Lantern Quay, gather one Quay oak per tree or one Tide iron per vein. They return after 14 and 24 seconds respectively. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
+On a private server, choose **Friends → Enter Lantern Quay** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. At Lantern Quay, gather one Quay oak per tree or one Tide iron per vein. They return after 14 and 24 seconds respectively. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
 
-Campaign progress stays in that browser at that address. Use **Settings → Export** before clearing browser data or changing devices. Import your JSON save from Settings. Nothing syncs automatically.
+Private campaign progress stays in that browser at that address. Use **Settings → Export** before clearing browser data or changing devices. Import your JSON save from Settings. Nothing syncs automatically.
 
 [Source and controls](https://github.com/orithellama/emberwake) · [Report a problem](https://github.com/orithellama/emberwake/issues/new/choose)
 
@@ -429,7 +437,7 @@ The game code is MIT licensed. The bundled license texts are in `dist/licenses/`
 
 ### Beyond the Quay
 
-Choose **Expedition** in the shared frontier. Toggle **Attack** and move within 96 pixels. Defeat all sentries to break the shield. Dodge the second circle on Ashfall, run out of the wide ring on Rime Shelf, avoid the life-draining pool in Sunken Vault and spread out for the simultaneous strikes in Starless Spire.
+Choose **Expedition** at Lantern Quay. Toggle **Attack** and move within 96 pixels. Defeat all sentries to break the shield. Dodge the second circle on Ashfall, run out of the wide ring on Rime Shelf, avoid the life-draining pool in Sunken Vault and spread out for the simultaneous strikes in Starless Spire.
 
 Hit the guardian in the last 30 seconds of the fight to record a clear. The next sector begins after 12 seconds. Difficulty rises each circuit for up to 12 increases. Open **?** to see your clears and the top five pilots. Guardians pay 22 crowns and one or two shards while bounties last. Briar Hollow and expeditions share the same ten-minute allowance of three guardians and six sentries.
 

@@ -1,0 +1,39 @@
+@media (orientation:portrait) and (pointer:fine){
+  #landing{background-position:72% 50%}
+  #titleContent{left:50%;top:max(13cqh,calc(60px + env(safe-area-inset-top)));bottom:max(6cqh,env(safe-area-inset-bottom));width:min(94cqw,65cqh);transform:translateX(-50%)}
+  #subtitle{font-size:min(5.2cqw,3.8cqh);letter-spacing:.08em}
+  #choices{margin-top:auto;width:76%;gap:.9cqh}
+  #choices button{height:min(14cqw,6.65cqh);font-size:min(7.5cqw,4.1cqh)}
+  #version,#titleSound{bottom:max(2cqh,env(safe-area-inset-bottom))}
+  #links{font-size:clamp(20px,4cqw,28px)}
+}
+#panel{position:fixed;inset:0;margin:auto;max-height:90dvh;width:min(580px,94vw);color:var(--cream)}
+/* A modal dialog is promoted to the top layer and does not inherit the
+   playfield transform. Center and turn it inside the same safe rectangle. */
+@media(pointer:coarse){
+  #panel{
+    inset:auto;left:calc((100dvw + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+    top:calc((100dvh + env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2);
+    margin:0;transform:translate(-50%,-50%);
+    width:min(580px,calc(100dvw - var(--safe-l) - var(--safe-r) - 16px));max-width:none;
+    max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 18px)
+  }
+  #panel .body,#panel .body *{touch-action:manipulation}
+}
+@media(orientation:portrait) and (pointer:coarse){
+  #panel{
+    transform:translate(-50%,-50%) rotate(90deg);
+    width:min(580px,calc(100dvh - var(--safe-l) - var(--safe-r) - 16px));
+    max-height:calc(100dvw - var(--safe-t) - var(--safe-b) - 18px)
+  }
+}
+#panel:not([open]){display:none}
+#panel::backdrop{background:#160f25a8}
+#guide .row{justify-content:flex-start}
+#guide kbd{margin-left:auto}
+#quality{margin:0}
+@media(max-width:500px){
+  #settings .row:has(#quality){flex-wrap:wrap}
+  #quality{width:100%}
+  #quality button{flex:1}
+}

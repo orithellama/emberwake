@@ -1,0 +1,236 @@
+import {randomUUID} from 'node:crypto'
+import {createFrontier} from '../frontier.js'
+import {campaignHost} from './campaign.js'
+import {fail} from './auth.js'
+import {community} from './social.js'
+import {duelArena} from './duel.js'
+import {validate} from '../public/voyage.js'
+import {onFrontier,planetSeed} from '../public/frontier.js'
+
+function scores(state){
+  // Ranked XP counts server-earned adventure XP plus group activity XP once.
+  return Object.entries(state.people).map(([id,p])=>({
+    id,xp:(p.storyXP||0)+p.exp+16*p.level*(p.level-1),level:p.courierLevel||p.level,wins:p.wins,
+    clears:p.expeditions??0,depth:p.deepest??0
+  }))
+}
+
+function campaignValid(s,seed){
+  // Older solo saves allow missing chapters and islands. Either would reset
+  // part of the story or map when loaded into an official world.
+  try{validate(s)}catch{return false}
+  if(!s.journey||s.continent!==true||(s.campaign?.seed??s.seed)!==seed)return false
+  // A starter has no pack yet. After initialization, don't let partial
+  // records silently turn a missing bank, armory or quest log into defaults.
+  if(s.pack!==undefined){
+    for(const book of [s.pack,s.pack?.locker,s.armory?.equipped,s.guild,s.court,s.fishing,s.money,s.workshop])
+      if(!book||typeof book!=='object'||Array.isArray(book))return false
+    if(!Array.isArray(s.armory.owned)||!Array.isArray(s.armory.stock))return false
+  }
+  // Visited planets retain their own terrain, derived from the one world seed.
+  for(const [index,place] of Object.entries(s.surfaces??{}))
+    if(place.seed!==planetSeed(seed,Number(index)))return false
+  return s.seed===(onFrontier(s)?planetSeed(seed,s.frontier):seed)
+}
+
+// WebSocket messages are ordered. Track two independent views per connection
+// and only send players who changed or left since the last response.
+function rosterDelta(){
+  let previous=new Map()
+  return result=>{
+    if(!result.players)return result
+    const next=new Map(),updates=[]
+    for(const p of result.players){
+      const last=previous.get(p.id)
+      if(!last||Object.keys(p).some(field=>p[field]!==last[field]))updates.push(p)
+      next.set(p.id,p)
+      previous.delete(p.id)
+    }
+    result.gone=[...previous.keys()]
+    result.updates=updates
+    delete result.players
+    previous=next
+    return result
+  }
+}
+
+// One exclusive writer per world. SQL never participates in movement or
+// combat ticks. The checkpoint and public rankings commit together.
+export async function hostWorlds({store,ids,onFault,engine}){
+  const owner=randomUUID(), worlds=new Map()
+  async function open(id){
+    const {seed,capacity,state,records}=await store.acquire(id,owner)
+    const roster=new Map(records.map(p=>[p.id,p])), players=new Map()
+    let pending,writing,renewing,expires=Date.now()+25000
+    const people=await community(store,id,roster)
+    const frontier=createFrontier({seed,records:roster,initialState:state,hidden:people.hidden,onSave:s=>{pending=s},tickMs:32})
+    const duels=duelArena({records:state?.duels,save:frontier.recordDuels,active:frontier.active,hidden:people.hidden})
+    function check(){
+      if(Date.now()>=expires)fail(503,'World unavailable. Please reconnect.')
+    }
+    function checkpoint(){
+      if(writing)return writing
+      duels.tick()
+      frontier.save()
+      if(!pending)return
+      const snapshot=structuredClone(pending)
+      pending=null
+      writing=store.checkpoint(id,owner,snapshot,scores(snapshot))
+        .finally(()=>{writing=null})
+      return writing
+    }
+    function heartbeat(){
+      if(renewing)return renewing
+      const next=Date.now()+25000
+      const keys=[...players.keys()]
+      renewing=store.heartbeat(id,owner,keys).then(renewed=>{
+        expires=next
+        const valid=new Set(renewed)
+        for(const key of keys)if(!valid.has(key))players.get(key)?.disconnect()
+      }).finally(()=>{renewing=null})
+      return renewing
+    }
+    async function join(user,name,disconnect,delta=false){
+      check()
+      if(players.size>=capacity)fail(409,'World full. Choose another world.')
+      const key=randomUUID()
+      const pilot=await store.join(id,owner,key,user,name)
+      const player={id:pilot.id,name:pilot.name,canRename:pilot.canRename,disconnect}
+      try{
+        if(!campaignValid(pilot.campaign,seed))fail(409,'Unable to load this campaign. Your saved data was kept.')
+        people.enter(player,pilot.campaign)
+        duels.enter(player)
+      }catch(error){
+        await store.leave(key)
+        throw error
+      }
+      if(pilot.campaign.hero)pilot.campaign.hero.name=pilot.name
+      const prior=frontier.courier(player.id,pilot.campaign)
+      if(prior.skullUntil)pilot.campaign.skullUntil=prior.skullUntil
+      let simulation,dirty=false,writing,checkpointAt=0,previousXP=prior.xp
+      function simulate(){
+        return simulation??=campaignHost(engine,structuredClone(pilot.campaign))
+      }
+      function credit(){
+        const record=frontier.courier(player.id,simulation?.state??pilot.campaign)
+        const earned=record.xp-previousXP
+        previousXP=record.xp
+        if(earned>0){
+          simulate().reward(earned)
+          frontier.courier(player.id,simulation.state)
+          dirty=true
+        }
+        if(record.skullUntil&&record.skullUntil!==(simulation?.state??pilot.campaign).skullUntil){
+          simulate().state.skullUntil=record.skullUntil
+          dirty=true
+        }
+        return earned
+      }
+      const persist=async()=>{
+        if(writing)await writing
+        if(!dirty)return
+        const data=simulation.state
+        if(!campaignValid(data,seed))fail(409,'Unable to checkpoint. Previous save kept.')
+        const snapshot=structuredClone(data)
+        dirty=false
+        writing=store.saveCampaign(key,snapshot).catch(error=>{dirty=true;throw error}).finally(()=>{writing=null})
+        await writing
+        people.save(player,snapshot)
+        checkpointAt=Date.now()
+      }
+      const surface=delta?rosterDelta():result=>result
+      const shared=delta?rosterDelta():result=>result
+      players.set(key,player)
+      let left=false
+      return {
+        welcome:{...pilot,world:id,seed},
+        async leave(){
+          if(left)return
+          left=true
+          players.delete(key)
+          duels.leave(player)
+          people.leave(player)
+          frontier.leave(player.id)
+          try{credit();await persist()}finally{await store.leave(key)}
+        },
+        async rpc(body){
+          check()
+          if(left)fail(409,'Already left.')
+          if(body.op==='play'){
+            if(frontier.active(player.id)&&Array.isArray(body.inputs)&&body.inputs.some(a=>a?.[0]==='step'))fail(409,'Finish the current activity first.')
+            const result=simulate().play(body,n=>frontier.courier(player.id,simulation.state,n))
+            dirty=true
+            player.pos=simulation.position
+            if(!checkpointAt)checkpointAt=Date.now()
+            if(!writing&&Date.now()-checkpointAt>=15000){
+              checkpointAt=Date.now()
+              void persist().catch(()=>{console.error('Campaign checkpoint deferred.',id)})
+            }
+            return result
+          }
+          if(body.op==='sync'){
+            if(Object.hasOwn(body,'pos'))fail(400,'Positions are computed by the world.')
+            const {x,y,r,i,j,inside,dir,style,frontier:planet}=pilot.campaign
+            const pos=simulation?.position??{x,y,r,i,j,inside,dir,style,frontier:planet}, peers=[]
+            if(!player.pos||Object.keys(pos).some(k=>pos[k]!==player.pos[k]))player.pos=pos
+            for(const p of players.values()){
+              const b=p.pos
+              if(p===player||!b||b.r!==pos.r||b.frontier!==pos.frontier||b.inside!==pos.inside||
+                  b.i!==pos.i||b.j!==pos.j||frontier.active(p.id)||people.hidden(player,p))continue
+              peers.push({id:p.id,name:p.name,pos:b,friend:people.friend(player,p)})
+            }
+            return surface({players:peers,world:id,online:players.size,...people.sync(player,frontier)})
+          }
+          if(body.op==='duel')return duels.rpc(player,body)
+          if(body.op==='frontier'){
+            if(duels.busy(player.id)&&!body.exit)fail(409,'Finish your duel in Sunscar Pit first.')
+            const result=frontier.handle(player,body)
+            const earned=credit()
+            if(earned)result.earned=earned
+            return shared(result)
+          }
+          if(body.op==='save'){
+            if(Object.hasOwn(body,'campaign'))fail(400,'Campaign uploads are disabled.')
+            await persist()
+            return {ok:true}
+          }
+          if(['chat','inspect','social','request','accept','block','remove','decline','unblock','rename','tradeInvite'].includes(body.op)){
+            const result=await people.rpc(key,player,body,frontier)
+            if(body.op==='rename'){
+              if(pilot.campaign.hero)pilot.campaign.hero.name=player.name
+              if(simulation){simulation.state.hero.name=player.name;dirty=true}
+            }
+            if(body.op==='block')duels.block(player,body.target)
+            return result
+          }
+          fail(400,'Unknown action.')
+        }
+      }
+    }
+    return {join,heartbeat,checkpoint,stopDuels:duels.close,async flush(){
+      await Promise.all([writing,renewing])
+      await checkpoint()
+    }}
+  }
+  const timers=[]
+  async function close(){
+    for(const timer of timers)clearInterval(timer)
+    await Promise.all([...worlds].map(async ([id,world])=>{
+      try{await world.flush()}finally{await store.release(id,owner)}
+    }))
+  }
+  for(const id of ids){
+    try{worlds.set(id,await open(id))}
+    catch(error){
+      await store.release(id,owner).catch(()=>{})
+      await close()
+      throw error
+    }
+  }
+  for(const [ms,task] of [[8000,'heartbeat'],[3000,'checkpoint']]){
+    timers.push(setInterval(()=>{
+      for(const [id,world] of worlds)world[task]()?.catch(error=>onFault(id,error))
+    },ms))
+  }
+  return {worlds,close,stopDuels(){for(const world of worlds.values())world.stopDuels()}}
+}

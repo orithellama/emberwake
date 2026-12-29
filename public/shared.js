@@ -12,23 +12,28 @@ const sectorColors=[
   ['#1b515c','#266b69','#194253','#89f5cb'],
   ['#302c54','#413864','#24203e','#ce9dff']
 ]
-const areas={village:'Lantern Quay',raid:'Briar Hollow',arena:'Beacon Hill'}
+const areas={village:'Lantern Quay',raid:'Briar Hollow',arena:'Beacon Hill',wilderness:'Wilderness'}
+const remaining=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 export function sharedPages(){
   return [
-    ['frontier','The shared frontier','portal','Join a private server and choose Enter frontier in Friends. Lantern Quay has its own pilot, supplies, village, shop listings and guilds. The host saves them for this pilot and server seed.',
-      {Movement:'Tap ground or use WASD',Gather:'Tap a resource or use E',Healing:'Q or Tonic'},'Use Friends to return to your personal campaign. Keep using the same browser identity on the same host to recover your frontier pilot.'],
+    ['frontier','Lantern Quay','portal','Open the map with M or press E at a waystone. Choose Teleports → Trade & raids. On a private server, choose Friends → Enter Lantern Quay. The town has its own supplies, shops, guilds and activity levels for each pilot and world.',
+      {Movement:'Tap ground or use WASD',Gather:'Tap a resource or use E',Healing:'Q or Tonic'},'Leave Lantern Quay to return to your personal campaign. Rejoin the same world to resume your town activities.'],
     ['raid','Briar Hollow raids','sword','Choose Raid. Fight beside the other pilots in real time. Toggle Attack and stay within range. A red circle marks a coming blast. Tap outside it before it fills.',
       {Reach:'96 px',Tonic:'40 HP','New wave':'18 seconds after a clear'},'Hit a foe in its last 30 seconds to earn XP. Every ten minutes, three guardian and six minion kills pay bounties. Only guardians pay shards. Highest damage earns one extra. Return to Lantern Quay to heal.'],
-    ['expedition','Beyond the Quay','compass','Choose Expedition in the shared frontier. Defeat every sentry to expose the guardian. Ashfall strikes twice, Rime Shelf freezes a wide area, Sunken Vault drains life and Starless Spire targets every pilot.',
+    ['expedition','Beyond the Quay','compass','Choose Expedition in Lantern Quay. Defeat every sentry to expose the guardian. Ashfall strikes twice, Rime Shelf freezes a wide area, Sunken Vault drains life and Starless Spire targets every pilot.',
       {Reach:'96 px','Next sector':'12 seconds','Guardian bounty':'22 crowns and 1–2 shards'},'Strike the guardian within 30 seconds of victory to record a clear. Each circuit increases the challenge. Bounty limits are shared with Briar Hollow. Open ? for the server records.'],
     ['projects','Collaborative building','hammer','Choose Build in the village. Each donation pays for one bundle. All pilots on this host share the same construction sites.',
       {Well:'+20 max HP',Forge:'5 weapon upgrades',Market:'Player shops',Inn:'20 HP restored on each raid kill'},'Walk to a village resource and gather. Every pilot can use finished projects.'],
-    ['market','Player shops & trading','coin','Choose Trade and send an offer to a pilot in the frontier. After building the market, list goods in your public shop for crowns. The host reserves the goods until they sell or return.',
+    ['market','Player shops & trading','coin','Choose Trade and send an offer to another pilot in Lantern Quay. After building the market, list goods in your public shop for crowns. The host reserves the goods until they sell or return.',
       {Offers:'4 per owner',Expiry:'24 hours',Price:'1–999 per lot'},'Choose Buy or Accept for the whole lot. Cancel to recover unsold stock. Shops can sell while the owner is away. Public listings cost 2 crowns each.'],
     ['guild','Guilds & alliances','shield','Found a guild or accept an invitation at Lantern Quay. Leaders can invite unaffiliated pilots and propose a pact. The other leader must accept it.',
       {Members:'Up to 16',Alliances:'No friendly fire'},'Allied guilds share territory bonuses. When a leader leaves, the next member takes over.'],
     ['arena','Beacon Hill territories','skull','Confirm PvP to enter Beacon Hill. Hold any marked ring with your guild for eight seconds. Rival pilots inside interrupt the capture. Allies share each territory’s perk.',
-      {Beacon:'+2 crowns per bounty',Tidewell:'+15 HP per tonic',Redoubt:'+3 raid damage',Defeat:'No inventory loss'},'Only pilots who entered Beacon Hill can fight one another. Return to the village to leave PvP.'],
+      {Beacon:'+2 crowns per bounty',Tidewell:'+15 HP per tonic',Redoubt:'+3 raid damage',Defeat:'No inventory loss'},'Beacon Hill is sanctioned PvP. Territory fights grant no skull. Return to the village to leave.'],
+    ['wilderness','The Wilderness','skull','Choose Teleports → Wilderness on the map or PvP in Lantern Quay. Confirm with Enter Wilderness. Outside the bank ring, tap a rival to target them. Press Attack or Space to fire. Each hit marks the attacker with a skull for one real hour from the latest hit, even across sign-outs.',
+      {Reach:'96 px',Cooldown:'0.6 seconds',Defeat:'Keep supplies, no ranked wins'},'Guards attack marked pilots at Lantern Quay, in towns and at ports. Take shelter inside a bank or its mint ring. In other towns, dodge the red circle. Guard shots deal 24 plus three times your local level before armor.'],
+    ['bank','Bank sanctuaries','coin','Lantern Quay and the Wilderness share one personal vault. Stand inside a mint ring and select Bank to deposit or withdraw whole stacks of supplies.',
+      {Protection:'No attacks in or out',Storage:'Per pilot and world'},'The town vault is separate from the bank in your personal campaign. You keep all supplies on defeat.'],
   ].map(([id,name,art,description,stats,source])=>({id:'shared-'+id,name,category:'Guides',art:['icon',art],description,stats,source}))
 }
 
@@ -57,9 +62,10 @@ function surface(w=500,h=280) {
 }
 
 // All art is local. Cache the static village until a project changes stage.
-function scene(canvas) {
+function scene(canvas,locations) {
   const g=canvas.getContext('2d')
-  const sprites=new Map(), locations=new Map()
+  const skull=icon('skull')
+  const sprites=new Map()
   let painted='',base
   function picture(kind,v=0,frame=0,dir=0,pose='') {
     const key=[kind,v,frame,dir,pose].join(':')
@@ -85,7 +91,7 @@ function scene(canvas) {
     base=surface()
     const ctx=base.getContext('2d')
     const village=s.zone==='village',arena=s.zone==='arena'
-    const colors=sector>=0?sectorColors[sector]:village?['#db5f6e','#ed7477','#bd485f','#ffd69b']:arena?['#685389','#8872a1','#533f75','#ffbc82']:['#336875','#42828a','#255267','#89f4c8']
+    const colors=sector>=0?sectorColors[sector]:village?['#db5f6e','#ed7477','#bd485f','#ffd69b']:arena?['#685389','#8872a1','#533f75','#ffbc82']:s.zone==='wilderness'?['#492438','#673041','#391c32','#f38154']:['#336875','#42828a','#255267','#89f4c8']
     dot(ctx,0,0,colors[0],500,280)
     let seed=33974
     const roll=m=>((seed=Math.imul(seed,1664525)+1013904223>>>0)%m)
@@ -117,6 +123,17 @@ function scene(canvas) {
       for(const o of s.resources)sprite(ctx,picture(o.kind),o.x,o.y)
       sprite(ctx,picture('wagon'),368,236)
       sprite(ctx,picture('garden'),85,256)
+    }else if(s.zone==='wilderness'){
+      for(let i=0;i<16;i++){
+        let x=roll(500),y=i%2?280:0
+        for(let j=0;j<52;j++){
+          x+=roll(5)-2;y+=i%2?-1:1
+          dot(ctx,x-2,y,'#2e1126',6,2)
+          dot(ctx,x,y,j%7?'#d34437':'#ffb246',2,1)
+        }
+      }
+      for(let i=0;i<17;i++)sprite(ctx,picture(i%3?'rock':'tree',3),i*31,24+roll(20))
+      for(const x of [18,480])for(const y of [81,220])sprite(ctx,picture('banner'),x,y)
     }else if(sector>=0){
       const plant=['ore','tree','bush','rock'][sector]
       for(let i=0;i<26;i++)sprite(ctx,picture(plant,[1,4,0,3][sector]),roll(500),i%2?32+roll(10):298+roll(14))
@@ -152,13 +169,37 @@ function scene(canvas) {
     dot(g,x-16,y,'#251636',32,5)
     dot(g,x-15,y+1,me?'#6ef5c4':'#ff676b',Math.ceil(30*p.hp/p.max),3)
   }
-  return (s,cursor,received) => {
+  return (s,cursor,received,target) => {
     backdrop(s)
     const time=performance.now(), frame=Math.floor(time/148)%4, t=s.t+Math.min(280,time-received)
     g.drawImage(base,0,0)
     if(s.zone==='village') {
       for(const p of s.projects)label(p.x,p.y+10,p.name+' '+(complete(p)?'✓':p.count+'/'+p.need),'#ffe587')
       for(const p of s.resources)label(p.x,p.y+12,s.me.ready[p.item]>t?Math.ceil((s.me.ready[p.item]-t)/1000)+'s':labels[p.item],'#b0ffe3')
+      for(const guard of s.watch.guards){
+        sprite(g,picture('hero',0,0,guard.x<249?1:3,'shield'),guard.x,guard.y)
+        label(guard.x,guard.y+12,'Guard',s.me.skullUntil>t?'#ff8b76':'#ffef9f')
+      }
+      for(const p of s.players)if(p.zone==='village'&&p.guardShot&&t-p.guardShot.at<260){
+        const {x,y,from}=p.guardShot
+        g.strokeStyle='#ffae52';g.lineWidth=3
+        g.beginPath();g.moveTo(from.x,from.y-15);g.lineTo(x,y-13);g.stroke()
+        g.strokeStyle='#fffda2';g.lineWidth=1;g.stroke()
+      }
+    }
+    if(s.zone==='wilderness'){
+      for(let i=0;i<30;i++)dot(g,(i*151+time/48)%500,280-(i*27+time/32)%280,'#ffa457',1,2)
+      label(250,18,'Wilderness · PvP','#ff9480',16)
+    }
+    if(s.bank){
+      const {x,y,radius}=s.bank
+      circle(x,y,radius,'#89ffe3','#3adcac40')
+      sprite(g,picture('bank'),x,y-24)
+      label(x,y-65,'Bank · Safe','#97ffe3',14)
+    }
+    if(s.me.skullUntil>t){
+      label(441,18,'Skull  '+remaining(s.me.skullUntil-t),'#ff9585',16)
+      g.drawImage(skull,379,2,18,18)
     }
     if(s.zone==='arena') {
       for(const point of s.territories){
@@ -209,6 +250,7 @@ function scene(canvas) {
       }
       const art=player?picture('hero',me?0:2,p.walking?frame:0,dir):picture(p.kind,s.raid.number%4,frame)
       if(me)circle(x,y,10,'#ffe774','#fff16740')
+      if(player&&p.id===target)circle(x,y,13,'#ff8368','#ff553650')
       if(p.hit&&t-p.hit<160)g.globalAlpha=.5
       sprite(g,art,x,y)
       g.globalAlpha=1
@@ -217,7 +259,8 @@ function scene(canvas) {
         g.beginPath();g.moveTo(x,y-15);g.lineTo(p.slash.x,p.slash.y-13);g.stroke()
       }
       life(x,y-art.height-6,p,me||p.ally)
-      if(player)label(x,y+12,p.name.slice(0,14),me?'#ffde68':s.zone==='arena'&&!p.ally?'#ff9697':'#afffef',13)
+      if(player&&p.skulled)g.drawImage(skull,Math.round(x+14),Math.round(y-art.height-6),17,17)
+      if(player)label(x,y+12,p.name.slice(0,14),me?'#ffde68':(s.zone==='arena'||s.zone==='wilderness')&&!p.ally&&!p.safe?'#ff9697':'#afffef',13)
     }
     if(deep||s.zone==='raid') {
       const boss=s.raid.foes[0]
@@ -256,17 +299,23 @@ function projectsPanel(host,s,send) {
     host.append(row('Weapon · '+s.me.power+'/5',s.me.power===5?'Maximum rank':'+4 damage · '+bill(s.me.upgradeCost),temper))
   }
 }
-function tradingPanel(host,s,send) {
+function tradingPanel(host,s,send,buyer) {
   const goods=Object.entries(labels)
   const people=s.players.filter(o=>o.id!==s.id)
   const stores=complete(s.projects[1])
-  host.append(n('h3','Trade & shops'))
+  host.append(n('h3',buyer?'Trade with '+buyer.name:'Trade & shops'))
   const targets=people.map(o=>[o.id,'Trade with '+o.name+' · '+o.id.slice(0,5)])
   if(stores)targets.unshift(['','My public shop'])
-  if(!stores)host.append(n('div','Build the market to open a shop. Direct offers work with any pilot on the frontier.','desc'))
+  if(!stores)host.append(n('div','Build the market to open a shop. Direct offers work with any pilot in Lantern Quay.','desc'))
   else host.append(n('div','Public shop listing fee · 2 crowns, nonrefundable. Direct offers are free.','desc'))
-  if(targets.length) {
+  if(buyer&&!people.some(p=>p.id===buyer.id)){
+    host.append(n('div','Waiting for '+buyer.name+' to enter Lantern Quay.','serverNotice'))
+  }else if(targets.length) {
     const who=picker('Buyer',targets),sell=picker('Offer item',goods),ask=picker('Requested item',goods)
+    if(buyer){
+      who.value=buyer.id
+      who.disabled=true
+    }
     const count=label=>{
       const n1=n('input')
       n1.type='number';n1.min=1;n1.max=999;n1.value='1';n1.setAttribute('aria-label',label)
@@ -336,7 +385,7 @@ function guildPanel(host,s,send) {
   }
 }
 
-export function enterFrontier(root,rpc,back) {
+export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) {
   if(!document.getElementById('shared-styles')) {
     const css=n('link')
     css.id='shared-styles';css.rel='stylesheet';css.href='./shared.css'
@@ -344,33 +393,38 @@ export function enterFrontier(root,rpc,back) {
   }
   root.replaceChildren()
   root.classList.add('frontier')
-  const board=surface(), paint=scene(board), toolbar=n('div','','frontBar'), panel=n('div','','frontSheet')
-  board.setAttribute('aria-label','Shared frontier. Tap the ground to move, or use WASD.')
+  const locations=new Map()
+  const board=surface(), paint=scene(board,locations), toolbar=n('div','','frontBar'), panel=n('div','','frontSheet')
+  board.setAttribute('aria-label','Lantern Quay. Tap the ground to move, or use WASD.')
   const stage=n('div','','frontStage'), footer=n('div','','frontBar'), info=n('div','','frontStats')
-  const bag=n('div','','frontBag'), hp=n('strong'), title=n('span'), status=n('div','Opening the frontier…','frontNotice')
+  const bag=n('div','','frontBag'), hp=n('strong'), title=n('span'), status=n('div','Entering Lantern Quay…','frontNotice')
   status.setAttribute('role','status')
   const abort=new AbortController(), options={signal:abort.signal}
   const keys=new Set()
-  let s,received,stopped=false,pending,frame,timer,failed=0,aim=null,auto=false,stop=false,sweep=null
+  let s,received,stopped=false,pending,frame,timer,failed=0,aim=null,auto=false,stop=false,sweep=null,targetId=null
   let view='',renderKey='',tickShop,serial=0,noticeUntil=0,shopData=''
-  const returnBtn=button('‹ Friends',leave)
+  const returnBtn=button(social?'‹ Teleports':'‹ Friends',leave)
   const village=button('Village',()=>go('village'))
   const raid=button('Raid',()=>go('raid'))
   const trip=button('Expedition',()=>go('expedition'))
   const pvp=button('PvP',()=>sheet('arena'))
   const help=button('?',()=>sheet('help'))
-  help.title='Frontier help'
+  help.title='Lantern Quay help'
   const action=button('Gather',interact,true)
   const heal=button('Tonic',()=>order('tonic'))
   const build=button('Build',()=>sheet('build'))
-  const offers=button('Trade',()=>sheet('trade'))
+  let contact,tradeWith=buyer
+  const offers=button('Trade',()=>{tradeWith=null;sheet('trade')})
+  const openSocial=pilot=>{contact=pilot;sheet('social')}
+  const chat=button('Chat',()=>openSocial())
   const guild=button('Guild',()=>sheet('guild'))
   const done=button('×',()=>sheet(''))
-  done.setAttribute('aria-label','Close frontier menu')
+  done.setAttribute('aria-label','Close activity menu')
   info.append(hp,title)
   toolbar.append(returnBtn,village,raid,trip,pvp,help)
   stage.append(board,panel)
   footer.append(action,heal,build,offers,guild)
+  if(social)footer.append(chat)
   root.append(toolbar,info,bag,stage,status,footer)
   panel.hidden=true
   function leave() {dispose();back()}
@@ -394,14 +448,16 @@ export function enterFrontier(root,rpc,back) {
     if(!s||pending)return
     sheet('')
     keys.clear();aim=null;sweep=null;auto=false;stop=true
-    order('travel',{zone,optIn:zone==='arena'})
+    order('travel',{zone,optIn:zone==='arena'||zone==='wilderness'})
   }
   function updatePanel() {
     panel.hidden=!view
     if(!view||!s)return
+    if(view==='social'&&renderKey)return
     const peers=s.players.map(o=>[o.id,o.name,o.guild])
     const stamp=JSON.stringify([view,peers,view==='help'?s.expedition.leaders:null,view==='guild'?s.guilds:null,view==='build'?[s.projects,s.me.bag,s.me.power]:null,
-      view==='arena'?s.territories.map(p=>[p.owner,p.allied]):null])
+      view==='arena'?s.territories.map(p=>[p.owner,p.allied]):null,view==='bank'?[s.me.bag,s.me.vault]:null,
+      view==='target'?s.players.map(p=>[p.zone,p.ally,p.safe]):null])
     if(stamp!==renderKey) {
       renderKey=stamp
       tickShop=null
@@ -411,9 +467,31 @@ export function enterFrontier(root,rpc,back) {
       panel.replaceChildren(done,host)
       if(view==='build') projectsPanel(host,s,order)
       if(view==='guild') guildPanel(host,s,order)
-      if(view==='trade') tickShop=tradingPanel(host,s,order)
+      if(view==='social')social.mount(host,{pilot:contact,chat:!contact,trade:p=>{
+        tradeWith=p
+        if(s.zone!=='village'){buyer=p;go('village')}
+        else sheet('trade')
+      }})
+      if(view==='trade') tickShop=tradingPanel(host,s,order,tradeWith)
+      if(view==='bank'){
+        host.append(n('h3','Lantern Quay bank'),n('p','Safe inside the mint ring. Move a whole stack between your pack and the vault shared by both branches.'))
+        for(const [item,label] of Object.entries(labels)){
+          const carried=s.me.bag[item],stored=s.me.vault?.[item]||0
+          const deposit=button('Deposit',()=>order('deposit',{item}))
+          const withdraw=button('Withdraw',()=>order('withdraw',{item}))
+          deposit.disabled=!carried
+          withdraw.disabled=!stored
+          host.append(row(label,carried+' carried · '+stored+' stored',deposit,withdraw))
+        }
+      }
+      if(view==='target'){
+        const rivals=s.players.filter(rival)
+        host.append(n('h3','Choose a target'),n('p',rivals.length?'Select a pilot, then press Attack. A hit marks you for one hour.':'No rivals outside the bank.'))
+        for(const p of rivals)host.append(row(p.name,p.skulled?'Skulled':'Unmarked',button('Target',()=>{sheet('');selectTarget(p)})))
+      }
       if(view==='help') {
-        host.append(n('h3','Frontier · Lv. '+s.me.level+' · '+s.me.attack+' damage'),
+        const damage=['arena','wilderness'].includes(s.zone)?Math.ceil(s.me.attack*.75):s.me.attack
+        host.append(n('h3','Lantern Quay · Lv. '+(s.me.courierLevel||s.me.level)+' · '+damage+' damage'),
           n('div',s.me.exp+' XP · '+s.me.wins+' PvP wins · '+s.me.defeats+' defeats','desc'))
         const payouts=s.me.payouts
         if(payouts && payouts.until>s.t)host.append(n('div',payouts.boss+' guardian and '+payouts.minion+' minion bounties left · refresh in '+Math.ceil((payouts.until-s.t)/60000)+' min','desc'))
@@ -422,7 +500,10 @@ export function enterFrontier(root,rpc,back) {
         for(const entry of sharedPages())host.append(n('h3',entry.name),n('p',entry.description+' '+entry.source))
       }
       if(view==='arena'){
-        host.append(n('h3','Enter Beacon Hill?'),
+        host.append(n('h3','Wilderness'),
+          n('p','Outside the bank ring, pilots can attack you. Hitting a rival gives you a skull for one hour. City guards then attack you outside the bank. Defeat costs no supplies.'),
+          button('Enter Wilderness',()=>go('wilderness'),true),
+          n('h3','Enter Beacon Hill?'),
           n('p','Other pilots can attack you here. Hold a ring with your guild for eight seconds. Allies share each bonus. Defeat returns you to the village with all your supplies.'),
           button('Enter PvP',()=>go('arena'),true),button('Stay here',()=>sheet('')))
         for(const p of s.territories)host.append(row(p.name+' · '+(p.owner||'Unclaimed'),p.perk+(p.allied?' · Active':'')))
@@ -435,15 +516,27 @@ export function enterFrontier(root,rpc,back) {
   function sheet(next) {
     if(!s)return
     view=view===next?'':next
+    if(view!=='trade'&&!buyer)tradeWith=null
     renderKey=''
     keys.clear()
     if(view){aim=null;sweep=null;stop=true;auto=false}
     updatePanel()
   }
+  function rival(p){
+    return p.id!==s.id&&p.zone==='wilderness'&&!p.safe&&!p.ally
+  }
+  function selectTarget(p){
+    auto=false
+    targetId=rival(p)?p.id:null
+    if(!targetId)return message(p.safe?'This pilot is safe in the bank.':'Allies cannot be targeted.')
+    message('Target · '+p.name+' · Attack to fire and receive a skull')
+  }
   function interact() {
     if(!s||view)return
+    const me=s.players.find(o=>o.id===s.id)
+    if(me.safe)return sheet('bank')
+    if(s.zone==='wilderness'&&!targetId)return sheet('target')
     if(s.zone==='village') {
-      const me=s.players.find(o=>o.id===s.id)
       const resource=s.resources.find(o=>distance(me,o)<=48)
       if(resource)order('gather',{item:resource.item})
       else message('Tap a tree, ore vein or glowshroom to gather.')
@@ -463,7 +556,9 @@ export function enterFrontier(root,rpc,back) {
     received=performance.now()
     const me=s.players.find(o=>o.id===s.id)
     if(!previous||s.zone!==previous.zone) {
-      auto=false;aim=null;sweep=null;keys.clear();sheet('')
+      auto=false;aim=null;sweep=null;targetId=null;keys.clear();sheet('')
+      if(buyer&&s.zone==='village'){tradeWith=buyer;buyer=null;sheet('trade')}
+      if(!previous&&wilderness&&!buyer)sheet('arena')
       if(previous)play('warp')
     }
     if(s.serial!==serial && s.notice) {
@@ -474,6 +569,9 @@ export function enterFrontier(root,rpc,back) {
     if(previous&&previous.me.hp>s.me.hp)play('hurt')
     if(me.slash?.at && me.slash.at!==previous?.players.find(o=>o.id===s.id)?.slash?.at)play('gun')
     const peaceful=s.zone==='village'
+    const wild=s.zone==='wilderness',target=s.players.find(p=>p.id===targetId&&rival(p))
+    if(wild&&(me.safe||!target)){auto=false;targetId=null}
+    if(view==='bank'&&!me.safe||view==='target'&&me.safe)sheet('')
     for(const [b,z] of [[raid,'raid'],[trip,'expedition'],[village,'village'],[pvp,'arena']]){
       b.classList.toggle('primary',s.zone===z)
       b.disabled=s.zone===z
@@ -482,25 +580,75 @@ export function enterFrontier(root,rpc,back) {
     heal.hidden=peaceful
     heal.title='Restore up to '+s.me.tonic+' HP'
     heal.disabled=!s.me.bag.tonic||s.me.hp>=s.me.max
-    action.textContent=peaceful?'Gather':auto?'Cease fire':'Attack'
+    action.textContent=me.safe?'Bank':peaceful?'Gather':auto?'Cease fire':wild&&!targetId?'Target':'Attack'
     action.setAttribute('aria-pressed',String(auto))
     for(const k of Object.keys(labels))wallet[k].textContent=s.me.bag[k]
-    hp.textContent=s.me.hp+'/'+s.me.max+' HP · Lv. '+s.me.level
+    hp.textContent=s.me.hp+'/'+s.me.max+' HP · Lv. '+(s.me.courierLevel||s.me.level)
     title.textContent=(s.zone==='expedition'?s.expedition.name:areas[s.zone])+' · '+s.players.filter(o=>o.zone===s.zone).length+' here'
     if(aim && distance(me,aim)<5){aim=null;stop=true}
     if(sweep && distance(me,sweep)<=42 && !pending) {
       aim=null;stop=true;order('gather',{item:sweep.item});sweep=null
     }
-    if(received>noticeUntil)status.textContent=peaceful?'Tap a resource to gather · Tap ground to walk':s.zone==='expedition'?s.expedition.hint:s.zone==='arena'?
+    if(received>noticeUntil)status.textContent=me.safe?'Safe inside the bank ring · No attacks in or out':
+      peaceful&&me.skulled?'Guards deal '+s.watch.damage+' damage · Return to the bank!':
+      wild?(target?'Target · '+target.name+' · '+(distance(me,target)>s.wildReach?'Move closer':auto?'Firing':'Attack to fire'):'PvP · Tap a rival or choose Target · Hits mark you for 1 hour'):
+      peaceful?'Tap a resource to gather · Tap ground to walk':s.zone==='expedition'?s.expedition.hint:s.zone==='arena'?
       'PvP active · Hold a ring with your guild for 8s':'Attack within 96 px · Move out of red circles'
     updatePanel()
   }
-  board.onpointerdown=e=>{
-    if(!s||view)return
+  function pointer(e){
     const box=board.getBoundingClientRect()
-    const target=matchMedia('(orientation:portrait) and (pointer:coarse)').matches?
+    return matchMedia('(orientation:portrait) and (pointer:coarse)').matches?
       {x:(e.clientY-box.top)*500/box.height,y:(box.right-e.clientX)*280/box.width}:
       {x:(e.clientX-box.left)*500/box.width,y:(e.clientY-box.top)*280/box.height}
+  }
+  function hit(target){
+    return s.players.find(p=>{
+      const at=locations.get(p.id)
+      return at&&p.id!==s.id&&p.zone===s.zone&&Math.abs(at.x-target.x)<16&&target.y>=at.y-34&&target.y<=at.y+10
+    })
+  }
+  let hold
+  function cancelHold(){
+    clearTimeout(hold?.timer)
+    hold=null
+  }
+  if(social){
+    board.oncontextmenu=e=>{
+      e.preventDefault()
+      if(!s||view)return
+      const pilot=hit(pointer(e))
+      if(pilot){cancelHold();openSocial(pilot)}
+    }
+    board.onpointerup=e=>{
+      if(hold?.id!==e.pointerId)return
+      const {target}=hold
+      cancelHold()
+      if(!view)moveTo(target)
+    }
+    board.onpointermove=e=>{
+      if(hold?.id===e.pointerId&&distance(hold.target,pointer(e))>10)cancelHold()
+    }
+    board.onpointercancel=cancelHold
+  }
+  board.onpointerdown=e=>{
+    if(!s||view||(social&&e.button!==0))return
+    const target=pointer(e)
+    const pilot=social&&e.pointerType==='touch'&&hit(target)
+    if(pilot){
+      cancelHold()
+      board.setPointerCapture(e.pointerId)
+      hold={target,id:e.pointerId,timer:setTimeout(()=>{
+        cancelHold()
+        if(!stopped&&!view)openSocial(pilot)
+      },430)}
+    }else moveTo(target)
+  }
+  function moveTo(target){
+    if(s.zone==='wilderness'){
+      const pilot=hit(target)
+      if(pilot)return selectTarget(pilot)
+    }
     if(s.zone==='village'){
       const project=s.projects.find(o=>Math.abs(target.x-o.x)<42 && target.y>=o.y-56&&target.y<=o.y+17)
       if(project)return sheet(complete(project)&&project.kind==='market'?'trade':'build')
@@ -514,6 +662,7 @@ export function enterFrontier(root,rpc,back) {
     if(e.type==='keyup'){keys.delete(e.key.toLowerCase());return}
     if(e.key==='Escape'){e.preventDefault();if(!e.repeat)view?sheet(''):leave();return}
     if(view||e.target.matches('input,select'))return
+    if(social&&e.key==='Enter'){e.preventDefault();if(!e.repeat)openSocial();return}
     const k=e.key.toLowerCase()
     if(!['a','w','s','d','arrowright','arrowleft','arrowup','arrowdown',' ','e','q'].includes(k))return
     e.preventDefault()
@@ -527,7 +676,7 @@ export function enterFrontier(root,rpc,back) {
   window.addEventListener('blur',()=>{keys.clear();aim=null;sweep=null;auto=false;stop=true},options)
   function draw() {
     if(!root.isConnected){dispose();return}
-    if(s&&!document.hidden)paint(s,aim,received)
+    if(s&&!document.hidden)paint(s,aim,received,targetId)
     frame=requestAnimationFrame(draw)
   }
   async function poll() {
@@ -542,7 +691,7 @@ export function enterFrontier(root,rpc,back) {
     }
     try{
       const sent=pending
-      const result=await rpc({op:'frontier',move,stop,attack:auto,command:sent})
+      const result=await rpc({op:'frontier',move,stop,attack:auto,target:targetId,command:sent})
       if(stopped)return
       if(sent&&result.me.sequence>=sent.sequence)pending=null
       if(!move)stop=false
@@ -550,7 +699,7 @@ export function enterFrontier(root,rpc,back) {
       update(result)
     }catch(err){
       message(err.message)
-      if(++failed>=4){dispose();message('Frontier paused. Return to Friends and enter again.');return}
+      if(++failed>=4){dispose();message('Connection interrupted. Return to the menu and enter Lantern Quay again.');return}
     }
     timer=setTimeout(poll,document.hidden?2500:failed?900:145)
   }

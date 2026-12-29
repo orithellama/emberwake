@@ -19,11 +19,13 @@ import {startBuild,endBuild,drawBuild} from './build-editor.js'
 import {exploreSpace,outerSystem} from './space.js'
 import {surfaceFlight} from './hover.js'
 import {launchIssue,ready,besideShip,reachable} from './airfield.js'
-import {pointTo,follow,cancelPath} from './path.js'
+import {recordControls,stepMs} from './campaign-input.js'
+import {pointTo as routeTo,overlayTarget,follow,cancelPath} from './path.js'
 import {mobileTitle,handheld,installed,prepareApp,homePanel,deferClaim} from './app.js'
 import {phonePanel,receiveCopy,takeLink} from './mobile.js'
 import {nightState,nightRules} from './night.js'
 import {friends} from './friends.js'
+import {officialWorld} from './online.js'
 import {moneyPanel} from './currency.js'
 import {estatePanel,resetTownTab} from './homestead.js'
 import {upgradePanel} from './upgrades.js'
@@ -61,6 +63,7 @@ import {useSlot} from './hotbar.js'
 import {buildSlots,refreshSlots,editSlots} from './hotbar-ui.js'
 import './dropdowns.js'
 
+const headless=typeof __EMBER_ENGINE__!=='undefined'&&__EMBER_ENGINE__
 const $=q=>document.querySelector(q)
 const el=(tag,cls='',content='')=>{
   const n=document.createElement(tag);n.className=cls;n.textContent=content;return n
@@ -77,7 +80,11 @@ const modal=$('#modal'),panel=$('#panel'),landing=$('#landing')
 let hasSave=false,inFlight=false,cutting=null
 const soloKey='emberwake:slot:1'
 let key=soloKey
-const party=friends({current:()=>game,show:()=>openPanel('friends'),toast,
+const onlineHost=document.querySelector('meta[name="emberwake-online"][content="true"]')
+const world=onlineHost&&new URLSearchParams(location.search).get('world')
+const online=world===null?null:officialWorld({world,current:()=>game,correct:reconcile,show:()=>openPanel('friends'),
+  activity:title=>shell(title,'friends'),back:()=>openPanel('map','teleports'),toast,el,btn})
+const party=online||friends({current:()=>game,show:()=>openPanel('friends'),toast,onlineHost,
   onJoin(seed,id){
     close()
     key='emberwake:co-op:'+seed+':'+id
@@ -121,7 +128,8 @@ function save(){
   if(!landing.hidden)return false
   if(settlePack(game.s,game))toast('Extra loot on the ground')
   // Equipment changes both the portrait and mana while menus pause the HUD.
-  updatePlayer(game.s)
+  if(!headless)updatePlayer(game.s)
+  if(online){online.checkpoint();return true}
   try{writeVoyage(localStorage,key,game.s,checkpointNext,Date.now(),preservePrevious);checkpointNext=preservePrevious=false;hasSave=true;return true}
   catch{toast('Storage unavailable. Export your save from Settings.')}
 }
@@ -158,7 +166,7 @@ function event(type,value){
     close();release();inFlight=true
     dive(game,value,()=>{inFlight=false;release();save();hud();view.render(game)})
   }
-  if(type==='mapFocus')mapFocus(game,shell('Star chart','map'),close,...value)
+  if(type==='mapFocus')mapFocus(game,shell('Star chart','map'),close,...value,online?.destinations)
   if(type==='launch')launch(value)
   if(type==='plot'&&typeof value==='string'&&/^(planet|realm)\d+$/.test(value))launch(value)
   if(type==='warp'){
@@ -173,8 +181,12 @@ function setupHUD(){
   $('#avatar').title='My courier'
   $('#guard').append(el('small','','R'))
   const nav=$('#nav')
-  for(const [name,img,label,k] of [['menus','menus','Menus','N'],['inventory','bag','Backpack','B'],['grimoire','grimoire','Fighting book','Y'],['journal','book','Journal','J'],['map','map','World map','M'],['settings','gear','Settings','Esc']]){
+  // On official worlds the minimap still opens the map. Put the world panel
+  // within one tap without widening the HUD on phones.
+  const shortcut=online?['friends','portal','Friends','P']:['map','map','World map','M']
+  for(const [name,img,label,k] of [['menus','menus','Menus','N'],['inventory','bag','Backpack','B'],['grimoire','grimoire','Fighting book','Y'],['journal','book','Journal','J'],shortcut,['settings','gear','Settings','Esc']]){
     const b=describe(btn('',()=>openPanel(name),'menu'),label+' ('+k+')')
+    if(name==='friends')b.id='worldPilots'
     if(name==='grimoire')b.id='magicBook'
     b.append(icon(img),el('small','',k));nav.append(b)
   }
@@ -221,6 +233,7 @@ function updatePlayer(s){
   if(player.title!==vitals)describe(player,vitals)
 }
 function hud(){
+  if(headless)return
   const s=game.s
   updatePlayer(s)
   $('#guard').classList.toggle('guarding',game.guardUntil>game.time)
@@ -537,8 +550,9 @@ function departure(body,action){
   frame.append(stage,info)
   body.append(frame,buttons)
 }
-const titles={hotbar:'Edit hotbar',hero:'My courier',collection:'Collection',exchange:'Starwire Exchange',milestones:'Milestones',village:'Local villages',realm:'Realm',dispatch:'World reports',professions:'Professions',domain:'Settlement growth',adventure:'Survival',council:'War & aid',companions:'Companions',mobile:mobileTitle,friends:'Friends & servers',estate:'My settlement',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
+const titles={hotbar:'Edit hotbar',hero:'My courier',collection:'Collection',exchange:'Starwire Exchange',milestones:'Milestones',village:'Local villages',realm:'Realm',dispatch:'World reports',professions:'Professions',domain:'Settlement growth',adventure:'Survival',council:'War & aid',companions:'Companions',mobile:mobileTitle,friends:online?'Friends':'Friends & servers',estate:'My settlement',money:'Wallet & exchange',upgrades:'Engineering',inventory:'Backpack',armory:'Armory',skills:'Character',craft:'Crafting',relics:'Keepsakes',journal:'Journal',letters:'Postbag',settings:'Settings',map:'Star chart',trade:'Market',ship:'Moth  ·  Warp deck',controls:'Field guide',fieldbook:'Fieldbook'}
 function openPanel(id,realmPage=0){
+  if(online&&id==='mobile')return
   if(id==='menus')return showMenus()
   const forge=id==='forge',wearing=id==='equipment'
   if(forge||wearing)id='armory'
@@ -610,7 +624,7 @@ function openPanel(id,realmPage=0){
     body.append(row('axe','Wood axe','Cut trees and collect logs'),row('pick','Pickaxe','Mine ore · Refine for aether'))
     for(const k of ['shield','boots','warp'])if(s.gear[k])body.append(row(k,recipes.find(o=>o.id===k).title,'Equipped'))
   }
-  if(id==='hero')heroPanel(game,body,{btn,el,openPanel,save,begin:landing.hidden?null:()=>{close();start()}})
+  if(id==='hero')heroPanel(game,body,{btn,el,openPanel,save,online:!!online,begin:landing.hidden?null:()=>{close();start()}})
   if(id==='collection'){
     panel.querySelector('header .close').before(btn('‹ Courier',()=>openPanel('hero'),'returnMenu'))
     collectionPanel(game,body,{el,btn})
@@ -622,7 +636,7 @@ function openPanel(id,realmPage=0){
   }
   if(['journal','localLog','jobs','letters','controls','fieldbook'].includes(id))questLog(game,body,id,{btn,openPanel,close,toast,wiki})
   if(id==='relics')displayCase(s,body,{el,btn})
-  if(id==='map')mapPanel(game,body,close)
+  if(id==='map')mapPanel(game,body,close,online?.destinations,realmPage==='teleports')
   if(id==='ship'){
     body.append(action(ready(s)?'Take off':'Repair ship',launch,true))
     if(onFrontier(s))body.append(action('Planet survey',()=>openPanel('survey')))
@@ -665,8 +679,12 @@ function openPanel(id,realmPage=0){
       localStorage.setItem('ember:zoom',v);view.updateSize();if(landing.hidden)view.render(game);openPanel('settings')
     })))
     if(landing.hidden)display.append(row('editBar','Hotbar','Assign items, spells and actions to slots 1–8.',action('Edit hotbar',()=>editBar())))
-    world.append(el('h3','',landing.hidden?'World '+s.seed:'Saved games'))
-    if(landing.hidden){
+    world.append(el('h3','',online?'World '+online.world:landing.hidden?'World '+s.seed:'Saved games'))
+    if(online){
+      online.settings(world)
+      world.append(el('p','desc','Your story and quests save to your account across all worlds. Choose Leave world before closing the game.'),
+        action('Save now',()=>{save();online.saveNow()}))
+    }else if(landing.hidden){
       world.append(el('p','desc','Your progress saves automatically in this browser.'))
       const actions=el('div','actions')
       actions.append(action('Save now',()=>{if(save())toast('Saved on this device')}),action('Export',downloadSave))
@@ -685,12 +703,12 @@ function openPanel(id,realmPage=0){
         })))
       }
     }else world.append(action('Import save',loadSave))
-    if(!party.connected)world.append(row('compass',handheld?'Home Screen':'Same Wi-Fi',installed?'Transfer a world':handheld?'Play as an app':'Play on your phone',action(mobileTitle,()=>openPanel('mobile'))))
+    if(!onlineHost&&!party.connected)world.append(row('compass',handheld?'Home Screen':'Same Wi-Fi',installed?'Transfer a world':handheld?'Play as an app':'Play on your phone',action(mobileTitle,()=>openPanel('mobile'))))
     world.append(el('h3','','Help & friends'))
     const links=el('div','actions')
     links.append(action('Field guide',()=>openPanel('controls')),wiki(),action('Friends',()=>openPanel('friends')))
     world.append(links)
-    const exit=landing.hidden?action('Main menu',()=>{if(party.connected)return party.leave();close();showTitle()}):action('Back',close,true)
+    const exit=landing.hidden?action(online?'Leave world':'Main menu',()=>{if(party.connected)return party.leave();close();showTitle()}):action('Back',close,true)
     exit.classList.add('settingsReturn')
     panel.append(exit)
   }
@@ -701,6 +719,16 @@ function openPanel(id,realmPage=0){
     button.setAttribute('aria-keyshortcuts','N')
     panel.querySelector('header .close').before(button)
   }
+}
+function reconcile(s){
+  if(inFlight||game.building||!modal.hidden)return
+  const muted=game.s.muted
+  const previous=game
+  game=new Game(s,event)
+  game.s.muted=muted
+  game.peers=previous.peers
+  buildBar()
+  hud()
 }
 function replaceGame(s){
   game=s instanceof Game?s:new Game(prepareWorld(s),event)
@@ -733,13 +761,14 @@ function showTitle(){
     dialog({title:'Start a new game?',body:'This replaces your saved voyage with a new random world. To keep your current save, continue and export it from Settings first.',buttons:[['Cancel',()=>{}],['New Game',()=>replaceGame(randomWorld())]]})
   },!hasSave)
   add('Settings','gear',()=>openPanel('settings'))
-  if(!party.connected)add(mobileTitle,'compass',()=>openPanel('mobile'))
+  if(!onlineHost&&!party.connected)add(mobileTitle,'compass',()=>openPanel('mobile'))
   add('Field Guide','book',()=>openPanel('controls'))
   $('#titleSound').replaceChildren(icon(game.s.muted?'mute':'sound'))
   $('#titleSound').onclick=mute
   $('#createHero').hidden=hasSave
   $('#createHero').onclick=()=>openPanel('hero')
   $('#titleFriends').onclick=()=>openPanel('friends')
+  $('#titleScores').hidden=true
   view.warmTitle(game,()=>!landing.hidden&&modal.hidden)
 }
 function downloadSave(data){
@@ -749,6 +778,7 @@ function downloadSave(data){
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
 function loadSave(){
+  if(online)return
   const input=el('input');input.type='file';input.accept='.json'
   input.onchange=async()=>{
     try{
@@ -762,18 +792,22 @@ function loadSave(){
   input.click()
 }
 function audio(){
+  if(!game||headless)return
   const s=game.s
   let fire=0
   if(landing.hidden)for(const o of game.zone.objects){
     if(o.kind==='fire'&&!o.gone&&distance(s,o)<54)fire=Math.max(fire,firePower(s,o))
   }
-  mix(s.muted,document.hidden,s.r,s.inside,fire)
+  mix(s.muted,document.hidden||online&&!document.hasFocus(),s.r,s.inside,fire)
   if(document.hidden)return
   const sky=landing.hidden?conditions(s):null
   ambience(sky?.sky||'off',game.time,landing.hidden?nearbyWater(game):'',game.zone?.cavern,game.diving,localBiome(s,game.zone),s,sky)
 }
 window.addEventListener('keydown',e=>{
-  if(inFlight||game.building||game.fallen||game.victory)return
+  if(!game||inFlight||game.building||game.fallen||game.victory)return
+  if(online&&e.key==='Escape'&&!e.isComposing&&e.target.closest?.('.socialForm')){
+    e.preventDefault();close();return
+  }
   if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches?.('input,textarea')||e.target.matches?.('select')&&e.key!=='Escape')return
   const k=e.key.toLowerCase()
   if((k===' '||k.startsWith('arrow'))&&modal.hidden&&landing.hidden)e.preventDefault()
@@ -781,7 +815,7 @@ window.addEventListener('keydown',e=>{
   unlock()
   if(!landing.hidden){
     if(k==='escape')modal.hidden?openPanel('settings'):close()
-    else if(modal.hidden&&k==='enter'&&!e.target.closest('button'))start()
+    else if(modal.hidden&&k==='enter'&&!e.target.closest('button,a'))$('#choices button.primary').click()
     return
   }
   if(panelName==='speech'||panelName==='encounter'){
@@ -807,6 +841,9 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(!modal.hidden)return
+  if(online&&k==='enter'){
+    e.preventDefault();online.contact();return
+  }
   if(/^[1-8]$/.test(k)){
     e.preventDefault()
     activateSlot(Number(k)-1)
@@ -828,7 +865,9 @@ window.addEventListener('keyup',e=>{
   if(e.key.toLowerCase()==='e')cutting=null
   keys.delete(e.key.toLowerCase())
 })
-window.addEventListener('blur',()=>{release();save()})
+window.addEventListener('blur',()=>{release();save();if(online)mix(true,true,0,'',0)})
+window.addEventListener('focus',audio)
+window.addEventListener('pagehide',()=>mix(true,true,0,'',0))
 window.addEventListener('pagehide',save)
 document.addEventListener('visibilitychange',()=>{release();save();audio()})
 window.addEventListener('pointerdown',unlock,{capture:true})
@@ -858,6 +897,13 @@ $('#blink').onclick=()=>{cancelPath(game);game.mobility()}
 $('#special').onclick=()=>game.special()
 const scene=$('#scene')
 const canTarget=()=>modal.hidden&&landing.hidden&&!game.fallen&&!game.victory&&!game.building&&!inFlight&&view.list
+function pointTo(g,point,o,cell=g.zone){
+  if(online&&!headless&&point&&cell){
+    const index=o?cell.objects.indexOf(o):-1
+    online.input(['point',point.x,point.y,cell.i,cell.j,index,o&&index<0?true:false])
+  }
+  return routeTo(g,point,o,cell)
+}
 function inspectDrop([,target,cell]){
   if(!canTarget()||target?.kind!=='pickup'||target.gone)return
   const pile=[target,...cell.objects.filter(o=>o!==target&&!o.gone&&o.kind==='pickup'&&
@@ -896,9 +942,12 @@ function inspectDrop([,target,cell]){
   show(0)
 }
 scene.addEventListener('contextmenu',e=>{
-  if(game.building)return
+  if(!game||game.building)return
   e.preventDefault()
-  if(canTarget())inspectDrop(view.pick(game,e))
+  if(!canTarget())return
+  const pilot=online&&view.pickPilot(e)
+  if(pilot){releaseDrop();online.contact(pilot)}
+  else inspectDrop(view.pick(game,e))
 })
 let heldDrop
 function releaseDrop(){
@@ -909,12 +958,15 @@ scene.onpointerdown=e=>{
   if(!canTarget()||e.button!==0||!e.isPrimary)return
   cutting=null
   const pick=view.pick(game,e)
-  if(e.pointerType==='touch'&&pick[1]?.kind==='pickup'){
+  const pilot=online&&e.pointerType==='touch'&&view.pickPilot(e)
+  if(pilot||e.pointerType==='touch'&&pick[1]?.kind==='pickup'){
     // Resolve the tap on release so a long press cannot pocket the item.
     cancelPath(game)
     scene.setPointerCapture(e.pointerId)
     heldDrop={id:e.pointerId,pick,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
-      releaseDrop();inspectDrop(pick)
+      releaseDrop()
+      if(pilot&&canTarget())online.contact(pilot)
+      else inspectDrop(pick)
     },430)}
     return
   }
@@ -952,9 +1004,7 @@ stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=()=>{stickId=
 window.addEventListener('resize',()=>{view?.updateSize();if(view&&landing.hidden&&!modal.hidden)view.render(game,panelName==='speech')})
 $('#region').append(el('span','blessing'))
 $('#region .blessing').id='buff'
-game=initial();view=new View()
-game.s.muted=localStorage.getItem('ember:muted')==='true'
-logo($('#logo'))
+if(!headless)logo($('#logo'))
 for(let i=0;i<38;i++){
   const ember=el('i')
   ember.style.left=Math.random()*96+'%'
@@ -962,9 +1012,9 @@ for(let i=0;i<38;i++){
   ember.style.animationDuration=7+Math.random()*8+'s'
   $('#embers').append(ember)
 }
-let pendingLink=takeLink(),claiming=false
+let pendingLink=onlineHost?'':takeLink(),claiming=false
 async function claim(link){
-  if(claiming)return
+  if(online||claiming)return
   claiming=true
   try{
     await receiveCopy(link,validate,s=>{
@@ -974,23 +1024,11 @@ async function claim(link){
     },message=>dialog({title:mobileTitle,body:message,buttons:[['Try again',()=>openPanel('mobile')],['Close',()=>{}]]}))
   }finally{claiming=false}
 }
-setupHUD();showTitle();audio();hud();prepareApp()
-if(pendingLink){
-  if(deferClaim)openPanel('mobile')
-  else claim(pendingLink)
-}
-setInterval(()=>{if(!document.hidden)save()},4000)
-setInterval(audio,200)
 let prev=0,lastHUD=0
 const touchFrames=new TouchFrames()
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>touchFrames.wake(),{passive:true})
-function animate(now){
-  requestAnimationFrame(animate)
-  if(!landing.hidden||document.hidden||inFlight||!modal.hidden){prev=now;view.budget.reset();touchFrames.wake();return}
-  if(view.quality===1&&now-prev<32)return
-  if(!touchFrames.resting)view.frameTime(now-prev)
-  const dt=Math.max(0,Math.min(.05,(now-prev)/1000))
-  prev=now
+function simulate(dt){
+  if(!landing.hidden||inFlight||!modal.hidden)return
   if(cutting){
     if(game.nearby!==cutting||!['ore','tree'].includes(cutting.kind)||cutting.gone)cutting=null
     else if(!game.cd)game.gather(cutting)
@@ -1001,13 +1039,103 @@ function animate(now){
   if(x||y||game.fallen||game.victory||game.building)cancelPath(game)
   else [x,y]=follow(game,dt)
   if(modal.hidden&&!inFlight)game.tick(dt,x,y,attacking||keys.has(' '))
+}
+let accumulated=0
+function animate(now){
+  requestAnimationFrame(animate)
+  if(!landing.hidden||document.hidden||inFlight||!modal.hidden){
+    if(online&&!document.hidden&&(inFlight||panelName==='trials'||game.building)){
+      accumulated+=Math.min(70,now-prev)
+      while(accumulated>=stepMs){online.input(['step',0,0,false]);accumulated-=stepMs}
+    }
+    prev=now;view.budget.reset();touchFrames.wake();return
+  }
+  if(view.quality===1&&now-prev<32)return
+  if(!touchFrames.resting)view.frameTime(now-prev)
+  const dt=Math.max(0,Math.min(.05,(now-prev)/1000))
+  prev=now
+  if(online){
+    accumulated+=dt*1000
+    while(accumulated>=stepMs){
+      online.input(['step',axis[0],axis[1],attacking])
+      simulate(stepMs/1000)
+      accumulated-=stepMs
+    }
+  }else simulate(dt)
   $('#hud').inert=!!(game.fallen||game.victory)
   if(now-lastHUD>90){hud();lastHUD=now}
   // Only suppress redundant draws. Combat, movement, input and all game
   // clocks continue at the same cadence regardless of the display rate.
-  if(view.touch&&view.quality>1&&!touchFrames.draw(now,x||y||attacking||cutting||game.building||game.cd||game.hurt||game.dash||!game.canRest()))return
+  if(view.touch&&view.quality>1&&!touchFrames.draw(now,game.walking||attacking||cutting||game.building||game.cd||game.hurt||game.dash||!game.canRest()))return
   view.render(game,panelName==='speech')
   if(game.building)drawBuild(game,view)
 }
-$('#loading').hidden=true
-requestAnimationFrame(animate)
+function run(){
+  view=new View()
+  game.s.muted=localStorage.getItem('ember:muted')==='true'
+  setupHUD()
+  if(online){
+    start()
+    toast('World '+world)
+  }else{
+    showTitle();audio();hud()
+    if(!onlineHost)prepareApp()
+    if(pendingLink){
+      if(deferClaim)openPanel('mobile')
+      else claim(pendingLink)
+    }
+  }
+  setInterval(()=>{if(!document.hidden)save()},4000)
+  setInterval(audio,200)
+  $('#loading').hidden=true
+  requestAnimationFrame(animate)
+}
+if(headless){
+  boot.mount=campaign=>{
+    view=new View()
+    view.g=document.createElement('canvas').getContext('2d')
+    game=new Game(campaign,event)
+    setupHUD()
+    start()
+    return {
+      get game(){return game},
+      release,
+      viewport(w,h){view.w=w;view.h=h},
+      dismiss(){if(!modal.hidden)directory?dismissMenus():close()},
+      step(x,y,held){
+        if(!modal.hidden&&panelName!=='trials'&&!inFlight)close()
+        axis=[x,y];attacking=held;simulate(stepMs/1000)
+        if(game.building){
+          const focus=game.buildCamera||game.s
+          view.ox=Math.round(view.w/2)-Math.round(focus.x)
+          view.oy=Math.round(view.h*.53)-Math.round(focus.y)
+          drawBuild(game,view)
+        }
+      },
+      point(x,y,i,j,index,overlay){
+        if(!canTarget()||Math.abs(i-game.s.i)>2||Math.abs(j-game.s.j)>2)return
+        const cell=game.at(i,j,game.s.inside),point={x,y}
+        cutting=null
+        const match=overlay&&overlayTarget(game,point,cell)
+        if(match)routeTo(game,...match)
+        else routeTo(game,point,index<0?null:cell.objects[index],cell)
+      }
+    }
+  }
+}else if(online){
+  landing.inert=true
+  $('#hud').inert=true
+  void online.join((seed,campaign)=>{
+    // Only the server creates a pilot. Never start over on a missing save.
+    validate(campaign)
+    if(!campaign.journey||(campaign.campaign?.seed??campaign.seed)!==seed)throw Error('Invalid online campaign')
+    game=new Game(campaign,event)
+    run()
+    recordControls(online.input,view)
+  })
+}else if(onlineHost){
+  location.replace('/')
+}else{
+  game=initial()
+  run()
+}

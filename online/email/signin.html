@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+  <title>Sign in to Emberwake</title>
+  <style>
+    @media only screen and (max-width: 480px) {
+      .panel { padding: 24px 16px !important; }
+      .code { font-size: 28px !important; letter-spacing: 3px !important; }
+      .title { font-size: 25px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#191326;color:#fff2d6;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Your Emberwake sign-in code expires in 10 minutes. Keep it private.</div>
+  <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#191326">
+    <tr>
+      <td align="center" style="padding:24px 10px 30px;">
+        <!--[if mso]><table role="presentation" width="548" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#322543" style="width:100%;max-width:548px;border:2px solid #825976;border-radius:10px;border-collapse:separate;box-shadow:0 5px #100c1f;">
+          <tr>
+            <td align="center" bgcolor="#281b34" style="border-radius:8px 8px 0 0;border-bottom:2px solid #e09763;">
+              <img src="https://emberwake.world/emberwake-mail.png" alt="Emberwake" width="544" style="display:block;width:100%;max-width:544px;height:auto;border:0;border-radius:8px 8px 0 0;color:#ffda79;font:bold 28px/44px monospace;image-rendering:pixelated;">
+            </td>
+          </tr>
+          <tr>
+            <td class="panel" align="center" style="padding:28px 40px 30px;font-family:Arial,Helvetica,sans-serif;">
+              <h1 class="title" style="margin:0 0 10px;font-size:29px;line-height:34px;font-weight:bold;color:#fff2d6;">Your sign-in code</h1>
+              <p style="margin:0 0 18px;font-size:16px;line-height:24px;color:#e3d4eb;">Enter this code in Emberwake to sign in or create your account.</p>
+              <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#1e142c" style="border:2px solid #785577;border-radius:6px;border-collapse:separate;">
+                <tr>
+                  <td class="code" align="center" style="padding:12px 0;color:#ffda79;font-family:'Courier New',monospace;font-size:36px;font-weight:bold;line-height:44px;letter-spacing:5px;white-space:nowrap;word-break:keep-all;">{{ .Token }}</td>
+                </tr>
+              </table>
+              <p style="margin:15px 0 16px;font-size:15px;line-height:22px;color:#e3d4eb;">Or open the game on this device.</p>
+              <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#ffc463" style="border-radius:6px;border-collapse:separate;border-top:3px solid #ffe9a0;border-bottom:4px solid #cf7142;box-shadow:0 3px #100c1f;">
+                <tr>
+                  <td align="center" style="mso-padding-alt:13px 8px;">
+                    <a href="{{ .SiteURL }}/worlds.html#confirm={{ .TokenHash }}" style="display:block;padding:13px 8px;font-family:Arial,Helvetica,sans-serif;font-size:17px;font-weight:bold;line-height:22px;color:#402037;text-decoration:none;">Continue to Emberwake</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:20px 0 0;font-size:14px;line-height:21px;color:#83e9cb;">Use either option once within 10 minutes.</p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" bgcolor="#281d36" style="padding:18px 24px;border-top:1px solid #634a6d;border-radius:0 0 8px 8px;">
+              <p style="margin:0;font:14px/21px Arial,Helvetica,sans-serif;color:#d9c7e4;">Never share your code or link, even with Emberwake staff.<br>If you didn’t request this email, you can ignore it.</p>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+        <p style="margin:20px 0 0;font:bold 14px/22px 'Courier New',monospace;color:#e09763;">&#9670;&nbsp; <a href="https://emberwake.world" style="color:#ffda79;text-decoration:underline;">emberwake.world</a> &nbsp;&#9670;</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

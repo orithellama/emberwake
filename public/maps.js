@@ -617,19 +617,22 @@ function placeList(game,body,close,point){
   edit(point);draw()
 }
 
-function atlas(game,body,close,galaxy,point,helm){
+function atlas(game,body,close,galaxy,point,helm,destinations){
   body.classList.add('atlas')
   const tabs=el('div','tabs atlasTabs')
   const count=el('span','atlasCount')
   const choose=(isGalaxy,point)=>{
     body.replaceChildren()
-    atlas(game,body,close,isGalaxy,point,helm)
+    atlas(game,body,close,isGalaxy,point,helm,destinations)
   }
-  for(const [name,value] of [['World map',false],['Places','places'],['Galaxy',true]]){
+  const pages=[['World map',false],['Places','places'],['Galaxy',true]]
+  if(destinations)pages.splice(1,0,['Teleports','teleports'])
+  for(const [name,value] of pages){
     const b=button(game,name,()=>choose(value),galaxy===value?'current':'')
     b.setAttribute('aria-pressed',String(galaxy===value));tabs.append(b)
   }
   body.append(tabs)
+  if(galaxy==='teleports')return destinations(body)
   if(galaxy==='places')placeList(game,body,close,point)
   else if(galaxy){
     tabs.append(count)
@@ -645,8 +648,8 @@ function atlas(game,body,close,galaxy,point,helm){
   if(helm)tabs.append(helm)
 }
 
-export function mapPanel(game,body,close){atlas(game,body,close,false)}
-export function mapFocus(game,body,close,i,j){atlas(game,body,close,false,{i,j})}
+export function mapPanel(game,body,close,destinations,travel=false){atlas(game,body,close,travel?'teleports':false,null,null,destinations)}
+export function mapFocus(game,body,close,i,j,destinations){atlas(game,body,close,false,{i,j},null,destinations)}
 export function galaxyPanel(game,body,close){atlas(game,body,close,true,null,body.querySelector('.action'))}
 
 // Layer queries use lightweight region descriptors. Opening the atlas must

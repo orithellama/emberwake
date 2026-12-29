@@ -1,0 +1,36 @@
+#panel:has(.pitView) #heading{display:flex;align-items:center;gap:8px}
+#panel .pitView .row{padding:4px 0;border:0}
+#panel .pitView .row{flex-wrap:nowrap}
+.pitScene{width:100%;display:block;image-rendering:pixelated;margin:10px 0;border:3px solid var(--ink);border-radius:5px}
+.pitView .pitStats{font-size:20px;text-align:center;color:var(--gold)}
+.pitView .pitContent h3{margin-top:5px}
+.pitView .pitContent .pitEmpty{padding:14px;background:#23172f;border:2px solid #6f4863;border-radius:4px;text-align:center;color:#e3c4d2}
+.pitView .pitPilot{margin-top:6px;padding:6px 8px;background:#2b1d36;border:2px solid #684662;border-radius:5px}
+.pitView .pitPilot .info{flex:1}
+.pitView .pitBanner{font-size:21px;color:var(--gold)}
+.pitView .pitBanner strong,.pitView .pitClock{font-weight:400;color:var(--mint)}
+.pitView .pitClock{min-width:28px;text-align:right}
+.pitFighters,.pitMoves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0}
+.pitFighters span{font-size:19px}
+.pitFighters span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pitFighters span:last-child{flex-shrink:0}
+.pitHealth{margin-top:3px;background:#170f24;border:2px solid var(--ink);height:14px;border-radius:3px;overflow:hidden}
+.pitHealth>div{height:100%;background:#57dcca;box-shadow:inset 0 3px #fff5}
+.pitFighters>div+div .pitHealth>div{background:#ff7263}
+.pitReport{text-align:center;background:#221830;padding:6px;margin-bottom:10px}
+.pitMoves{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.pitMoves .action{display:block;text-align:center;padding:8px 0}
+.pitMoves canvas,.pitMoves small{display:block;margin:auto}
+.pitMoves canvas{width:32px}
+.pitMoves .action.primary:disabled{opacity:1}
+@media(max-width:450px){
+  .pitView .pitStats,.pitView .pitBanner{font-size:17px}
+  .pitView .action{padding:6px;font-size:18px}
+  .pitView .pitMoves small,.pitFighters span{font-size:16px}
+}
+@media(max-width:790px){
+  .rankings table.pitRankings :is(th,td):nth-child(n+4):not(.highlight){display:table-cell}
+  .rankings table.pitRankings :is(th,td):nth-child(n+3){width:17%}
+  .rankings table.pitRankings th{font-size:17px}
+}
+#skullBadge{color:#ffd2af;background:#4b182fee;border:1px solid #e97860;padding:2px 6px;border-radius:4px;white-space:nowrap;font-size:clamp(15px,1.3vw,20px)}

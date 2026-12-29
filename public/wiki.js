@@ -1,4 +1,3 @@
-import './dropdowns.js'
 import {drawPlanet} from './art/planet.js'
 import {globe} from './space.js'
 import { catalogue, categories, byId, slots, gearGroups, gearLabels, gearIcons, rarities, questSeries, questTiers, seriesOf, searchCatalogue } from './catalogue.js'
@@ -12,6 +11,27 @@ import { materials, gearInfo, tiers } from './gear.js'
 import {itemArt} from './pack-art.js'
 
 const $ = selector => document.querySelector(selector)
+const touch=matchMedia('(pointer:coarse)').matches
+const scroller=touch?$('.wikiScroll'):document.scrollingElement
+if(touch){
+  // Dropdowns use the fixed #world frame to project taps into landscape.
+  document.body.id='world'
+  const viewport=window.visualViewport
+  if(viewport){
+    const fit=()=>{
+      if(viewport.scale!==1)return
+      document.body.style.setProperty('--view-h',viewport.height+'px')
+      document.body.style.setProperty('--view-y',viewport.offsetTop+'px')
+      const search=$('#query')
+      if(document.activeElement===search)search.scrollIntoView({block:'nearest',inline:'nearest'})
+    }
+    viewport.addEventListener('resize',fit)
+    viewport.addEventListener('scroll',fit)
+    fit()
+  }
+}
+await import('./dropdowns.js')
+
 function node(tag,cls='',text='') {
   const n = document.createElement(tag)
   n.className = cls
@@ -168,7 +188,7 @@ function load() {
   }else if(cardId){
     Array.from(document.querySelectorAll('.card')).find(a=>a.dataset.id===cardId)?.focus({preventScroll:true})
   }
-  window.scrollTo(0,y||0)
+  scroller.scrollTop=y||0
 }
 function locationFor(id) {
   const p=new URLSearchParams()
@@ -176,7 +196,7 @@ function locationFor(id) {
   return location.pathname+(p.size?'?'+p:'')+(id?'#'+id:'')
 }
 function change(data,replace=false,scroll=false) {
-  if(selected)window.scrollTo(0,0)
+  if(selected)scroller.scrollTop=0
   selected=null
   state={...state,page:1,...data}
   history[replace?'replaceState':'pushState']({},'',locationFor())
@@ -187,7 +207,9 @@ function chooseCategory(category,slot='',series='') {
   const keepFilters=category==='Gear' && state.category==='Gear'
   change({category,slot,series,tier:'',...(keepFilters?{}:{q:'',rarity:'',material:''})})
   $('#query').value=state.q
-  if ($('#results').getBoundingClientRect().top<0) $('#results').scrollIntoView()
+  const bounds=$('#results').getBoundingClientRect()
+  const rotated=touch&&matchMedia('(orientation:portrait)').matches
+  if(rotated?bounds.right>scroller.getBoundingClientRect().right:bounds.top<0)$('#results').scrollIntoView()
 }
 function gearNavigation() {
   const counts=new Map()
@@ -226,11 +248,11 @@ function pickEntry(p) {
   // entries share one route back to the original filtered grid.
   const depth=selected?history.state?.depth:0
   const expanded=Array.from(reading.querySelectorAll('details')).flatMap((d,i)=>d.open?[i]:[])
-  history.replaceState({...history.state,y:window.scrollY,cardId:selected?null:p.id,expanded},'')
+  history.replaceState({...history.state,y:scroller.scrollTop,cardId:selected?null:p.id,expanded},'')
   selected=p
   history.pushState({depth:depth==null?null:depth+1},'',locationFor(p.id))
   detail()
-  window.scrollTo(0,0)
+  scroller.scrollTop=0
   $('#title').focus({preventScroll:true})
 }
 function link(p,cls,text='') {

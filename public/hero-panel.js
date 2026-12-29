@@ -1,4 +1,4 @@
-import {paths,titles,sets,masteries,suitBonus,combatLevel,normalizeHero} from './hero.js'
+import {paths,titles,sets,masteries,suitBonus,combatLevel,normalizeHero,validCourierName} from './hero.js'
 import {dyes,masks,lenses} from './art/heraldry.js'
 import {actor} from './art/actors.js'
 import {heroPose} from './art/motion.js'
@@ -8,7 +8,7 @@ import {drawnStyle,equippedWeapon} from './gear.js'
 import {selected,tempo} from './disciplines.js'
 import {culture} from './cultures.js'
 
-export function heroPanel(game,body,{btn,el,openPanel,save,begin}){
+export function heroPanel(game,body,{btn,el,openPanel,save,begin,online}){
   const {s}=game,h=s.hero,lv=combatLevel(s),badges=titles(s),skills=masteries(s)
   const shell=el('div',begin?'courierBook creating':'courierBook'),profile=el('div','courierSheet')
   const portrait=btn('',()=>{dir=(dir+1)%4;paint()},'courierTurn')
@@ -72,12 +72,11 @@ export function heroPanel(game,body,{btn,el,openPanel,save,begin}){
     for(const [frontier,entry] of Object.entries(s.surfaces||{}))add(entry.realms?.[entry.r],{frontier:Number(frontier)})
     for(const [c,a] of visited.values())addRow('crown',a.name+' · '+a.rep+' standing',c.faith+' · '+(a.war?'At war':'At peace'))
   }
-  function style(){
-    title(begin?'Create your courier':'Change your look')
+  function editCourierName(){
     const edit=el('div','courierName'),input=el('input')
     input.setAttribute('aria-label','Courier name');input.value=h.name;input.maxLength=18
     const rename=commitName=()=>{const next=input.value.trim()
-      if(!next||normalizeHero(s,{name:next}).name!==next){
+      if(!validCourierName(next)){
         input.setCustomValidity('Start with a letter or number. Use up to 18 letters, numbers, spaces, hyphens or apostrophes.')
         input.reportValidity();return false
       }
@@ -88,6 +87,11 @@ export function heroPanel(game,body,{btn,el,openPanel,save,begin}){
     input.onkeydown=e=>{if(e.key==='Enter')rename()}
     edit.append(input,btn('Save name',rename,'action primary'))
     list.append(edit)
+  }
+  function style(){
+    title(begin?'Create your courier':'Change your look')
+    if(online)addRow('gear','Pilot name','Manage your one-time name change in Settings.',btn('Settings',()=>openPanel('settings'),'action'))
+    else editCourierName()
     for(const [key,text,options,tone] of [['mask','Mask',masks,2],['eyes','Lens',lenses,1],['dye','Scarf',dyes.map(d=>d[0]),2]]){
       const group=el('div','dyeSwatches')
       const name=el('span','',text)

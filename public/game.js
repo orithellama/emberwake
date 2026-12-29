@@ -45,6 +45,7 @@ import {shipNames} from './flight.js'
 import {ready,reachable,besideShip,placeShip} from './airfield.js'
 import {populateEstate,refreshEstate,manageEmployee} from './homestead.js'
 import {titles,props,landmarks,wards} from './districts.js'
+import {bankRefuge,enterWatch,marked,tickWatch} from './city-watch.js'
 import {service} from './services.js'
 import {steer,graze,advanceBolts,crawlerAttack,moves} from './enemies.js'
 import {worlds, relics, intro} from './lore.js'
@@ -361,6 +362,7 @@ export class Game{
     refreshHunt(this)
     stageChapter(this)
     enterDelve(this)
+    if(s.skullUntil||this.cityWatch)enterWatch(this)
     fieldAction(this,'arrive',this.zone)
     if(announce){
       if(fresh){this.xp(10);fieldAction(this,'explore',this.zone)}
@@ -1067,6 +1069,7 @@ export class Game{
         s.hp=this.max;adv.rest(this)
         this.jump(camp.i,camp.j,camp.x,camp.y,camp.inside)
         this.hurt=4
+        if(s.skullUntil)enterWatch(this,true)
         this.dialog('Back by the fire','Moth’s bell calls you back to safety. Your belongings are intact. Try a stronger weapon, or dodge with Shift.')
         this.emit('save')
       }
@@ -1129,6 +1132,7 @@ export class Game{
     if(this.victory)return
     if(z.cavern&&tickCavern(this)||tickVents(this))return
     tickEcology(this,dt)
+    if((s.skullUntil||this.cityWatch)&&tickWatch(this))return
     if(advanceBolts(this,dt)&&this.takeHit(this.lastBolt.damage??8,'bolt'))return
     for(const e of z.objects){
       if(e.gone)continue
@@ -1162,6 +1166,7 @@ export class Game{
     adv.recoverHealth(this,dt)
   }
   takeHit(base,source){
+    if(marked(this.s)&&bankRefuge(this.s,this.zone))return false
     // A parry or an invulnerability window still interrupts recovery.
     if(base>0)adv.engage(this)
     if(this.hurt||base>0&&evade(this,source))return false

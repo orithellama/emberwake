@@ -63,10 +63,24 @@ async function rpc(data,token){
   if(!res.ok)throw Object.assign(Error(result.error||'Server unavailable'),{status:res.status})
   return result
 }
-function locationOf(g){
+export function locationOf(g){
   const {x,y,i,j,r,frontier,inside,dir,slot,style}=g.s
   const tool=slot===1?'axe':slot===2?'pick':slot===6?'bow':style
   return {x,y,i,j,r,frontier,inside,dir,style:tool,walking:g.walking,swing:!!g.swing&&g.time-g.swing.start<g.swing.ttl}
+}
+// The two server modes use the same interpolation data. Remote pilots live
+// on the view model and must never enter a campaign checkpoint.
+export function updatePeers(g,players){
+  const updated=new Map()
+  for(const p of players){
+    const prev=g.peers?.get(p.id)
+    if(!p.pos||p.pos.frontier!==g.s.frontier)continue
+    const {i,j,r,inside,x,y}=p.pos
+    const same=prev&&prev.i===i&&prev.j===j&&prev.r===r&&prev.inside===inside
+    updated.set(p.id,{...p.pos,name:p.name,friend:p.friend,at:performance.now(),
+      fromX:same?prev.x:x,fromY:same?prev.y:y})
+  }
+  g.peers=updated
 }
 function conversation(body,session,id,history,note,back,send){
   const modal=body.closest('#modal')
@@ -120,7 +134,7 @@ function conversation(body,session,id,history,note,back,send){
     if(follow)log.scrollTop=log.scrollHeight
   }
 }
-export function friends({current,onJoin,onLeave,show,toast}){
+export function friends({current,onJoin,onLeave,show,toast,onlineHost=false}){
   let session=null,renderRoster=null,peer=null,busy=false
   const history=new Map()
   function record(id,line){
@@ -173,16 +187,7 @@ export function friends({current,onJoin,onLeave,show,toast}){
           toast(e.name+' sent a healing pulse')
         }else toast(e.name+(e.kind==='request'?' sent a friend request':' accepted your request'))
       }
-      const updated=new Map()
-      for(const p of s.players){
-        const prev=g.peers?.get(p.id)
-        if(!p.pos||p.pos.frontier!==g.s.frontier)continue
-        const {i,j,r,inside,x,y}=p.pos
-        const same=prev&&prev.i===i&&prev.j===j&&prev.r===r&&prev.inside===inside
-        updated.set(p.id,{...p.pos,name:p.name,friend:p.friend,at:performance.now(),
-          fromX:same?prev.x:x,fromY:same?prev.y:y})
-      }
-      g.peers=updated
+      updatePeers(g,s.players)
       if(renderRoster?.root.isConnected)renderRoster.update()
       else renderRoster=null
     }catch(error){
@@ -217,8 +222,10 @@ export function friends({current,onJoin,onLeave,show,toast}){
           try{await connect(name.value.trim(),invite.value.trim())}finally{invite.value='';join.disabled=false}
         })
       }
-      body.append(n('h3','Join this server'),n('div',location.origin,'desc'),form,note,
-        n('div','Join only a host you trust. Your solo slot stays separate. Other players see your name, player ID and position.','desc'),
+      if(onlineHost)body.append(n('h3','Official worlds'),element('Play online',()=>location.assign('./worlds.html'),true),
+        n('div','Sign in to play together. For a private invitation, open the host’s server below.','desc'),note)
+      else body.append(n('h3','Join this server'),n('div',location.origin,'desc'),form,note)
+      body.append(n('div','Join only a host you trust. Your solo slot stays separate. Other players see your name, player ID and position.','desc'),
         n('h3','Saved servers'))
       let saved=[]
       try{saved=JSON.parse(localStorage.getItem('ember:servers')||'[]').map(address).slice(0,12)}catch{}
@@ -276,7 +283,7 @@ export function friends({current,onJoin,onLeave,show,toast}){
       if(!s.players.length)roster.append(n('p','Waiting for another pilot. Share the invitation from the host terminal privately.'))
       for(const p of s.players){
         const row=n('div','','row'),actions=n('div','','actions')
-        const where=p.shared?' · Shared frontier':p.pos?' · '+(p.pos.inside||'Surface')+' '+p.pos.i+', '+(-p.pos.j):' · Offline'
+        const where=p.shared?' · Lantern Quay':p.pos?' · '+(p.pos.inside||'Surface')+' '+p.pos.i+', '+(-p.pos.j):' · Offline'
         const who=n('div',p.name+(p.friend?' ★':''),'info')
         who.append(n('div',p.id.slice(0,8)+where,'desc'))
         const add=(name,op)=>actions.append(element(name,()=>action(op,p.id)))
@@ -293,7 +300,7 @@ export function friends({current,onJoin,onLeave,show,toast}){
       for(const p of s.blocked)roster.append(element('Unblock '+p.name,()=>action('unblock',p.id)))
       roster.append(n('p','Heal pair restores up to 12 HP to both friends in the same area. Stay within 90 steps. Cooldown is 30 seconds.'))
     }
-    body.append(element('Enter frontier',()=>{
+    body.append(element('Enter Lantern Quay',()=>{
       if(s!==session)return
       renderRoster=null
       s.frontier?.()

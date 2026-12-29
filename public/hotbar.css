@@ -102,3 +102,9 @@
 @media(pointer:fine) and (min-width:801px) and (max-width:1120px){
   #quest{max-width:calc(50% - 235px)}
 }
+/* Measure the usable HUD after rotation and cutout padding. */
+@media(pointer:coarse){
+  @container(max-width:840px){
+    #editBar{top:auto;left:auto;right:0;bottom:calc(100% + 5px);transform:none}
+  }
+}

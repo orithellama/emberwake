@@ -1,0 +1,154 @@
+// Run npm run test:phone-landscape with an optional -- --webkit.
+// Exercises source files and a disposable loopback world.
+import assert from 'node:assert/strict'
+import {fork} from 'node:child_process'
+import {once} from 'node:events'
+import {chromium,webkit} from 'playwright'
+
+const safari=process.argv.includes('--webkit')
+const port='4378',origin='http://127.0.0.1:'+port
+const host=fork(new URL('../server.js',import.meta.url),['--online-local'],{silent:true,env:{PORT:port}})
+host.stderr.pipe(process.stderr)
+const failures=[]
+
+async function phone(browser,viewport,insets){
+  const portrait=viewport.width<viewport.height,mode=portrait?'Portrait':'Landscape'
+  const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:3})
+  page.setDefaultTimeout(12000)
+  if(safari){
+    // Playwright WebKit has no CDP inset override. Substitute only the
+    // hardware values in the test responses and exercise the same layout.
+    await page.route('**/*.css',async route=>{
+      const response=await route.fetch()
+      const body=(await response.text()).replace(/env\(safe-area-inset-(left|right|top|bottom)(,0px)?\)/g,(_,edge)=>insets[edge]+'px')
+      await route.fulfill({response,body})
+    })
+  }else{
+    const cdp=await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets})
+  }
+  await page.addInitScript(()=>localStorage.setItem('ember:muted','true'))
+  const fail=text=>failures.push(mode+' '+page.url().slice(origin.length)+' · '+text)
+  page.on('pageerror',err=>fail(err.message))
+  page.on('response',res=>{if(res.status()>=400)fail(res.status()+' '+res.url())})
+  const find=target=>typeof target==='string'?page.locator(target):target
+  const button=name=>page.getByRole('button',{name,exact:true})
+  const round=box=>Object.values(box).map(Math.round).join(', ')
+  async function ready(){
+    const dimensions=await page.evaluate(async()=>{
+      await document.fonts.ready
+      const div=document.createElement('div')
+      div.style.cssText='position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+      document.body.append(div)
+      const style=getComputedStyle(div)
+      const padding=['Top','Right','Bottom','Left'].map(edge=>parseFloat(style['padding'+edge]))
+      div.remove()
+      return [innerWidth,innerHeight,...padding]
+    })
+    assert.deepEqual(dimensions.slice(0,2),[viewport.width,viewport.height])
+    if(!safari)assert.deepEqual(dimensions.slice(2),[insets.top,insets.right,insets.bottom,insets.left])
+  }
+  async function check(target,{scroll=false,wide=false}={}){
+    const node=find(target)
+    await node.waitFor()
+    const name=typeof target==='string'?target:await node.getAttribute('aria-label')||await node.innerText()
+    if(scroll)await node.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}))
+    const rect=await node.boundingBox()
+    const {x,y,width,height}=rect
+    if(wide&&(portrait?height<=width:width<=height))fail(name+' should be landscape')
+    if(x<insets.left-1||x+width>viewport.width-insets.right+1||y<insets.top-1||y+height>viewport.height-insets.bottom+1)
+      fail(name+' outside safe area at '+round(rect))
+    const blocked=await node.evaluate(el=>{
+      if(!el.matches('button,a,input,select,#joystick'))return false
+      const r=el.getBoundingClientRect()
+      const top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+      return !el.contains(top)&&(top?.closest('[id]')?.id||top?.tagName||'offscreen')
+    })
+    if(blocked)fail(name+' covered by '+blocked)
+  }
+  const tap=target=>find(target).tap()
+  async function logo(){
+    await ready()
+    await check('#logo',{wide:true})
+    assert.ok(await page.locator('#logo').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v)))
+  }
+  await page.goto(origin)
+  await logo()
+  assert.match(await page.locator('#landing').evaluate(el=>getComputedStyle(el).backgroundImage),/title\.webp/)
+  for(const id of ['#subtitle','#titleScores','#titleWiki','#titlePlay','#titleSettings','#titleGuide','#titleSound','#version'])await check(id)
+  for(const [toggle,last] of [['#titleSettings','#zoom'],['#titleGuide','#guide a']]){
+    await tap(toggle)
+    await check('#panel',{wide:true})
+    await check('#heading',{wide:true})
+    await check('#panel .close')
+    await check(last,{scroll:true})
+    await tap('#panel .close')
+    await page.locator('#panel').waitFor({state:'hidden'})
+  }
+  await tap('#titleScores')
+  await page.waitForURL(origin+'/highscores.html')
+  await logo()
+  await check('#metric',{scroll:true})
+  await tap('#metric')
+  await check('#gameChoices')
+  const duels=page.getByRole('listbox').getByRole('option',{name:/Duel Arena/})
+  await check(duels,{scroll:true})
+  await tap(duels)
+  assert.equal(await page.locator('#metric').inputValue(),'duels')
+  await check('#refresh',{scroll:true})
+  await check('footer a[href="/"]',{scroll:true})
+  await tap('footer a[href="/"]')
+  await page.waitForURL(origin+'/')
+  await tap('#titlePlay')
+  await page.waitForURL(origin+'/worlds.html')
+  await logo()
+  await check('#turn',{scroll:true})
+  await tap('#turn')
+  await check('#name',{scroll:true})
+  await page.locator('#name').fill(mode)
+  await check('#createPilot',{scroll:true})
+  await tap('#createPilot')
+  await check('#friendHeading',{scroll:true})
+  await check('#w1',{scroll:true})
+  await tap('#w1')
+  await page.waitForURL(origin+'/?world=1')
+  for(const id of ['#loading','#landing'])await page.locator(id).waitFor({state:'hidden'})
+  await ready()
+  await check('#player',{wide:true})
+  for(const id of ['#region','#quest','#worldPilots','#minimap','#joystick','#attack','#use','#dodge','#guard','#switch','#special','#blink','#quickTray','#editBar'])await check(id)
+  assert.equal(await page.locator('#hotbar .slot').count(),8)
+  for(const item of await page.locator('#nav button:visible,#hotbar .slot').all())await check(item)
+  await tap('#editBar')
+  await check('#modal[data-panel="hotbar"] #panel',{wide:true})
+  await tap(button('Close'))
+  await tap('#minimap')
+  await check('#panel',{wide:true})
+  await check(button('Close'))
+  await check(button('Teleports'))
+  await tap(button('Teleports'))
+  for(const label of ['Trade & raids','Wilderness','Duel Arena'])await check(button(label),{scroll:true})
+  await tap(button('Close'))
+  await page.locator('#modal').waitFor({state:'hidden'})
+  await page.close()
+}
+let browser
+try{
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Host unavailable')),15000)
+    host.stdout.on('data',data=>{if(data.toString().includes(origin)){clearTimeout(timer);resolve()}})
+    host.once('exit',()=>{clearTimeout(timer);reject(Error('Host ended'))})
+  })
+  browser=safari?await webkit.launch({executablePath:process.env.WEBKIT||undefined}):
+    await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
+  await phone(browser,{width:402,height:874},{top:62,right:0,bottom:34,left:0})
+  await phone(browser,{width:874,height:402},{top:0,right:62,bottom:21,left:62})
+  assert.equal(failures.length,0,failures.join('\n'))
+  console.log('iPhone 16 Pro · Both orientations passed title, dialogs, scores, lobby, gameplay and map checks.')
+}finally{
+  await browser?.close()
+  if(host.exitCode===null&&host.signalCode===null){
+    const ended=once(host,'exit')
+    host.kill()
+    await ended
+  }
+}

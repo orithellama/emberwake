@@ -80,7 +80,9 @@ function stage(canvas,mode){
   }
 }
 export function trialsPanel({game,body,party,el,action,openPanel,save}){
-  const online=party.connected,s=game.s
+  // Private friend groups run party trials. Official campaigns keep their
+  // solo scores separate from the online leaderboard.
+  const online=party.connected&&!!party.trials,s=game.s
   if(!Array.isArray(s.starfall?.scores)||!Array.isArray(s.starfall.paid))s.starfall={scores:[],paid:[]}
   const history=s.starfall
   const book=el('div','trialBook'),note=el('div','trialNote')
@@ -186,9 +188,11 @@ export function trialsPanel({game,body,party,el,action,openPanel,save}){
     const host=action(online?'Host party':'Connect to Friends',()=>online?send({action:'host',mode}):openPanel('friends'))
     const blurb=box('trialPitch',box('trialTop',el('b','',guide.skill+' · '+trialLayers+' layers'),guideLink()),
       el('div','',guide.description),info(guide.rewards.split(' Arena')[0]))
-    const playBar=box('trialControls',start,host)
+    const playBar=box('trialControls',start)
+    if(party.trials)playBar.append(host)
     const shelf=box('trialTabs')
-    const choices=[['solo','Solo highscores'],['party','Party highscores'],['lobby','Join party']]
+    const choices=[['solo','Solo highscores']]
+    if(party.trials)choices.push(['party','Party highscores'],['lobby','Join party'])
     for(const [id,title] of choices){
       const btn=el('button',id===tab?'chosen':'',title)
       btn.onclick=()=>{

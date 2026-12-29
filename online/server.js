@@ -1,0 +1,275 @@
+import {readFile} from 'node:fs/promises'
+import {isIP} from 'node:net'
+import {WebSocketServer,WebSocket} from 'ws'
+import {localAuth,supabaseAuth,fail,validName} from './auth.js'
+import {hostWorlds} from './worlds.js'
+import {browserSessions} from './sessions.js'
+
+const maxPayload=12000
+const record=x=>!!x&&typeof x==='object'&&!Array.isArray(x)
+function publicError(error){
+  if([400,401,403,404,405,409,413,429,503].includes(error.status))return {status:error.status,error:error.message}
+  console.error('Online request failed',error.code??error.name)
+  return {status:503,error:'Service unavailable. Try again shortly.'}
+}
+
+function limiter(){
+  const rates=new Map()
+  return (key,limit,ms=60000)=>{
+    const now=Date.now()
+    if(rates.size>=10000){
+      for(const [k,v] of rates)if(v.until<=now)rates.delete(k)
+      if(rates.size>=10000&&!rates.has(key))fail(429,'Server busy. Please wait.')
+    }
+    if(!rates.has(key)||rates.get(key).until<=now)rates.set(key,{count:0,until:now+ms})
+    if(++rates.get(key).count>limit)fail(429,'Please wait before trying again.')
+  }
+}
+
+function api({store,auth,origin,limit,ip,sessions}){
+  // Share simultaneous public reads during lobby and ranking refreshes.
+  // Never reuse a response across users for account or friend data.
+  const reads=new Map()
+  function publicRead(key,load){
+    if(reads.has(key))return reads.get(key)
+    if(reads.size>=128)fail(503,'Server busy. Try again shortly.')
+    const request=Promise.resolve().then(load).finally(()=>reads.delete(key))
+    reads.set(key,request)
+    return request
+  }
+  async function route(req,res){
+    const {pathname,searchParams:q}=new URL(req.url,origin)
+    const addr=ip(req)
+    limit('api:'+addr,240)
+    const create=pathname==='/api/pilot'&&req.method==='POST'
+    const identity=(name)=>sessions?sessions.user(req):auth.verify(/^Bearer (.+)$/.exec(req.headers.authorization)?.[1],name)
+    if(create||sessions&&['/api/auth/otp','/api/auth/verify','/api/auth/logout'].includes(pathname)){
+      if(req.method!=='POST')fail(405,'POST required.')
+      if(req.headers.origin!==origin||!/^application\/json\b/i.test(req.headers['content-type']))fail(403,'Invalid request.')
+      if(pathname==='/api/auth/logout'){
+        await sessions.logout(req,res)
+        return {ok:true}
+      }
+      const sending=pathname==='/api/auth/otp'
+      limit((create?'create:':sending?'mail:':'verify:')+addr,sending?10:30,600000)
+      const data=[]
+      let size=0
+      for await(const chunk of req){
+        if((size+=chunk.length)>1024)fail(413,'Request too large.')
+        data.push(chunk)
+      }
+      let input
+      try{input=JSON.parse(Buffer.concat(data))}catch{fail(400,'Invalid request.')}
+      if(!record(input))fail(400,'Invalid request.')
+      if(create){
+        const user=await identity(input.name)
+        if(!record(input.hero)||Object.keys(input).some(k=>!['name','hero'].includes(k))||
+           Object.keys(input.hero).some(k=>!['mask','dye','eyes'].includes(k)))fail(400,'Invalid appearance.')
+        return store.createPilot(user,input.name,input.hero)
+      }
+      if(!sending&&typeof input.hash==='string'&&/^[\w-]{32,256}$/.test(input.hash)){
+        await sessions.login(req,res,{hash:input.hash})
+        return {ok:true}
+      }
+      const email=typeof input.email==='string'&&input.email.trim().toLowerCase()
+      if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Check your email address.')
+      if(sending){
+        limit('email:'+email,1)
+        await auth.otp(email)
+      }else{
+        if(typeof input.code!=='string'||!/^\d{6,8}$/.test(input.code))fail(400,'Enter the code from your email.')
+        limit('attempt:'+email,6,600000)
+        await sessions.login(req,res,{email,code:input.code})
+      }
+      return {ok:true}
+    }
+    if(req.method!=='GET')fail(405,'GET required.')
+    if(pathname==='/api/worlds'){
+      const list=await publicRead('worlds',()=>store.worlds())
+      return {auth:auth.public,seed:list[0].seed,worlds:list.map(({seed,...row})=>row)}
+    }
+    if(pathname==='/api/auth/session'&&sessions){
+      try{
+        const user=await sessions.user(req)
+        const pilot=await store.lobbyPilot(user)
+        return {authenticated:true,name:null,...pilot}
+      }catch(error){
+        if(error.status===401)return {authenticated:false}
+        throw error
+      }
+    }
+    if(pathname==='/api/pilot'){
+      return await store.lobbyPilot(await identity())??{name:null}
+    }
+    if(pathname==='/api/friends/online'){
+      const user=sessions?await sessions.user(req,null,false):await identity()
+      return {friends:await store.onlineFriends(user)}
+    }
+    if(pathname==='/api/highscores'){
+      const metric=q.get('metric')??'xp'
+      const number=(key,min,max,fallback)=>{
+        if(!q.has(key))return fallback
+        const val=q.get(key)
+        if(!/^\d+$/.test(val)||Number(val)<min||Number(val)>max)fail(400,'Invalid '+key+'.')
+        return Number(val)
+      }
+      if(!['xp','wins','clears','depth','duels'].includes(metric))fail(400,'Invalid ranking.')
+      const args=[metric,number('world',1,10,null),number('limit',1,100,50),number('offset',0,1000000,0)]
+      return {rows:await publicRead(args.join('/'),()=>store.highscores(...args))}
+    }
+    fail(404,'Unknown API.')
+  }
+  return async (req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('Content-Type','application/json; charset=utf-8')
+    try{res.end(JSON.stringify(await route(req,res)))}
+    catch(error){
+      const problem=publicError(error)
+      res.writeHead(problem.status).end(JSON.stringify(problem))
+    }
+  }
+}
+
+function connect(ws,id,world,authenticate){
+  let seat,closed=false,queue=Promise.resolve(),queued=0,bytes=0
+  const deadline=setTimeout(()=>ws.terminate(),10000)
+  const limit=limiter()
+  ws.alive=true
+  ws.on('pong',()=>{ws.alive=true})
+  ws.on('error',()=>ws.terminate())
+
+  async function run(raw){
+    let requestId,op
+    try{
+      const body=JSON.parse(raw)
+      if(!record(body)||!Number.isSafeInteger(body.requestId)||body.requestId<1)fail(400,'Invalid request.')
+      ;({requestId,op}=body)
+      if(raw.length>maxPayload)fail(413,'Request too large.')
+      let result
+      if(!seat){
+        if(op!=='join'||body.world!==id)fail(401,'Join this world first.')
+        if(!validName(body.name))fail(400,'Invalid pilot name.')
+        const user=await authenticate(body)
+        if(closed)return
+        seat=await world.join(user,body.name,()=>ws.terminate(),body.delta===true)
+        clearTimeout(deadline)
+        result=seat.welcome
+        delete seat.welcome
+      }else if(op==='leave'){
+        await seat.leave()
+        result={ok:true}
+      }else{
+        if(op==='save')limit('save',8,30000)
+        if(op==='chat')limit('chat',5,5000)
+        if(op==='tradeInvite')limit('tradeInvite',1,10000)
+        if(op==='duel')limit('duel',8,1000)
+        if(op==='inspect')limit('inspect',6,3000)
+        if(['request','accept','decline','remove','block','unblock','rename'].includes(op))limit('social',15,30000)
+        if(op==='frontier'&&body.command)limit('actions',12,1000)
+        result=await seat.rpc(body)
+      }
+      if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({requestId,result}))
+      if(op==='leave')ws.close(1000)
+    }catch(error){
+      const problem=error instanceof SyntaxError?{status:400,error:'Malformed request.'}:publicError(error)
+      if(ws.readyState===WebSocket.OPEN){
+        ws.send(JSON.stringify({requestId,...problem}))
+        if(!seat||problem.status===401)ws.close(problem.status===401?4401:4400,problem.error.slice(0,80))
+      }
+    }
+  }
+  ws.on('message',(raw,binary)=>{
+    if(ws.readyState!==WebSocket.OPEN)return
+    try{limit('frames',36,1000)}catch{return ws.close(1008,'Too many requests.')}
+    if(binary||queued>=12||bytes+raw.length>maxPayload+65536||ws.bufferedAmount>2*1024*1024)return ws.terminate()
+    queued++
+    bytes+=raw.length
+    queue=queue.then(()=>run(raw)).finally(()=>{queued--;bytes-=raw.length})
+  })
+  // Queue cleanup behind in-flight joins and saves, including abrupt tab exits.
+  return new Promise(resolve=>ws.once('close',async()=>{
+    closed=true
+    clearTimeout(deadline)
+    try{await queue;await seat?.leave()}catch(error){publicError(error)}
+    resolve()
+  }))
+}
+
+// One trusted proxy per deployment. Fly terminates HTTPS directly when the
+// Cloudflare record is DNS-only. On a standalone VM NGINX overwrites XFF.
+export function visitorIP(req,{local,fly}){
+  const peer=req.socket.remoteAddress
+  if(local)return peer
+  const value=fly?req.headers['fly-client-ip']:req.headers['x-forwarded-for']?.trim()
+  return isIP(value)?value:peer
+}
+
+export async function startOnline({server,origin,local,fly=false,env=process.env}){
+  const ids=(env.EMBER_WORLDS??'1').split(',').map(id=>id.trim())
+  if(ids.some(id=>!/^([1-9]|10)$/.test(id))||new Set(ids).size!==ids.length)
+    throw Error('Set EMBER_WORLDS to a comma-separated list of unique world IDs from 1 to 10.')
+  const worlds=ids.map(Number)
+  const auth=local?localAuth():supabaseAuth({origin,url:env.SUPABASE_URL,key:env.SUPABASE_PUBLISHABLE_KEY})
+  const store=local?(await import('./memory.js')).memoryStore(worlds):
+    (await import('./postgres.js')).postgresStore({
+      connectionString:env.EMBER_DATABASE_URL,
+      ssl:{rejectUnauthorized:true,ca:env.EMBER_DB_CA?await readFile(env.EMBER_DB_CA,'utf8'):undefined}
+    })
+  let stopping
+  function onFault(id,error){
+    if(stopping)return
+    console.error('World persistence failed, shutting down safely.',id,error.code??error.status)
+    process.exitCode=1
+    server.close()
+    void close()
+  }
+  if(local&&!process.argv.includes('--dist'))await (await import('../scripts/build-authority.js')).buildAuthority()
+  const engine=await import('../release/engine.mjs')
+  const hosted=await hostWorlds({store,ids:worlds,onFault,engine}).catch(async error=>{await store.close();throw error})
+  const sockets=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload})
+  const sessions=local?null:browserSessions(auth)
+  const pending=new Set(),limit=limiter()
+  const ip=req=>visitorIP(req,{local,fly})
+  const host=new URL(origin).host
+  function upgrade(req,socket,head){
+    socket.on('error',()=>socket.destroy())
+    const reject=()=>socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+    const id=Number(/^\/ws\/([1-9]|10)$/.exec(req.url)?.[1])
+    const world=hosted.worlds.get(id)
+    if(stopping||!world||req.headers.host!==host||req.headers.origin!==origin||req.headers['sec-websocket-protocol'])return reject()
+    if(!local)try{limit('join:'+ip(req),60)}catch{return reject()}
+    sockets.handleUpgrade(req,socket,head,ws=>{
+      const cleanup=connect(ws,id,world,async body=>{
+        if(!sessions)return auth.verify(body.token,body.name)
+        const user=await sessions.user(req,ws)
+        if(!await store.pilot(user))fail(409,'Create a courier first.')
+        return user
+      })
+      pending.add(cleanup)
+      cleanup.finally(()=>pending.delete(cleanup))
+    })
+  }
+  server.on('upgrade',upgrade)
+  const ping=setInterval(()=>{
+    for(const ws of sockets.clients){
+      if(!ws.alive||ws.readyState!==WebSocket.OPEN)ws.terminate()
+      else{ws.alive=false;ws.ping()}
+    }
+  },15000)
+
+  function close(){
+    return stopping??=(async()=>{
+      clearInterval(ping)
+      sessions?.close()
+      server.off('upgrade',upgrade)
+      hosted.stopDuels()
+      for(const ws of sockets.clients)ws.terminate()
+      sockets.close()
+      await Promise.all(pending)
+      try{await hosted.close()}
+      catch(error){console.error('Could not flush every world',error.code??error.status);process.exitCode=1}
+      finally{await store.close()}
+    })()
+  }
+  return {http:api({store,auth,origin,ip,limit,sessions}),close}
+}

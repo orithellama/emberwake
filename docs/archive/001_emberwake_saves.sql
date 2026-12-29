@@ -1,4 +1,4 @@
--- Optional later migration. The local game does not read or write this table.
+-- Archived solo-save experiment only. Do not install for official play.
 begin;
 
 create table public.emberwake_saves (

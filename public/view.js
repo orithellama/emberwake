@@ -3,6 +3,8 @@ import {seamSprite} from './art/guild-veins.js'
 import {mythicGear} from './mythics.js'
 import {heirloomFor} from './heirlooms.js'
 import {combatLevel} from './hero.js'
+import {marked,markLabel,refugeRadius} from './city-watch.js'
+import {icon} from './art/icons.js'
 import {threatFX,threatLabel,relicLight} from './art/bloodsteel.js'
 import {sealCircle,courtAura,relicBurst} from './art/thrones.js'
 import {trailSprite,cistern,trailGlint} from './art/expeditions.js'
@@ -136,7 +138,7 @@ function art(kind,v,frame,dir,r,pose=''){
 function nearbyPilots(game,list,ox,oy,w,h){
   if(!game.peers?.size)return
   const {s}=game,now=performance.now()
-  for(const pilot of game.peers.values()){
+  for(const [id,pilot] of game.peers){
     const {r,i,j,inside,dir,walking,swing,friend,name}=pilot
     if(s.r!==r||s.inside!==inside||(inside&&(s.i!==i||s.j!==j)))continue
     const f=Math.min(1,Math.max(0,(now-pilot.at)/240))
@@ -147,8 +149,36 @@ function nearbyPilots(game,list,ox,oy,w,h){
     const attack=swing&&now-pilot.at<240
     const pose=(attack?'strike':walking?'walk':'idle')+':'+tool
     const phase=attack?Math.min(11,Math.floor(f*12)):walking?Math.floor(game.time*27)%12:Math.floor(game.time*4)%12
-    list.push({x,y,o:{kind:'peer',v:friend?1:0,facing:dir,name,pose,phase}})
+    list.push({x,y,o:{kind:'peer',id,v:friend?1:0,facing:dir,name,pose,phase,skulled:pilot.skulled||marked(pilot)}})
   }
+}
+
+function paintWatch(g,game,ox,oy,text){
+  const {aim}=game.cityWatch
+  const t=game.time
+  g.save()
+  for(const bank of game.zone.objects)if(bank.kind==='bank'&&!bank.gone){
+    const x=ox+bank.x,y=oy+bank.y
+    g.beginPath();g.arc(x,y,refugeRadius,0,Math.PI*2)
+    g.fillStyle='#78ffcf1a';g.fill()
+    g.strokeStyle='#7bffd7';g.stroke()
+    text('Safe · Bank',x,y+refugeRadius-9,'#b3ffde',12)
+  }
+  if(aim){
+    const x=ox+aim.x,y=oy+aim.y,remaining=aim.until-t
+    const radius=aim.radius
+    g.setLineDash([4,3])
+    g.strokeStyle='#ffdc99'
+    g.beginPath();g.moveTo(ox+aim.guard.x,oy+aim.guard.y-17);g.lineTo(x,y);g.stroke()
+    g.setLineDash([])
+    g.strokeStyle='#ff8d70';g.lineWidth=2
+    g.beginPath();g.arc(x,y,radius,0,Math.PI*2)
+    g.fillStyle=remaining<.34?'#ff3e4666':'#ff3e4633';g.fill();g.stroke()
+    g.strokeStyle='#fff5b2'
+    g.beginPath();g.arc(x,y,radius,-Math.PI/2,Math.PI*(1.5-2*remaining/1.15));g.stroke()
+    text('Move!',x,y+radius+7,'#ffb17a',14)
+  }
+  g.restore()
 }
 
 function moonSector(z){
@@ -410,11 +440,22 @@ export class View{
     this.tiles.set(k,t)
     return t
   }
-  pick(game,e){
+  screenPoint(e){
     const b=this.layer.getBoundingClientRect()
     const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)').matches
     const px=(portrait?(e.clientY-b.top)/b.height:(e.clientX-b.left)/b.width)*this.w
     const py=(portrait?(b.right-e.clientX)/b.width:(e.clientY-b.top)/b.height)*this.h
+    return {px,py}
+  }
+  pickPilot(e){
+    const {px,py}=this.screenPoint(e)
+    for(let i=this.list.length-1;i>=0;i--){
+      const {x,y,o}=this.list[i]
+      if(o.kind==='peer'&&Math.abs(x-px)<=15&&py>=y-40&&py<=y+3)return {id:o.id,name:o.name}
+    }
+  }
+  pick(game,e){
+    const {px,py}=this.screenPoint(e)
     const x=px-this.ox,y=py-this.oy,{s}=game
     const i=s.inside?0:Math.floor((x+W/2)/W),j=s.inside?0:Math.floor((y+H/2)/H)
     const cell=i||j?game.at(s.i+i,s.j+j):game.zone
@@ -559,6 +600,9 @@ export class View{
     }
     this.list=list
     nearbyPilots(game,list,ox,oy,w,h)
+    const skull=marked(s)
+    const watch=skull&&!aerial&&game.cityWatch
+    if(watch)for(const o of watch.guards)list.push({o,x:round(ox+o.x),y:round(oy+o.y)})
     if(!game.fallen&&!aerial)list.push({o:{kind:'hero',v:s.gear.blade},x:round(ox+s.x),y:round(oy+s.y)})
     list.sort((a,b)=>a.y-b.y)
     const frame=Math.floor(t*5)%4
@@ -581,7 +625,13 @@ export class View{
       if(o.lift)item.y-=round(o.lift)
       if(o.shake>t&&o.kind!=='tree'&&o.kind!=='stump')item.x+=round(Math.sin((o.shake-t)*52)*2)
       if(o.walking&&!enemy){f=Math.floor(t*9)%4;item.y-=f%2}
-      if(hero&&afloat(game))item.image=skiffSprite(game)
+      if(o.kind==='watch'){
+        const aiming=watch.aim?.guard===o
+        const stance=aiming?'strike:bow':'idle:bow'
+        const phase=aiming?Math.max(0,Math.floor((1.15-watch.aim.until+t)*8)):Math.floor(t*4)%12
+        item.image=art('hero',3,phase,s.x<o.x?3:1,s.r,stance)
+      }
+      else if(hero&&afloat(game))item.image=skiffSprite(game)
       else if(hero&&s.companions.riding&&!s.inside)item.image=ridingSprite(game,item,f,dir,pose,art)
       else if(o.bed)item.image=bedSprite(s,o,item.cell,art)
       else if(o.trail)item.image=trailSprite(o,s,f)
@@ -691,6 +741,7 @@ export class View{
     trailGlint(g,list,s,t,glow,q)
     paintCompanions(g,game,ox,oy)
     paintFishing(g,game,ox,oy)
+    if(watch)paintWatch(g,game,ox,oy,this.text.bind(this))
     pathFX(g,game,ox,oy)
     const fightingLevel=combatLevel(s)
     if(courier&&!afloat(game))relicLight(rect,glow,courier,s,t,q)
@@ -737,6 +788,11 @@ export class View{
       }
       if(o.kind==='peer'){
         this.text(o.name,x,y-36,'#9bffe6',12)
+        if(o.skulled)g.drawImage(this.skullIcon??=icon('skull'),x-10,y-60,20,20)
+        continue
+      }
+      if(o.kind==='watch'){
+        this.text('Guard · Lv. '+s.level,x,y-38,watch.aim?.guard===o?'#ffa28f':'#ffea9d',12)
         continue
       }
       if(o.kind==='relay'||o.kind==='lunar'||o.kind==='palace'){
@@ -892,6 +948,17 @@ export class View{
       this.text(label.text,label.x,label.y,label.color,label.size)
       g.globalAlpha=1
     }
+    if(skull){
+      if(courier)g.drawImage(this.skullIcon??=icon('skull'),courier.x-11,courier.y-55-(courier.riderLift||0))
+      if(!this.skullBadge){
+        this.skullBadge=document.createElement('span')
+        this.skullBadge.id='skullBadge'
+        document.querySelector('#region')?.append(this.skullBadge)
+      }
+      const notice=markLabel(game)
+      if(this.skullBadge.textContent!==notice)this.skullBadge.textContent=notice
+      this.skullBadge.hidden=false
+    }else if(this.skullBadge)this.skullBadge.hidden=true
     const target=game.target()
     if(target&&!z.shop){
       const dx=target.x-s.x,dy=target.y-s.y

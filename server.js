@@ -16,12 +16,19 @@ if(useDist && !existsSync(new URL('./dist/index.html',import.meta.url))) {
   throw new Error('Static build missing. Run npm run build first.')
 }
 const friends=process.argv.includes('--friends')
-const port = Number(process.env.PORT || (friends ? 4283 : process.argv.includes('--dist') ? 4282 : 4281))
-const host = process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1'
+const local=process.argv.includes('--online-local')
+const online=local||process.argv.includes('--online')
+const fly=online&&!local&&process.env.EMBER_PROXY==='fly'
+if(fly&&!process.env.FLY_APP_NAME)throw Error('Fly Proxy mode requires a Fly app.')
+if(online&&(friends||process.argv.includes('--lan')||local&&process.argv.includes('--online')))throw Error('Run online behind a loopback proxy, separately from Friends or LAN.')
+const port = Number(process.env.PORT || (online ? 4360 : friends ? 4283 : process.argv.includes('--dist') ? 4282 : 4281))
+const host = fly||process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1'
 const tls=process.env.EMBER_CERT&&process.env.EMBER_KEY ? {
   cert:await readFile(process.env.EMBER_CERT),key:await readFile(process.env.EMBER_KEY),minVersion:'TLSv1.2'
 }:null
 const origin=process.env.EMBER_ORIGIN||((tls?'https':'http')+'://127.0.0.1:'+port)
+if(online && (local ? origin!=='http://127.0.0.1:'+port||tls : new URL(origin).origin!==origin||!origin.startsWith('https://')))
+  throw Error('Set EMBER_ORIGIN to the exact public HTTPS origin for --online. Unset it for --online-local.')
 if (!useDist) await import('./scripts/vendor.js')
 let party
 if(friends){
@@ -40,28 +47,57 @@ const aliases = {
 }
 const compress=promisify(gzip)
 const cachedGzip=gzipCache()
+const canonicalHost=fly&&new URL(origin).host
 const types = {'.webmanifest':'application/manifest+json', '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.wav':'audio/wav', '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp'}
 const handle=async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  if(online){
+    res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+    res.setHeader('X-Frame-Options','DENY')
+  }
+  if(fly){
+    res.setHeader('Strict-Transport-Security','max-age=31536000')
+    // The listener opens only after this process has acquired its world lease.
+    if(req.url==='/healthz'&&req.method==='GET')return res.writeHead(200,{'Cache-Control':'no-store'}).end('ok')
+    if(req.headers.host!==canonicalHost){
+      if(req.headers.host===process.env.FLY_APP_NAME+'.fly.dev'&&['GET','HEAD'].includes(req.method)&&req.url.startsWith('/'))
+        return res.writeHead(308,{Location:origin+req.url}).end()
+      return res.writeHead(421).end()
+    }
+    if(req.url==='/wiki.html'||req.url.startsWith('/wiki.html?'))
+      return res.writeHead(302,{Location:'https://wiki.emberwake.world/'+new URL(req.url,origin).search}).end()
+  }
+  const sockets=online?' '+origin.replace(/^http/,'ws'):''
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'"+sockets+"; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  if(online&&req.url.startsWith('/api/'))return network.http(req,res)
   if(req.url==='/mobile'&&mobile)return mobile(req,res)
   if(req.url==='/party'&&party)return party(req,res)
   if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end()
   try {
     const url = new URL(req.url,'http://localhost')
-    const path = url.pathname==='/'?'/index.html':url.pathname
+    const entry=url.pathname==='/'||url.pathname==='/index.html'
+    const title=online&&entry&&!/^([1-9]|10)$/.test(url.searchParams.get('world'))
+    const path=title?'/title.html':entry?'/index.html':url.pathname
     if (!/^\/[\w./-]*$/.test(path) || path.includes('..')) throw Error()
     const file = useDist ? 'dist'+path : aliases[path] || 'public'+path
     const type = types[extname(file)] || (useDist && file.endsWith('.txt') && 'text/plain; charset=utf-8')
     if (!type) throw Error()
     const asset=new URL(file,import.meta.url)
+    if(online && path==='/sw.js')throw Error()
+    if(online && (path==='/index.html'||path==='/title.html')){
+      const html=(await readFile(asset,'utf8')).replace('<head>','<head>\n<meta name="emberwake-online" content="true">')
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
+      return res.end(html)
+    }
     const dynamic=!useDist&&path==='/sw.js'
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
     const text=/\.(?:js|css|html|webmanifest|svg)$/.test(path)
     if(text)res.setHeader('Vary','Accept-Encoding')
     res.setHeader('Content-Type',type)
-    res.setHeader('Cache-Control','no-cache')
+    const immutable=online&&useDist&&/^\/ew-[\w-]+-[A-Z0-9]{8}\.(js|css)$/.test(path)
+    const reusable=online&&useDist&&['/title.webp','/jersey.woff2','/mark.svg'].includes(path)
+    res.setHeader('Cache-Control',immutable?'public, max-age=31536000, immutable':reusable?'public, max-age=3600':'no-cache')
     let info
     if(!dynamic){
       info=await stat(asset)
@@ -97,13 +133,24 @@ const handle=async (req,res) => {
     res.end(bytes)
   } catch { res.writeHead(404).end() }
 }
-const mobile=!friends&&!tls?phoneShare({port,lan:host==='0.0.0.0',serve:handle}):null
+const mobile=!online&&!friends&&!tls?phoneShare({port,lan:host==='0.0.0.0',serve:handle}):null
 const server=tls?https.createServer(tls,handle):http.createServer(handle)
+let network
+if(online){
+  const {startOnline}=await import('./online/server.js')
+  network=await startOnline({server,local,origin,fly})
+  const shutdown=async()=>{
+    server.close()
+    await network.close()
+  }
+  process.once('SIGTERM',shutdown)
+  process.once('SIGINT',shutdown)
+}
 server.requestTimeout=15000
 server.headersTimeout=10000
-server.maxConnections=128
+server.maxConnections=online?2048:128
 server.listen(port,host,()=>{
   console.log('Emberwake  '+origin)
-  if(host==='0.0.0.0'&&!tls) for(const addr of Object.values(os.networkInterfaces()).flat())
+  if(!fly&&host==='0.0.0.0'&&!tls) for(const addr of Object.values(os.networkInterfaces()).flat())
     if(addr.family==='IPv4'&&!addr.internal) console.log('LAN  http://'+addr.address+':'+port)
 })

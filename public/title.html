@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#211931">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/app-180.png">
+<title>Emberwake · The Lost Letters</title>
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/title.webp" as="image" fetchpriority="high">
+<link rel="preload" href="/jersey.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/title.css">
+<script type="module" src="/title.js"></script>
+</head>
+<body>
+<main id="world">
+  <section id="landing" aria-label="Emberwake main menu">
+    <div id="embers" aria-hidden="true"></div>
+    <div class="titleSafe">
+      <div id="titleContent">
+        <h1 aria-label="Emberwake"><canvas id="logo" width="160" height="37"></canvas></h1>
+        <div id="subtitle"><i></i>The Lost Letters<i></i></div>
+        <nav id="choices" aria-label="Main menu">
+          <button id="titlePlay" class="primary" data-icon="portal">Play online</button>
+          <button id="titleSettings" data-icon="gear">Settings</button>
+          <button id="titleGuide" data-icon="book">Field Guide</button>
+        </nav>
+      </div>
+      <button id="titleSound" class="menu" aria-label="Toggle sound"></button>
+      <nav id="links" aria-label="Community">
+        <a id="titleScores" href="/highscores.html">Highscores</a>
+        <a id="titleWiki" href="/wiki.html" target="_blank" rel="noopener">Wiki ↗</a>
+      </nav>
+      <span id="version">v3.1.0</span>
+    </div>
+  </section>
+  <dialog id="panel" class="frame" aria-labelledby="heading">
+    <header>
+      <h2 id="heading"></h2>
+      <button class="close" aria-label="Close" autofocus>×</button>
+    </header>
+    <section id="settings" class="body">
+      <div class="row" data-icon="sound">
+        <div class="info">Game audio<div class="desc">Music and effects</div></div>
+        <button class="action" id="sound"></button>
+      </div>
+      <div class="row" data-icon="star">
+        <div class="info">Graphics quality<div class="desc" id="detail"></div></div>
+        <div class="actions" id="quality" role="group" aria-label="Graphics quality">
+          <button class="action">Low</button>
+          <button class="action">High</button>
+          <button class="action">Ultra</button>
+        </div>
+      </div>
+      <div class="row" id="adaptiveRow" data-icon="gear">
+        <div class="info">Adaptive graphics<div class="desc">Adjust detail to the frame rate</div></div>
+        <button class="action" id="adaptive"></button>
+      </div>
+      <div class="row" data-icon="map">
+        <div class="info">View size<div class="desc">Change the camera zoom</div></div>
+        <button class="action" id="zoom"></button>
+      </div>
+      <p id="storageWarning" role="alert" hidden>Allow browser storage to save your settings.</p>
+    </section>
+    <section id="guide" class="body">
+      <div class="row" data-icon="boots">Move <kbd>WASD</kbd></div>
+      <div class="row" data-icon="axe">Interact or gather <kbd>E</kbd></div>
+      <div class="row" data-icon="sword">Attack <kbd>Space</kbd></div>
+      <div class="row" data-icon="shield">Guard <kbd>R</kbd></div>
+      <div class="row" data-icon="staff">Switch weapon <kbd>Q</kbd></div>
+      <div class="row" data-icon="bag">Backpack <kbd>B</kbd></div>
+      <div class="row" data-icon="book">Quests <kbd>J</kbd></div>
+      <div class="row" data-icon="map">Map &amp; teleports <kbd>M</kbd></div>
+      <div class="row" data-icon="pilot">Friends <kbd>P</kbd></div>
+      <div class="row" data-icon="mail">Chat <kbd>Enter</kbd></div>
+      <p>On touchscreens, drag the stick to move. Tap the action buttons to interact, attack or dodge.</p>
+      <a class="action primary" href="/wiki.html" target="_blank" rel="noopener">Explore the wiki ↗</a>
+    </section>
+  </dialog>
+</main>
+<noscript>Enable JavaScript to play Emberwake.</noscript>
+</body>
+</html>

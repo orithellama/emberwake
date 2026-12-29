@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#191326">
+  <title>Highscores · Emberwake</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/jersey.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/online.css">
+  <link rel="stylesheet" href="/duel.css">
+  <link rel="stylesheet" href="/dropdowns.css">
+  <script type="module" src="/online-lobby.js"></script>
+  <script type="module" src="/dropdowns.js"></script>
+</head>
+<body class="wiki">
+  <div class="pageScroll">
+  <header>
+    <nav class="wrap" aria-label="Emberwake">
+      <a href="/" aria-label="Emberwake game menu"><canvas id="logo" width="160" height="37"></canvas></a>
+      <a href="/worlds.html"><i data-icon="map"></i>Worlds</a>
+      <a href="/highscores.html" aria-current="page"><i data-icon="crown"></i>Highscores</a>
+      <a href="/wiki.html"><i data-icon="book"></i>Wiki</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section class="banner">
+      <canvas id="horizon" width="600" height="100" aria-hidden="true"></canvas>
+      <h1>Highscores</h1>
+      <p>Earn XP anywhere online. Solo play stays private.</p>
+    </section>
+    <noscript>Enable JavaScript to see the rankings.</noscript>
+    <p role="alert" id="warning" hidden></p>
+    <section aria-labelledby="scoreHeading">
+      <div class="heading">
+        <h2 id="scoreHeading"><i data-icon="crown"></i>Online</h2>
+        <select id="metric" aria-label="Rank by">
+          <option value="xp">Online XP</option>
+          <option value="wins">Beacon Hill wins</option>
+          <option value="duels">Duel Arena · Sunscar Pit</option>
+          <option value="clears">Clears</option>
+          <option value="depth">Best depth</option>
+        </select>
+        <button id="refresh">Refresh</button>
+      </div>
+      <p id="scoreHint" class="hint">All official worlds · Updates every 15 seconds.</p>
+      <div class="panel rankings">
+        <table aria-labelledby="scoreHeading">
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">Pilot</th>
+              <th scope="col">Lv.</th>
+              <th scope="col" data-metric="xp">Online XP</th>
+              <th scope="col" data-metric="wins">Beacon Hill</th>
+              <th scope="col" data-metric="clears">Clears</th>
+              <th scope="col" data-metric="depth">Best depth</th>
+            </tr>
+          </thead>
+          <tbody id="scores"></tbody>
+        </table>
+        <div id="empty" hidden>
+          <i data-icon="relic"></i>
+          <h2>No ranked pilots yet</h2>
+          <p>Join any official world to earn XP. The same online character travels with you across worlds.</p>
+          <a class="primary" href="/worlds.html">Play online</a>
+        </div>
+      </div>
+      <div class="pages">
+        <button id="previous" hidden>‹ Previous</button>
+        <span id="range" role="status">Loading ranks…</span>
+        <button id="next" hidden>Next ›</button>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="/">‹ Game menu</a>
+    <a href="/worlds.html">Play online ›</a>
+  </footer>
+  </div>
+</body>
+</html>

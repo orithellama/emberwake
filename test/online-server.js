@@ -1,0 +1,372 @@
+// Real local HTTP + WebSocket checks. Never contact a deployed server.
+import {execFile,fork} from 'node:child_process'
+import {once} from 'node:events'
+import {readFile} from 'node:fs/promises'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {promisify} from 'node:util'
+import assert from 'node:assert/strict'
+import {WebSocket} from 'ws'
+import {newGame} from '../public/game.js'
+import {community} from '../online/social.js'
+import {W} from '../public/world.js'
+
+const load=process.argv.includes('--load')
+const port=load?4364:4363
+const origin='http://127.0.0.1:'+port
+const server=fork('./server.js',['--online-local','--dist'],{silent:true,env:{PORT:String(port)}})
+server.stderr.pipe(process.stderr)
+const clients=new Set()
+let serial=0
+const move=(key,n=1)=>[['key',true,key,false],...Array(n).fill(['step',0,0,false]),['key',false,key,false]]
+
+async function connect(world,from=origin){
+  const ws=new WebSocket(origin.replace('http','ws')+'/ws/'+world,{origin:from})
+  await once(ws,'open',{signal:AbortSignal.timeout(8000)})
+  clients.add(ws)
+  ws.once('close',()=>clients.delete(ws))
+  return async (op,params={})=>{
+    const requestId=++serial
+    const reply=once(ws,'message',{signal:AbortSignal.timeout(10000)})
+    ws.send(JSON.stringify({op,requestId,...params}))
+    const [raw]=await reply
+    const message=JSON.parse(raw)
+    assert.equal(message.requestId,requestId)
+    if(message.error)throw Object.assign(Error(message.error),{status:message.status})
+    return message.result
+  }
+}
+
+async function join(world,name,delta=false){
+  const rpc=await connect(world)
+  const info=await rpc('join',{world,name,token:name,delta})
+  assert.equal(info.world,world)
+  assert.equal(info.seed,413)
+  rpc.campaign=info.campaign
+  rpc.id=info.id
+  rpc.canRename=info.canRename
+  return rpc
+}
+async function get(path,status=200,headers={}){
+  const response=await fetch(origin+'/api/'+path,{headers})
+  assert.equal(response.status,status)
+  assert.equal(response.headers.get('cache-control'),'no-store')
+  return response.json()
+}
+
+// Exercise exact radius boundaries independently. Socket clients never
+// choose their positions, world sectors or interiors.
+async function localChat(){
+  const people=await community({links:async()=>[]},1,new Map())
+  const frontier={active:()=>false}
+  const a={id:1,name:'Robin'},b={id:2,name:'Lark'}
+  people.enter(a)
+  people.enter(b)
+  const pos={x:10,y:40,r:0,i:0,j:0,frontier:0,inside:''}
+  async function hears(from,to,expected){
+    a.pos={...pos,...from}
+    b.pos={...pos,...to}
+    await people.rpc(null,a,{op:'chat',text:'Hello'},frontier)
+    assert.deepEqual(people.sync(b,frontier).events.map(e=>e.text),expected?['Hello']:[])
+  }
+  await hears({},{x:150},true)
+  await hears({},{x:151},false)
+  await hears({},{x:110,y:140},false)
+  await hears({},{inside:'cave'},false)
+  await hears({},{r:1},false)
+  await hears({},{frontier:1},false)
+  await hears({x:W/2-5},{i:1,x:-W/2+5},true)
+  await hears({x:W/2-5,inside:'cave'},{i:1,x:-W/2+5,inside:'cave'},false)
+}
+
+async function smoke(){
+  await localChat()
+  const assets=new Set()
+  for(const path of ['/','/?menu=1','/index.html','/?world=1','/?solo=1','/worlds.html','/highscores.html']){
+    const res=await fetch(origin+path)
+    assert.equal(res.status,200)
+    const html=await res.text()
+    assert.doesNotMatch(res.headers.get('cache-control'),/immutable/)
+    if(['/', '/?menu=1', '/index.html','/?solo=1'].includes(path)){
+      assert.match(html,/id="titlePlay"/)
+      assert.match(html,/Play online/)
+      assert.doesNotMatch(html,/Play solo|Resume solo|New solo game|Host a private world/i)
+    }
+    if(path==='/?world=1'){
+      assert.match(html,/name="emberwake-online"/)
+      assert.doesNotMatch(html,/id="titlePlay"/)
+    }
+    if(path==='/worlds.html'||path==='/highscores.html'){
+      assert.match(html,/href="\/" aria-label="Emberwake game menu"/)
+      assert.doesNotMatch(html,/menu=1/)
+    }
+    if(path==='/worlds.html'){
+      for(const field of ['email','code','createPilot','friends','choices'])assert.ok(html.includes('id="'+field+'"'))
+    }
+    if(html.includes('/ew-')){
+      assert.equal(html.match(/rel="stylesheet"/g)?.length,1)
+      assert.doesNotMatch(html,/three\.(core|module)\.js/)
+      for(const [,asset] of html.matchAll(/(?:href|src)="(\/ew-[\w-]+\.(?:css|js))"/g))assets.add(asset)
+    }
+  }
+  for(const path of assets){
+    const res=await fetch(origin+path)
+    assert.equal(res.status,200)
+    assert.match(res.headers.get('cache-control'),/immutable/)
+    await res.arrayBuffer()
+  }
+  assert.equal((await fetch(origin+'/.env')).status,404)
+  assert.equal((await fetch(origin+'/sw.js')).status,404)
+  assert.equal((await fetch(origin+'/party')).status,404)
+  await get('pilot',401)
+  await get('friends/online',401)
+  const firstAuth={Authorization:'Bearer First'}
+  const otherAuth={Authorization:'Bearer Other'}
+  const profile={name:'Other',hero:{eyes:5,mask:4,dye:2}}
+  async function create(body,status,headers=otherAuth,from=origin){
+    const res=await fetch(origin+'/api/pilot',{method:'POST',
+      headers:{'Content-Type':'application/json',Origin:from,...headers},body:JSON.stringify(body)})
+    assert.equal(res.status,status)
+    assert.equal(res.headers.get('cache-control'),'no-store')
+    return res.json()
+  }
+  assert.deepEqual(await get('pilot',200,otherAuth),{name:null})
+  await create(profile,401,{})
+  await create(profile,403,otherAuth,'https://example.org')
+  await create({...profile,hero:{...profile.hero,mask:5}},400)
+  await create({...profile,hero:{...profile.hero,path:5}},400)
+  await create({...profile,xp:500},400)
+  assert.deepEqual(await create(profile,200),profile)
+  await create(profile,409)
+  assert.deepEqual(await get('pilot',200,otherAuth),profile)
+  await get('highscores?metric=cheat',400)
+  await get('highscores?world=11',400)
+  await get('highscores?limit=200',400)
+  await assert.rejects(connect(11),/403/)
+  await assert.rejects(connect(1,'https://example.org'),/403/)
+  const bad=await connect(1)
+  await assert.rejects(bad('join',{world:2,name:'Pilot',token:'Pilot'}),{status:401})
+  const first=await join(1,'First'),second=await join(1,'Second'),other=await join(1,'Other')
+  assert.deepEqual(first.campaign,newGame(413))
+  assert.deepEqual(second.campaign,first.campaign)
+  assert.equal(other.campaign.hero.name,profile.name)
+  for(const [key,value] of Object.entries(profile.hero))assert.equal(other.campaign.hero[key],value)
+  assert.notEqual(first.id,second.id)
+  await assert.rejects(join(1,'FIRST'),{status:409})
+  assert.deepEqual(await get('pilot',200,firstAuth),{name:'First',hero:{dye:0,mask:0,eyes:0}})
+  await first('sync')
+  await other('sync')
+  const update=await second('sync')
+  assert.equal(update.online,3)
+  assert.deepEqual(update.players.map(p=>p.name).sort(),['First','Other'])
+  const original=update.players.find(p=>p.id===first.id).pos
+  assert.equal(original.x,first.campaign.x)
+  await assert.rejects(first('sync',{pos:{...original,x:original.x+1}}),{status:400})
+  await assert.rejects(first('play',{seq:1,inputs:[['step',2,0,false]]}),{status:400})
+  await assert.rejects(first('play',{seq:1,inputs:[['xp',10000]]}),{status:400})
+  await assert.rejects(first('play',{seq:2,inputs:move('d')}),{status:409})
+  await assert.rejects(first('play',{seq:1,inputs:move('d',40)}),{status:429})
+  assert.deepEqual(await first('play',{seq:1,inputs:move('d')}),{seq:1})
+  await assert.rejects(first('play',{seq:1,inputs:move('d')}),{status:409})
+  await first('sync')
+  const walked=(await second('sync')).players.find(p=>p.id===first.id).pos
+  assert.ok(walked.x>original.x)
+  assert.equal(walked.y,original.y)
+
+  const target=second.id
+  const events=async rpc=>(await rpc('sync')).events
+  await first('chat',{text:'Hello nearby pilots'})
+  assert.equal((await events(second))[0].text,'Hello nearby pilots')
+  assert.equal((await events(other))[0].text,'Hello nearby pilots')
+  await assert.rejects(first('chat',{target,text:'Private'}),{status:403})
+  await first('request',{target})
+  assert.ok((await second('social')).players.find(p=>p.id===first.id).incoming)
+  assert.deepEqual(await get('friends/online',200,firstAuth),{friends:[]})
+  await second('accept',{target:first.id})
+  assert.deepEqual(await get('friends/online',200,firstAuth),{friends:[{name:'Second',world:1}]})
+  await events(second)
+  await first('chat',{target,text:'Whisper'})
+  assert.equal((await events(second))[0].kind,'dm')
+  await first('chat',{text:'Public again'})
+  await first('chat',{text:'Good luck'})
+  await assert.rejects(first('chat',{text:'Spam'}),{status:429})
+  await events(second)
+  await first('tradeInvite',{target})
+  assert.match((await events(second))[0].text,/wants to trade/)
+  await second('block',{target:first.id})
+  assert.deepEqual(await get('friends/online',200,firstAuth),{friends:[]})
+  assert.ok(!(await first('social')).players.find(p=>p.id===target))
+  await assert.rejects(first('inspect',{target}),{status:404})
+  await assert.rejects(second('chat',{target:first.id,text:'Blocked'}),{status:404})
+  await second('unblock',{target:first.id})
+  await assert.rejects(second('rename',{name:'First'}),{status:409})
+  assert.equal((await second('rename',{name:'New Name'})).canRename,false)
+  await assert.rejects(second('rename',{name:'Last Name'}),{status:409})
+
+  const campaign=newGame(413)
+  campaign.journey.step=1
+  campaign.xp=100000
+  campaign.armory={equipped:{sword:0,secret:'invisible'}}
+  campaign.skill.wood=192
+  await assert.rejects(first('save',{campaign:{...campaign,seed:67}}),{status:400})
+  await assert.rejects(first('save',{campaign}),{status:400})
+  await assert.rejects(first('save',{campaign:newGame(413)}),{status:400})
+  assert.ok((await first('save')).ok)
+  await assert.rejects(first('restart'),{status:400})
+  const look=await second('inspect',{target:first.id})
+  assert.deepEqual(Object.keys(look).sort(),['gear','highscores','levels','name','totalLevel'])
+  assert.equal(look.gear.length,0)
+  assert.equal(look.levels.length,27)
+  assert.equal(look.totalLevel,27)
+  assert.equal(look.highscores.xp,0)
+  await assert.rejects(first('score',{xp:999999}),{status:400})
+  const me=await first('frontier',{xp:8000})
+  assert.equal(me.me.exp,0)
+  assert.equal((await second('frontier')).players.length,2)
+  assert.equal((await other('frontier')).players.length,3)
+  await second('chat',{text:'In Lantern Quay'})
+  assert.equal((await events(other)).at(-1).text,'In Lantern Quay')
+  const command={sequence:1,kind:'travel',zone:'raid'}
+  await first('frontier',{command})
+  await second('chat',{text:'Raiders should not hear this'})
+  assert.ok(!(await events(first)).some(e=>e.text==='Raiders should not hear this'))
+  let result
+  for(let i=0;i<45;i++){
+    await sleep(145)
+    result=await first('frontier',{move:{x:207,y:85},attack:true})
+    if(result.me.exp>0)break
+  }
+  assert.ok(result.me.exp>0,'raid damage must earn XP')
+  for(let i=0;i<15;i++){
+    if((await get('highscores')).rows[0]?.xp)break
+    await sleep(250)
+  }
+  const {rows}=await get('highscores?world=1')
+  assert.equal(rows[0].name,'First')
+  assert.equal(rows[0].xp,result.me.exp)
+  assert.ok(!('id' in rows[0]))
+  assert.equal(rows.length,3)
+  assert.equal((await get('highscores?world=2')).rows.length,0)
+  assert.equal((await get('highscores?metric=clears&limit=1&offset=1')).rows.length,1)
+  await first('leave')
+  await assert.rejects(second('save',{campaign:{...second.campaign,journey:{step:4}}}),{status:400})
+  await second('save')
+  await second('leave')
+  const peer=await join(1,'New Name')
+  assert.equal(peer.id,second.id)
+  assert.equal(peer.campaign.journey.step,0)
+  assert.equal(peer.campaign.x,original.x)
+  const moved=await join(1,'First')
+  assert.equal(moved.id,first.id)
+  assert.equal(moved.campaign.x,walked.x)
+  assert.equal(moved.campaign.y,walked.y)
+  assert.equal(moved.campaign.journey.step,0)
+  assert.equal(moved.campaign.xp,first.campaign.xp+result.me.exp)
+  assert.equal(moved.campaign.skill.wood,0)
+  assert.ok((await moved('frontier')).me.exp>0)
+  // A correction must keep the new name and the original appearance
+  // even when a rename follows the first authoritative simulation step.
+  await other('frontier',{exit:true})
+  const renamed='Snow.Lynx_1234567890'
+  await other('play',{seq:1,inputs:move('d')})
+  await other('rename',{name:renamed})
+  for(let seq=2;seq<20;seq++)await other('play',{seq,inputs:[['release']]})
+  const corrected=await other('play',{seq:20,inputs:[['release']],check:Number.MAX_SAFE_INTEGER})
+  assert.equal(corrected.state.hero.name,renamed)
+  assert.equal(corrected.state.hero.dye,profile.hero.dye)
+  await other('leave')
+  const returning=await join(1,renamed)
+  assert.equal(returning.id,other.id)
+  assert.equal(returning.campaign.hero.name,renamed)
+  assert.equal(returning.canRename,false)
+  await Promise.all([moved,peer,returning].map(rpc=>rpc('leave')))
+  console.log('Passed HTTP, identity, chat radius, friends, blocking, rename, inspect, raid XP, rankings and saves.')
+}
+
+async function memory(stage){
+  // Sample the forked game server, excluding all 100 client sockets in
+  // the runner. Linux slim images have /proc but may not have ps.
+  const kib=process.platform==='linux'
+    ? (await readFile('/proc/'+server.pid+'/status','utf8')).match(/^VmRSS:\s+(\d+)/m)?.[1]
+    : (await promisify(execFile)('ps',['-o','rss=','-p',String(server.pid)])).stdout
+  const rss=Number(kib)/1024
+  assert.ok(rss>0)
+  console.log('Server RSS '+stage+': '+rss.toFixed(1)+' MiB')
+}
+
+async function measure(all,label,frames,period,send){
+  const durations=[]
+  const began=performance.now()
+  for(let frame=0;frame<frames;frame++){
+    const start=performance.now()
+    await Promise.all(all.map(async(rpc,i)=>{
+      const sent=performance.now()
+      await send(rpc,i,frame)
+      durations.push(performance.now()-sent)
+    }))
+    const remaining=period-(performance.now()-start)
+    if(remaining>0)await sleep(remaining)
+  }
+  const elapsed=(performance.now()-began)/1000
+  durations.sort((a,b)=>a-b)
+  const percentile=p=>durations[Math.ceil(p*durations.length/100)-1].toFixed(1)
+  console.log(label+' · '+durations.length+' individual replies in '+elapsed.toFixed(2)+'s · '+
+    'RTT ms p50 '+percentile(50)+', p95 '+percentile(95)+', p99 '+percentile(99)+', max '+percentile(100))
+  await memory('after '+label)
+}
+
+async function capacity(){
+  await memory('at startup')
+  const all=await Promise.all(Array.from({length:100},(_,i)=>join(1,'Player '+i,true)))
+  const {worlds}=await get('worlds')
+  assert.ok(worlds.every(w=>w.online===100))
+  await Promise.all(worlds.map(w=>assert.rejects(join(w.id,'Extra '+w.id),{status:409})))
+  for(let round=0;round<4;round++){
+    const start=performance.now()
+    const results=await Promise.all(all.map(rpc=>rpc('sync')))
+    assert.ok(results.every(v=>v.online===100))
+    if(round>1)assert.ok(results.every(v=>!v.updates.length&&!v.gone.length))
+    console.log('100 simultaneous same-cell presence RPCs, ms:',Math.round(performance.now()-start))
+    await sleep(250)
+  }
+  // Isolate the cost of constructing 100 simulations from steady movement.
+  await measure(all,'Campaign cold start',1,0,async rpc=>{
+    assert.deepEqual(await rpc('play',{seq:1,inputs:move('d')}),{seq:1})
+  })
+  await measure(all,'Campaign movement',96,105,async(rpc,i,frame)=>{
+    const key='dasw'[(Math.floor(frame/6)+i)%4]
+    const seq=frame+2
+    const result=await rpc('play',{seq,inputs:move(key,3)})
+    assert.equal(result.seq,seq)
+    if(seq%20===0)assert.ok(Number.isInteger(result.check))
+  })
+  await Promise.all(all.map(rpc=>rpc('save')))
+  await Promise.all(all.map(rpc=>rpc('frontier')))
+  const group=await Promise.all(all.map(rpc=>rpc('frontier',{command:{sequence:1,kind:'travel',zone:'raid'}})))
+  assert.ok(group.every(v=>v.updates.length>0&&v.zone==='raid'))
+  await measure(all,'Raid',45,145,async(rpc,i)=>{
+    const data=await rpc('frontier',{move:{x:176+i%15,y:85+i%100},attack:true})
+    assert.ok(data.me.hp>=0)
+  })
+  await Promise.all(all.map(rpc=>rpc('leave')))
+  console.log('Passed 100 sockets, 101st refused, raid travel and disconnect.')
+}
+
+try{
+  const [banner]=await once(server.stdout,'data',{signal:AbortSignal.timeout(15000)})
+  assert.ok(banner.toString().includes(origin))
+  const directory=await get('worlds')
+  assert.equal(directory.auth.mode,'local')
+  assert.equal(directory.seed,413)
+  assert.equal(directory.worlds.length,1)
+  assert.ok(directory.worlds.every(w=>w.online===0&&w.available&&w.capacity===100))
+  if(load)await capacity()
+  else await smoke()
+  assert.ok((await get('worlds')).worlds.every(w=>w.online===0))
+}finally{
+  for(const ws of clients)ws.terminate()
+  if(server.exitCode===null){
+    server.kill('SIGTERM')
+    const [exit]=await once(server,'exit',{signal:AbortSignal.timeout(12000)})
+    assert.equal(exit,0)
+  }
+}

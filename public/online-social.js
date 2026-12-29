@@ -1,0 +1,289 @@
+import {validName} from './pilot-name.js'
+import {portrait} from './art/portraits.js'
+
+// One inbox per socket. The campaign and exported files never contain
+// conversation history, social links, credentials or profile information.
+export function socialPanel({rpc,session,toast,el,btn,onRename}){
+  let people=[],blocked=[],revision,active,refreshing,inviteAt=0
+  const inbox=[],unread=new Map()
+  const helper=text=>el('div','desc',text)
+  const visible=()=>active?.root.isConnected&&!active.root.closest('[hidden]')
+  const find=id=>people.find(p=>p.id===id)
+  function badge(){
+    const count=[...unread.values()].reduce((sum,n)=>sum+n,0)+people.filter(p=>p.incoming).length
+    const button=document.getElementById('worldPilots')
+    if(button)button.dataset.news=count?String(Math.min(99,count)):''
+  }
+  async function refresh(){
+    if(refreshing)return refreshing
+    const start=revision
+    refreshing=rpc({op:'social'}).then(data=>{
+      people=data.players
+      blocked=data.blocked
+      badge()
+      if(visible())active.paint()
+    }).catch(err=>toast(err.message)).finally(()=>{
+      refreshing=null
+      if(start!==revision&&visible())refresh()
+    })
+    return refreshing
+  }
+  function sync(events=[],next){
+    if(next!==revision){
+      revision=next
+      if(visible())refresh()
+    }
+    for(const event of events){
+      const {from,kind,text,name}=event
+      if(kind==='notice'){toast(text);continue}
+      const mine=from===session.id
+      const channel=kind==='dm'?(mine?event.target:from):'local'
+      inbox.push({from,channel,name,text,mine})
+      if(inbox.length>200)inbox.shift()
+      if(!mine&&(!visible()||active.channel!==channel)){
+        unread.set(channel,(unread.get(channel)||0)+1)
+        if(kind==='dm')toast(name+' · '+text.slice(0,70))
+        else if(!visible())toast(name+' · '+text.slice(0,70))
+      }
+    }
+    if(events.length){
+      badge()
+      if(visible())active.messages()
+    }
+  }
+  function mount(root,{trade,pilot,chat}){
+    root.classList.add('worldSocial')
+    const nav=el('div','tabs'),pane=el('div','socialPane'),note=el('div','serverNotice')
+    note.setAttribute('role','status')
+    root.append(nav,pane,note)
+    let tab=chat?'Local chat':'Players',target=pilot,mode=pilot?'actions':'',busy=false,chatPaint
+    const tabs=new Map()
+    const view=active={root,paint,messages(){
+      if(chatPaint)chatPaint()
+      else if(!mode&&tab==='Friends')list()
+      labels()
+    }}
+    for(const key of ['Players','Friends','Local chat','Blocked']){
+      const button=btn(key,()=>{target=null;mode='';tab=key;paint()},'')
+      nav.append(button)
+      tabs.set(key,button)
+    }
+    const withCount=(title,n)=>n?title+' · '+n:title
+    function labels(){
+      for(const [key,button] of tabs){
+        let count=0
+        if(key==='Friends'){
+          count=people.filter(p=>p.incoming).length
+          for(const [id,n] of unread)if(id!=='local')count+=n
+        }
+        if(key==='Local chat')count=unread.get('local')
+        button.textContent=withCount(key,count)
+        button.classList.toggle('current',key===tab)
+        button.setAttribute('aria-pressed',String(key===tab))
+      }
+    }
+    function actions(p){
+      target=p;mode='actions';paint()
+    }
+    async function send(op,id){
+      if(busy)return
+      busy=true
+      try{
+        await rpc({op,target:id})
+        if(op==='block'||op==='remove'){
+          unread.delete(id)
+          for(let i=inbox.length-1;i>=0;i--)if(inbox[i].from===id||inbox[i].channel===id)inbox.splice(i,1)
+        }
+        if(op==='block'||op==='decline'||op==='remove'){target=null;mode=''}
+        await refresh()
+        if(active!==view)return
+        note.textContent=({request:'Friend request sent.',accept:'Friend added.',decline:'Request declined.',remove:'Friend removed.',block:'Pilot blocked.',unblock:'Pilot unblocked.'})[op]
+      }catch(err){note.textContent=err.message}
+      finally{busy=false}
+    }
+    function list(){
+      const items=tab==='Blocked'?blocked:people.filter(p=>tab==='Friends'?p.friend||p.incoming||p.sent:p.online)
+      const rows=el('div','socialRows')
+      if(!items.length)rows.append(helper(tab==='Blocked'?'No blocked pilots.':tab==='Friends'?'Select a pilot under Players and choose Add friend.':'No other pilots online.'))
+      for(const p of items){
+        const line=el('div','socialRow')
+        const name=btn('',()=>actions(p),'socialName')
+        name.setAttribute('aria-label',p.name)
+        name.oncontextmenu=e=>{e.preventDefault();actions(p)}
+        name.append(portrait({name:p.name,role:'hero'},false),el('span','',p.name))
+        if(tab==='Blocked'){
+          line.append(el('span','',p.name),btn('Unblock',()=>send('unblock',p.id)))
+        }else{
+          const place=!p.online?'Offline':p.frontier?'Lantern Quay':'Online'
+          const state=p.incoming?'Friend request':p.sent?'Requested':p.friend?'Friend · '+place:place
+          name.append(helper(state))
+          line.append(name)
+          if(p.incoming)line.append(btn('Accept',()=>send('accept',p.id)),btn('Decline',()=>send('decline',p.id)))
+          else if(p.friend)line.append(btn(withCount('Message',unread.get(p.id)),()=>{target=p;mode='dm';paint()}))
+          else line.append(btn('Actions',()=>actions(p)))
+        }
+        rows.append(line)
+      }
+      pane.replaceChildren(rows)
+      if(tab==='Players')pane.prepend(helper('Right-click or hold a pilot for actions. Press Enter for local chat.'))
+    }
+    async function inspect(p){
+      mode='inspect'
+      const body=el('div','pilotStats')
+      pane.replaceChildren(btn('‹ '+p.name,()=>actions(p)),body)
+      body.append(helper('Loading profile…'))
+      try{
+        const {name,levels,gear,totalLevel,highscores:h}=await rpc({op:'inspect',target:p.id})
+        if(!body.isConnected)return
+        body.replaceChildren(el('h3','',name+' · Total level '+totalLevel))
+        function section(title,entries){
+          body.append(el('h3','',title))
+          const grid=el('div','profileGrid')
+          for(const [label,value] of entries){
+            const row=el('div')
+            row.append(el('span','',label),el('b','',value))
+            grid.append(row)
+          }
+          body.append(grid)
+        }
+        if(h)section('Online highscores',[['Rank',h.rank?'#'+h.rank:'Unranked'],['Level',h.level],['XP',h.xp],['Wins',h.wins],['Clears',h.clears],['Best depth',h.depth]])
+        body.append(helper('Campaign gear and levels come from the last save and do not affect rankings.'))
+        section('Equipment',gear.map(g=>[g.slot,g.name]))
+        if(!gear.length)body.append(helper('No saved equipment.'))
+        section('Skill levels',levels.map(s=>[s.name,s.level]))
+      }catch(err){body.textContent=err.message}
+    }
+    function conversation(p){
+      const channel=p?.id||'local'
+      view.channel=channel
+      const log=el('div','worldMessages')
+      log.setAttribute('role','log')
+      log.setAttribute('aria-label',p?'Messages with '+p.name:'Local chat')
+      const form=el('form','socialForm'),input=el('input'),submit=el('button','action primary','Send')
+      if(p)pane.append(btn('‹ '+p.name,()=>actions(p)))
+      else pane.append(helper('Nearby players within 140 px. Friends can whisper from anywhere.'))
+      input.placeholder=p?'Whisper to '+p.name:'Talk to nearby players…'
+      input.setAttribute('aria-label','Message')
+      input.autocomplete='off';input.maxLength=240;input.enterKeyHint='send'
+      form.append(input,submit)
+      form.onsubmit=async e=>{
+        e.preventDefault()
+        const text=input.value.trim()
+        if(!text||submit.disabled)return
+        submit.disabled=true;note.textContent=''
+        try{
+          await rpc({op:'chat',text,target:p?.id})
+          if(input.value.trim()===text)input.value=''
+        }catch(err){note.textContent=err.message}
+        finally{submit.disabled=false;input.focus()}
+      }
+      pane.append(log,form)
+      let latest
+      chatPaint=()=>{
+        input.disabled=submit.disabled=!!p&&!find(p.id)?.online
+        if(p)note.textContent=input.disabled?'Friend offline.':''
+        unread.delete(channel);badge()
+        const messages=inbox.filter(m=>m.channel===channel)
+        if(latest===messages.at(-1))return
+        const follow=!latest||log.scrollHeight-log.clientHeight-log.scrollTop<10
+        for(const msg of messages.slice(messages.indexOf(latest)+1)){
+          const line=el('div',msg.mine?'mine':'')
+          const author=btn(msg.mine?'You':msg.name,()=>{const sender=find(msg.from);if(sender)actions(sender)},'')
+          author.oncontextmenu=e=>{e.preventDefault();author.click()}
+          author.disabled=msg.mine
+          line.append(author,document.createTextNode('  '+msg.text))
+          log.append(line)
+        }
+        while(log.childElementCount>messages.length)log.firstChild.remove()
+        latest=messages.at(-1)
+        if(follow)log.scrollTop=log.scrollHeight
+      }
+      chatPaint()
+      input.focus({preventScroll:true})
+    }
+    function paint(){
+      if(mode==='inspect')return
+      if(chatPaint&&(mode==='dm'||tab==='Local chat'&&!mode)&&view.channel===(target?.id||'local')){chatPaint();labels();return}
+      chatPaint=null;view.channel=null
+      pane.replaceChildren()
+      note.textContent=''
+      if(mode==='actions'){
+        const p=find(target.id)||target
+        const card=el('div','pilotActions')
+        const who=el('h3','',p.name)
+        who.prepend(portrait({name:p.name,role:'hero'},false))
+        card.append(who)
+        const choices=el('div','actions')
+        const add=(label,handler,primary=false)=>{
+          const b=btn(label,handler,primary?'action primary':'action')
+          choices.append(b);return b
+        }
+        add('Trade',()=>{
+          if(Date.now()>=inviteAt){
+            inviteAt=Date.now()+10000
+            rpc({op:'tradeInvite',target:p.id}).catch(err=>toast(err.message))
+          }
+          trade(p)
+        },true).disabled=p.online===false
+        add('Inspect',()=>inspect(p))
+        if(p.friend){
+          add('Message',()=>{mode='dm';paint()})
+          add('Remove friend',()=>send('remove',p.id))
+        }else if(p.incoming){
+          add('Accept',()=>send('accept',p.id))
+          add('Decline',()=>send('decline',p.id))
+        }else add(p.sent?'Requested':'Add friend',()=>send('request',p.id)).disabled=!!p.sent
+        add('Block',()=>send('block',p.id))
+        card.append(choices,helper('Meet in Lantern Quay to exchange supplies.'))
+        pane.append(card)
+      }else if(mode==='dm'||tab==='Local chat')conversation(target)
+      else list()
+      labels()
+    }
+    paint()
+    void refresh()
+  }
+  function settings(root){
+    const section=el('div','pilotProfile'),copy=el('div','info')
+    const note=el('div','desc')
+    copy.append(el('h3','','Profile'),note)
+    const form=el('form','socialForm'),field=el('input')
+    field.setAttribute('aria-label','Pilot name')
+    field.required=true;field.maxLength=20;field.autocomplete='off'
+    const submit=el('button','action','Change name')
+    form.append(field,submit)
+    section.append(copy,form)
+    root.prepend(section)
+    function reset(){
+      field.value=session.name
+      field.readOnly=!session.canRename
+      submit.hidden=!session.canRename
+      note.textContent=session.canRename?'You can change your pilot name once.':'Your pilot name is permanent.'
+    }
+    reset()
+    field.oninput=()=>{submit.textContent='Change name';note.textContent='You can change your pilot name once.'}
+    form.onsubmit=async e=>{
+      e.preventDefault()
+      const name=field.value.trim()
+      if(!session.canRename||submit.disabled)return
+      if(!validName(name)||name===session.name){
+        note.textContent='Choose a different name with 2–20 letters, numbers, spaces, dots, dashes or underscores.'
+        return
+      }
+      if(submit.textContent!=='Confirm change'){
+        note.textContent='Keep “'+name+'” permanently?'
+        submit.textContent='Confirm change'
+        return
+      }
+      submit.disabled=true
+      try{
+        const result=await rpc({op:'rename',name})
+        onRename(result)
+        reset()
+        toast('Pilot name updated')
+      }catch(err){note.textContent=err.message}
+      finally{submit.disabled=false}
+    }
+  }
+  return {mount,sync,settings}
+}

@@ -18,8 +18,23 @@
   "scripts": {
     "start": "node server.js",
     "friends": "node server.js --friends",
+    "online": "node --env-file-if-exists=.env server.js --online --dist",
+    "online:check": "node --env-file-if-exists=.env online/check.js",
+    "auth:templates": "node --env-file-if-exists=.env scripts/update-auth-templates.js",
+    "online:local": "node server.js --online-local",
+    "test:online": "node test/online-server.js",
+    "test:online:load": "node test/online-server.js --load",
+    "test:online:social": "node test/online-social-browser.js",
+    "test:phone-landscape": "node test/phone-landscape.js",
+    "test:online:campaign": "node test/online-campaign-browser.js",
+    "test:online:duel": "node test/duel-browser.js",
+    "test:online:browser": "node test/official-browser.js",
     "dev": "node server.js",
     "build": "node scripts/build.js",
+    "build:online": "node scripts/build.js --online",
+    "package:online": "npm run build:online && node scripts/package-online.js",
+    "build:wiki": "node scripts/build-wiki.js",
+    "test:wiki-site": "node test/wiki-site-browser.js",
     "docs:wiki": "node scripts/wiki-docs.js",
     "preview": "node server.js --dist",
     "package": "npm run build && node scripts/package.js",
@@ -67,10 +82,14 @@
   "dependencies": {
     "@fontsource/jersey-10": "^5.2.0",
     "@noble/post-quantum": "0.8.1",
+    "linkedom": "0.18.12",
+    "pg": "8.23.1",
     "qrcode-generator": "2.0.4",
-    "three": "0.186.1"
+    "three": "0.186.1",
+    "ws": "8.23.4"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright": "1.65.0"
   }
 }

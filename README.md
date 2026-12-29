@@ -1,10 +1,10 @@
 # Emberwake · The Lost Letters
 
-[Download v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) · [Player wiki](docs/wiki/README.md) · [Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Play online](https://emberwake.world/) · [Highscores](https://emberwake.world/highscores.html) · [Download v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) · [Live wiki](https://wiki.emberwake.world/) · [Text guides](docs/wiki/README.md) · [Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
 
-Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s trail on your own or explore with friends on a private server.
+Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s trail on [World 1](https://emberwake.world/), where up to 100 players can adventure together. The downloadable game also supports independent solo and private co-op saves.
 
 ![A courier in the green meadows of Bloomreach](docs/images/bloomreach.png)
 
@@ -30,7 +30,8 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s tr
 | [Trade](PLAY.md#starwire-exchange) | Sell gear at general stores, visit specialist shops and place orders with local traders on each planet’s Starwire Exchange. Haul scarce goods between worlds for a profit. |
 | [Spaceflight](PLAY.md#fly-a-ship) | Repair Moth to unlock flight. Pilot seven ships, upgrade eight systems, mine asteroids, board pirate ships, survey planets, sign local pacts and found colonies. |
 | [Starfall Trials](PLAY.md#quests-dungeons-and-loot) | Chase solo or party highscores across eight layers each of Bellspark Forge, The Midnight Still and Boss Rush. Bring two to four players on a private server. |
-| [Private co-op](#play-with-friends) | Up to 16 pilots can connect. Enter the shared Frontier for building, trade, guilds, raids, escalating expeditions and opt-in PvP. Each pilot progresses through the story and dungeon rematches independently. |
+| [World 1](#official-world-1) | Meet nearby players, inspect their gear, trade in Lantern Quay and see which world your friends are playing in. Build up the town, run raids and expeditions, fight for territory or challenge another pilot to a duel. |
+| [Private co-op](#play-with-friends) | Host up to 16 pilots on your own seed with an invitation. Each pilot progresses through the story and dungeon rematches independently. Private scores stay on your server. |
 
 **G → Forge → Outfits** previews [15 sets](docs/images/outfits.png) of mage robes, ranger leathers, knight plate, gunner rigs and space suits. Pick a piece to compare gains and losses against your gear.
 
@@ -51,7 +52,7 @@ Harvest a bed to train Farming. Process its crop in **Craft → Nature** for 12 
 
 Every pilot starts beside Moth on Bloomreach. Follow the gold arrow to the child at the wreck. **J → Story** shows your next chapter, the choices you made and the cases offered by the five orders. The galaxy chart marks your current destination with a star.
 
-Solo and Friends use the same six acts and unlock requirements. Each pilot chooses whom to trust and how the last bell will ring.
+Online, solo and private co-op use the same six acts and unlock requirements. Each pilot chooses whom to trust and how the last bell will ring.
 
 Open **M** to find hunting grounds, caves, fishing spots and boss lairs. From the landing meadow, follow the woods north into the snowy peaks. The camera keeps your courier centered as you walk. [Explore Bloomreach](PLAY.md#explore-bloomreach)
 
@@ -68,6 +69,10 @@ Check the action prompt. A Rainvine tree yields one Rainvine. Pick up an Ironbar
 See the [nature guide](docs/nature.md) for habitats, growth times and recipes.
 
 ## Play
+
+**[Play online](https://emberwake.world/)** in your browser. Choose **Play online**, sign in by email, create your courier on your first visit and select **World 1**. The official site runs online only.
+
+### Local and private play
 
 [Download Emberwake v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) and extract the entire ZIP. With Node.js 22 or newer installed, run `node server.js` inside the extracted `Emberwake` folder. The portable version includes its dependencies.
 
@@ -153,7 +158,7 @@ Before upgrading, use **Settings → Export**. Older camps and characters may mo
 
 Open the map and start moving it while the land fills in around your position. The game also prepares nearby terrain as you walk. Pets give you more room when you turn. The quest tracker and wiki have lost their colored left stripes.
 
-## [v2.0.0 · The Living Frontier](docs/releases/v2.0.0.md)
+## [v2.0.0 · Exploration and settlements](docs/releases/v2.0.0.md)
 
 **Click or tap to play.** Select ground to walk there, a tree to keep chopping, an enemy to pursue and attack, or a door to go inside. Steer manually to stop. Tap water or press E by the shore up to three times. You can leave your rods, explore, then return to collect the fish.
 
@@ -290,7 +295,8 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 | Orbit chart, ship systems and docking | M, B and E | Chart, Ship and context prompt |
 | Cruise in space | Hold Shift while steering | Hold Boost while steering |
 | Settlement and return points | U | Menus → My settlement |
-| Friends and chat | P | Menus → Friends |
+| Friends and social actions | P | Open the player roster |
+| Online activities | M or E at a waystone | Map → Teleports |
 | Settings and pause | Esc | Cog |
 
 A mint pin takes priority over the story arrow and clears when you arrive. Use **M → Places → Save here** to name a favorite spot. From safe ground outdoors, teleport to an explored area, visited town or saved spot on an unlocked planet. Lit waystones set a landing point. Recall returns you to the ship. Map travel and Recall share a **24-minute cooldown** that runs even while the game is closed. The short-range movement skill on **T** recharges separately.
@@ -304,13 +310,33 @@ The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,296 equipment d
 | Gilded Heron | Heron Plume cuts Blink cooldown to 2 seconds |
 | Lantern Eater | Lowbell Chime prevents one lethal blow per game day |
 
+## Official World 1
+
+1. Visit [emberwake.world](https://emberwake.world/) and choose **Play online**. Sign in or register with the eight-digit code or confirmation link from your email. Both expire after ten minutes.
+2. On your first visit, choose a name, mask, dye and eyes. **One account keeps one courier.** You can rename your courier once in Settings. Returning players skip creation.
+3. Check where your online friends are playing and select **World 1** to join. The world has 100 seats on seed 413. Future official worlds share the seed and your personal campaign. You can play on one at a time.
+
+Use **Enter** for nearby chat and **P** for friends and social actions. Right-click or long-press a player to inspect their gear, see skill levels and rankings, invite them to trade, add a friend or block them. Your story choices, backpack and settlements stay personal.
+
+Open the map with **M** or press **E** at a waystone. Choose **Teleports** to find group activities.
+
+| Teleport | What happens there |
+| --- | --- |
+| **Trade & raids** | In Lantern Quay, join a guild, trade supplies, improve the town and tackle Briar Hollow raids or escalating expeditions. Choose **PvP** for Beacon Hill guild territory fights without a skull. Your activity level, combat kit, supplies and town vault stay in this world. Raid XP also advances your courier. |
+| **Wilderness** | Confirm entry before PvP. Select a rival outside the mint bank ring and attack. Each hit marks you with a skull for one real hour. Guards attack marked players in town. Banks are safe. Wilderness defeats cost no supplies and award no ranked wins. |
+| **Duel Arena** | Challenge another pilot in Sunscar Pit with equal health and no equipment advantage. Choose Strike, Guard or Feint. Ranked rematches have a five-minute cooldown. |
+
+The [online XP board](https://emberwake.world/highscores.html) combines existing group XP with new campaign XP earned under server simulation. Each gain counts once. Earlier personal saves receive no retroactive XP. Separate rankings track territory wins, expedition clears, depth and Sunscar Pit wins. Solo, private co-op and local demo progress never enters the official standings.
+
+For a temporary local demo, run `npm ci` and `npm run online:local` from source. Open the [title screen](http://127.0.0.1:4360/). Test characters disappear on exit. See the [hosting guide](online/README.md) for the online build, [single SQL setup](supabase/migrations/002_emberwake_online.sql) and [input protocol](online/protocol.md).
+
 ## Play with friends
 
 Start `npm run friends` and open [the private server](http://127.0.0.1:4283/). Select **Menus → Friends** or press **P**, choose a pilot name and use the invitation from the host terminal. Try two browser profiles for a local test. For friends on other devices follow the [HTTPS setup](DEPLOYMENT.md). No public servers are bundled.
 
 Up to 16 connected pilots can explore the same seed, see one another, add or block friends, send online messages and heal nearby friends. On the campaign map each pilot keeps separate combat, quests, loot, construction and saves.
 
-Select **Friends → Enter frontier** to play together in a host-managed world. Gather in Lantern Quay, pool materials for shared buildings, trade with other pilots, list wares, form guilds and alliances, and fight a cooperative boss. PvP is opt-in. The host tracks settlement and pilot progress per seed. The frontier uses separate inventories and characters. The host can read messages. This is experimental private co-op. See [security and privacy](SECURITY.md) for identity and hosting details.
+Select **Friends → Enter Lantern Quay** to play together in a host-managed world. Gather in Lantern Quay, pool materials for shared buildings, trade with other pilots, list wares, form guilds and alliances, and fight a cooperative boss. PvP is opt-in. The host tracks settlement and pilot progress per seed. Lantern Quay supplies stay on the private host. The host can read messages. This is experimental private co-op. See [security and privacy](SECURITY.md) for identity and hosting details.
 
 <details>
 <summary>Inside an inn and a guardian vault</summary>
@@ -333,7 +359,7 @@ For a fresh random world, choose **New Game** on the title screen. This replaces
 
 Saves with chapter progress resume where you left off. A save without a chapter record starts at the wreck with your pilot, inventory and levels intact. Earn flight and the guardian sigils through the story. If **Export backup** appears, it retrieves the first island-format save from before conversion.
 
-There is no active cloud sync. An optional, unapplied Supabase schema lives in `supabase/migrations/001_emberwake_saves.sql`. It defines one JSON save per authenticated user and slot, with row-level policies. A later cloud client will need authentication, sync and conflict handling.
+Solo and private characters do not sync to official accounts. The [official service](online/README.md) stores your campaign and town activity records in Supabase. It accepts controls and computes your progress on the server. You cannot upload or reset a campaign there.
 
 Touch devices limit drawing to 60 FPS during active play and 30 FPS after five quiet seconds on High and Ultra. Motion and combat continue between draws.
 
@@ -345,7 +371,8 @@ The game uses Three.js, native-resolution pixel art and Web Audio. The static bu
 
 - `public/build-editor.js` handles placement for camps in `public/build.js` and villages in `public/homestead.js`. `public/path.js` and `public/fishing.js` handle click routes and lines.
 - `public/realms.js`, `public/professions.js`, `public/companions.js` and `public/adventure.js` manage towns, training, followers and survival.
-- `public/space.js` runs the outer system. `public/frontier.js` handles survey access and local saves. The root `frontier.js` is the shared simulation served by `party.js`.
+- `public/space.js` runs the outer system. `public/frontier.js` handles survey access and local saves. The root `frontier.js` runs Lantern Quay activities for `party.js` and `online/worlds.js`.
+- `online/campaign.js` replays ordered inputs using the generated server engine. `public/campaign-input.js` records controls for the hosted game. The browser predicts movement locally while the server validates and saves the results.
 - `public/timber.js` and `public/harvests.js` match habitats to resources. `public/nursery.js` handles beds and species recipes. `public/refining.js` turns raw materials into forge stock.
 - `public/cargo.js` defines regional materials, `public/imports.js` handles market orders and `public/ocean.js` runs underwater exploration.
 - `public/forecast.js` supplies local forecasts to the weather simulation and the wiki. `public/adventure.js` applies exposure, shelter and storm strikes.

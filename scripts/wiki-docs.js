@@ -62,7 +62,7 @@ function adventure() {
     guide('guide-guilds'), table(['Guild path', 'Quests to look up'], referenceRows(page('guide-guilds').refs)),
     guide('guide-five-orders'), guide('guide-dungeons'), guide('guide-thrones'), guide('guide-trials'),
     ...page('guide-trials').refs.Trials.map(([name, id]) => '**' + name + '** ' + page(id).description),
-    guide('guide-coop'), guide('shared-frontier'), guide('shared-expedition'), guide('guide-saves'), guide('guide-mobile')
+    guide('guide-coop'), guide('shared-frontier'), guide('shared-expedition'), guide('shared-arena'), guide('shared-wilderness'), guide('shared-bank'), guide('guide-saves'), guide('guide-mobile')
   )
 }
 

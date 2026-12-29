@@ -67,30 +67,21 @@
 }
 @container(max-width:700px){.skillName{font-size:14px}}
 
-/* The playfield itself rotates on portrait touch devices. Map physical
-   safe areas into its coordinates so the entire frame reaches the edges. */
+/* The modal already fills the safe part of the playfield. */
 @media (pointer:coarse), (max-width:1024px) {
-  #modal{
-    --safe-l:env(safe-area-inset-left);--safe-r:env(safe-area-inset-right);
-    --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)
-  }
   #modal[data-panel] #panel:has(>.playerRail),
   #modal:is([data-panel=map],[data-panel=hotbar],[data-panel=bank],[data-panel=settings],[data-panel=friends],[data-panel=exchange]) #panel,
   #modal #menuIndex{
     width:100%;max-width:none;height:100%;max-height:none;
     border-radius:0;--rim:clamp(9px,2cqh,20px);
-    padding:max(var(--safe-t),var(--rim)) max(var(--safe-r),var(--rim)) max(var(--safe-b),var(--rim)) calc(var(--safe-l) + var(--rail,0px) + var(--rim))
+    padding:var(--rim) var(--rim) var(--rim) calc(var(--rail,0px) + var(--rim))
   }
   #modal .playerRail{
-    left:calc(7px + var(--safe-l));top:max(7px,var(--safe-t));bottom:max(7px,var(--safe-b))
+    left:7px;top:7px;bottom:7px
   }
   #menuIndex .directory{flex:1}
 }
 @media (orientation:portrait) and (pointer:coarse){
   /* A vertical swipe in the rotated playfield travels horizontally on glass. */
   #modal :is(.directory,.body,.directory *,.body *){touch-action:manipulation}
-  #modal{
-    --safe-l:env(safe-area-inset-top);--safe-r:env(safe-area-inset-bottom);
-    --safe-t:env(safe-area-inset-right);--safe-b:env(safe-area-inset-left)
-  }
 }

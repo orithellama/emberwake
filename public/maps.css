@@ -1,7 +1,7 @@
 #minimap{
   position:absolute;
-  right:max(var(--pad),env(safe-area-inset-right));
-  top:calc(max(var(--pad),env(safe-area-inset-top)) + var(--unit) + 18px);
+  right:var(--pad);
+  top:calc(var(--pad) + var(--unit) + 18px);
   width:clamp(110px,10.2vw,170px);aspect-ratio:1;
   border-radius:50%;filter:drop-shadow(0 3px #1e13299c)
 }
@@ -220,7 +220,7 @@
   #minimap{width:clamp(75px,21dvh,113px);top:64px}
 }
 @media(orientation:portrait) and (pointer:coarse){
-  #minimap{right:max(12px,env(safe-area-inset-bottom));width:clamp(75px,21dvw,113px)}
+  #minimap{right:12px;width:clamp(75px,21dvw,113px)}
   .atlasStage{height:clamp(150px,48dvw,340px)}
 }
 @media(max-height:500px),(orientation:portrait) and (pointer:coarse) and (max-width:500px){
@@ -419,4 +419,24 @@
   .atlasExplorer{display:flex;flex-direction:column}
   .atlasExplorer .atlasStage{flex:1}
   .atlasDetails{flex:0 1 35%}
+}
+
+/* Destinations on the waystone map. Each row is a single touch target. */
+#panel:has(.waystoneRoutes){width:min(650px,96dvw)}
+.waystoneRoutes{display:grid;gap:10px;padding:3px;overflow-y:auto;touch-action:pan-y}
+.waystoneRoute{
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;
+  background:linear-gradient(115deg,#442e50,#291e38);color:var(--gold);
+  border:2px solid #795575;border-radius:6px;box-shadow:0 3px var(--ink);
+  text-align:left;padding:14px;touch-action:pan-y
+}
+.waystoneRoute:last-child{color:#ff987e;background:linear-gradient(115deg,#512a41,#2b1c34)}
+.waystoneRoute:hover,.waystoneRoute:focus-visible{border-color:currentColor;filter:brightness(1.16)}
+.waystoneRoute canvas{width:clamp(34px,6vw,52px);height:auto}
+.waystoneRoute strong{font-size:clamp(24px,3vw,30px);font-weight:400;text-shadow:var(--shadow)}
+.waystoneRoute small{display:block;color:#ecdcec;line-height:1.04;font-size:clamp(18px,2.4vw,22px);margin-top:4px}
+.routeArrow{font-size:32px}
+@media(max-width:520px),(max-height:480px){
+  .waystoneRoutes{gap:7px}
+  .waystoneRoute{gap:8px;padding:6px 8px}
 }
