@@ -84,6 +84,7 @@ async function phone(browser,viewport,insets){
     await check(last,{scroll:true})
     if(toggle==='#titleSettings'){
       await check('#settings .sourceLink',{scroll:true})
+      assert.match(await page.locator('#settings').innerText(),/We encourage you to build your own game/)
       assert.equal(await page.locator('#settings .sourceLink').getAttribute('href'),'https://github.com/orithellama/emberwake')
     }
     await tap('#panel .close')

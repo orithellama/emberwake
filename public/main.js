@@ -716,7 +716,7 @@ function openPanel(id,realmPage=0){
     source.href='https://github.com/orithellama/emberwake'
     source.target='_blank'
     source.rel='noopener noreferrer'
-    world.append(row('book','Open source','The full game and server source code is available under the MIT license.',source))
+    world.append(row('book','Open source','The full game and server code is open source under the MIT license. We encourage you to build your own game, host a server or share improvements.',source))
     const exit=landing.hidden?action(online?'Leave world':'Main menu',()=>{if(party.connected)return party.leave();close();showTitle()}):action('Back',close,true)
     exit.classList.add('settingsReturn')
     panel.append(exit)
