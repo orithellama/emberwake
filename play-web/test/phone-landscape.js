@@ -75,6 +75,25 @@ async function phone(browser,viewport,insets){
   await page.goto(origin)
   await logo()
   assert.match(await page.locator('#landing').evaluate(el=>getComputedStyle(el).backgroundImage),/title\.webp/)
+  if(!portrait){
+    // Test the production image placement as well as the local CSS fallback.
+    // The iPhone 16 Pro's camera housing ends at about 264pt in landscape.
+    const framing=await page.evaluate(async()=>{
+      const art=new Image()
+      art.id='titleArt'
+      art.src='/title.webp'
+      await art.decode()
+      const landing=document.querySelector('#landing')
+      const size=getComputedStyle(landing).backgroundSize
+      landing.prepend(art)
+      const box=art.getBoundingClientRect()
+      art.remove()
+      return {tail:box.y+box.height*.50,right:box.right,size}
+    })
+    assert.ok(framing.tail>264 && framing.tail<280,'Keep the ship below the cutout')
+    assert.ok(Math.abs(framing.right-viewport.width)<1)
+    assert.notEqual(framing.size,'cover')
+  }
   await page.getByText(/^Players online · 0$/).waitFor()
   for(const id of ['#titleOnline','#subtitle','#titleCreate','#titleServers','#titleScores','#titleWiki','#titlePlay','#titleSettings','#titleGuide','#titleSound','#version'])await check(id)
   for(const [toggle,last] of [['#titleSettings','#zoom'],['#titleGuide','#guide a']]){

@@ -1,5 +1,7 @@
 # Running and hosting Emberwake
 
+Run the commands below from `play-web` in a source checkout. The Fly configuration, Docker build context and standalone wiki all live here.
+
 [emberwake.world](https://emberwake.world/) runs the online game. The [illustrated wiki](https://wiki.emberwake.world/) has its own Vercel project. Solo and private co-op are separate, unranked installations.
 
 ## Official World 1

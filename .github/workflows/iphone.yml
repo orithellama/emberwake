@@ -1,0 +1,30 @@
+name: Build iPhone
+on:
+  push:
+    branches: [main]
+    paths: ['play-mobile-iOS/**', '.github/workflows/iphone.yml']
+  pull_request:
+    paths: ['play-mobile-iOS/**', '.github/workflows/iphone.yml']
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: play-mobile-iOS
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build unsigned iPhone app including icons
+        run: |
+          xcodebuild -project Emberwake.xcodeproj -scheme Emberwake \
+            -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Compile simulator UI tests
+        run: |
+          xcodebuild -project Emberwake.xcodeproj -scheme Emberwake \
+            -destination 'generic/platform=iOS Simulator' build-for-testing

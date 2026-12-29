@@ -1,0 +1,16 @@
+/* Keep the sky full bleed on wide phones. Moth's tail starts halfway
+   down the painting. Anchor it below the cutout on either landscape side.
+   The CDN image and the local fallback must have the same crop. */
+@media (pointer:coarse) and (min-aspect-ratio:2/1) and (max-height:500px){
+  #landing,.lobby::before{
+    --art-width:max(100%,238dvh);
+    --art-top:min(0px,calc(67dvh - 28dvw));
+    background-size:cover,var(--art-width) auto;
+    background-position:center,right var(--art-top)
+  }
+  #titleArt{
+    inset:var(--art-top) 0 auto auto;
+    width:var(--art-width);height:auto
+  }
+  #titleSound{inset:3cqh auto auto 2cqw}
+}

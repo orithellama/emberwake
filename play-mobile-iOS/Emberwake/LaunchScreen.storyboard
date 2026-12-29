@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23504" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="tnL-nV-pNq">
+    <device id="retina6_12" orientation="landscape" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23506"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="p6J-c7-urW">
+            <objects>
+                <viewController id="tnL-nV-pNq" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="ACd-Hp-gDk">
+                        <rect key="frame" x="0.0" y="0.0" width="852" height="393"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="Title" translatesAutoresizingMaskIntoConstraints="NO" id="qwV-SU-GqQ">
+                                <rect key="frame" x="0.0" y="0.0" width="852" height="393"/>
+                            </imageView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="0Yf-3s-dCQ"/>
+                        <color key="backgroundColor" red="0.0705882353" green="0.0431372549" blue="0.1294117647" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <constraints>
+                            <constraint firstItem="qwV-SU-GqQ" firstAttribute="top" secondItem="ACd-Hp-gDk" secondAttribute="top" id="4gY-7Q-sVm"/>
+                            <constraint firstItem="qwV-SU-GqQ" firstAttribute="leading" secondItem="ACd-Hp-gDk" secondAttribute="leading" id="QgK-t9-Lq0"/>
+                            <constraint firstAttribute="bottom" secondItem="qwV-SU-GqQ" secondAttribute="bottom" id="W9E-x5-OJ7"/>
+                            <constraint firstAttribute="trailing" secondItem="qwV-SU-GqQ" secondAttribute="trailing" id="vNg-pR-JdC"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="ncF-kj-6md" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="0.0" y="0.0"/>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="Title" width="1200" height="630"/>
+    </resources>
+</document>
