@@ -1,3 +1,4 @@
+import {shareTags} from './share.js'
 // Build the standalone reference site from the same entry point as the local
 // guide. Only wiki-site/ is linked to Vercel. Never copy public/ or game dist/.
 import {build} from 'esbuild'
@@ -38,7 +39,7 @@ try{
 
   // Keep the installed game's Play links and PWA metadata local to that build.
   const html=(await readFile(join(root,'public/wiki.html'),'utf8'))
-    .replace(/<link rel="manifest"[^>]+>/,'<meta name="description" content="Explore the illustrated Emberwake wiki. Search quests, skills, creatures, crafting recipes, equipment and planetary guides.">')
+    .replace(/<link rel="manifest"[^>]+>/,'')
     .replace('href="./wiki.html"','href="./"')
     .replace(/<a class="play"[^>]*>.*?<\/a>/,'<a class="play" href="./?category=Guides">Guides</a>')
     .replace('href="./index.html">Return to game','href="./">All entries')
@@ -47,7 +48,7 @@ try{
     throw new Error('Check the wiki template for game links or an unbundled script')
   }
   // Links from the game and existing bookmarks also work at /wiki.html.
-  for(const file of ['index.html','wiki.html'])await writeFile(join(stage,file),html)
+  for(const file of ['index.html','wiki.html'])await writeFile(join(stage,file),shareTags('wiki',html))
   await rm(output,{recursive:true,force:true})
   await rename(stage,output)
   console.log('Standalone wiki built in wiki-site/dist')

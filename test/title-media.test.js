@@ -29,3 +29,15 @@ test('only public menu art, font and icon use the regional cache',async t=>{
   assert.notEqual(next[0].file,media[0].file)
   assert.deepEqual(next.slice(1),media.slice(1))
 })
+
+test('shared URLs include a public, correctly sized preview without room or account information',async()=>{
+  const {shareTags}=await import('../scripts/share.js')
+  const png=await readFile(new URL('../public/emberwake-share.png',import.meta.url))
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1200,630])
+  for(const name of ['title','index','worlds','my-servers','highscores','wiki']){
+    const html=shareTags(name,await readFile(new URL('../public/'+name+'.html',import.meta.url),'utf8'))
+    assert.match(html,/property="og:image" content="https:\/\/emberwake\.world\/emberwake-share\.png"/)
+    assert.match(html,/name="twitter:card" content="summary_large_image"/)
+    assert.match(html,/property="og:url" content="https:\/\/(wiki\.)?emberwake\.world\/[\w.-]*"/)
+  }
+})

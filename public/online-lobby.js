@@ -64,7 +64,14 @@ function lobby(){
     return params.get('confirm')
   }
   let hash=readLink()
-  const next=new URLSearchParams(location.search).get('next')
+  // An email confirmation may open in a fresh tab. Remember only the requested
+  // page for the lifetime of the code, never the address or sign-in token.
+  const destinationKey=key+'pendingPage'
+  let next=new URLSearchParams(location.search).get('next')
+  if(hash&&!next)try{
+    const pending=JSON.parse(localStorage.getItem(destinationKey))
+    if(pending?.expires>Date.now())next=pending.page
+  }catch{}
   const afterLogin=next==='servers'?'/my-servers.html':next==='create'?'/my-servers.html#create':null
   try{
     const message=sessionStorage.getItem(key+'error')
@@ -249,6 +256,7 @@ function lobby(){
       sessionStorage.setItem(key+'name',user.name)
     }catch{}
     if(afterLogin){
+      pilot=user
       location.replace(afterLogin)
       return
     }
@@ -310,6 +318,10 @@ function lobby(){
     message('Sending your code…')
     const address=email.value.trim()
     await post('otp',{email:address})
+    try{
+      if(afterLogin)localStorage.setItem(destinationKey,JSON.stringify({page:next,expires:Date.now()+600000}))
+      else localStorage.removeItem(destinationKey)
+    }catch{}
     $('sentTo').textContent='Sent to '+address
     show('verify')
     message('')
@@ -342,7 +354,8 @@ function lobby(){
       hash=null
       code.value=''
       await account()
-      if(!afterLogin&&!pilot&&stage!=='create')message('Enable cookies for this site and request a new code.',true)
+      try{localStorage.removeItem(destinationKey)}catch{}
+      if(!pilot&&stage!=='create')message('Enable cookies for this site and request a new code.',true)
       if(pilot)void onlineFriends()
     })
   }

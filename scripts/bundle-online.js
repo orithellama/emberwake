@@ -1,3 +1,4 @@
+import {shareTags} from './share.js'
 // Build the hosted app from exactly the staged client files. Keep the bundles
 // at the root so the sound and map worker URLs relative to import.meta.url work.
 import {build,transform} from 'esbuild'
@@ -35,6 +36,6 @@ export async function bundleOnline(stage){
     await writeFile(join(stage,sheet),code)
     const links=['<link rel="stylesheet" href="/'+sheet+'">',...[...preload].map(src=>'<link rel="modulepreload" href="/'+src+'">')]
     html=html.replace('</head>',links.join('\n')+'\n</head>')
-    await writeFile(file,html)
+    await writeFile(file,shareTags(page,html))
   }
 }
