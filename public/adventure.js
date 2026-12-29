@@ -4,7 +4,7 @@ import {weather,localBiome,conditions,forecastLabel,outlook} from './climate.js'
 import {skyIcon} from './forecast.js'
 import {wards} from './districts.js'
 import {bloodMoon,fireDistance,generatorPoint,nightRules} from './night.js'
-import {crackArmor} from './bosses.js'
+import {crackArmor,guardianAffinity} from './bosses.js'
 import {icon} from './art/icons.js'
 import {hasRangedWeapon} from './disciplines.js'
 import {available,costPlan,ingredientPlan,raw} from './harvests.js'
@@ -286,7 +286,8 @@ function elementOf(g,e){
   return {demon:'fire',wraith:'frost',bat:'spark',slime:''}[e.kind]||''
 }
 const weakAgainst={fire:'frost',frost:'spark',spark:'fire'}
-export const weaknessOf=(game,e)=>weakAgainst[elementOf(game,e)]
+const defenseOf=(game,e)=>e?.profile?guardianAffinity(elementOf(game,e),e.stage):elementOf(game,e)
+export const weaknessOf=(game,e)=>weakAgainst[defenseOf(game,e)]
 export function incoming(game,base,source){
   const a=A(game)
   if(source?.exposure)return base
@@ -310,12 +311,14 @@ export function incoming(game,base,source){
     game.riposteUntil=game.time+2
     game.hurt=.32
     game.pop(game.s,'Parry!','#ffed95');game.sound('mine')
-    courtEvent(game,'parry')
-    train(game,'defense',6)
+    if(e?.kind!=='pilot'){
+      courtEvent(game,'parry')
+      train(game,'defense',6)
+    }
     return 0
   }
   game.pop(game.s,'Block','#affaff')
-  train(game,'defense',2)
+  if(e?.kind!=='pilot')train(game,'defense',2)
   return force*.3
 }
 export function outgoing(game,e,damage,tool,castElement){
@@ -339,7 +342,7 @@ export function outgoing(game,e,damage,tool,castElement){
   }
   if(tool==='staff'){
     const element=affinityOf(castElement||game.castElement||(a.element==='cycle'?'frost':a.element))
-    const affinity=elementOf(game,e)
+    const affinity=defenseOf(game,e)
     const weak=weakAgainst[affinity]
     force*=element===affinity?.72:element===weak?1.4:1
     const pair=e.infusion&&e.infusion.until>game.time?[e.infusion.type,element].sort().join('/'):''
@@ -347,7 +350,7 @@ export function outgoing(game,e,damage,tool,castElement){
     if(reaction){
       force*=reaction==='Plasma'?1.9:1.42
       if(reaction==='Flash freeze')e.stunned=Math.max(1.1,e.stunned||0)
-      shatter=reaction==='Steam break'
+      shatter=shatter||reaction==='Steam break'
       game.pop({...e,y:e.y-14},reaction,colors[element])
       game.fx.push({x:e.x,y:e.y-12,nova:24,color:colors[element],ttl:.35,life:.35})
     }
@@ -822,6 +825,14 @@ export function paintAdventure(g,game,w,h,ox,oy,courier){
     g.strokeStyle='#26152d';g.strokeText(game.condition,x,y-36)
     g.fillStyle='#ffdd8f';g.fillText(game.condition,x,y-36)
   }
+  if(game.counterUntil>time&&!game.fallen){
+    const left=game.counterUntil-time
+    g.fillStyle='#21182f';g.fillRect(x-14,y+3,28,4)
+    g.fillStyle='#89fff0';g.fillRect(x-13,y+4,Math.ceil(26*left/3),2)
+    g.textAlign='center';g.font='12px Jersey, monospace';g.lineWidth=2
+    g.strokeStyle='#26152d';g.strokeText('Special!',x,y+18)
+    g.fillText('Special!',x,y+18)
+  }
   g.restore()
 }
 
@@ -854,6 +865,8 @@ export function adventurePages(){
     {Cycle:'Frost → Spark → Fire',Plasma:'+90%',Infusion:'4 seconds'},'Switch to the arc staff with Q. Set a fixed spell or cycle in Survival → Spells.')
   add('guardian','Guardian armor','shield','Each segment above the health bar represents a piece of armor. Steam break or a parry counter shatters it faster. Face the boss and guard just before impact to expose it for 1.4 seconds. Red zones strike as the outline fills. Gold zones remain dangerous until they fade.',
     {Plates:6,'Phase II':'Extra attacks below 68% HP','Phase III':'Faster attacks below 33% HP',Exposed:'+75% damage'},'Fight a campaign boss, a guardian in a vault or a champion on floor B5.')
+  add('counter','Perfect roll','boots','Roll from inside a red boss warning when its bar turns mint. The attack misses, your special immediately recharges and its next cast hits 40% harder. The mint bar beneath your feet shows the time left. Each boss phase rotates its weakness. The element of its attacks stays the same.',
+    {Timing:'Last 0.24 seconds',Counter:'One special within 3 seconds',Armor:'Wear any two armor pieces of one role, even at different ranks.',Knight:'Expose the boss for 1.6 s',Mage:'+24 mana',Ranger:'Refresh dodge and recover 16 stamina',Gunner:'+70% damage instead of +40%',Astronaut:'Restore 8% HP and 10 oxygen'},'Press Shift to roll, then F to spend the counter. See Fighting book → Setup → Special for your bonus.')
   for(const [id,[name,pic,cost,desc,skill]] of Object.entries(crafts)){
     add(id,name,pic,desc,{Ingredients:price(cost),Skill:skill[0].toUpperCase()+skill.slice(1)},'Open Survival → Kit to craft this supply.','Supplies')
   }

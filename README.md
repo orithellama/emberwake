@@ -310,9 +310,15 @@ The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,296 equipment d
 | Gilded Heron | Heron Plume cuts Blink cooldown to 2 seconds |
 | Lantern Eater | Lowbell Chime prevents one lethal blow per game day |
 
+## Playing with friends
+
+Visit [My servers](https://emberwake.world/my-servers.html) and choose a password-protected room. Select **Create server** to choose a seed, a password, a limit of 2–8 concurrent players and a combat mode. Private **PvE** disables combat between players. In private **PvP**, attacks are possible in towns and at banks without a skull. The room saves its own campaigns and never contributes to official rankings.
+
+Press **P** to form a four-player party, use party chat or report a player. At Lantern Quay, build the market to open **Quay Exchange**. Buy orders and sales run for a day. Auctions run for ten minutes. An outbid player gets their crowns back immediately. Guilds can upgrade a hall and earn achievements together.
+
 ## Official World 1
 
-1. Visit [emberwake.world](https://emberwake.world/) and choose **Play online**. Sign in or register with the eight-digit code or confirmation link from your email. Both expire after ten minutes.
+1. Visit [emberwake.world](https://emberwake.world/) and choose **Play now** if you are signed in, or **Play online** to sign in. Sign in or register with the eight-digit code or confirmation link from your email. Both expire after ten minutes.
 2. On your first visit, choose a name, mask, dye and eyes. **One account keeps one courier.** You can rename your courier once in Settings. Returning players skip creation.
 3. Check where your online friends are playing and select **World 1** to join. The world has 100 seats on seed 413. Future official worlds share the seed and your personal campaign. You can play on one at a time.
 

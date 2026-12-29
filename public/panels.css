@@ -13,10 +13,10 @@
 #panel.gamePanel .body>.tabs:first-child{
   margin:0 0 12px;gap:5px;padding-bottom:7px;border-bottom:2px solid #7d536c
 }
-#panel.gamePanel .tabs button{flex:auto;box-shadow:inset 0 -2px #180d22;color:#e3c4d8}
+#panel.gamePanel .tabs button{flex:auto;color:#e3c4d8}
 #panel.gamePanel .tabs button.current{
   color:var(--gold);background:#734354;
-  box-shadow:inset 0 0 0 2px #e9a868,0 2px #1e142a
+  box-shadow:inset 0 0 0 2px #e9a868
 }
 #panel.gamePanel :is(.body,.systemGroup)>.row{
   min-width:0;background:linear-gradient(100deg,#33233f,#271931);

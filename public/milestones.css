@@ -8,10 +8,10 @@
 .msBook .msTabs,.msBook .msCount,.msBook .msTotal{display:flex;align-items:center;gap:5px}
 .msBook .msTab{
   flex:1;min-height:37px;padding:3px 7px;
-  background:#231831;color:#c6acca;border-radius:4px;box-shadow:inset 0 -3px #1c1327
+  background:#231831;color:#c6acca;border-radius:4px
 }
 .msBook .msTab:first-child{flex:.48}
-.msBook .msTab[aria-pressed=true]{background:#724553;color:var(--gold);box-shadow:inset 0 -3px #e8a668}
+.msBook .msTab[aria-pressed=true]{background:#724553;color:var(--gold)}
 .msBook .msTotal{flex:none;margin:0 5px 0 9px;color:var(--gold);text-shadow:var(--shadow);white-space:nowrap}
 .msBook .msTotal canvas{width:26px}
 .msBook .msStage{
@@ -29,11 +29,11 @@
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto 7px;
   text-align:left;column-gap:9px;row-gap:5px;padding:9px 12px 11px 8px;
   border-radius:5px;color:#f9e5d9;background:linear-gradient(#513751,#392944);
-  box-shadow:inset 0 0 0 2px #76536e,inset 0 -5px #291b31,0 2px #130c20
+  box-shadow:inset 0 0 0 2px #76536e
 }
 .msBook .msTile[aria-pressed=true]{
   background:linear-gradient(#944e41,#703746);color:#fff1ae;
-  box-shadow:inset 0 0 0 2px #ffd674,inset 0 -5px #552637,0 0 0 1px #cc7848
+  box-shadow:inset 0 0 0 2px #ffd674,0 0 0 1px #cc7848
 }
 .msBook .msBadge{
   grid-row:1/3;display:grid;place-items:center;align-self:center;width:42px;height:42px;

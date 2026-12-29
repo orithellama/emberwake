@@ -52,7 +52,7 @@ export const eliteDamage=(e,base)=>e?.elite?.name==='Bloodfang'?Math.ceil(base*1
 
 export function evade(game,source){
   const e=source==='bolt'?game.lastBolt?.caster:source
-  if(!e?.kind||!monsters.includes(e.kind)||game.guardUntil>game.time)return false
+  if(!e?.kind||e.kind!=='pilot'&&!monsters.includes(e.kind)||game.guardUntil>game.time)return false
   if(!proc(game.s,'evade',combatOdds(game.s).dodge))return false
   game.hurt=.45
   game.pop(game.s,'Dodge','#9cffd5')

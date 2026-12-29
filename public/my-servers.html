@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#191326">
+  <meta name="referrer" content="no-referrer">
+  <title>My servers · Emberwake</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/jersey.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/online.css">
+  <link rel="stylesheet" href="/my-servers.css">
+  <script type="module" src="/my-servers.js"></script>
+</head>
+<body class="lobby">
+<div class="pageScroll">
+  <header>
+    <nav class="wrap" aria-label="Emberwake">
+      <a href="/" aria-label="Emberwake game menu"><canvas id="logo" width="160" height="37"></canvas></a>
+      <a href="/worlds.html"><i data-icon="map"></i>Worlds</a>
+      <a href="/my-servers.html" aria-current="page"><i data-icon="house"></i>My servers</a>
+      <a href="/wiki.html"><i data-icon="book"></i>Wiki</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <article id="servers" class="panel">
+      <div class="gateHeading">
+        <h1>My servers</h1>
+        <span id="who"></span>
+        <button id="refresh" class="link">Refresh</button>
+      </div>
+      <p class="hint">Servers have separate progress. Only official worlds count toward highscores.</p>
+      <noscript>Enable JavaScript to manage your servers.</noscript>
+      <p id="status" role="status">Checking your account…</p>
+      <section id="directory" hidden>
+        <div id="rooms"></div>
+        <details id="setup">
+          <summary><i data-icon="portal"></i>Create server</summary>
+          <form id="newServer">
+            <div class="options">
+              <label>Server name
+                <input id="serverName" placeholder="Lantern Vale" required minlength="2" maxlength="28" autocomplete="off">
+              </label>
+              <label>Server password
+                <input id="password" type="password" minlength="8" maxlength="80" placeholder="8–80 characters" autocomplete="new-password" required>
+              </label>
+              <label>Map seed
+                <input type="number" inputmode="numeric" id="seed" min="1" max="999999" required value="413">
+              </label>
+              <label>Max players
+                <input type="number" inputmode="numeric" id="capacity" min="2" max="8" required value="8">
+              </label>
+            </div>
+            <div class="modes">
+              <label><input type="radio" name="mode" value="pve" checked><span>PvE only<small>Fight monsters together. Player attacks are disabled.</small></span></label>
+              <label><input type="radio" name="mode" value="pvp"><span>PvP<small>Other players can attack you across the world.</small></span></label>
+            </div>
+            <div class="submitRow">
+              <p class="hint">One server per owner. All pilots see its name. Share a unique password only with your group.</p>
+              <button type="submit" class="primary">Create server</button>
+            </div>
+          </form>
+        </details>
+        <div class="browse">
+          <h2><i data-icon="chart"></i>Find a server</h2>
+          <form id="search">
+            <input id="query" type="search" aria-label="Search servers by name" placeholder="Server name" maxlength="28">
+            <button type="submit">Search</button>
+          </form>
+        </div>
+        <p id="empty" class="hint" hidden>No matching servers. Ask a friend for their server name or create your own.</p>
+        <div id="discover"></div>
+        <div class="pages" hidden>
+          <button id="prev">Previous</button>
+          <span id="page"></span>
+          <button id="next">Next</button>
+        </div>
+      </section>
+      <template id="room">
+        <section class="server">
+          <div class="roomBar">
+            <canvas width="50" height="50" aria-hidden="true"></canvas>
+            <div class="title"><h2></h2><p class="hint"></p></div>
+            <span class="mode"></span>
+            <span class="count"></span>
+            <button type="button" class="play primary">Play now</button>
+          </div>
+          <form class="unlock" hidden>
+            <p class="hint"></p>
+            <input type="password" aria-label="Server password" placeholder="Server password" minlength="8" maxlength="80" autocomplete="off" required>
+            <button type="submit">Join server</button>
+          </form>
+          <details>
+            <summary>Manage access</summary>
+            <p class="hint">A new password signs guests out. They keep their saves and can rejoin with the new password.</p>
+            <form class="credentials">
+              <input aria-label="New server password" type="password" minlength="8" maxlength="80" placeholder="New password" autocomplete="new-password" required>
+              <button type="submit">Change password</button>
+            </form>
+            <h3>Guests</h3>
+            <div class="guests"></div>
+          </details>
+        </section>
+      </template>
+    </article>
+    <a class="backHome" href="/">‹ Game menu</a>
+  </main>
+</div>
+</body>
+</html>

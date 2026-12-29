@@ -1,6 +1,7 @@
 import {distance,monsters} from './world.js'
 import {summon} from './guardian-ai.js'
 import {storyBosses} from './boss-roster.js'
+import {advancePhase} from './bosses.js'
 import {thrones,mythicGear} from './mythics.js'
 import {placeLoot,adjustStack} from './pack.js'
 
@@ -192,6 +193,8 @@ export function applyDamage(game,e,amount){
   const floor=e.seals?[0,1,Math.ceil(e.max/3),Math.ceil(e.max*2/3)][e.seals]:0
   const before=e.hp
   e.hp=floor?Math.max(floor,e.hp-amount):e.hp-amount
+  // Includes sealed hits, venom, bleeds and burns.
+  if(e.profile)advancePhase(game,e,e.hp)
   if(floor&&e.hp===floor&&!e.sealed){
     e.sealed=true
     if(e.throne===1||e.throne===11)summon(game,e,e.throne===1?'reedstalker':'demon')

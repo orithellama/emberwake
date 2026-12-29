@@ -4,7 +4,7 @@
 
 ## Official World 1
 
-Use the [hosting guide](online/README.md) for the Fly process and [one SQL file](supabase/migrations/002_emberwake_online.sql) for a new Supabase project. Existing installations of that schema use the same eight tables. Login sessions live in the Node process. Campaigns, world snapshots, social links and rankings live in PostgreSQL. Supabase sends sign-in emails through Resend. The website and its WebSockets use one origin.
+Use the [hosting guide](online/README.md) for the Fly process and run the [SQL files](supabase/migrations) in order, 002 through 004. Existing installations of 002 only need 003 and 004. Active sessions are cached in Node and restored from sealed database records. Campaigns, world snapshots, social links and rankings live in PostgreSQL. Supabase sends sign-in emails through Resend. The website and its WebSockets use one origin.
 
 | Command from a source checkout | Purpose |
 | --- | --- |
@@ -19,6 +19,8 @@ World 1 has 100 seats on seed 413. The hosted title opens **Play online → emai
 Deploy client and engine from the same commit. Check the [protocol and verification instructions](online/protocol.md) before rollout. Test new and returning accounts, world occupancy and mutual friend presence, movement and menu prediction under latency, reconnects and bank transfers. Check social controls with **P**. Open the map with **M** and with **E** at a waystone. Test all three **Teleports** destinations, **Trade & raids**, **Wilderness** and **Duel Arena**. Confirm that bank protection works during PvP. Run a sustained mixed workload before opening all 100 seats. The short loopback load test only checks part of that workload.
 
 ## Standalone wiki
+
+The official Fly title loads three public files from the wiki's regional caches. These are the title artwork, the Jersey font and the site icon. Their URLs under `/media/` contain a content hash and cache for one year. Rebuild and publish the wiki **before** Fly when any of those files change. Verify the three URLs listed in `wiki-site/dist/media/` return HTTP 200 on `https://wiki.emberwake.world/media/` with the game origin allowed. If the CDN is unavailable, the menu can use Fly's copies. Private hosts and local tests use their own files. All game scripts, sign-in and account data stay on the game origin.
 
 The project `orithellama/emberwake-wiki` serves a static build of the field guide. The standalone site reads the same catalogue, recipes and art as the in-game wiki. It has its own browser storage for saved entries and checklists. Shared links work at both `/` and `/wiki.html`, including [weather forecasts](https://wiki.emberwake.world/#guide-weather).
 

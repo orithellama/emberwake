@@ -33,7 +33,7 @@
 .chapter{
   flex:1;
   background:linear-gradient(#5e4162,#392340);
-  box-shadow:inset 0 0 0 2px #805577,inset 0 -7px #321d3c;
+  box-shadow:inset 0 0 0 2px #805577;
   height:52px;
   border:2px solid #21132a;
   border-bottom:0;
@@ -46,7 +46,7 @@
 .chapter[aria-pressed=true]{
   color:#ffe495;
   background:linear-gradient(#964957,#663142);
-  box-shadow:inset 0 0 0 3px #f5bb71,inset 0 6px #b76855
+  box-shadow:inset 0 0 0 3px #f5bb71
 }
 .chapter:focus-visible,.artChoice:focus-visible,.artPage button:focus-visible{outline-offset:-3px}
 .spellbook{

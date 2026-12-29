@@ -48,7 +48,7 @@ header{background:#1d162d;border-bottom:1px solid #3c2b49}
 #saved[aria-pressed=true]{color:var(--gold)}
 #saved strong{font-size:18px;border-radius:4px;padding:1px 5px;background:#392844;color:var(--cream)}
 #saved canvas{width:22px}
-.play{justify-content:center;min-height:40px;padding:5px 20px;font-size:23px;background:#ffc363;color:#442338;box-shadow:inset 0 3px #ffe5a0,inset 0 -4px #d77944,0 0 0 2px #0e0a1e,0 4px #0d0a1c;border-radius:5px}
+.play{justify-content:center;min-height:40px;padding:5px 20px;font-size:23px;background:#ffc363;color:#442338;border-radius:5px}
 .play i{height:13px;width:11px;background:currentColor;clip-path:polygon(0 0,38% 0,38% 16%,70% 16%,70% 32%,100% 32%,100% 68%,70% 68%,70% 84%,38% 84%,38% 100%,0 100%);margin-right:9px}
 .play span{margin-left:.22em}
 .banner{isolation:isolate;overflow:hidden;position:relative;background:#322543;min-height:174px;margin:22px 0 23px;padding:31px clamp(20px,3vw,44px);border:2px solid #533a65;border-radius:9px;box-shadow:var(--edge)}

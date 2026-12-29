@@ -1,3 +1,4 @@
+import {counterTraits} from './counterplay.js'
 import {heirlooms,recordDesign} from './heirlooms.js'
 import {mythicGear} from './mythics.js'
 import {guildGear} from './guild-gear.js'
@@ -540,6 +541,10 @@ export function forgePanel(game, body, show, onForged, compareGear) {
   actions.append(make)
   result.append(el('div', 'price', cost.join(' · ')), actions, el('div', 'desc', source + ' in ' + origin + '.'))
   if(item.slot==='armor'&&regalia[item.uniform]?.style==='space')result.append(el('div','desc','Sealed torso · Uses less oxygen on Vesper and on floors B3–B5.'))
+  if(item.uniform!=null&&['armor','helmet','legs'].includes(item.slot)){
+    const set=regalia[item.uniform]
+    result.append(el('div','desc','Perfect roll · Wear two '+set.label+' armor pieces. '+counterTraits[set.style]))
+  }
   if(!view.outfits)result.append(el('p', 'desc', material.lore))
 }
 

@@ -1,4 +1,5 @@
 import {shortcutKey} from './hotbar.js'
+import {counterStyle,counterTraits} from './counterplay.js'
 import {icon} from './art/icons.js'
 import {activeTool,artLevel,disciplines,equipArt,selected,tempo,bindMove,movementSkills,specialMove,preparedSpell,schools,learned,hasRangedWeapon} from './disciplines.js'
 import {equippedWeapon,weaponStyle} from './gear.js'
@@ -140,6 +141,11 @@ export function grimoire(game,body,{btn,close,openPanel}){
         option(id,m.name,m.detail,s.fighting.skill===id,()=>{bindMove(s,slot,id);update()})
       }
       return
+    }
+    if(slot==='special'){
+      const style=counterStyle(s)
+      options.append(make('p','desc','Roll inside a boss warning as the bar turns mint. Your special resets. Cast once within 3 seconds for +40% damage. '+
+        (style?counterTraits[style]:'Wear two armor pieces of one role to add a bonus.')))
     }
     if(slot==='special')option('star','Follow weapon','Use the special of your current weapon.',!s.fighting.special,()=>{
       bindMove(s,slot,'');update()

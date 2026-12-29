@@ -22,6 +22,7 @@ export const season=s=>Math.floor(s.minutes/720)
 const names=['Glass','Amber','Dusk','Wind','Stone','Acorn','Silver','Dawn','Sage','Moss','Storm','Hawk']
 import {villageState,villageTick,syncRaid,industry} from './villages.js'
 import {culture,dressCitizens} from './cultures.js'
+import {fair,termLength} from './calendar.js'
 export const incidents=[
   ['Meteor fall','ore','Excavate a fallen star for ore and aether before the collectors arrive.'],
   ['The empty throne','king','A blade struck the regent. Rescue the witness and end the succession war.'],
@@ -106,7 +107,11 @@ export function initRealms(s){
       memory[id]={trust:val(p?.trust,0,8,-8),last:val(p?.last,-1,1e9,-1),act:val(p?.act,0,5),hired:p?.hired===true}
     }
     const news=Array.isArray(a?.news)?a.news.slice(0,20).filter(v=>Number.isSafeInteger(v?.at)&&typeof v.line==='string').map(v=>({at:v.at,line:v.line.slice(0,160)})):[]
+    const term=Math.floor(s.minutes/termLength)
     const realm={sites,news,memory,d:domain(a?.d,beat),name:court.kingdom,rival:court.rival,
+      fairChoice:['watch','feast'].includes(a?.fairChoice)?a.fairChoice:'',
+      fairTerm:val(a?.fairTerm,-1,term,-1),crateTerm:val(a?.crateTerm,-1,term,-1),
+      fairUntil:clamp(Number.isFinite(a?.fairUntil)?a.fairUntil:0,0,s.minutes+termLength),
       rep:val(a?.rep,0,100,-100),war:!!a?.war,pact:val(a?.pact,0,1e9),balance:val(a?.balance,0,80,-80),
       beat:val(a?.beat,beat,beat,Math.max(0,beat-112)),last:val(a?.last,-1,1e9,-1),
       helped:val(a?.helped),reign:val(a?.reign),taken:val(a?.taken),cleared:val(a?.cleared,0,7),
@@ -199,7 +204,9 @@ function advanceRealm(s,r,a,beat){
     const attack=(a.war&&local%4===0)||local%31===0
     const prev=p.health
     villageTick(p,a,k,beat,local,blockade,announce)
-    const damage=Math.max(0,22-3*p.v.wall-(p.v.patrol?12:0))
+    const pledge=p.health&&p.v.rule!=='rival'&&beat*180<a.fairUntil?a.fairChoice:''
+    if(pledge==='feast')p.v.food=Math.min(80,p.v.food+3)
+    const damage=Math.max(0,22-3*p.v.wall-(p.v.patrol?12:0)-(pledge==='watch'?10:0))
     if(p.health||k<3)p.health=clamp(p.health+(attack?-damage:2),k<3?15:0,100)
     if(prev>0&&!p.health)announce(a,beat,p.name+' fell to raiders. Its market is closed.')
     p.pop=clamp(p.pop+(!p.v.food||p.v.rule==='rival'?-3:p.health>75?2:p.health>=45?0:-4),p.health?20:0,k?320:850)
@@ -272,7 +279,12 @@ export function advanceWorld(g){
   if(s.pin?.dispatch&&s.pin.season!==season(s))s.pin=null
   if(changed){
     for(const z of g.zones.values())refreshSite(g,z)
-    if(beat%4===0)g.emit('toast',incident(s).name+'  ·  See Realm')
+    if(beat%24===20){
+      const event=fair(s)
+      const line=event.name+' in '+event.host.name+' today · See Realm → Reports'
+      announce(realm(s),beat,line)
+      g.emit('toast',line)
+    }else if(beat%4===0)g.emit('toast',incident(s).name+'  ·  See Realm')
   }
 }
 function marketRates(s,key,site){

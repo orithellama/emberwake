@@ -28,6 +28,10 @@ try{
     })
   })
   await page.addInitScript(()=>{
+    const Original=window.WebSocket
+    window.WebSocket=class extends Original{
+      constructor(...args){super(...args);window.testWorldSocket=this}
+    }
     sessionStorage.setItem('emberwake:online:token','Tide')
     sessionStorage.setItem('emberwake:online:name','Tide')
     localStorage.setItem('ember:muted','true')
@@ -79,6 +83,16 @@ try{
   assert.equal(saved.style,s.style)
   assert.equal(saved.xp,s.xp)
   assert.deepEqual(saved.bag,s.bag)
+  const oldPage=await page.evaluate(()=>{
+    window.beforeReconnect=performance.now()
+    const ws=window.testWorldSocket
+    ws.onclose({code:1006})
+    return window.beforeReconnect
+  })
+  await page.locator('#loading').waitFor({state:'visible'})
+  await page.locator('#loading').waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(()=>window.beforeReconnect),oldPage)
+  assert.equal((await game()).xp,s.xp)
   assert.ok(checks.length>=2)
   assert.equal(checks.filter(([a,b])=>a!==b).length,0,JSON.stringify(checks))
   assert.deepEqual(errors,[])

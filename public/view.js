@@ -23,7 +23,8 @@ import {paintEnvironment} from './art/environment.js'
 import {fireSprite,hearth,daylight,nightfall,castShadows,atmosphere,streetLight,movingTree,shakingLeaves,fallingTree} from './art/lighting.js'
 import {oreMotion,harvestFX} from './art/harvest-motion.js'
 import {paintCompanions,ridingSprite} from './companions.js'
-import {paintAdventure,colors} from './adventure.js'
+import {paintAdventure,colors,weaknessOf} from './adventure.js'
+import {rollWindow} from './counterplay.js'
 import {paintFishing} from './fishing.js'
 import {pathFX,overlayTarget} from './path.js'
 import {campArt} from './build.js'
@@ -876,9 +877,17 @@ export class View{
         }
         const label=wave?.label||(open?'Exposed':o.boss&&!game.p.dungeon?'Sealed':threatLabel(game,o,fightingLevel).text)
         if(label)this.text(label,x,top,wave?'#ffe3ab':open?'#92ffe1':o.profile.color,12)
+        const weak=weaknessOf(game,o)
+        if(weak&&!o.sealed&&(!o.boss||game.p.dungeon)&&!wave){
+          this.text(['','I','II','III'][o.stage||1]+' · Weak to '+weak,x,top-11,colors[weak],11)
+        }
         if(wave){
           rect(x-22,top+4,44,3,'#33182e')
-          rect(x-21,top+5,round(42*(1-wave.life/wave.ttl)),1,'#ff9156')
+          const ready=wave.life<=rollWindow
+          const zone=round(42*rollWindow/wave.ttl)
+          rect(x+21-zone,top+5,zone,1,'#397b85')
+          rect(x-21,top+5,round(42*(1-wave.life/wave.ttl)),1,ready?'#89fff0':'#ff9156')
+          if(ready&&!game.dashCD)this.text('Roll',x,top-11,'#89fff0',11)
         }
       }
       if(o.hp&&o.hp<o.max){

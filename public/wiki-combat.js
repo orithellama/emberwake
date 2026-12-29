@@ -62,10 +62,10 @@ export function combatPages(){
     list.push([set.name+' · Courier '+torso.level+' · '+set.skill+' '+set.need,'gear-'+torso.id])
   }
   add('outfits','Outfits & set bonuses',['gear',regaliaGear[1].id],
-    'Wear the helmet, torso and legs from the same named outfit to activate its bonus. You can change weapons and keep the bonus. Open a set below to see its torso, then follow the links to the other pieces.',
+    'Wearing two armor pieces of one role improves a perfect roll, even across ranks. Wear the helmet, torso and legs from the same named outfit for the extra set bonus below. You can change weapons and keep both bonuses.',
     Object.fromEntries(Object.entries(uniforms).map(([style,[label]])=>[label,outfitBonus(style)])),
     'In G → Forge → Outfits, choose your style and forge each piece separately. The levels below are for wearing the armor. The matching weapon or tool has its own skill requirement.',
-    ['guide-gear','guide-loadout','guide-courier','guide-refining'],outfits)
+    ['adventure-counter','guide-gear','guide-loadout','guide-courier','guide-refining'],outfits)
 
   add('training','Combat training & mastery XP',['icon','star'],
     'Land direct hits to train Swordsmanship, Magic or Archery. Bows and guns share Archery. Each hit gives 3 XP, plus a bonus for whole groups of HP removed. Overkill, bleeding, poison and burns add no mastery XP.',

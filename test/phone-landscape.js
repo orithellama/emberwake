@@ -75,7 +75,7 @@ async function phone(browser,viewport,insets){
   await page.goto(origin)
   await logo()
   assert.match(await page.locator('#landing').evaluate(el=>getComputedStyle(el).backgroundImage),/title\.webp/)
-  for(const id of ['#subtitle','#titleScores','#titleWiki','#titlePlay','#titleSettings','#titleGuide','#titleSound','#version'])await check(id)
+  for(const id of ['#subtitle','#titleCreate','#titleServers','#titleScores','#titleWiki','#titlePlay','#titleSettings','#titleGuide','#titleSound','#version'])await check(id)
   for(const [toggle,last] of [['#titleSettings','#zoom'],['#titleGuide','#guide a']]){
     await tap(toggle)
     await check('#panel',{wide:true})
@@ -88,6 +88,7 @@ async function phone(browser,viewport,insets){
   await tap('#titleScores')
   await page.waitForURL(origin+'/highscores.html')
   await logo()
+  assert.equal(await page.locator('nav a[aria-current]').evaluate(el=>getComputedStyle(el).boxShadow),'none')
   await check('#metric',{scroll:true})
   await tap('#metric')
   await check('#gameChoices')
@@ -118,6 +119,19 @@ async function phone(browser,viewport,insets){
   for(const id of ['#region','#quest','#worldPilots','#minimap','#joystick','#attack','#use','#dodge','#guard','#switch','#special','#blink','#quickTray','#editBar'])await check(id)
   assert.equal(await page.locator('#hotbar .slot').count(),8)
   for(const item of await page.locator('#nav button:visible,#hotbar .slot').all())await check(item)
+  // Both axes turn with the playfield. Test the actual hit rectangles,
+  // including edges where adjacent thumb targets must never overlap.
+  const overlaps=await page.evaluate(()=>{
+    const buttons=[...document.querySelectorAll('#hud button,#joystick')].filter(el=>el.offsetWidth)
+    const collisions=[]
+    for(let i=0;i<buttons.length;i++)for(let j=i+1;j<buttons.length;j++){
+      const a=buttons[i].getBoundingClientRect(),b=buttons[j].getBoundingClientRect()
+      if(Math.min(a.right,b.right)>Math.max(a.left,b.left)+1&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1)
+        collisions.push([buttons[i],buttons[j]].map(el=>el.id||el.getAttribute('aria-label')))
+    }
+    return collisions
+  })
+  assert.deepEqual(overlaps,[])
   await tap('#editBar')
   await check('#modal[data-panel="hotbar"] #panel',{wide:true})
   await tap(button('Close'))

@@ -4,6 +4,7 @@ import {build} from 'esbuild'
 import {copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {join, relative} from 'node:path'
+import {titleMedia} from '../online/title-media.js'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const site=join(root,'wiki-site')
@@ -28,6 +29,10 @@ try{
   }
   const font=join(root,'node_modules/@fontsource/jersey-10')
   await copyFile(join(font,'files/jersey-10-latin-400-normal.woff2'),join(stage,'jersey.woff2'))
+  await mkdir(join(stage,'media'))
+  for(const {file,bytes} of await titleMedia(join(root,'public'),join(stage,'jersey.woff2'))){
+    await writeFile(join(stage,'media',file),bytes)
+  }
   await copyFile(join(font,'LICENSE'),join(stage,'jersey-license.txt'))
   await copyFile(join(root,'LICENSE'),join(stage,'emberwake-license.txt'))
 

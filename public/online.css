@@ -7,7 +7,7 @@
   --mint:#83e9cb;
   --dim:#cebada;
   --line:#56405f;
-  --edge:inset 0 2px #ffffff0f,0 3px var(--ink);
+  --edge:inset 0 1px #ffffff0f;
   --shadow:0 2px #170e25;
 }
 *{box-sizing:border-box}
@@ -56,7 +56,7 @@ nav,nav a,.heading,h2,.pages,footer{display:flex;align-items:center;gap:12px}
 nav{height:73px}
 nav a{min-height:44px;border-radius:6px;padding:6px 14px;gap:8px;color:var(--dim)}
 nav a:first-child{margin-right:auto;padding:0}
-nav a[aria-current]{background:#48304b;color:var(--gold);box-shadow:inset 0 -3px #e09763}
+nav a[aria-current]{background:#523452;color:var(--gold)}
 #logo{width:194px;height:auto}
 .banner{
   isolation:isolate;overflow:hidden;position:relative;
@@ -90,7 +90,7 @@ form .hint{margin-top:9px}
 #accountStatus.error{color:#ffb0a5}
 .primary{
   display:block;width:100%;margin-top:18px;
-  background:#ffc463;box-shadow:inset 0 3px #ffe9a0,inset 0 -4px #cf7142,0 0 0 2px #130d20,0 4px #130d20;
+  background:#ffc463;box-shadow:none;
   color:#402037;border:0;text-align:center;font-size:25px;min-height:49px;line-height:1.3;
 }
 #accountStatus:not(:empty){font-size:20px;color:var(--mint);margin-top:16px;overflow-wrap:anywhere}
@@ -236,9 +236,9 @@ body.lobby{background:#251433;isolation:isolate}
 }
 .palette button::before{
   content:"";width:100%;height:100%;background:var(--swatch);border-radius:2px;
-  box-shadow:inset 0 3px #ffffff38,inset 0 -4px #19082438;
+  box-shadow:inset 0 0 0 1px #ffffff24;
 }
-.palette button[aria-pressed=true]{border-color:#ffdc7f;box-shadow:0 0 0 1px #ffdc7f,0 3px #160e27}
+.palette button[aria-pressed=true]{border-color:#ffdc7f;box-shadow:0 0 0 1px #ffdc7f}
 .palette button[aria-pressed=true]::after{content:"✓";position:absolute;color:#1b102b;font:bold 17px/1 sans-serif;text-shadow:0 1px #ffffff8c}
 .pilotBar{display:flex;align-items:center;gap:12px;margin:18px 0 22px;background:#221630;padding:7px 15px 7px 3px;border:1px solid #725174;border-radius:7px}
 #portrait{height:68px;width:auto;flex:none}
@@ -262,8 +262,8 @@ body.lobby{background:#251433;isolation:isolate}
 .joinAction{
   grid-column:-2;grid-row:1/3;
   color:#402037;text-shadow:none;background:#ffc463;
-  box-shadow:inset 0 2px #ffe9a0,inset 0 -3px #cf7142,0 0 0 2px #21132b,0 3px #1a1124;
-  padding:9px 16px 11px;font-size:22px;border-radius:4px;
+  box-shadow:none;
+  padding:10px 16px;font-size:22px;border-radius:4px;
 }
 .world:disabled,.friend:disabled{opacity:1;color:#c5b2ca;background:#30243c;border-color:#5a4361}
 :disabled .joinAction{background:#493549;color:#ffbeac;box-shadow:none;padding-inline:8px}

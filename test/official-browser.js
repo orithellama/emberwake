@@ -61,6 +61,10 @@ async function checkReturningPilot(browser){
     signedIn=true
     return route.fulfill({json:{ok:true}})
   })
+  await page.route('**/?world=2',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,body:(await response.text()).replace('data-auth="local"','data-auth="supabase"')})
+  })
   const messages=[]
   await page.routeWebSocket('**/ws/2',ws=>ws.onMessage(data=>{
     const {requestId,op}=JSON.parse(data)
@@ -300,11 +304,13 @@ try{
   // The hosted menu leaves a pre-existing standalone save alone.
   const previousOnline=a.joins.at(-1),savedCount=a.saves.length
   await a.page.locator('.backHome').click()
-  await button(a.page,'Play online').waitFor()
+  await button(a.page,'Play now').waitFor()
+  await a.page.reload()
+  await button(a.page,'Play now').waitFor()
   assert.equal(await a.page.getByText(/Play solo|Resume solo|New solo game/i).count(),0)
   assert.equal(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('emberwake:slot:1')).seed),923)
   assert.equal(a.saves.length,savedCount)
-  await a.act('Play online')
+  await a.act('Play now')
   await a.page.locator('#w1').waitFor()
   assert.equal(await a.page.locator('#pilotName').textContent(),'Kite')
   await a.join(1)

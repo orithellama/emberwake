@@ -138,6 +138,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
   const ui=controls(template),sim=engine(ui.env,{state})
   let last=clock(),credit=350,actions=60,sequence=0
   return {
+    get game(){return sim.game},
     get state(){return sim.game.s},
     reward(n){sim.game.xp(n)},
     get position(){
@@ -147,6 +148,8 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
     },
     play(body,onXP=noop){
       const {seq,inputs}=body
+      if(Object.keys(body).some(k=>!['op','requestId','seq','inputs','check'].includes(k))||
+         body.check!==undefined&&!Number.isSafeInteger(body.check)||!Number.isSafeInteger(seq))invalid()
       if(!Array.isArray(inputs)||!inputs.length||inputs.length>60||!inputs.every(validateAction))invalid()
       if(seq!==sequence+1)fail(409,'Player inputs arrived out of order.')
       const now=clock(),elapsed=Math.max(0,now-last)

@@ -1,6 +1,6 @@
 # World 1 transport
 
-The production client and game service share `https://emberwake.world`. The online title at `/` or `/index.html` loads a small menu. **Play online** opens `/worlds.html`. The lobby checks the session, signs the player in if needed and asks new accounts to create a courier. Selecting a world loads `/?world=1` and opens `wss://emberwake.world/ws/1`. Returning players keep their campaign. The public rankings are at `/highscores.html`. Solo saves and private servers use separate installations.
+The production client and game service share `https://emberwake.world`. The online title at `/` or `/index.html` loads a small menu. **Play now** for a returning account or **Play online** for guests opens `/worlds.html`. The lobby checks the session, signs the player in if needed and asks new accounts to create a courier. Selecting a world loads `/?world=1` and opens `wss://emberwake.world/ws/1`. Returning players keep their campaign. The public rankings are at `/highscores.html`. Hosted private rooms are separate from official play. Self-hosted co-op and solo use separate installations.
 
 ## HTTP
 
@@ -12,11 +12,30 @@ Send same-origin JSON POSTs with `Content-Type: application/json` and the matchi
 | POST /api/auth/otp | Send `{"email":"pilot@example.org"}`. Supabase emails a one-time code and confirmation link through Resend. |
 | POST /api/auth/verify | Send `email` and `code` as strings or `hash` from the confirmation fragment after explicit confirmation. The production template uses eight digits. A successful response sets the session cookie. |
 | GET /api/auth/session | Returns `{"authenticated":false}` or `authenticated: true` with `name: null` for a new account or the saved name and appearance. |
+| GET /api/auth/status | Checks the title button state without loading a character. |
+| GET /api/performance | Recent server durations in milliseconds for API, join, campaign and activity operations. Aggregates up to 4,096 samples per category over five minutes. |
 | POST /api/auth/logout | Send `{}`. Ends that browser session, expires its cookie and closes its live sockets. |
 | GET /api/pilot | Authenticated. Returns `{"name":null}` when uncreated or `{name,hero}`. |
 | POST /api/pilot | Authenticated. Send `{"name":"Piper","hero":{"mask":2,"dye":4,"eyes":1}}`. Use integers 0–4 for mask and 0–5 for dye and eyes. Creates a pilot and campaign together, without occupying a seat. Returns the profile. A taken name or a second creation returns 409. |
 | GET /api/friends/online | Authenticated. Returns `{"friends":[{"name":"Wren","world":1}]}`. Requires mutual friendship, an unexpired seat and a live enabled world. |
 | GET /api/highscores | Public. Choose `metric=xp` (default), `wins`, `clears`, `depth` or `duels`. Optional `world` (1–10), `limit` (1–100) and zero-based `offset` (up to 1,000,000). Returns `rows`. Ties share rank. |
+
+## Hosted private servers
+
+The [server directory](https://emberwake.world/my-servers.html) requires a session and a pilot. Apply [003_private_servers.sql](../supabase/migrations/003_private_servers.sql) after 002. Private worlds use separate PostgreSQL tables for membership, campaigns, social links and activity snapshots. The World 1 process starts a private simulation when the first player enters and saves it when the last player leaves. Up to eight private simulations and 16 concurrent private players share the host.
+
+Use `GET /api/my-servers?q=Moon&page=0` for the user's `servers` and searchable `directory`. Search and page are optional. The response includes up to 20 directory entries and a `more` flag. Only the owner sees guest IDs and access settings. Joinable listings include the host name, server name, seed, mode, capacity, online count and server UUID. Send writes as JSON to `POST /api/my-servers` with at most 512 bytes.
+
+| Operation | Fields and behavior |
+| --- | --- |
+| `create` | `name`, `password`, `seed` (defaults to 413), `capacity` (2–8), `mode` (`pve` or `pvp`). One server per owner, names unique ignoring case. |
+| `join` | `id`, `password`. Verifies the credential and grants the current account access. The response identifies the selected server in `selected`. A separate WebSocket join claims a seat. |
+| `password` | Owner only. `id`, `password`. Disconnects guests and requires a new password check on their next visit. |
+| `access` | Owner only. `id`, `member` (private player ID), `allow` (boolean). A blocked guest loses their seat and cannot rejoin even with the current password. |
+
+Use a unique server password of 8–80 characters. The service stores a salted scrypt hash. Responses exclude passwords and hashes. The game checks at most six join password attempts per account per minute. Server URLs, browser storage and WebSocket frames do not carry the password.
+
+For private play, load `/?world=1&server=<uuid>` and include `server` in the first join frame to `/ws/1`. The service checks membership and capacity, then returns `mode` and `serverName` with the private campaign. A public UUID alone grants no access. Each room uses its own player IDs and server-side simulation. Private progress never enters the public rankings.
 
 ## WebSocket
 
@@ -35,7 +54,7 @@ The following example performs one step and requests a checkpoint. Each line is 
 
 | Operation | Meaning |
 | --- | --- |
-| `join` | Send the selected world and pilot name. Production requires an existing pilot. The server loads the saved identity, seed and campaign after securing one seat. The reply includes public ID, name and `canRename`. A missing or invalid campaign fails the join. |
+| `join` | Send the selected world. Production resolves the existing pilot from the login cookie. A local demo also sends its name and test token. The server loads the saved identity, seed and campaign after securing one seat. The reply includes public ID, name and `canRename`. A missing or invalid campaign fails the join. |
 | `play` | Send the next `seq` and a batch of control inputs. The server replays the inputs and acknowledges that sequence. |
 | `sync` | Poll for nearby players, online count, revision and queued chat or notices. The server computes positions and rejects a supplied `pos`. With `delta:true` on join, maintain independent maps for `sync` and `frontier`. Remove IDs in `gone` and replace rows in `updates`. |
 | `social` | Get the online roster, contacts, requests and the caller’s block list. |
@@ -70,6 +89,8 @@ Send `{"op":"frontier","requestId":7}` while connected to open Lantern Quay. Sen
 - XP combines verified campaign gains since server replay was introduced with group activity XP. Raid XP also advances the courier and counts once. Territory wins, expedition clears and depth have separate metrics. Sunscar Pit standings return wins as `duels`, plus `losses` and `draws`. Local and private progress never enters the official board.
 
 ## Verification
+
+Run `node test/private-browser.js` after `npm run build:online` for a two-player hosted server test on loopback. `PG_BIN=/path/to/postgresql/bin node --test test/private-servers.test.js` also checks isolation, password changes, reconnects and stale writes against a disposable PostgreSQL cluster.
 
 Run `npm ci` and `npm run build:online` before the socket and browser tests. The ordinary `npm run build` command restores the offline distribution.
 

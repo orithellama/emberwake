@@ -56,14 +56,15 @@ function rosterDelta(){
 
 // One exclusive writer per world. SQL never participates in movement or
 // combat ticks. The checkpoint and public rankings commit together.
-export async function hostWorlds({store,ids,onFault,engine}){
+export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
   const owner=randomUUID(), worlds=new Map()
   async function open(id){
     const {seed,capacity,state,records}=await store.acquire(id,owner)
     const roster=new Map(records.map(p=>[p.id,p])), players=new Map()
     let pending,writing,renewing,expires=Date.now()+25000
     const people=await community(store,id,roster)
-    const frontier=createFrontier({seed,records:roster,initialState:state,hidden:people.hidden,onSave:s=>{pending=s},tickMs:32})
+    const frontier=createFrontier({mode,seed,records:roster,initialState:state,hidden:people.hidden,onSave:s=>{pending=s},tickMs:32})
+    const bind=mode==='pvp'?(await import('./open-combat.js')).createOpenCombat({players,frontier,people}):null
     const duels=duelArena({records:state?.duels,save:frontier.recordDuels,active:frontier.active,hidden:people.hidden})
     function check(){
       if(Date.now()>=expires)fail(503,'World unavailable. Please reconnect.')
@@ -108,8 +109,14 @@ export async function hostWorlds({store,ids,onFault,engine}){
       const prior=frontier.courier(player.id,pilot.campaign)
       if(prior.skullUntil)pilot.campaign.skullUntil=prior.skullUntil
       let simulation,dirty=false,writing,checkpointAt=0,previousXP=prior.xp
+      let damaged=false
+      const markHit=()=>{dirty=true;damaged=true}
       function simulate(){
-        return simulation??=campaignHost(engine,structuredClone(pilot.campaign))
+        if(!simulation){
+          simulation=campaignHost(engine,structuredClone(pilot.campaign))
+          bind?.(player,simulation.game,markHit)
+        }
+        return simulation
       }
       function credit(){
         const record=frontier.courier(player.id,simulation?.state??pilot.campaign)
@@ -143,7 +150,8 @@ export async function hostWorlds({store,ids,onFault,engine}){
       players.set(key,player)
       let left=false
       return {
-        welcome:{...pilot,world:id,seed},
+        pilotId:player.id,
+        welcome:{...pilot,world:id,seed,...(mode==='official'?{}:{mode})},
         async leave(){
           if(left)return
           left=true
@@ -160,6 +168,7 @@ export async function hostWorlds({store,ids,onFault,engine}){
             if(frontier.active(player.id)&&Array.isArray(body.inputs)&&body.inputs.some(a=>a?.[0]==='step'))fail(409,'Finish the current activity first.')
             const result=simulate().play(body,n=>frontier.courier(player.id,simulation.state,n))
             dirty=true
+            if(bind&&player.game!==simulation.game)bind(player,simulation.game,markHit)
             player.pos=simulation.position
             if(!checkpointAt)checkpointAt=Date.now()
             if(!writing&&Date.now()-checkpointAt>=15000){
@@ -179,8 +188,15 @@ export async function hostWorlds({store,ids,onFault,engine}){
                   b.i!==pos.i||b.j!==pos.j||frontier.active(p.id)||people.hidden(player,p))continue
               peers.push({id:p.id,name:p.name,pos:b,friend:people.friend(player,p)})
             }
-            return surface({players:peers,world:id,online:players.size,...people.sync(player,frontier)})
+            const reply=surface({players:peers,world:id,online:players.size,...people.sync(player,frontier)})
+            if(damaged){
+              const {hp,adventure:{mana,stamina,recoveryIn}}=simulation.state
+              reply.wounded=hp>0?{hp,adventure:{mana,stamina,recoveryIn}}:simulation.state
+              damaged=false
+            }
+            return reply
           }
+          if(mode==='pve'&&body.op==='duel')fail(403,'Duels are disabled on PvE servers.')
           if(body.op==='duel')return duels.rpc(player,body)
           if(body.op==='frontier'){
             if(duels.busy(player.id)&&!body.exit)fail(409,'Finish your duel in Sunscar Pit first.')
@@ -194,7 +210,7 @@ export async function hostWorlds({store,ids,onFault,engine}){
             await persist()
             return {ok:true}
           }
-          if(['chat','inspect','social','request','accept','block','remove','decline','unblock','rename','tradeInvite'].includes(body.op)){
+          if(['chat','inspect','social','request','accept','block','remove','decline','unblock','rename','tradeInvite','report','partyInvite','partyJoin','partyDecline','partyLeave'].includes(body.op)){
             const result=await people.rpc(key,player,body,frontier)
             if(body.op==='rename'){
               if(pilot.campaign.hero)pilot.campaign.hero.name=player.name

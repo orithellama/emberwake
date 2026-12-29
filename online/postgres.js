@@ -1,9 +1,11 @@
 // Private official-world persistence. Callers pass identities from verified
 // auth tokens and server-generated host/session UUIDs, never client claims.
 import { Pool } from 'pg';
+import { loginStore } from './login-store.js';
 import { newGame } from '../public/game.js';
 import { validName } from './auth.js';
 import { initialHero, lobbyProfile } from './pilot.js';
+import { privateDatabase } from './private-database.js';
 
 function failure(status, message) {
   return Object.assign(new Error(message), { status });
@@ -84,6 +86,13 @@ export function postgresStore({ connectionString, ssl = { rejectUnauthorized: tr
   }
 
   return {
+    logins: loginStore(pool),
+    async safetyEvent(kind, subject, actor, reason) {
+      await pool.query('insert into emberwake.safety_events (kind,subject,actor,reason) values ($1,$2,$3,$4)',[kind,subject,actor,reason]);
+    },
+    async muted(id) {
+      return !!(await pool.query('select 1 from emberwake.chat_mutes where pilot_id=$1 and until_at>now()',[id])).rowCount;
+    },
     async checkAccess() {
       // Check the connected role rather than inferring privileges from a pooler URI.
       const {rows:[row]} = await pool.query(`
@@ -327,6 +336,7 @@ export function postgresStore({ connectionString, ssl = { rejectUnauthorized: tr
       return rows.map(r => ({ ...r, xp: Number(r.xp), wins: Number(r.wins), clears: Number(r.clears) }));
     },
 
+    privateRooms: privateDatabase(pool, transaction),
     close: () => pool.end()
   };
 }

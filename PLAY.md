@@ -1,10 +1,21 @@
 # Play Emberwake
 
-At [emberwake.world](https://emberwake.world/) choose **Play online**, sign in with your email code and select **World 1**. New players create a character once. Click a friend's world to join them.
+At [emberwake.world](https://emberwake.world/) choose **Play now** if signed in. Otherwise choose **Play online**, sign in with your email code and select **World 1**. New players create a character once. Click a friend's world to join them.
 
 Use **M → Teleports** or interact with a lit waystone. **Trade & raids** takes you to Lantern Quay. **Duel Arena** opens ranked duels in Sunscar Pit. **Wilderness** asks before you enter PvP. Attacking another player there marks you with a skull for an hour. City guards hunt marked players. Banks are safe.
 
-Use **P** for friends and **Enter** for nearby chat. Only online play counts toward the [highscores](https://emberwake.world/highscores.html).
+Use **P** for friends and **Enter** for nearby chat. Only official online play counts toward the [highscores](https://emberwake.world/highscores.html).
+
+## Host or join a private server
+
+Choose [Create server](https://emberwake.world/my-servers.html#create) or [My servers](https://emberwake.world/my-servers.html) on the main menu. Both use your normal Emberwake sign-in. New accounts create a pilot first. Private play uses the same name and starts a separate campaign on each server. Your gear and scores stay there.
+
+1. **Host a game.** Pick a unique server name, a map seed from 1 to 999999, a limit of 2–8 simultaneous players and a combat mode. Keep seed 413 for the familiar map. You can own one server.
+2. **Choose who can join.** Set an 8–80 character server password and share it privately with your group. Use a unique password. Never share your email login code. Signed-in pilots can search for your server and see its name, host, seed, mode and population.
+3. **Join a friend.** Open **My servers → Find a server**, search for the name and select **Join**. Enter the server password. On later visits choose **Play now** under **My servers**. You only need the password again if the owner changes it.
+4. **Manage guests.** Owners can open **Manage access** to block or restore a guest. Changing the password disconnects guests and retains their saves. Choose **P → Leave world** to return to the server list.
+
+In **PvE only**, fight monsters together without player attacks or duels. In **PvP**, nearby players can attack you while exploring and in shared activities. **Even banks are dangerous on private PvP servers.** Official World 1 keeps its normal safe banks.
 
 ## Play privately on your computer
 

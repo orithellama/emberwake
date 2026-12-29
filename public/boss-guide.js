@@ -10,6 +10,8 @@ export function guardianTactics(boss){
   const weak=weaknessOf(null,boss)
   return {
     Weakness:weak[0].toUpperCase()+weak.slice(1),
+    'Weak by phase':[1,2,3].map(stage=>weaknessOf(null,{profile:boss,element:boss.element,stage})).join(' → '),
+    'Perfect roll':'Dodge in the final 0.24 s of a marked attack to reset your special and empower its next cast for 3 s.',
     Armor:'Plating absorbs up to 68% of a normal hit. A parry counter or Steam break lowers that to 22% and strips extra plating.',
     Opening:'Parry for 1.4 seconds of exposure. Hits on an exposed boss deal 75% more damage.'}
 }

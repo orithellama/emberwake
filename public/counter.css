@@ -90,10 +90,10 @@
   color:#ffdf95;
   gap:7px;
   background:#57354f;
-  box-shadow:inset 0 0 0 2px #ae6e69,inset 0 -5px #442339,0 2px #180f24;
+  box-shadow:inset 0 0 0 2px #ae6e69;
   border:2px solid #201228
 }
-.reply:hover,.reply:focus-visible{color:#fff3bc;background:#754356;box-shadow:inset 0 0 0 2px #ffbd66,inset 0 -5px #53273a,0 2px #180f24}
+.reply:hover,.reply:focus-visible{color:#fff3bc;background:#754356;box-shadow:inset 0 0 0 2px #ffbd66}
 @media(pointer:fine){
   .reply:before{content:attr(data-key);font-size:.84em;border-radius:3px;padding:1px 5px;color:#edb795;background:#351f39;text-shadow:none}
 }
@@ -158,7 +158,7 @@
   font-size:23px;
   gap:6px;
   background:#473151;
-  box-shadow:inset 0 0 0 2px #795575,inset 0 -5px #33213f,0 1px #201326;
+  box-shadow:inset 0 0 0 2px #795575;
   border:2px solid #190d25;
   border-radius:5px
 }
@@ -172,7 +172,7 @@
 .cargoMarket .shopFreight:after{content:"‹";order:-1}
 .cargoRoute,.category.wanted{color:var(--gold)}
 .cargoRoute{font-size:20px;margin-top:7px}
-.shopTab[aria-pressed=true]{color:#ffe49e;background:#704057;box-shadow:inset 0 0 0 2px #efaf65,inset 0 -5px #57283c,0 1px #201326}
+.shopTab[aria-pressed=true]{color:#ffe49e;background:#704057;box-shadow:inset 0 0 0 2px #efaf65}
 .stockList{padding:7px;flex:1}
 .listing{
   width:100%;
@@ -314,10 +314,10 @@
 .shopDept{
   flex:1;min-width:0;min-height:42px;gap:7px;border-radius:5px;
   color:#eacbdf;font-size:22px;background:#301f3e;
-  box-shadow:inset 0 0 0 2px #684463,inset 0 -5px #21152c
+  box-shadow:inset 0 0 0 2px #684463
 }
 .shopDept canvas{width:25px}
-.shopDept[aria-pressed=true]{color:#ffe3a5;background:#6e3e55;box-shadow:inset 0 0 0 2px #ffbe71,inset 0 -5px #512537}
+.shopDept[aria-pressed=true]{color:#ffe3a5;background:#6e3e55;box-shadow:inset 0 0 0 2px #ffbe71}
 .shopDept:disabled{opacity:.48}
 .shopDept:not(:disabled):hover{background-color:#83526a}
 .stockEmpty{color:#dec1d6;text-align:center;padding:8px}
@@ -372,7 +372,7 @@
 .shopFunds span,.shopFunds+.purse span{color:#ebd1e0;margin-right:3px;font-size:.85em}
 .shopFilters{display:flex;gap:4px;margin-bottom:7px}
 .shopFilter{flex:1;min-width:0;font-size:19px;min-height:31px;background:#271934;color:#dbc2d9;border-radius:4px}
-.shopFilter[aria-pressed=true]{color:var(--gold);background:#674057;box-shadow:inset 0 -3px #eba964}
+.shopFilter[aria-pressed=true]{color:var(--gold);background:#674057}
 .shopFilter:not(:disabled):hover,.compareBid:hover{background:#79506c}
 .hasStores .submitOrder{min-width:0;flex:1}
 .hasStores .haggle{color:var(--mint);font-size:22px}

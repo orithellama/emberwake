@@ -23,7 +23,7 @@ const agent={ca:undefined,agent:false}
 const email='test@example.org',hash='abc123'.repeat(10)
 const hero={mask:2,eyes:3,dye:4},profile={name:'Ash',hero}
 async function page(path){
-  const req=request(origin+path,agent)
+  const req=request(origin+path,{...agent,headers:cookie?{cookie}:{}})
   req.end()
   const [res]=await once(req,'response')
   const chunks=[]
@@ -104,6 +104,8 @@ try{
   await db.connect()
   await db.query('create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key)')
   await db.query(readFileSync('supabase/migrations/002_emberwake_online.sql','utf8'))
+  for(const name of ['003_private_servers','004_sessions_and_safety'])
+    await db.query(readFileSync('supabase/migrations/'+name+'.sql','utf8'))
   const {rows:[{id}]}=await db.query('insert into auth.users values(gen_random_uuid()) returning id')
   writeFileSync(join(temp,'fixture.mjs'),`
     import assert from 'node:assert/strict'
@@ -154,6 +156,7 @@ try{
   nginx=spawn('nginx',args,{stdio:'inherit'})
   await start()
   assert.match(await page('/'),/name="emberwake-online"/)
+  assert.match(await page('/'),/Play online/)
   assert.match(await page('/worlds.html'),/online-lobby/)
   const guide=request(origin+'/wiki.html?category=Guides',agent)
   guide.end()
@@ -177,6 +180,9 @@ try{
   await http('auth/verify',{email,code:'000000'},401)
   await http('auth/verify',{email,code:'01234567'})
   const firstCookie=cookie
+  assert.match(await page('/'),/Play now/)
+  assert.match(await page('/?menu=1'),/Play now/)
+  assert.deepEqual(await http('auth/status'),{authenticated:true})
   assert.deepEqual(await http('auth/session'),{authenticated:true,name:null})
   await http('auth/verify',{email,code:'01234567'},401)
   // Signing in does not create a pilot. Only a same-origin confirmation can.
@@ -192,7 +198,7 @@ try{
   assert.deepEqual(await http('friends/online'),{friends:[]})
   assert.equal((await http('worlds')).worlds[0].online,0)
   await connect(1)
-  const pilot=await rpc('join',{world:1,name:'Ash'})
+  const pilot=await rpc('join',{world:1})
   assert.deepEqual(pilot.campaign,{...newGame(413),hero:pilot.campaign.hero})
   for(const [key,value] of Object.entries(hero))assert.equal(pilot.campaign.hero[key],value)
   assert.equal(pilot.name,profile.name)
@@ -209,7 +215,13 @@ try{
   await db.query('insert into emberwake.worlds(id) values (10)')
   await start('1,10')
   assert.deepEqual((await http('worlds')).worlds.map(w=>w.id),[1,10])
-  assert.deepEqual(await http('auth/session'),{authenticated:false})
+  // A refresh after the host has restarted must restore the same pilot.
+  assert.match(await page('/'),/Play now/)
+  assert.deepEqual(await http('auth/session'),{authenticated:true,name:'Mist',hero})
+  const sealed=(await db.query('select * from emberwake.browser_sessions')).rows
+  assert.equal(sealed.length,1)
+  assert.ok(!sealed[0].sealed.includes('renewed')&&!sealed[0].sealed.includes('rotated'))
+  assert.ok(!JSON.stringify(sealed).includes(firstCookie.split('=')[1]))
   await http('auth/verify',{hash:'short'},400)
   await http('auth/verify',{hash})
   assert.notEqual(cookie,firstCookie)
@@ -251,6 +263,9 @@ try{
   assert.equal((await revoked)[0],'revoked')
   assert.deepEqual(await http('auth/session'),{authenticated:false})
   cookie=revokedCookie
+  assert.match(await page('/'),/Play online/)
+  assert.deepEqual(await http('auth/status'),{authenticated:false})
+  assert.equal((await db.query('select * from emberwake.browser_sessions')).rowCount,0)
   await http('pilot',null,401)
   await http('friends/online',null,401)
   await connect(10)

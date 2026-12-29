@@ -4,6 +4,8 @@ import {WebSocketServer,WebSocket} from 'ws'
 import {localAuth,supabaseAuth,fail,validName} from './auth.js'
 import {hostWorlds} from './worlds.js'
 import {browserSessions} from './sessions.js'
+import {latencyMonitor} from './metrics.js'
+import {privateServers} from './private-servers.js'
 
 const maxPayload=12000
 const record=x=>!!x&&typeof x==='object'&&!Array.isArray(x)
@@ -26,7 +28,7 @@ function limiter(){
   }
 }
 
-function api({store,auth,origin,limit,ip,sessions}){
+function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
   // Share simultaneous public reads during lobby and ranking refreshes.
   // Never reuse a response across users for account or friend data.
   const reads=new Map()
@@ -43,6 +45,10 @@ function api({store,auth,origin,limit,ip,sessions}){
     limit('api:'+addr,240)
     const create=pathname==='/api/pilot'&&req.method==='POST'
     const identity=(name)=>sessions?sessions.user(req):auth.verify(/^Bearer (.+)$/.exec(req.headers.authorization)?.[1],name)
+    if(pathname==='/api/my-servers'){
+      if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))fail(403,'Invalid request.')
+      return privateHost.request(req,{origin,user:await identity(),addr,limit})
+    }
     if(create||sessions&&['/api/auth/otp','/api/auth/verify','/api/auth/logout'].includes(pathname)){
       if(req.method!=='POST')fail(405,'POST required.')
       if(req.headers.origin!==origin||!/^application\/json\b/i.test(req.headers['content-type']))fail(403,'Invalid request.')
@@ -84,6 +90,8 @@ function api({store,auth,origin,limit,ip,sessions}){
       return {ok:true}
     }
     if(req.method!=='GET')fail(405,'GET required.')
+    if(pathname==='/api/performance')return metrics.report()
+    if(pathname==='/api/auth/status')return {authenticated:sessions?await sessions.signedIn(req):false}
     if(pathname==='/api/worlds'){
       const list=await publicRead('worlds',()=>store.worlds())
       return {auth:auth.public,seed:list[0].seed,worlds:list.map(({seed,...row})=>row)}
@@ -122,6 +130,8 @@ function api({store,auth,origin,limit,ip,sessions}){
   return async (req,res)=>{
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Content-Type','application/json; charset=utf-8')
+    const start=performance.now()
+    res.once('finish',()=>metrics.record('api',start))
     try{res.end(JSON.stringify(await route(req,res)))}
     catch(error){
       const problem=publicError(error)
@@ -130,7 +140,7 @@ function api({store,auth,origin,limit,ip,sessions}){
   }
 }
 
-function connect(ws,id,world,authenticate){
+function connect(ws,id,world,authenticate,privateHost,metrics,store){
   let seat,closed=false,queue=Promise.resolve(),queued=0,bytes=0
   const deadline=setTimeout(()=>ws.terminate(),10000)
   const limit=limiter()
@@ -138,7 +148,8 @@ function connect(ws,id,world,authenticate){
   ws.on('pong',()=>{ws.alive=true})
   ws.on('error',()=>ws.terminate())
 
-  async function run(raw){
+  let strikes=0
+  async function run(raw,start){
     let requestId,op
     try{
       const body=JSON.parse(raw)
@@ -148,10 +159,11 @@ function connect(ws,id,world,authenticate){
       let result
       if(!seat){
         if(op!=='join'||body.world!==id)fail(401,'Join this world first.')
-        if(!validName(body.name))fail(400,'Invalid pilot name.')
-        const user=await authenticate(body)
+        if(body.server!==undefined&&(id!==1||typeof body.server!=='string'))fail(400,'Invalid private server.')
+        const {user,name}=await authenticate(body)
         if(closed)return
-        seat=await world.join(user,body.name,()=>ws.terminate(),body.delta===true)
+        const args=[user,name,reason=>reason?ws.close(4403,reason):ws.terminate(),body.delta===true]
+        seat=body.server===undefined?await world.join(...args):await privateHost.join(body.server,...args)
         clearTimeout(deadline)
         result=seat.welcome
         delete seat.welcome
@@ -161,6 +173,8 @@ function connect(ws,id,world,authenticate){
       }else{
         if(op==='save')limit('save',8,30000)
         if(op==='chat')limit('chat',5,5000)
+        if(op==='report')limit('report',3,300000)
+        if(op==='partyInvite')limit('partyInvite',6)
         if(op==='tradeInvite')limit('tradeInvite',1,10000)
         if(op==='duel')limit('duel',8,1000)
         if(op==='inspect')limit('inspect',6,3000)
@@ -170,8 +184,13 @@ function connect(ws,id,world,authenticate){
       }
       if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({requestId,result}))
       if(op==='leave')ws.close(1000)
+      metrics.record(op==='join'?'join':op==='play'?'play':op==='frontier'?'activity':'other',start)
     }catch(error){
       const problem=error instanceof SyntaxError?{status:400,error:'Malformed request.'}:publicError(error)
+      if(seat&&(problem.status===400||problem.status===429)){
+        if(++strikes===5&&store.safetyEvent)void store.safetyEvent('validation',seat.pilotId,null,'Repeated invalid or excessive actions').catch(()=>console.warn('Could not record validation event.'))
+        if(strikes>=12)return ws.close(4400,'Too many invalid actions.')
+      }
       if(ws.readyState===WebSocket.OPEN){
         ws.send(JSON.stringify({requestId,...problem}))
         if(!seat||problem.status===401)ws.close(problem.status===401?4401:4400,problem.error.slice(0,80))
@@ -184,7 +203,8 @@ function connect(ws,id,world,authenticate){
     if(binary||queued>=12||bytes+raw.length>maxPayload+65536||ws.bufferedAmount>2*1024*1024)return ws.terminate()
     queued++
     bytes+=raw.length
-    queue=queue.then(()=>run(raw)).finally(()=>{queued--;bytes-=raw.length})
+    const start=performance.now()
+    queue=queue.then(()=>run(raw,start)).finally(()=>{queued--;bytes-=raw.length})
   })
   // Queue cleanup behind in-flight joins and saves, including abrupt tab exits.
   return new Promise(resolve=>ws.once('close',async()=>{
@@ -227,7 +247,9 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
   const engine=await import('../release/engine.mjs')
   const hosted=await hostWorlds({store,ids:worlds,onFault,engine}).catch(async error=>{await store.close();throw error})
   const sockets=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload})
-  const sessions=local?null:browserSessions(auth)
+  const sessions=local?null:browserSessions(auth,store.logins)
+  const metrics=latencyMonitor()
+  const privateHost=privateServers({store,engine})
   const pending=new Set(),limit=limiter()
   const ip=req=>visitorIP(req,{local,fly})
   const host=new URL(origin).host
@@ -240,11 +262,15 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
     if(!local)try{limit('join:'+ip(req),60)}catch{return reject()}
     sockets.handleUpgrade(req,socket,head,ws=>{
       const cleanup=connect(ws,id,world,async body=>{
-        if(!sessions)return auth.verify(body.token,body.name)
+        if(!sessions){
+          if(!validName(body.name))fail(400,'Invalid pilot name.')
+          return {user:await auth.verify(body.token,body.name),name:body.name}
+        }
         const user=await sessions.user(req,ws)
-        if(!await store.pilot(user))fail(409,'Create a courier first.')
-        return user
-      })
+        const pilot=await store.pilot(user)
+        if(!pilot)fail(409,'Create a courier first.')
+        return {user,name:pilot.name}
+      },privateHost,metrics,store)
       pending.add(cleanup)
       cleanup.finally(()=>pending.delete(cleanup))
     })
@@ -266,10 +292,12 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
       for(const ws of sockets.clients)ws.terminate()
       sockets.close()
       await Promise.all(pending)
-      try{await hosted.close()}
+      try{await Promise.all([privateHost.close(),hosted.close()])}
       catch(error){console.error('Could not flush every world',error.code??error.status);process.exitCode=1}
       finally{await store.close()}
     })()
   }
-  return {http:api({store,auth,origin,ip,limit,sessions}),close}
+  return {http:api({store,auth,origin,ip,limit,sessions,privateHost,metrics}),close,
+    signedIn:req=>sessions?.signedIn(req)??false}
+
 }

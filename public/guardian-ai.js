@@ -1,4 +1,5 @@
 import {windUp,impact,threatened} from './bosses.js'
+import {perfectRoll} from './counterplay.js'
 import {walkable} from './art/terrain.js'
 import {clearGallery} from './caverns.js'
 import {hitsBase} from './obstacles.js'
@@ -103,6 +104,7 @@ export function tickGuardian(game,e,dt){
     if(visible)current(game,e,fx,dt)
     if(fx.flight)e.lift=17*Math.sin(Math.PI*fx.life/fx.ttl)
     const hit=impact(game,e)
+    if(!e.warning&&visible&&t<=e.nextWave)perfectRoll(game,e,fx)
     return !e.warning&&resolve(game,e,fx,hit&&visible)
   }
   if(dist>290||e.exposed>t)return false

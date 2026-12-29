@@ -34,7 +34,10 @@ export function attack(game,preferred,special=false,quickCast=false){
   }
   const {cavern}=game.zone
   const foes=near.filter(o=>hostile(o)&&(!cavern||clearGallery(cavern,s.x,s.y,o.x,o.y)))
-  const enemy=special?foes[0]:foes.includes(preferred)?preferred:target(game,foes)
+  // Only an open-PvP server can provide a pilot target. Keep gathering
+  // tools dedicated to resources even when another pilot is nearby.
+  const pilot=!gathering&&game.openCombat?.target(range,special)
+  const enemy=pilot||(special?foes[0]:foes.includes(preferred)?preferred:target(game,foes))
   if((special||quickCast)&&!enemy)return game.emit('toast','No foes in range')
   const {delay,speed}=tempo(s,art)
   if(enemy){
@@ -63,9 +66,10 @@ export function attack(game,preferred,special=false,quickCast=false){
     wand:tool==='staff'&&wieldingWand(s),special}
   const cast={relic,tool,art,element,cue,color:burn&&!art.school?'#ff773d':color,speed,special,burn,heal:special?art.specialHeal:art.heal}
   cast.roll=gathering?{}:rollStrike(game,tool,enemy,special)
+  if(pilot)s.adventure.stealth=false
   let damage=game.damageFor(tool,art,gathering)
   if(cast.roll.crit)damage=Math.ceil(damage*1.5)
-  if(enemy&&!special&&(relic===11||relic===12)){
+  if(enemy&&!pilot&&!special&&(relic===11||relic===12)){
     const period=relic===11?4:7
     const beats=game.relicBeats??={}
     beats[relic]=((beats[relic]||0)+1)%period
@@ -76,13 +80,20 @@ export function attack(game,preferred,special=false,quickCast=false){
   }
   game.sound(cue)
   if(special){
+    if(game.counterUntil>game.time){
+      damage=Math.ceil(damage*game.counterFactor)
+      game.counterUntil=0
+      game.pop(s,'Counter!','#89fff0')
+    }
     game.specialCD=s.upgrades.core>=3?2.5:5
     game.fx.push({x:s.x,y:s.y-8,nova:range,color,release:tool,life:.5,ttl:.5})
-    const targets=foes.slice(0,art.limit)
     if(art.relic===7){
       const blood=Math.min(30,s.hp-1)
       s.hp-=blood;damage=Math.ceil(damage*(1+blood/60))
     }
+    // Affect one player per cast. No chaining, multi-hit echoes or loot.
+    if(pilot)return launch(game,cast,s,pilot,Math.round(damage*art.mult))
+    const targets=foes.slice(0,art.limit)
     const repeats=art.relic===1?6:[9,12].includes(art.relic)?3:targets.length
     for(let i=0;i<repeats;i++){
       const foe=targets[i%targets.length],n=Math.round(damage*art.mult)
@@ -91,6 +102,7 @@ export function attack(game,preferred,special=false,quickCast=false){
     }
   }else if(enemy){
     launch(game,cast,s,enemy,damage)
+    if(pilot)return
     const chains=Math.max(art.chain||0,[0,5,10].includes(relic)?2:0)
     if(chains){
       const extra=foes.filter(e=>e!==enemy&&distance(e,enemy)<(art.chainRadius??55)).sort(byDistance(enemy)).slice(0,chains)
@@ -128,6 +140,7 @@ function launch(game,cast,from,to,damage){
 function impact(game,cast,e,damage,flight){
   if(e.gone)return
   const {art,special,tool,element,color}=cast
+  if(e.kind==='pilot')return game.openCombat?.strike(e,cast.roll?.miss?0:damage,element)
   if(e.boss&&!game.p.dungeon)return game.hit(e,damage,tool,element)
   // A volley striking several targets at once needs one impact. Spaced
   // chain bounces still make their own sound, on the side they land.
@@ -217,7 +230,7 @@ export function advanceShots(game,dt){
     }
     if(!f.shot||f.life<=0)continue
     const {to,damage,shot}=f
-    if(to.gone||damage&&!game.zone.objects.includes(to)){
+    if(to.gone||damage&&to.kind!=='pilot'&&!game.zone.objects.includes(to)){
       f.life=0
       continue
     }

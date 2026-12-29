@@ -720,13 +720,33 @@ function openPanel(id,realmPage=0){
     panel.querySelector('header .close').before(button)
   }
 }
-function reconcile(s){
-  if(inFlight||game.building||!modal.hidden)return
+function reconcile(s,reason){
+  if(reason==='reconnect'&&inFlight){
+    location.reload()
+    return
+  }
+  if(inFlight||!reason&&(game.building||!modal.hidden))return
+  if(reason==='hit'&&s.hp>0){
+    const loss=game.s.hp-s.hp
+    game.s.hp=s.hp
+    for(const bar of ['mana','stamina','recoveryIn'])game.s.adventure[bar]=s.adventure[bar]
+    if(loss>0){
+      game.flashUntil=game.time+.4
+      game.pop(game.s,'−'+loss,'#ffb2b5',true)
+      play('hurt')
+    }
+    hud()
+    return
+  }
+  if(reason){
+    clearMenus();release();modal.hidden=true;panelName='';panel.replaceChildren()
+    validate(s)
+  }
   const muted=game.s.muted
   const previous=game
   game=new Game(s,event)
   game.s.muted=muted
-  game.peers=previous.peers
+  game.peers=reason==='reconnect'?new Map():previous.peers
   buildBar()
   hud()
 }
@@ -1043,6 +1063,7 @@ function simulate(dt){
 let accumulated=0
 function animate(now){
   requestAnimationFrame(animate)
+  if(online?.recovering){prev=now;return}
   if(!landing.hidden||document.hidden||inFlight||!modal.hidden){
     if(online&&!document.hidden&&(inFlight||panelName==='trials'||game.building)){
       accumulated+=Math.min(70,now-prev)

@@ -37,7 +37,7 @@
 .packFilters button,.packPicker,.packTools>button{
   min-height:33px;font-size:1em;border-radius:4px;background:#241830;flex:1;color:#e4c1d4;white-space:nowrap;padding:3px 6px
 }
-.packFilters button[aria-pressed=true]{background:#704459;box-shadow:inset 0 -3px #e9a766;color:var(--gold)}
+.packFilters button[aria-pressed=true]{background:#704459;color:var(--gold)}
 .packTools{color:#cdaeca;font-size:.93em}
 .packTools>span{margin-left:auto}
 .packTools>button{flex:0;padding-inline:12px}
@@ -64,7 +64,7 @@
 .packPager{display:flex;align-items:center;gap:6px;color:var(--gold);white-space:nowrap}
 .packPager button{
   width:33px;height:33px;background:#55354e;border:2px solid #a87482;
-  border-radius:5px;box-shadow:inset 0 -3px #39203b
+  border-radius:5px
 }
 .packPager button::before{content:'';border:6px solid transparent;border-block-width:0 7px;border-bottom-color:currentColor}
 .packPager button:last-child::before{transform:rotate(180deg)}
@@ -73,17 +73,17 @@
   width:100%;aspect-ratio:1;align-self:start;
   position:relative;background:linear-gradient(#50334f,#382840);
   border:2px solid #160f21;border-radius:5px;min-width:0;min-height:0;
-  box-shadow:inset 0 0 0 2px #80607b,inset 0 -6px #281a35,0 2px #120b1d
+  box-shadow:inset 0 0 0 2px #80607b
 }
 .packSlot.empty{background:#30213d;box-shadow:inset 0 3px #25172f,0 2px #4a3251;border-color:#1d142a}
 .packSlot.empty::after{
   content:'';width:5px;height:5px;position:absolute;left:50%;top:50%;
   transform:translate(-50%,-50%) rotate(45deg);background:#432c4a
 }
-.packSlot.graded{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--tint) 72%,#41283a),inset 0 -9px #271a33}
+.packSlot.graded{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--tint) 72%,#41283a)}
 .packSlot[aria-pressed=true]{
   background:linear-gradient(#975846,#67333d);
-  box-shadow:inset 0 0 0 3px #ffda72,inset 0 -6px #582737,0 0 0 1px #df8852
+  box-shadow:inset 0 0 0 3px #ffda72,0 0 0 1px #df8852
 }
 .packSlot canvas{position:absolute;width:86%;height:86%;object-fit:contain;filter:drop-shadow(0 3px #1a102781);pointer-events:none}
 .packQty{position:absolute;text-shadow:var(--shadow);font-size:1em;right:5px;bottom:2px;pointer-events:none}
@@ -358,7 +358,7 @@
 }
 .outfitChoice:hover,.outfitChoice:focus-visible{color:var(--cream);background-color:#51334d}
 .outfitChoice[aria-pressed=true]{
-  color:#ffe49a;box-shadow:inset 0 0 0 2px #edac61,inset 0 -4px #512832,0 2px #190f24;
+  color:#ffe49a;box-shadow:inset 0 0 0 2px #edac61;
   background-color:#793f50;text-shadow:var(--shadow)
 }
 .outfitRoles .outfitChoice{
@@ -424,7 +424,7 @@
 .harvesting .collectionShelf{display:flex;flex-direction:column;overflow:hidden;gap:9px}
 .harvestTypes{display:flex;gap:6px}
 .harvestTypes button{flex:1;min-width:0;gap:6px;padding:4px;background:#1c1228;color:#d9bfdc}
-.harvestTypes button[aria-pressed=true]{background:#764357;color:var(--gold);box-shadow:inset 0 -3px #e4a55a}
+.harvestTypes button[aria-pressed=true]{background:#764357;color:var(--gold)}
 .harvestTypes canvas{width:1.2em;height:1.2em}
 .harvestList{display:flex;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:5px;padding-right:3px}
 .harvestEntry{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:10px;flex:none;padding:5px 10px 5px 5px;border:2px solid #513657;border-radius:5px;background:#35223f;color:#e7d5ed;font-size:21px;line-height:1}

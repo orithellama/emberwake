@@ -1,4 +1,5 @@
 import {ingredientPlan,localYield} from './harvests.js'
+import {fair,holdFair,hamperCost} from './calendar.js'
 import {W,H} from './world.js'
 import {vessel} from './flight.js'
 import {realmHome,visitSettlement} from './realm-home.js'
@@ -66,8 +67,18 @@ export function realmPanel(id,game,body,ui,page=0){
     if(id==='realm')return realmHome(game,body,ui,ribbon)
     body.append(ribbon)
     title(a.name+' · '+(a.war?'At war':'At peace')+' · '+a.rep+' standing')
+    const festival=fair(s)
+    const {host,here,pledge,vote}=festival
+    const support=choice=>()=>refresh(holdFair(game,choice))
+    const fairLabel=festival.name+' · '+festival.season+' · Day '+festival.day+'/3'
+    const choices=here?buttons(['Feast',support('feast')],['Watch',support('watch')]):buttons(pin(host))
+    body.append(row('crown',fairLabel,host.name+' · '+clockText(festival.until-s.minutes)+' left · Residents gather on day 3 from 14:00 to 17:00.',
+      vote?buttons():choices))
+    if(vote)say((vote==='feast'?'Royal kitchens feed the villages':'Patrols protect the villages')+' · '+clockText(a.fairUntil-s.minutes)+' left')
+    else say('Bring '+describe(pledge)+' to '+host.name+' and choose one pledge here. Feast adds 12 food and 3 per shift. Watch repairs 10 health and blocks 10 road raid damage. Each lasts three days or until replaced.')
     const c=caravan(s)
-    if(c)body.append(row('bag','Merchant caravan',c.from.name+' → '+c.to.name+' · '+Math.floor(c.progress*100)+'% of route',buttons(pin({i:Math.round(c.x/W),j:Math.round(c.y/H)}))))
+    if(c)body.append(row('bag','Merchant caravan · '+festival.vendor,c.from.name+' → '+c.to.name+' · '+Math.floor(c.progress*100)+'% of route · '+
+      (festival.sold?'Hamper sold':describe(festival.goods)+' for '+hamperCost+' crowns'),buttons(pin({i:Math.round(c.x/W),j:Math.round(c.y/H)}))))
     say('Time passes across the planet. Waiting advances events and trade by three game hours.')
     body.append(buttons(doOrder('Wait 3 hours · 1 ration','wait'),['War & aid',go('council')],['Ship & travel',go('departure')]))
     title('Town reports · '+a.sites.reduce((n,p)=>n+p.pop,0)+' residents')

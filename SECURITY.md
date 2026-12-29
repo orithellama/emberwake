@@ -6,7 +6,7 @@ Emberwake supports solo play, private co-op and an official online service. Its 
 
 Follow [the production setup](online/README.md). Only `--online` verifies Supabase identities. The loopback demo accepts arbitrary names and must stay private. Keep the server login, database certificates and environment files outside public assets. Serve the game over HTTPS on its own origin and keep the private database schema outside the Data API.
 
-Supabase delivers a one-time email code through Resend. A confirmation link carries the alternative verifier in a fragment, removed from history before confirmation. Supabase credentials stay in server memory. The browser gets a random, host-only, Secure, HttpOnly, SameSite=Lax cookie. Sign-out closes the associated sockets. Sessions last up to 24 hours and end on restart. Game progress persists in Postgres. Never share a sign-in code, link or cookie.
+Supabase delivers a one-time email code through Resend. A confirmation link carries the alternative verifier in a fragment, removed from history before confirmation. The server keeps active Supabase credentials in memory. PostgreSQL stores a sealed copy for up to 24 hours, encrypted with the random browser cookie. The database holds only its fingerprint and sealed credentials. The browser gets a random, host-only, Secure, HttpOnly, SameSite=Lax cookie. Sign-out closes the associated sockets. Sessions last up to 24 hours and can resume after a server restart. Game progress persists in Postgres. Never share a sign-in code, link or cookie.
 
 ### What the server accepts
 
@@ -18,6 +18,8 @@ Supabase delivers a one-time email code through Resend. A confirmation link carr
 ### Visibility and residual risks
 
 The service processes account IDs, controls, positions, campaign saves and chat. The host can read messages. Chat is queued in memory. Public chat is local to nearby pilots in the same area. Friends can whisper across a world. The world directory shows the name and current world of connected mutual friends. Inspection exposes name, equipped gear, skill levels, total level and a highscore summary. Gear and levels reflect the last personal checkpoint. Blocking filters contact and direct trade. Public rankings remain visible. Names, links and blocks persist in PostgreSQL.
+
+On a hosted server, select a player and choose Report. A report records pilot IDs, time and a predefined category. Repeated invalid inputs produce a review event. Database administrators can review `emberwake.safety_events` and set time-limited chat mutes in `emberwake.chat_mutes`. Private rooms store their own pilot IDs and salted scrypt password hashes. Choose a unique room password.
 
 Server replay reduces the trust placed in clients. It cannot guarantee that every legal input came from a human or that two players acted independently. Check menu interactions, timing, prediction corrections, reconnects and simultaneous trade or combat under realistic latency and load. Run an independent review and plan for reports, abuse and moderation before a broad launch. Treat the runtime database login, session cookies, SMTP key and management credentials as secrets. Only the runtime keys listed in the [hosting guide](online/README.md) belong on the game server.
 

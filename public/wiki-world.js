@@ -188,6 +188,12 @@ function creatures(add){
 
 function people(add){
   const resident=(id,name,art,location,detail,stats)=>add('person-'+id,name,'People',art,location,detail,stats)
+  resident('fair','Festival council',icon('crown'),'Realm → Reports · Pin the host town',
+    'A village and the capital take turns hosting a three-day festival. Bring three of the requested local resource to the host outdoors. Open Reports again to choose a feast or a night watch. A later pledge replaces the old one. Residents gather from 14:00 to 17:00 on the last day unless a raid or bad weather sends them home.',
+    {Calendar:'Sowing → High sun → Harvest → Long night',Supplies:'Flower → Ore → Mushroom → Aether',Feast:'5 standing, 12 food and 3 extra food every three hours',Watch:'3 standing, 10 repairs and 10 less road raid damage',Benefits:'Friendly settlements for three days',Reward:'30 Diplomacy XP per pledge'})
+  resident('hamper','Seasonal merchant',sprite('villager',1),'Realm → Reports · Pin the moving merchant caravan',
+    'Catch the wagon on foot and choose Hamper at the shop. The merchant and contents change once every three days on each planet. Blockades suspend the coach. You can still take the separate Caravan contract after shopping.',
+    {Cost:'18 crowns',Limit:'One hamper per season per planet',Sowing:'2 health potions','High sun':'3 aether',Harvest:'2 mana potions','Long night':'1 health potion and 1 mana potion'})
   const workers=[
     ['Glassblower','Elm or Wren','Campfires and markets','Watch for sparks at the furnace. Ask about storing spare gear or turning a fresh catch into a meal.'],
     ['Ferryman','Luma or Reed','Ships and markets','The last load of the day is usually fruit. Ask which rod makes a lost catch easier to recover.'],

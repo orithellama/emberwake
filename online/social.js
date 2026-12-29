@@ -60,7 +60,20 @@ export async function community(store,id,roster){
     online.set(p.id,p)
     roster.set(p.id,{id:p.id,name:p.name})
   }
+  function part(p){
+    if(!p.party)return
+    const party=p.party
+    delete p.party
+    party.delete(p)
+    for(const member of party){
+      notice(member.id,p.name+' left the party.')
+      if(party.size===1)delete member.party
+    }
+    revision++
+  }
   function leave(p){
+    part(p)
+    for(const q of online.values())if(q.invite?.by===p)delete q.invite
     online.delete(p.id)
     revision++
   }
@@ -80,10 +93,11 @@ export async function community(store,id,roster){
       const next=edge(p.id,key)
       if(next==='block')blocked.push({id:key,name:target.name})
       if(hidden(p,target))continue
-      players.push({id:key,name:target.name,online:online.has(key),friend:next==='friend',
+      const peer=online.get(key)
+      players.push({party:!!p.party&&p.party===peer?.party,invited:p.invite?.by===peer&&!!peer&&p.invite.until>Date.now(),id:key,name:target.name,online:online.has(key),friend:next==='friend',
         sent:next==='request',incoming:edge(key,p.id)==='request',frontier:frontier.active(key)})
     }
-    return {players,blocked}
+    return {players,blocked,party:p.party?[...p.party].map(q=>q.name):[]}
   }
   async function update(key,p,{op,name,target},frontier){
     if(online.get(p.id)!==p)fail(409,'Session ended.')
@@ -115,13 +129,32 @@ export async function community(store,id,roster){
     set(target,p.id,back)
     if(op==='request')notice(target,p.name+' sent a friend request.')
     if(op==='accept')notice(target,p.name+' accepted your friend request.')
-    if(op==='block')frontier.cancelBetween(p.id,target)
+    if(op==='block'){
+      frontier.cancelBetween(p.id,target)
+      if(p.party&&p.party===online.get(target)?.party)part(p)
+      if(p.invite?.by.id===target)delete p.invite
+      if(online.get(target)?.invite?.by===p)delete online.get(target).invite
+    }
     revision++
     return {ok:true}
   }
   async function rpc(key,p,body,frontier){
     const {op,target}=body
     if(op==='social')return social(p,frontier)
+    if(op==='partyLeave'){part(p);return {ok:true}}
+    if(op==='chat'){
+      if(store.muted&&!(p.muteChecked>Date.now())){
+        p.muted=await store.muted(p.id)
+        p.muteChecked=Date.now()+15000
+      }
+      if(p.muted)fail(403,'Chat is temporarily muted.')
+      if(body.party===true){
+        if(!p.party)fail(409,'Join a party first.')
+        const text=message(body.text)
+        for(const member of p.party)send(member,{kind:'party',name:p.name,from:p.id,text})
+        return {ok:true}
+      }
+    }
     if(['rename','request','accept','decline','remove','block','unblock'].includes(op)){
       // Serialize two simultaneous accept/block actions, never motion or chat.
       const work=queue.then(()=>update(key,p,body,frontier))
@@ -136,6 +169,32 @@ export async function community(store,id,roster){
     }
     const q=online.get(target)
     if(!q||hidden(p,q))fail(404,'Pilot unavailable.')
+    if(op==='report'&&q!==p){
+      if(!['Harassment','Cheating','Spam'].includes(body.reason))fail(400,'Choose a report reason.')
+      if(!store.safetyEvent)fail(503,'Reports are available on hosted servers.')
+      await store.safetyEvent('report',q.id,p.id,body.reason)
+      return {ok:true}
+    }
+    if(op==='partyInvite'&&q!==p){
+      if(q.party||p.party?.size>=4)fail(409,'Party unavailable.')
+      if(q.invite?.until>Date.now()&&q.invite.by!==p)fail(409,'That pilot has a pending invite.')
+      q.invite={by:p,until:Date.now()+60000}
+      notice(q.id,p.name+' invited you. Open Players → Join party.')
+      revision++
+      return {ok:true}
+    }
+    if(op==='partyDecline'&&p.invite?.by===q){delete p.invite;revision++;return {ok:true}}
+    if(op==='partyJoin'&&q!==p){
+      if(p.party||p.invite?.by!==q||p.invite.until<=Date.now()||q.party?.size>=4||
+         q.party&&[...q.party].some(m=>hidden(m,p)))fail(409,'Invitation no longer available.')
+      delete p.invite
+      q.party??=new Set([q])
+      p.party=q.party
+      p.party.add(p)
+      for(const member of p.party)notice(member.id,p.name+' joined the party.')
+      revision++
+      return {ok:true}
+    }
     if(op==='tradeInvite'&&q!==p){
       notice(q.id,p.name+' wants to trade. M → Teleports → Trade & raids.')
       return {ok:true}

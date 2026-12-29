@@ -4,6 +4,7 @@ import {culture,civicPlace,speakerFor,customs} from './cultures.js'
 import {basesOf,baseDistance} from './obstacles.js'
 import {hire} from './companions.js'
 import {realm,nearestSite} from './realms.js'
+import {fair} from './calendar.js'
 import { W, H, hash, distance } from './world.js'
 import { weather } from './climate.js'
 import {guardStrike} from './provinces.js'
@@ -191,6 +192,9 @@ function errand(game, e, p, map, shift, sky) {
   } else if (hour >= 12 && hour < 14 && (!busy || early === (hour < 13))) {
     activity = 'At market'
     sites = ['market']
+  } else if (!guard && map.fair?.festive && hour>=14 && hour<17 && (!busy || early===(hour<15.5))) {
+    activity=map.fair.activity
+    sites=map.fair.sites
   } else if (hour >= 17.5 && hour < 18.5 && !guard && map.places.market && (!busy || early === (hour < 18))) {
     activity = 'Packing up'
     sites = ['market']
@@ -264,6 +268,7 @@ export function roam(game, e, dt) {
   if (map.shift !== shift) {
     map.shift = shift
     map.sky = weather(s)
+    map.fair=s.realms&&fair(s)
   }
   if(e.patrol&&game.zone.alarm==='defend'){
     if(!p.enemy||p.enemy.gone||now>=p.next||!game.zone.objects.includes(p.enemy)){
@@ -407,12 +412,16 @@ export function talk(game, e) {
     if(!memory.hired&&memory.trust>=2)options.push(['Recruit · 32 crowns',()=>{
       if(hire(game,citizen)){memory.hired=true;game.emit('save')}
     }])
-    options.push(['Local news',()=>answer(news?.line||court.rumor)],['Back',menu])
+    const event=fair(s)
+    options.push(['Local news',()=>answer((news?.line||court.rumor)+'\n\n'+event.name+' in '+event.host.name+
+      ' · Day '+event.day+' of 3. We gather on day 3 at 14:00 if the weather holds. Your pledge goes through Realm → Reports.')],['Back',menu])
     say(story+'\nI live at '+citizen.address+' near '+town.name+'.\nTrust '+memory.trust+' · '+a.name+' standing '+a.rep+
       (memory.hired?'':memory.last===day?'\nVisit again tomorrow.':'\nTwo favors earn a chance to recruit me.'),options)
   }
   function menu() {
-    say(`${time}, Courier. ${hello} ${after}`, [
+    const festival=s.realms&&fair(s)
+    const detail=festival?.festive?'Today is '+festival.name+'! '+court.custom:after
+    say(`${time}, Courier. ${hello} ${detail}`, [
       ['Your story', () => answer(e.citizen ? recollection(court,e,person) : person.line)],
       ['Any advice?', () => advice(tip)],
       Number.isInteger(s.frontier)?['About this world', () => answer(game.w.tip)]:['About Nell', () => answer(note)],

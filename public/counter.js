@@ -2,9 +2,10 @@ import {ingredientPlan} from './harvests.js'
 import {icon} from './art/icons.js'
 import {portrait} from './art/portraits.js'
 import {coachDeal} from './expeditions.js'
+import {fair,buyHamper,hamperCost} from './calendar.js'
 import {goods,localSupply,nearestSite,price,quoteTrade,trade} from './realms.js'
 import {itemArt} from './pack-art.js'
-import {label} from './professions.js'
+import {label,describe} from './professions.js'
 import {cargo,cargoArt,localCargo} from './cargo.js'
 import {quoteCargo,tradeCargo} from './imports.js'
 import {stacks} from './pack.js'
@@ -52,7 +53,8 @@ export function counter(game,body,{btn,openPanel,close},service){
   const keeper=service?.speaker||{name:trader?.name||site.name,role:'market',citizen:trader}
   const header=body.previousElementSibling,heading=header.querySelector('h2')
   header.prepend(face(keeper))
-  const place=service?.shop.place||site.name+' Market'
+  const coach=!service&&game.trader?.caravan?game.trader:null
+  const place=coach?fair(s).vendor+' · Caravan':service?.shop.place||site.name+' Market'
   const subtitle=service?keeper.name+' · '+({forge:'Smith',bakery:'Baker',chapel:'Healer',guild:'Guildmaster',inn:'Innkeeper'})[keeper.role]:
     s.inside==='moon'?'Vesper · Curio merchant':trader?keeper.name+' · Trader':'Town merchant'
   const caption=node('span','shopkeeper',subtitle)
@@ -126,10 +128,21 @@ export function counter(game,body,{btn,openPanel,close},service){
     const links=node('div','shopLinks')
     links.append(btn('Wallet',()=>openPanel('money'),'shopLink'),btn('Imports',()=>openPanel('village'),'shopLink'),
       btn('Starwire',()=>openPanel('exchange'),'shopLink'),btn('War & aid',()=>openPanel('council',2),'shopLink'))
-    if(game.trader?.caravan)links.lastElementChild.replaceWith(btn('Caravan',()=>{
-      const coach=game.trader
-      close();coachDeal(game,coach)
-    },'shopLink'))
+    if(coach){
+      links.lastElementChild.replaceWith(btn('Caravan',()=>{
+        close();coachDeal(game,coach)
+      },'shopLink'))
+      links.firstElementChild.replaceWith(btn('Hamper',()=>{
+        const event=fair(s)
+        if(event.sold){status.textContent='Sold out this season.';return}
+        close()
+        game.dialog(event.vendor+' · '+event.name,describe(event.goods)+'\nOne hamper per season.',[
+          ['Buy · '+hamperCost+' crowns',()=>{
+            const issue=buyHamper(game,coach,event.term)
+            if(issue)game.emit('toast',issue)
+          }],['Leave',()=>{}]])
+      },'shopLink'))
+    }
     shelf.append(links)
   }
   function switchShop(key){

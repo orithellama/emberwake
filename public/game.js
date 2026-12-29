@@ -22,6 +22,7 @@ import {initCargo,cargo} from './cargo.js'
 import {evade,markElites,eliteDamage} from './bloodsteel.js'
 import {rollHeirloom} from './heirlooms.js'
 import {attack,advanceShots,advanceBurns} from './combat.js'
+import {rollWindow} from './counterplay.js'
 import {initHotbar} from './hotbar.js'
 import {plants,initPlants,harvestId,brews} from './botany.js'
 import {initDisciplines,selected,wandPower,hasRangedWeapon} from './disciplines.js'
@@ -57,7 +58,7 @@ import {combatPerks,normalizeHero} from './hero.js'
 import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon} from './gear.js'
 import {initPack,settlePack,packFull,fitsPack,populateLoot,placeLoot,takeLoot} from './pack.js'
 import {talk,roam} from './town.js'
-import {trophies} from './bosses.js'
+import {trophies,threatened} from './bosses.js'
 import {tickGuardian,releaseGuard} from './guardian-ai.js'
 import {initFishing,fish,cook,fishPrompt,fishingTick,nearestLine,fishGuide,dishes} from './fishing.js'
 import {discover} from './wilds.js'
@@ -350,6 +351,8 @@ export class Game{
     if(s.continent&&!s.inside&&!s.i&&!s.j)s.waystones[this.zone.key]={i:0,j:0,r:s.r,x:0,y:-42,name:this.w.name}
     if(!s.inside&&this.isPinnedHere()&&(!s.pin.dispatch||!this.zone.objects.some(o=>o.story)))s.pin=null
     this.fx=[];this.hurt=1.2;this.flashUntil=0;this.swing=null;this.motion=null;this.dash=0;this.wet=0
+    this.counterUntil=0
+    delete this.counterReadyAt
     // A return through the same door must not strip a live throne's guards.
     if(this.zone.objects.some(o=>o.retinue)&&!this.zone.objects.some(o=>o.throne!=null&&!o.gone)){
       this.zone.objects=this.zone.objects.filter(o=>!o.retinue)
@@ -980,8 +983,15 @@ export class Game{
     }
   }
   dodge(){
-    if(this.dashCD>0)return
+    if(this.dashCD>0||this.fallen||this.victory)return
     if(!adv.spend(this,'dodge'))return
+    // Snapshot the danger at takeoff. Getting clear of the shape before it
+    // lands still earns the counter. Rolling beside it earns nothing.
+    for(const enemy of this.zone.objects){
+      const wave=enemy.warning
+      if(enemy.gone||!enemy.profile||!wave||wave.life<=0||wave.life>rollWindow)continue
+      if(threatened(wave.zones,this.s))wave.rollAt=this.counterReadyAt=this.time
+    }
     this.dash=dodgeTime(this.gravity);this.dashCD=1.1;this.hurt=Math.max(.35,this.dash,this.hurt);this.sound('bow')
     this.startMotion('roll',this.dash)
   }
@@ -1166,7 +1176,7 @@ export class Game{
     adv.recoverHealth(this,dt)
   }
   takeHit(base,source){
-    if(marked(this.s)&&bankRefuge(this.s,this.zone))return false
+    if(source?.kind!=='pilot'&&marked(this.s)&&bankRefuge(this.s,this.zone))return false
     // A parry or an invulnerability window still interrupts recovery.
     if(base>0)adv.engage(this)
     if(this.hurt||base>0&&evade(this,source))return false
@@ -1176,7 +1186,8 @@ export class Game{
     if(this.s.workshop.ward){base=Math.ceil(base*.5);this.s.workshop.ward--}
     const s=this.s,z=this.zone
     this.hurt=1.05;this.flashUntil=this.time+.45
-    const loss=Math.max(1,Math.ceil((base+s.r*2+Math.floor(z.depth/2))*this.damageTakenFactor)-(attuned(s)?2:0))
+    const danger=source?.kind==='pilot'?0:s.r*2+Math.floor(z.depth/2)
+    const loss=Math.max(1,Math.ceil((base+danger)*this.damageTakenFactor)-(attuned(s)?2:0))
     if(attacker?.elite?.name==='Bloodfang'&&!attacker.gone){
       attacker.hp=Math.min(attacker.max,attacker.hp+Math.ceil(Math.min(s.hp,loss)/4))
     }

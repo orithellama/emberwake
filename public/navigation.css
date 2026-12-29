@@ -35,7 +35,6 @@
 .menuLink canvas{width:1.45em;flex-shrink:0}
 .menuLink kbd{margin-left:auto;font:inherit;color:#c7a2c4;font-size:.8em}
 .menuLink:hover,.menuLink:focus-visible,.menuLink[aria-current]{background:#684058;color:#ffe089;outline-offset:-2px}
-.menuLink[aria-current]{box-shadow:inset 0 -2px #ecac6c}
 #menuIndex footer .menuLink{justify-content:center;min-height:36px;color:#eed6e0;background:#22172f}
 #menuIndex footer kbd{margin:0}
 #panel .body>.localTabs:first-child{flex-wrap:nowrap;gap:6px}

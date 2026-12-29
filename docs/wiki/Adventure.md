@@ -140,7 +140,7 @@ The host can read chat. Messages clear on disconnect. You follow the same story 
 
 ## Lantern Quay
 
-Open the map with M or press E at a waystone. Choose Teleports → Trade & raids. On a private server, choose Friends → Enter Lantern Quay. The town has its own supplies, shops, guilds and activity levels for each pilot and world.
+Open the map with M or press E at a waystone. Choose Teleports → Trade & raids. For self-hosted co-op, choose Friends → Enter Lantern Quay. The town has its own supplies, shops, guilds and activity levels for each pilot and world.
 
 - **Movement** Tap ground or use WASD
 - **Gather** Tap a resource or use E
@@ -186,7 +186,7 @@ Lantern Quay and the Wilderness share one personal vault. Stand inside a mint ri
 - **Protection** No attacks in or out
 - **Storage** Per pilot and world
 
-The town vault is separate from the bank in your personal campaign. You keep all supplies on defeat.
+Private PvP servers allow combat at banks. The town vault is separate from the bank in your personal campaign. You keep all supplies on defeat.
 
 ## Settings & local saves
 

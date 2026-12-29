@@ -8,13 +8,13 @@ import {createHash} from 'node:crypto'
 export async function bundleOnline(stage){
   const options={absWorkingDir:stage,bundle:true,format:'esm',target:'es2022',minify:true}
   const {metafile:{outputs}}=await build({...options,
-    entryPoints:['main.js','online-lobby.js','dropdowns.js','title.js'],
+    entryPoints:['main.js','online-lobby.js','dropdowns.js','title.js','my-servers.js'],
     outdir:stage,entryNames:'ew-[name]-[hash]',chunkNames:'ew-chunk-[hash]',
     metafile:true,splitting:true
   })
   // A separate worker global has no access to the entry point's module cache.
   await build({...options,entryPoints:['map-worker.js'],outfile:'map-worker.js',allowOverwrite:true})
-  for(const page of ['index','worlds','highscores','title']){
+  for(const page of ['index','worlds','highscores','title','my-servers']){
     const file=join(stage,page+'.html')
     const styles=[],preload=new Set()
     let html=(await readFile(file,'utf8'))

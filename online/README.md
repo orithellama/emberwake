@@ -46,7 +46,8 @@ The browser predicts controls immediately. The Node service validates ordered `p
 ## 1. Supabase
 
 1. Create one project. In **SQL Editor → New query**, paste the entire [installation SQL](../supabase/migrations/002_emberwake_online.sql) and click **Run** as `postgres`. It creates the private `emberwake` schema with eight tables and eight inspection views, and reports its status. On a fresh install expect World 1, seed 413, capacity 100, status offline, eight tables with RLS and `browser_access = false`. It comes online when Node claims the world. Re-running preserves players, passwords, world settings and active leases. Leave the schema out of the exposed Data API.
-2. **Leave the SQL Editor for this step.** An offline world with all eight tables is expected at this point. Set the game password once from a terminal in the project directory. The backslash command runs inside the [psql client](https://supabase.com/docs/guides/database/psql). Pasting it into the SQL Editor produces error `42601`. If the dedicated login is already configured, skip this step.
+   Then run [003 for hosted rooms](../supabase/migrations/003_private_servers.sql) and [004 for logins and moderation](../supabase/migrations/004_sessions_and_safety.sql). If 002 is already installed, start at 003. The upgraded schema has 13 tables. Existing characters stay in place.
+2. **Leave the SQL Editor for this step.** Set the game password once from a terminal in the project directory. The backslash command runs inside the [psql client](https://supabase.com/docs/guides/database/psql). Pasting it into the SQL Editor produces error `42601`. If the dedicated login is already configured, skip this step.
 
    From **Connect**, choose the matching connection type. Use the actual host shown by Supabase. Run **one** of these commands, entering the project administrator password when prompted.
 
@@ -75,7 +76,13 @@ The [sign-in page](https://emberwake.world/worlds.html) accepts an eight-digit c
 
 - [Resend SMTP](https://resend.com/docs/send-with-supabase-smtp) uses `smtp.resend.com`, port 465, user `resend`, and a send-only credential restricted to `emberwake.world`. Supabase stores the SMTP password. The sender is **Emberwake** at `login@emberwake.world`. Leave tracking off and keep the DKIM, SPF and return-path records in Cloudflare.
 - [Sign-in template](email/signin.html) and [other Auth templates](../scripts/auth-templates.js) share the banner at `/emberwake-mail.png`. Regenerate it with `node scripts/mail-banner.js` using Playwright. Deploy the public image and the code form before enabling the templates. To update the templates only, supply a temporary `SUPABASE_ACCESS_TOKEN` locally and run `npm run auth:templates`. Revoke that management token after setup. Never upload the management token or Resend key to Fly, Vercel or the game client.
-- The game server stores Supabase credentials in memory, renews active logins and checks identity on join. The browser's secure session cookie lasts at most 24 hours. Signing out closes the session in all tabs of that browser. A deployment or restart requires a fresh email. Account and campaign data survive.
+- The game server stores Supabase credentials in memory, renews active logins and checks identity on join. The browser's secure session cookie lasts at most 24 hours. Signing out closes the session in all tabs of that browser. Encrypted browser sessions allow refresh and restart recovery within that lifetime. Signing out deletes the record. A deployment from the older memory-only version requires one final login.
+
+### Operations
+
+Check [live timing samples](https://emberwake.world/api/performance) for p50, p95 and p99. Values cover server processing and WebSocket queue time, excluding Internet latency. The window is five minutes or 4,096 samples per category. There is no client tracking.
+
+Review `emberwake.safety_events` in the SQL Editor for reports or repeated invalid actions. A report is an allegation. Review it before taking action. Set a mute by inserting or updating `pilot_id` and `until_at` in `emberwake.chat_mutes`. Mutes are checked within 15 seconds of the next message. Restore access by deleting the row. The game role cannot grant or remove mutes.
 
 ### Where player data lives
 

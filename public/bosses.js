@@ -1,6 +1,13 @@
 import {realmBosses} from './boss-roster.js'
 export {storyBosses,surveyBosses,hiddenBosses,storyEnemy} from './boss-roster.js'
 
+// Only the defensive affinity turns. A dragon still breathes fire in phase III.
+const rotation=['fire','frost','spark']
+export function guardianAffinity(element,stage=1){
+  const index=rotation.indexOf(element)
+  return index<0?element:rotation[(index+stage-1)%3]
+}
+
 export const trophies=[
   {name:'Briarheart',icon:'heart',power:'Restore 4 health after every kill.'},
   {name:'Cinder Coil',icon:'fire',power:'Weapon hits ignite enemies for 3 extra damage.'},
@@ -44,15 +51,21 @@ export function crackArmor(game,boss,force,shatter=false,tool){
       game.fx.push({x:boss.x,y:boss.y-14,nova:35,ttl:.52,life:.52,color:'#ffc866'})
     }
   }
-  const left=boss.hp-force+blocked
+  // A sealed throne caps damage at its next threshold in applyDamage.
+  if(!boss.seals)advancePhase(game,boss,boss.hp-force+blocked)
+  return force-blocked
+}
+
+export function advancePhase(game,boss,left){
   const stage=left<boss.max*.33?3:left<boss.max*.68?2:1
   if(left>0&&stage>boss.stage){
     boss.stage=stage
     boss.cycle=0
-    game.emit('toast',stage===2?'Phase II  ·  Split attack':'Phase III  ·  Frenzy')
+    const weak=guardianAffinity(boss.element,stage+1)
+    const text=stage===2?'Phase II  ·  Split attack':'Phase III  ·  Frenzy'
+    game.emit('toast',weak&&boss.profile?text+'  ·  Weak to '+weak:text)
     if(!boss.warning)boss.nextWave=Math.min(boss.nextWave,game.time+.4)
   }
-  return force-blocked
 }
 
 const circle=(p,r,x=0,y=0)=>({x:p.x+x,y:p.y+y,r})

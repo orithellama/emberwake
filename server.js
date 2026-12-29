@@ -48,6 +48,16 @@ const aliases = {
 const compress=promisify(gzip)
 const cachedGzip=gzipCache()
 const canonicalHost=fly&&new URL(origin).host
+// Cache the public template only. Account state is applied per request below.
+let edgeTitle,mediaOrigin=''
+if(useDist&&fly&&origin==='https://emberwake.world'){
+  const {regionalMenu,mediaBase}=await import('./online/title-media.js')
+  edgeTitle=await regionalMenu(fileURLToPath(new URL('./dist/',import.meta.url)))
+  mediaOrigin=' '+mediaBase
+}
+const sockets=online?' '+origin.replace(/^http/,'ws'):''
+const policy=(media='')=>"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"+media+"; font-src 'self'"+media+"; connect-src 'self'"+sockets+"; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+const standardPolicy=policy(),titlePolicy=policy(mediaOrigin)
 const types = {'.webmanifest':'application/manifest+json', '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.wav':'audio/wav', '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp'}
 const handle=async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff')
@@ -68,8 +78,7 @@ const handle=async (req,res) => {
     if(req.url==='/wiki.html'||req.url.startsWith('/wiki.html?'))
       return res.writeHead(302,{Location:'https://wiki.emberwake.world/'+new URL(req.url,origin).search}).end()
   }
-  const sockets=online?' '+origin.replace(/^http/,'ws'):''
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'"+sockets+"; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  res.setHeader('Content-Security-Policy',standardPolicy)
   if(online&&req.url.startsWith('/api/'))return network.http(req,res)
   if(req.url==='/mobile'&&mobile)return mobile(req,res)
   if(req.url==='/party'&&party)return party(req,res)
@@ -86,7 +95,17 @@ const handle=async (req,res) => {
     const asset=new URL(file,import.meta.url)
     if(online && path==='/sw.js')throw Error()
     if(online && (path==='/index.html'||path==='/title.html')){
-      const html=(await readFile(asset,'utf8')).replace('<head>','<head>\n<meta name="emberwake-online" content="true">')
+      const mode=local?'local':'supabase'
+      const regional=path==='/title.html'&&edgeTitle
+      if(regional)res.setHeader('Content-Security-Policy',titlePolicy)
+      let html=(regional||await readFile(asset,'utf8')).replace('<head>','<head>\n<meta name="emberwake-online" content="true" data-auth="'+mode+'">')
+      if(path==='/title.html'){
+        // Render the correct label on the very first paint, even after a refresh.
+        // Auth errors must never prevent the public title from loading.
+        try{if(await network.signedIn(req))html=html.replace('>Play online</span>','>Play now</span>')}
+        catch{console.warn('Login status temporarily unavailable.')}
+        res.setHeader('Vary','Cookie')
+      }
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
       return res.end(html)
     }

@@ -4,13 +4,13 @@ import {portrait} from './art/portraits.js'
 // One inbox per socket. The campaign and exported files never contain
 // conversation history, social links, credentials or profile information.
 export function socialPanel({rpc,session,toast,el,btn,onRename}){
-  let people=[],blocked=[],revision,active,refreshing,inviteAt=0
+  let party=[],people=[],blocked=[],revision,active,refreshing,inviteAt=0
   const inbox=[],unread=new Map()
   const helper=text=>el('div','desc',text)
   const visible=()=>active?.root.isConnected&&!active.root.closest('[hidden]')
   const find=id=>people.find(p=>p.id===id)
   function badge(){
-    const count=[...unread.values()].reduce((sum,n)=>sum+n,0)+people.filter(p=>p.incoming).length
+    const count=[...unread.values()].reduce((sum,n)=>sum+n,0)+people.filter(p=>p.incoming||p.invited).length
     const button=document.getElementById('worldPilots')
     if(button)button.dataset.news=count?String(Math.min(99,count)):''
   }
@@ -18,6 +18,11 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
     if(refreshing)return refreshing
     const start=revision
     refreshing=rpc({op:'social'}).then(data=>{
+      if(JSON.stringify(party)!==JSON.stringify(data.party||[])){
+        for(let i=inbox.length-1;i>=0;i--)if(inbox[i].channel==='party')inbox.splice(i,1)
+        unread.delete('party')
+        party=data.party||[]
+      }
       people=data.players
       blocked=data.blocked
       badge()
@@ -37,7 +42,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       const {from,kind,text,name}=event
       if(kind==='notice'){toast(text);continue}
       const mine=from===session.id
-      const channel=kind==='dm'?(mine?event.target:from):'local'
+      const channel=kind==='party'?'party':kind==='dm'?(mine?event.target:from):'local'
       inbox.push({from,channel,name,text,mine})
       if(inbox.length>200)inbox.shift()
       if(!mine&&(!visible()||active.channel!==channel)){
@@ -61,6 +66,10 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
     const view=active={root,paint,messages(){
       if(chatPaint)chatPaint()
       else if(!mode&&tab==='Friends')list()
+      else if(!mode&&tab==='Players'){
+        const chat=pane.querySelector('.partyChat')
+        if(chat)chat.textContent=withCount('Party chat',unread.get('party'))
+      }
       labels()
     }}
     for(const key of ['Players','Friends','Local chat','Blocked']){
@@ -74,8 +83,9 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
         let count=0
         if(key==='Friends'){
           count=people.filter(p=>p.incoming).length
-          for(const [id,n] of unread)if(id!=='local')count+=n
+          for(const [id,n] of unread)if(id!=='local'&&id!=='party')count+=n
         }
+        if(key==='Players')count=people.filter(p=>p.invited).length+(unread.get('party')||0)
         if(key==='Local chat')count=unread.get('local')
         button.textContent=withCount(key,count)
         button.classList.toggle('current',key===tab)
@@ -85,19 +95,19 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
     function actions(p){
       target=p;mode='actions';paint()
     }
-    async function send(op,id){
+    async function send(op,id,reason){
       if(busy)return
       busy=true
       try{
-        await rpc({op,target:id})
+        await rpc({op,target:id,reason})
         if(op==='block'||op==='remove'){
           unread.delete(id)
           for(let i=inbox.length-1;i>=0;i--)if(inbox[i].from===id||inbox[i].channel===id)inbox.splice(i,1)
         }
-        if(op==='block'||op==='decline'||op==='remove'){target=null;mode=''}
+        if(op==='block'||op==='decline'||op==='remove'||op.startsWith('party')||op==='report'){target=null;mode=''}
         await refresh()
         if(active!==view)return
-        note.textContent=({request:'Friend request sent.',accept:'Friend added.',decline:'Request declined.',remove:'Friend removed.',block:'Pilot blocked.',unblock:'Pilot unblocked.'})[op]
+        note.textContent=({partyInvite:'Invitation sent for 60 seconds.',partyJoin:'Party joined.',partyLeave:'Party left.',partyDecline:'Invitation declined.',report:'Report sent for review.',request:'Friend request sent.',accept:'Friend added.',decline:'Request declined.',remove:'Friend removed.',block:'Pilot blocked.',unblock:'Pilot unblocked.'})[op]
       }catch(err){note.textContent=err.message}
       finally{busy=false}
     }
@@ -115,16 +125,23 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
           line.append(el('span','',p.name),btn('Unblock',()=>send('unblock',p.id)))
         }else{
           const place=!p.online?'Offline':p.frontier?'Lantern Quay':'Online'
-          const state=p.incoming?'Friend request':p.sent?'Requested':p.friend?'Friend · '+place:place
+          const state=p.party?'Party · '+place:p.incoming?'Friend request':p.sent?'Requested':p.friend?'Friend · '+place:place
           name.append(helper(state))
           line.append(name)
-          if(p.incoming)line.append(btn('Accept',()=>send('accept',p.id)),btn('Decline',()=>send('decline',p.id)))
+          if(p.invited)line.append(btn('Join party',()=>send('partyJoin',p.id)),btn('Decline',()=>send('partyDecline',p.id)))
+          else if(p.incoming)line.append(btn('Accept',()=>send('accept',p.id)),btn('Decline',()=>send('decline',p.id)))
           else if(p.friend)line.append(btn(withCount('Message',unread.get(p.id)),()=>{target=p;mode='dm';paint()}))
           else line.append(btn('Actions',()=>actions(p)))
         }
         rows.append(line)
       }
       pane.replaceChildren(rows)
+      if(party.length&&tab!=='Blocked'){
+        const actions=el('div','actions')
+        actions.append(btn(withCount('Party chat',unread.get('party')),()=>{mode='party';target=null;paint()},'action partyChat'),
+          btn('Leave party',()=>send('partyLeave')))
+        pane.prepend(helper('Party · '+party.join(', ')),actions)
+      }
       if(tab==='Players')pane.prepend(helper('Right-click or hold a pilot for actions. Press Enter for local chat.'))
     }
     async function inspect(p){
@@ -154,15 +171,17 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       }catch(err){body.textContent=err.message}
     }
     function conversation(p){
-      const channel=p?.id||'local'
+      const group=mode==='party',channel=group?'party':p?.id||'local'
       view.channel=channel
       const log=el('div','worldMessages')
       log.setAttribute('role','log')
-      log.setAttribute('aria-label',p?'Messages with '+p.name:'Local chat')
+      log.setAttribute('aria-label',group?'Party chat':p?'Messages with '+p.name:'Local chat')
       const form=el('form','socialForm'),input=el('input'),submit=el('button','action primary','Send')
-      if(p)pane.append(btn('‹ '+p.name,()=>actions(p)))
+      const roster=group?btn('',()=>{mode='';paint()}):null
+      if(group)pane.append(roster)
+      else if(p)pane.append(btn('‹ '+p.name,()=>actions(p)))
       else pane.append(helper('Nearby players within 140 px. Friends can whisper from anywhere.'))
-      input.placeholder=p?'Whisper to '+p.name:'Talk to nearby players…'
+      input.placeholder=group?'Talk to your party…':p?'Whisper to '+p.name:'Talk to nearby players…'
       input.setAttribute('aria-label','Message')
       input.autocomplete='off';input.maxLength=240;input.enterKeyHint='send'
       form.append(input,submit)
@@ -172,7 +191,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
         if(!text||submit.disabled)return
         submit.disabled=true;note.textContent=''
         try{
-          await rpc({op:'chat',text,target:p?.id})
+          await rpc({op:'chat',text,target:p?.id,...(group?{party:true}:{})})
           if(input.value.trim()===text)input.value=''
         }catch(err){note.textContent=err.message}
         finally{submit.disabled=false;input.focus()}
@@ -180,6 +199,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       pane.append(log,form)
       let latest
       chatPaint=()=>{
+        if(roster)roster.textContent='‹ Party · '+party.join(', ')
         input.disabled=submit.disabled=!!p&&!find(p.id)?.online
         if(p)note.textContent=input.disabled?'Friend offline.':''
         unread.delete(channel);badge()
@@ -202,6 +222,8 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       input.focus({preventScroll:true})
     }
     function paint(){
+      if(mode==='party'&&!party.length)mode=''
+      if(mode==='party'&&chatPaint){chatPaint();labels();return}
       if(mode==='inspect')return
       if(chatPaint&&(mode==='dm'||tab==='Local chat'&&!mode)&&view.channel===(target?.id||'local')){chatPaint();labels();return}
       chatPaint=null;view.channel=null
@@ -233,10 +255,17 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
           add('Accept',()=>send('accept',p.id))
           add('Decline',()=>send('decline',p.id))
         }else add(p.sent?'Requested':'Add friend',()=>send('request',p.id)).disabled=!!p.sent
+        if(p.invited)add('Join party',()=>send('partyJoin',p.id))
+        else if(p.online!==false&&!p.party)add('Invite to party',()=>send('partyInvite',p.id))
         add('Block',()=>send('block',p.id))
+        if(p.online!==false)add('Report',()=>{
+          choices.replaceChildren(helper('Report '+p.name+' for'))
+          for(const reason of ['Harassment','Cheating','Spam'])add(reason,()=>send('report',p.id,reason))
+          add('Cancel',paint)
+        })
         card.append(choices,helper('Meet in Lantern Quay to exchange supplies.'))
         pane.append(card)
-      }else if(mode==='dm'||tab==='Local chat')conversation(target)
+      }else if(mode==='party'||mode==='dm'||tab==='Local chat')conversation(target)
       else list()
       labels()
     }

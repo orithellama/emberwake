@@ -12,6 +12,7 @@ const files=[
   'asset-cache.js','frontier.js','world-store.js','online/README.md','online/protocol.md',
   'online/deploy/example.env','online/deploy/emberwake.service','online/deploy/nginx.conf',
   'online/deploy/supabase-ca.crt','supabase/migrations/002_emberwake_online.sql',
+  'supabase/migrations/003_private_servers.sql','supabase/migrations/004_sessions_and_safety.sql',
   'test/online-server.js'
 ]
 for(const dir of ['dist','online','public']){

@@ -64,6 +64,8 @@ function lobby(){
     return params.get('confirm')
   }
   let hash=readLink()
+  const next=new URLSearchParams(location.search).get('next')
+  const afterLogin=next==='servers'?'/my-servers.html':next==='create'?'/my-servers.html#create':null
   try{
     const message=sessionStorage.getItem(key+'error')
     sessionStorage.removeItem(key+'error')
@@ -143,11 +145,10 @@ function lobby(){
   const availability=w=>!w?.available?'Offline':w.online>=w.capacity?'Full':'Open'
   function enter(id){
     if(busy||!pilot||availability(worlds.find(w=>w.id===id))!=='Open')return
-    try{
+    if(mode==='local')try{
       sessionStorage.setItem(key+'name',pilot.name)
-      if(mode==='local')sessionStorage.setItem(key+'token',localToken)
-      else sessionStorage.removeItem(key+'token')
-    }catch{return warning('Enable browser storage to join a world.')}
+      sessionStorage.setItem(key+'token',localToken)
+    }catch{return warning('Enable browser storage for the local demo.')}
     location.assign('/?world='+id)
   }
   // Patch only changed text and remove vanished rows. Polling keeps keyboard
@@ -222,6 +223,7 @@ function lobby(){
     if(mode==='local')designer()
   }
   async function onlineFriends(){
+    if(afterLogin)return
     const current=pilot
     try{
       const data=await request('friends/online',{headers:demoHeaders(localToken)})
@@ -242,7 +244,14 @@ function lobby(){
     }
   }
   function openDirectory(user){
-    if(mode==='local')try{sessionStorage.setItem(key+'token',localToken)}catch{}
+    if(mode==='local')try{
+      sessionStorage.setItem(key+'token',localToken)
+      sessionStorage.setItem(key+'name',user.name)
+    }catch{}
+    if(afterLogin){
+      location.replace(afterLogin)
+      return
+    }
     pilot=user
     code.value=email.value=''
     update($('pilotName'),user.name)
@@ -333,7 +342,7 @@ function lobby(){
       hash=null
       code.value=''
       await account()
-      if(!pilot&&stage!=='create')message('Enable cookies for this site and request a new code.',true)
+      if(!afterLogin&&!pilot&&stage!=='create')message('Enable cookies for this site and request a new code.',true)
       if(pilot)void onlineFriends()
     })
   }

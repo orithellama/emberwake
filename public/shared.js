@@ -16,7 +16,11 @@ const areas={village:'Lantern Quay',raid:'Briar Hollow',arena:'Beacon Hill',wild
 const remaining=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 export function sharedPages(){
   return [
-    ['frontier','Lantern Quay','portal','Open the map with M or press E at a waystone. Choose Teleports → Trade & raids. On a private server, choose Friends → Enter Lantern Quay. The town has its own supplies, shops, guilds and activity levels for each pilot and world.',
+    ['servers','Private servers','portal','Choose My servers on the title screen. Sign in, choose a room and enter its password. Create server lets you pick a name, password, seed, player limit and combat rules.',
+      {Capacity:'2–8 simultaneous players',Ownership:'One server per account',Rankings:'Official World 1 only'},'PvE disables player attacks and duels. Private PvP allows attacks in settlements and at banks, without a skull. Face a nearby player and attack. In Lantern Quay, tap a rival first. Each server keeps its own progress.'],
+    ['parties','Parties and reports','pilot','Press P and select a player. Invite them to a party. They can accept in Players for one minute. Open Party chat to reach the group across the world.',
+      {Party:'Up to 4',Chat:'Members only'},'Leave the party in Players. Block removes the shared party connection. To report abuse, select a player, choose Report and pick a reason. Reports go to the server operators.'],
+    ['frontier','Lantern Quay','portal','Open the map with M or press E at a waystone. Choose Teleports → Trade & raids. For self-hosted co-op, choose Friends → Enter Lantern Quay. The town has its own supplies, shops, guilds and activity levels for each pilot and world.',
       {Movement:'Tap ground or use WASD',Gather:'Tap a resource or use E',Healing:'Q or Tonic'},'Leave Lantern Quay to return to your personal campaign. Rejoin the same world to resume your town activities.'],
     ['raid','Briar Hollow raids','sword','Choose Raid. Fight beside the other pilots in real time. Toggle Attack and stay within range. A red circle marks a coming blast. Tap outside it before it fills.',
       {Reach:'96 px',Tonic:'40 HP','New wave':'18 seconds after a clear'},'Hit a foe in its last 30 seconds to earn XP. Every ten minutes, three guardian and six minion kills pay bounties. Only guardians pay shards. Highest damage earns one extra. Return to Lantern Quay to heal.'],
@@ -24,16 +28,16 @@ export function sharedPages(){
       {Reach:'96 px','Next sector':'12 seconds','Guardian bounty':'22 crowns and 1–2 shards'},'Strike the guardian within 30 seconds of victory to record a clear. Each circuit increases the challenge. Bounty limits are shared with Briar Hollow. Open ? for the server records.'],
     ['projects','Collaborative building','hammer','Choose Build in the village. Each donation pays for one bundle. All pilots on this host share the same construction sites.',
       {Well:'+20 max HP',Forge:'5 weapon upgrades',Market:'Player shops',Inn:'20 HP restored on each raid kill'},'Walk to a village resource and gather. Every pilot can use finished projects.'],
-    ['market','Player shops & trading','coin','Choose Trade and send an offer to another pilot in Lantern Quay. After building the market, list goods in your public shop for crowns. The host reserves the goods until they sell or return.',
-      {Offers:'4 per owner',Expiry:'24 hours',Price:'1–999 per lot'},'Choose Buy or Accept for the whole lot. Cancel to recover unsold stock. Shops can sell while the owner is away. Public listings cost 2 crowns each.'],
-    ['guild','Guilds & alliances','shield','Found a guild or accept an invitation at Lantern Quay. Leaders can invite unaffiliated pilots and propose a pact. The other leader must accept it.',
+    ['market','Quay Exchange','coin','Choose Trade and send an offer to another pilot in Lantern Quay. After building the market, sell for crowns, post buy orders or auction supplies for ten minutes. Price history lists recent completed trades. The host reserves the goods until they sell or return.',
+      {Offers:'4 per owner',Expiry:'24 hours',Price:'1–999 per lot'},'Choose Buy or Accept for the whole lot. Cancel to recover unsold stock. Bids are reserved until outbid or settled. Auctions with bids cannot be cancelled. Shops can sell while the owner is away. Public listings cost 2 crowns each.'],
+    ['guild','Guilds & alliances','shield','Found a guild or accept an invitation at Lantern Quay. Leaders can invite unaffiliated pilots and propose a pact. Build three hall levels for +2 raid damage each. Earn guild achievements for construction, a joint boss kill and capturing territory. The other leader must accept it.',
       {Members:'Up to 16',Alliances:'No friendly fire'},'Allied guilds share territory bonuses. When a leader leaves, the next member takes over.'],
     ['arena','Beacon Hill territories','skull','Confirm PvP to enter Beacon Hill. Hold any marked ring with your guild for eight seconds. Rival pilots inside interrupt the capture. Allies share each territory’s perk.',
       {Beacon:'+2 crowns per bounty',Tidewell:'+15 HP per tonic',Redoubt:'+3 raid damage',Defeat:'No inventory loss'},'Beacon Hill is sanctioned PvP. Territory fights grant no skull. Return to the village to leave.'],
     ['wilderness','The Wilderness','skull','Choose Teleports → Wilderness on the map or PvP in Lantern Quay. Confirm with Enter Wilderness. Outside the bank ring, tap a rival to target them. Press Attack or Space to fire. Each hit marks the attacker with a skull for one real hour from the latest hit, even across sign-outs.',
       {Reach:'96 px',Cooldown:'0.6 seconds',Defeat:'Keep supplies, no ranked wins'},'Guards attack marked pilots at Lantern Quay, in towns and at ports. Take shelter inside a bank or its mint ring. In other towns, dodge the red circle. Guard shots deal 24 plus three times your local level before armor.'],
     ['bank','Bank sanctuaries','coin','Lantern Quay and the Wilderness share one personal vault. Stand inside a mint ring and select Bank to deposit or withdraw whole stacks of supplies.',
-      {Protection:'No attacks in or out',Storage:'Per pilot and world'},'The town vault is separate from the bank in your personal campaign. You keep all supplies on defeat.'],
+      {Protection:'No attacks in or out',Storage:'Per pilot and world'},'Private PvP servers allow combat at banks. The town vault is separate from the bank in your personal campaign. You keep all supplies on defeat.'],
   ].map(([id,name,art,description,stats,source])=>({id:'shared-'+id,name,category:'Guides',art:['icon',art],description,stats,source}))
 }
 
@@ -195,7 +199,7 @@ function scene(canvas,locations) {
       const {x,y,radius}=s.bank
       circle(x,y,radius,'#89ffe3','#3adcac40')
       sprite(g,picture('bank'),x,y-24)
-      label(x,y-65,'Bank · Safe','#97ffe3',14)
+      label(x,y-65,s.mode==='pvp'?'Bank · PvP':'Bank · Safe',s.mode==='pvp'?'#ff9697':'#97ffe3',14)
     }
     if(s.me.skullUntil>t){
       label(441,18,'Skull  '+remaining(s.me.skullUntil-t),'#ff9585',16)
@@ -303,11 +307,11 @@ function tradingPanel(host,s,send,buyer) {
   const goods=Object.entries(labels)
   const people=s.players.filter(o=>o.id!==s.id)
   const stores=complete(s.projects[1])
-  host.append(n('h3',buyer?'Trade with '+buyer.name:'Trade & shops'))
+  host.append(n('h3',buyer?'Trade with '+buyer.name:'Quay Exchange'))
   const targets=people.map(o=>[o.id,'Trade with '+o.name+' · '+o.id.slice(0,5)])
-  if(stores)targets.unshift(['','My public shop'])
+  if(stores)targets.unshift(['','Sell for crowns'],['buy','Buy supplies'],['auction','Auction · 10 minutes'])
   if(!stores)host.append(n('div','Build the market to open a shop. Direct offers work with any pilot in Lantern Quay.','desc'))
-  else host.append(n('div','Public shop listing fee · 2 crowns, nonrefundable. Direct offers are free.','desc'))
+  else host.append(n('div','Public listings cost 2 crowns. Prices cover the whole lot. Direct trades are free.','desc'))
   if(buyer&&!people.some(p=>p.id===buyer.id)){
     host.append(n('div','Waiting for '+buyer.name+' to enter Lantern Quay.','serverNotice'))
   }else if(targets.length) {
@@ -324,14 +328,26 @@ function tradingPanel(host,s,send,buyer) {
     const qty=count('Offer quantity'),price=count('Requested quantity')
     sell.value='wood'
     price.value='3'
-    const direct=()=>{ask.disabled=!who.value;if(!who.value)ask.value='coin'}
+    const post=button('Post offer',()=>send(who.value==='auction'?'auction':'list',
+      {item:sell.value,qty:+qty.value,want:ask.value,price:+price.value,buyer:who.selectedIndex<(stores?3:0)?null:who.value}),true)
+    const second=n('span','For')
+    const direct=()=>{
+      const shop=stores&&who.selectedIndex<3,buy=shop&&who.value==='buy',timed=shop&&who.value==='auction'
+      ask.disabled=shop&&!buy
+      sell.disabled=buy
+      sell.options[0].disabled=shop&&!buy
+      ask.options[0].disabled=buy
+      if(buy){sell.value='coin';if(ask.value==='coin')ask.value='wood'}
+      else if(shop){ask.value='coin';if(sell.value==='coin')sell.value='wood'}
+      post.textContent=timed?'Start auction':buy?'Place buy order':'Post offer'
+      second.textContent=timed?'Min.':'For'
+    }
     who.onchange=direct;direct()
-    const post=button('Post offer',()=>send('list',{item:sell.value,qty:+qty.value,want:ask.value,price:+price.value,buyer:who.value||null}),true)
     const bid=n('div','','marketForm')
-    bid.append(n('span','Offer'),sell,qty,n('span','For'),ask,price)
+    bid.append(n('span','Offer'),sell,qty,second,ask,price)
     host.append(who,bid,post)
   }
-  host.append(n('p','Goods stay in escrow until a pilot accepts or the offer expires after 24 hours. Prices cover the whole lot.','desc'))
+  host.append(n('p','Orders reserve your offer for 24 hours. Auction bids are binding. Outbid players get their crowns back immediately.','desc'))
   const notices=n('div')
   host.append(notices)
   return snap=>{
@@ -341,13 +357,37 @@ function tradingPanel(host,s,send,buyer) {
       const mine=o.owner===snap.id
       const info=mine?(o.buyer?'Offered to '+o.recipient:'Your shop'):o.name+(o.buyer?' · Personal offer':' · Shop')
       const options=[]
+      if(o.auction){
+        const time=remaining(Math.max(0,o.until-snap.t))
+        if(!mine&&!o.leading){
+          const minimum=o.price+(o.hasBid?1:0)
+          const value=n('input')
+          value.type='number';value.min=minimum;value.max=999;value.value=minimum
+          value.setAttribute('aria-label','Bid in crowns')
+          const bid=button('Bid',()=>send('bid',{order:o.id,amount:+value.value}),true)
+          bid.disabled=minimum>999||snap.me.bag.coin<minimum
+          options.push(value,bid)
+        }else if(mine&&!o.hasBid)options.push(button('Cancel',()=>send('cancel',{order:o.id})))
+        notices.append(row((o.leading?'Winning · ':mine?'Your auction · ':o.name+' · ')+time+' left',
+          amount(o.item,o.qty)+' · '+(o.hasBid?'High bid ':'Starts at ')+amount('coin',o.price),...options))
+        continue
+      }
       if(!mine) {
-        const accept=button(o.buyer?'Accept':'Buy',()=>send('take',{order:o.id}),true)
+        const accept=button(o.buyer?'Accept':o.item==='coin'?'Sell':'Buy',()=>send('take',{order:o.id}),true)
         accept.disabled=snap.me.bag[o.want]<o.price
         options.push(accept)
       }
       if(mine||o.buyer)options.push(button(mine?'Cancel':'Decline',()=>send('cancel',{order:o.id})))
       notices.append(row(info,amount(o.item,o.qty)+' for '+amount(o.want,o.price),...options))
+    }
+    if(stores){
+      notices.append(n('h3','Price history'))
+      if(!snap.sales?.length)notices.append(n('p','Completed public trades appear here.','desc'))
+      for(const sale of snap.sales||[]){
+        const unit=+(sale.price/sale.qty).toFixed(2)
+        notices.append(row(amount(sale.item,sale.qty)+' · '+amount('coin',sale.price),
+          unit+' per unit · '+new Date(sale.at).toLocaleString()))
+      }
     }
   }
 }
@@ -364,6 +404,15 @@ function guildPanel(host,s,send) {
     host.append(form)
   } else {
     host.append(n('div',current.members.map(o=>o.name+(o.id===current.leader?' ★':'')).join(' · '),'desc'))
+    const build=button(current.hall?'Upgrade hall':'Build hall',()=>send('hall'),true)
+    build.disabled=!current.cost||!canAfford(s.me,current.cost)
+    host.append(row('Guild hall · '+current.hall+'/3 · +'+2*current.hall+' raid damage',
+      current.cost?bill(current.cost):'Fully upgraded',...(current.cost?[build]:[])))
+    host.append(n('h3','Guild achievements'))
+    for(const [done,title,hint] of [[current.hall,'Under one roof','Build a guild hall.'],
+      [current.raids,'Shoulder to shoulder','Two members hit the same boss before the kill. Clears · '+current.raids],
+      [current.captured,'Raise the flag','Hold and capture a territory.']])
+      host.append(row((done?'✓ ':'◇ ')+title,hint))
     if(leader)for(const o of s.players.filter(p=>!p.guild))
       host.append(row(o.name,'Free pilot',button('Invite',()=>send('invite',{to:o.id}))))
     const leave=button('Leave guild',()=>{
@@ -474,7 +523,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
       }})
       if(view==='trade') tickShop=tradingPanel(host,s,order,tradeWith)
       if(view==='bank'){
-        host.append(n('h3','Lantern Quay bank'),n('p','Safe inside the mint ring. Move a whole stack between your pack and the vault shared by both branches.'))
+        host.append(n('h3','Lantern Quay bank'),n('p',s.mode==='pvp'?'You can be attacked while banking. Move whole stacks to or from the vault.':'Safe inside the mint ring. Move a whole stack between your pack and the vault shared by both branches.'))
         for(const [item,label] of Object.entries(labels)){
           const carried=s.me.bag[item],stored=s.me.vault?.[item]||0
           const deposit=button('Deposit',()=>order('deposit',{item}))
@@ -486,7 +535,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
       }
       if(view==='target'){
         const rivals=s.players.filter(rival)
-        host.append(n('h3','Choose a target'),n('p',rivals.length?'Select a pilot, then press Attack. A hit marks you for one hour.':'No rivals outside the bank.'))
+        host.append(n('h3','Choose a target'),n('p',rivals.length?(s.mode==='pvp'?'Select a pilot, then press Attack.':'Select a pilot, then press Attack. A hit marks you for one hour.'):'No rivals outside the bank.'))
         for(const p of rivals)host.append(row(p.name,p.skulled?'Skulled':'Unmarked',button('Target',()=>{sheet('');selectTarget(p)})))
       }
       if(view==='help') {
@@ -501,7 +550,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
       }
       if(view==='arena'){
         host.append(n('h3','Wilderness'),
-          n('p','Outside the bank ring, pilots can attack you. Hitting a rival gives you a skull for one hour. City guards then attack you outside the bank. Defeat costs no supplies.'),
+          n('p',s.mode==='pvp'?'All zones allow PvP, even bank rings. No skull penalty.':'Outside the bank ring, pilots can attack you. Hitting a rival gives you a skull for one hour. City guards then attack you outside the bank. Defeat costs no supplies.'),
           button('Enter Wilderness',()=>go('wilderness'),true),
           n('h3','Enter Beacon Hill?'),
           n('p','Other pilots can attack you here. Hold a ring with your guild for eight seconds. Allies share each bonus. Defeat returns you to the village with all your supplies.'),
@@ -510,7 +559,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
       }
       panel.scrollTop=at
     }
-    const key=tickShop && JSON.stringify([s.orders,s.me.bag])
+    const key=tickShop && JSON.stringify([s.orders,s.me.bag,s.sales])
     if(tickShop && shopData!==key){shopData=key;tickShop(s)}
   }
   function sheet(next) {
@@ -523,18 +572,19 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
     updatePanel()
   }
   function rival(p){
-    return p.id!==s.id&&p.zone==='wilderness'&&!p.safe&&!p.ally
+    return p.id!==s.id&&p.zone===s.zone&&(s.mode==='pvp'||s.zone==='wilderness')&&!p.safe&&!p.ally
   }
   function selectTarget(p){
     auto=false
     targetId=rival(p)?p.id:null
     if(!targetId)return message(p.safe?'This pilot is safe in the bank.':'Allies cannot be targeted.')
-    message('Target · '+p.name+' · Attack to fire and receive a skull')
+    message('Target · '+p.name+(s.mode==='pvp'?' · Attack to fire':' · Attack to fire and receive a skull'))
   }
   function interact() {
     if(!s||view)return
     const me=s.players.find(o=>o.id===s.id)
-    if(me.safe)return sheet('bank')
+    if(s.mode==='pvp'&&targetId){auto=!auto;return}
+    if(me.atBank||me.safe)return sheet('bank')
     if(s.zone==='wilderness'&&!targetId)return sheet('target')
     if(s.zone==='village') {
       const resource=s.resources.find(o=>distance(me,o)<=48)
@@ -570,8 +620,9 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
     if(me.slash?.at && me.slash.at!==previous?.players.find(o=>o.id===s.id)?.slash?.at)play('gun')
     const peaceful=s.zone==='village'
     const wild=s.zone==='wilderness',target=s.players.find(p=>p.id===targetId&&rival(p))
-    if(wild&&(me.safe||!target)){auto=false;targetId=null}
-    if(view==='bank'&&!me.safe||view==='target'&&me.safe)sheet('')
+    pvp.hidden=s.mode==='pve'
+    if((wild||s.mode==='pvp'&&targetId)&&(me.safe||!target)){auto=false;targetId=null}
+    if(view==='bank'&&!me.atBank&&!me.safe||view==='target'&&me.safe)sheet('')
     for(const [b,z] of [[raid,'raid'],[trip,'expedition'],[village,'village'],[pvp,'arena']]){
       b.classList.toggle('primary',s.zone===z)
       b.disabled=s.zone===z
@@ -580,7 +631,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
     heal.hidden=peaceful
     heal.title='Restore up to '+s.me.tonic+' HP'
     heal.disabled=!s.me.bag.tonic||s.me.hp>=s.me.max
-    action.textContent=me.safe?'Bank':peaceful?'Gather':auto?'Cease fire':wild&&!targetId?'Target':'Attack'
+    action.textContent=s.mode==='pvp'&&target?(auto?'Cease fire':'Attack'):me.atBank||me.safe?'Bank':peaceful?'Gather':auto?'Cease fire':wild&&!targetId?'Target':'Attack'
     action.setAttribute('aria-pressed',String(auto))
     for(const k of Object.keys(labels))wallet[k].textContent=s.me.bag[k]
     hp.textContent=s.me.hp+'/'+s.me.max+' HP · Lv. '+(s.me.courierLevel||s.me.level)
@@ -589,7 +640,8 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
     if(sweep && distance(me,sweep)<=42 && !pending) {
       aim=null;stop=true;order('gather',{item:sweep.item});sweep=null
     }
-    if(received>noticeUntil)status.textContent=me.safe?'Safe inside the bank ring · No attacks in or out':
+    if(received>noticeUntil)status.textContent=s.mode==='pvp'?
+      (target?'Target · '+target.name+' · '+(distance(me,target)>s.wildReach?'Move closer':auto?'Firing':'Attack to fire'):'PvP everywhere · Tap a rival to target them. Banks are exposed.'):me.safe?'Safe inside the bank ring · No attacks in or out':
       peaceful&&me.skulled?'Guards deal '+s.watch.damage+' damage · Return to the bank!':
       wild?(target?'Target · '+target.name+' · '+(distance(me,target)>s.wildReach?'Move closer':auto?'Firing':'Attack to fire'):'PvP · Tap a rival or choose Target · Hits mark you for 1 hour'):
       peaceful?'Tap a resource to gather · Tap ground to walk':s.zone==='expedition'?s.expedition.hint:s.zone==='arena'?
@@ -645,9 +697,10 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
     }else moveTo(target)
   }
   function moveTo(target){
-    if(s.zone==='wilderness'){
+    if(s.zone==='wilderness'||s.mode==='pvp'){
       const pilot=hit(target)
       if(pilot)return selectTarget(pilot)
+      if(s.mode==='pvp'&&targetId){targetId=null;auto=false}
     }
     if(s.zone==='village'){
       const project=s.projects.find(o=>Math.abs(target.x-o.x)<42 && target.y>=o.y-56&&target.y<=o.y+17)

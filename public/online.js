@@ -13,13 +13,16 @@ const interrupted='Connection lost. Rejoin a world to resume your last saved cam
 // Official play is a separate page lifecycle. Never fall back to a local
 // slot, even if the world is full, the token expires or a save is rejected.
 export function officialWorld({world,current,correct,show,activity,back,toast,el,btn}){
+  const server=new URLSearchParams(location.search).get('server')??undefined
+  const demo=document.querySelector('meta[name="emberwake-online"]')?.dataset.auth==='local'
+  const destination=server===undefined?'/worlds.html':'/my-servers.html'
   let socket,session,serial=0,closed=false,leaving=false,syncing=false
   let foundPit=false,seq=0,inputTimer
   let inputs=[]
   // Predict locally, then send compact input batches in socket order. Never
   // send a save, rewards, or an asserted player position to the server.
   function input(command){
-    if(closed||leaving||!session)return
+    if(closed||leaving||recovering||!session)return
     if(command[4]==='pointermove'&&inputs.at(-1)?.[4]==='pointermove')inputs.pop()
     inputs.push(command)
     if(inputs.length>=45)sendInputs()
@@ -41,7 +44,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   const rosters={sync:new Map(),frontier:new Map()}
   const loading=document.querySelector('#loading')
   function lobby(message='',expired=false){
-    if(closed)return
+    if(closed||recovering&&!expired)return
     closed=true
     clearTimeout(inputTimer)
     clearTimeout(poll)
@@ -59,16 +62,20 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       }
       if(message)sessionStorage.setItem(prefix+'error',message)
     }catch{}
-    location.replace('/worlds.html')
+    location.replace(destination)
   }
   function rpc(data){
     if(data.op==='frontier'||data.op==='duel')sendInputs()
     return new Promise((resolve,reject)=>{
-      if(closed||socket.readyState!==WebSocket.OPEN)return reject(Error(interrupted))
+      if(closed||recovering&&data.op!=='join'||socket.readyState!==WebSocket.OPEN)return reject(Error(interrupted))
       const requestId=++serial
       const payload=JSON.stringify({...data,requestId})
       socket.send(payload)
-      const timer=setTimeout(()=>lobby(interrupted),15000)
+      const timer=setTimeout(()=>{
+        if(recovering)rejectWaiting()
+        else if(session&&!leaving)void recover()
+        else lobby(interrupted)
+      },15000)
       waiting.set(requestId,{resolve,reject,timer,op:data.op})
     })
   }
@@ -80,7 +87,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     waiting.delete(reply.requestId)
     clearTimeout(task.timer)
     if(reply.error){
-      task.reject(Error(reply.error))
+      task.reject(Object.assign(Error(reply.error),{status:reply.status}))
       if(reply.status===401)lobby(reply.error,true)
     }else{
       const result=reply.result
@@ -98,41 +105,103 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     }
   }
 
+  let recovering=false
+  function rejectWaiting(){
+    for(const task of waiting.values()){
+      clearTimeout(task.timer)
+      task.reject(Error(interrupted))
+    }
+    waiting.clear()
+  }
+  async function connect(){
+      // A fresh tab has no cached name. The official host resolves the
+      // pilot from its session cookie. Only the local demo needs a token.
+      const token=demo?sessionStorage.getItem(prefix+'token')||undefined:undefined
+      const name=demo?sessionStorage.getItem(prefix+'name')||token:undefined
+      if(demo&&!name)throw Error('Choose a local pilot.')
+      const url=new URL('/ws/'+world,location.origin)
+      url.protocol=url.protocol==='https:'?'wss:':'ws:'
+      const connection=socket=new WebSocket(url)
+      connection.onmessage=e=>{if(socket===connection)receive(e)}
+      connection.onclose=event=>{
+        if(socket!==connection||closed)return
+        if(recovering){rejectWaiting();return}
+        if(session&&!leaving&&[1001,1006,1011,1012,1013].includes(event.code))void recover()
+        else lobby(event.reason||interrupted,event.code===4401)
+      }
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('World took too long to answer.')),12000)
+        socket.onopen=()=>{clearTimeout(timer);resolve()}
+        socket.onerror=()=>{clearTimeout(timer);reject(Error('Could not connect to this world.'))}
+      })
+      const result=await rpc({op:'join',world:Number(world),server,token,name,delta:true})
+      if(result.world!==Number(world)||!Number.isInteger(result.seed))throw Error('Unexpected world. Please try again.')
+      return result
+  }
+  // Acquire a new seat and restore the host checkpoint. Never retry a trade,
+  // attack, or any other unconfirmed request from the previous connection.
+  async function recover(){
+    if(closed||recovering||leaving)return
+    recovering=true
+    clearTimeout(poll);clearTimeout(autosave);clearTimeout(inputTimer)
+    poll=autosave=inputTimer=null
+    rejectWaiting()
+    socket?.close()
+    inputs=[]
+    loading.hidden=false
+    loading.textContent='Connection lost · Reconnecting…'
+    exitFrontier?.()
+    exitFrontier=roster=null
+    for(const delay of [600,1300,2500,5000,9000,12000]){
+      await new Promise(resolve=>setTimeout(resolve,delay+Math.random()*250))
+      if(closed)return
+      try{
+        const {campaign,...info}=await connect()
+        if(closed)return socket.close()
+        if(!campaign||info.id!==session.id||info.seed!==session.seed)break
+        Object.assign(session,info)
+        rosters.sync.clear();rosters.frontier.clear()
+        seq=0
+        correct(campaign,'reconnect')
+        recovering=false
+        loading.hidden=true
+        toast('Reconnected · Last server save restored')
+        void sync()
+        return
+      }catch(error){
+        socket?.close()
+        if([401,403].includes(error.status))break
+      }
+    }
+    recovering=false
+    lobby(interrupted)
+  }
+
   async function join(start){
     loading.textContent='Joining World '+world+'…'
     try{
       // The lobby lists the enabled worlds. The socket server checks the
       // selected world is still hosted and has a seat when we arrive.
       if(!/^([1-9]|10)$/.test(world))return lobby('Select an official world.')
-      // Only the loopback demo uses a name as a test token.
-      const token=sessionStorage.getItem(prefix+'token')||undefined
-      const name=sessionStorage.getItem(prefix+'name')
-      if(!name)return lobby('Sign in to join a world.')
-      const url=new URL('/ws/'+world,location.origin)
-      url.protocol=url.protocol==='https:'?'wss:':'ws:'
-      socket=new WebSocket(url)
-      socket.onmessage=receive
-      socket.onclose=event=>lobby(event.reason||interrupted,event.code===4401)
-      await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>reject(Error('World took too long to answer.')),12000)
-        socket.onopen=()=>{clearTimeout(timer);resolve()}
-        socket.onerror=()=>{clearTimeout(timer);reject(Error('Could not connect to this world.'))}
-      })
-      const result=await rpc({op:'join',world:Number(world),token,name,delta:true})
-      if(result.world!==Number(world)||!Number.isInteger(result.seed))throw Error('Unexpected world. Please try again.')
+      const result=await connect()
       const {campaign,...info}=result
       session=info
       social=socialPanel({rpc,session,toast,el,btn,onRename:({name,canRename})=>{
-        if(sessionStorage.getItem(prefix+'token')===session.name)sessionStorage.setItem(prefix+'token',name)
-        sessionStorage.setItem(prefix+'name',name)
+        if(demo){
+          if(sessionStorage.getItem(prefix+'token')===session.name)sessionStorage.setItem(prefix+'token',name)
+          sessionStorage.setItem(prefix+'name',name)
+        }
         Object.assign(session,{name,canRename})
         current().s.hero.name=name
       }})
-      try{start(result.seed,campaign)}catch{
+      try{
+        start(result.seed,campaign)
+        if(server)toast(session.mode==='pvp'?'PvP everywhere · Attack nearby rivals. Banks are exposed.':'PvE only · Player attacks disabled')
+      }catch{
         return lobby('Could not open this campaign. Your previous checkpoint was kept.')
       }
       // A tab restored from the back/forward cache must obtain a fresh seat.
-      window.addEventListener('pageshow',e=>{if(e.persisted)location.replace('/worlds.html')})
+      window.addEventListener('pageshow',e=>{if(e.persisted)location.replace(destination)})
       window.addEventListener('pagehide',()=>{
         if(!closed&&!leaving)void flush().catch(()=>{})
         closed=true
@@ -147,12 +216,13 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     if(closed||leaving||syncing)return
     syncing=true
     try{
-      const {players,online,events,revision}=await rpc({op:'sync'})
+      const {players,online,events,revision,wounded}=await rpc({op:'sync'})
       if(closed||leaving)return
+      if(wounded)correct(wounded,'hit')
       updatePeers(current(),players)
       social.sync(events,revision)
       const g=current()
-      if(!foundPit&&!g.s.inside&&localBiome(g.s,g.zone)==='desert'){
+      if(session.mode!=='pve'&&!foundPit&&!g.s.inside&&localBiome(g.s,g.zone)==='desert'){
         foundPit=true
         toast('Desert duels · M → Teleports → Duel Arena')
       }
@@ -178,7 +248,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     }finally{writing=null}
   }
   function checkpoint(){
-    if(!autosave&&!leaving&&!closed)autosave=setTimeout(()=>saveNow(false),15000)
+    if(!recovering&&!autosave&&!leaving&&!closed)autosave=setTimeout(()=>saveNow(false),15000)
   }
   async function saveNow(manual=true){
     try{
@@ -228,10 +298,11 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       ['arena','Duel Arena','sun','Challenge another player in Sunscar Pit. Ranked duels use equal gear.'],
       ['wild','Wilderness','skull','Open PvP. Attack another player and city guards hunt you for one hour.']
     ]){
+      if(session.mode==='pve'&&id!=='town')continue
       const route=btn('',()=>travel(id),'waystoneRoute')
       route.setAttribute('aria-label',title)
       const label=el('span')
-      label.append(el('strong','',title),el('small','',desc))
+      label.append(el('strong','',title),el('small','',server&&id==='arena'?'Private duel · No official ranking.':session.mode==='pvp'&&id==='wild'?'Every zone allows PvP. No skull penalty.':desc))
       route.append(icon(art),label,el('span','routeArrow','›'))
       paths.append(route)
     }
@@ -240,13 +311,13 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   function panel(body){
     body.classList.add('friends')
     const head=el('div','row')
-    const who=el('div','info',session.name+' · World '+world)
+    const who=el('div','info',session.name+' · '+(session.serverName?session.serverName+' · '+(session.mode==='pvp'?'PvP everywhere':'PvE only'):'World '+world))
     const count=el('div','desc','Connecting…')
     who.append(count)
     head.append(courierPortrait(current().s),who,btn('Leave world',()=>leave()))
     const scores=el('a','action','Highscores ↗')
     scores.href='/highscores.html';scores.target='_blank';scores.rel='noopener'
-    head.insertBefore(scores,head.lastChild)
+    if(!server)head.insertBefore(scores,head.lastChild)
     body.append(head)
     if(saveHint){
       const retry=btn('Retry save',async()=>{
@@ -272,5 +343,5 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     next=pilot?{pilot}:{chat:true}
     show()
   }
-  return {join,leave,panel,destinations,contact,input,checkpoint,saveNow,settings:body=>social.settings(body),world,connected:true}
+  return {get recovering(){return recovering},join,leave,panel,destinations,contact,input,checkpoint,saveNow,settings:body=>social.settings(body),world,connected:true}
 }
