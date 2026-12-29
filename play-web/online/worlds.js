@@ -161,12 +161,16 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           frontier.leave(player.id)
           try{credit();await persist()}finally{await store.leave(key)}
         },
-        async rpc(body){
+        async rpc(body,transport){
           check()
           if(left)fail(409,'Already left.')
           if(body.op==='play'){
             if(frontier.active(player.id)&&Array.isArray(body.inputs)&&body.inputs.some(a=>a?.[0]==='step'))fail(409,'Finish the current activity first.')
-            const result=simulate().play(body,n=>frontier.courier(player.id,simulation.state,n))
+            const result=await simulate().play(body,n=>frontier.courier(player.id,simulation.state,n),()=>{
+              check()
+              if(left)fail(409,'Already left.')
+              transport?.check()
+            },transport?.metrics)
             dirty=true
             if(bind&&player.game!==simulation.game)bind(player,simulation.game,markHit)
             player.pos=simulation.position

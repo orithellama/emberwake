@@ -142,6 +142,9 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
 
 function connect(ws,id,world,authenticate,privateHost,metrics,store){
   let seat,closed=false,queue=Promise.resolve(),queued=0,bytes=0
+  const transport={metrics,check(){
+    if(closed||ws.readyState!==WebSocket.OPEN)fail(409,'Connection closed.')
+  }}
   const deadline=setTimeout(()=>ws.terminate(),10000)
   const limit=limiter()
   ws.alive=true
@@ -180,13 +183,14 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store){
         if(op==='inspect')limit('inspect',6,3000)
         if(['request','accept','decline','remove','block','unblock','rename'].includes(op))limit('social',15,30000)
         if(op==='frontier'&&body.command)limit('actions',12,1000)
-        result=await seat.rpc(body)
+        result=await seat.rpc(body,transport)
       }
       if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({requestId,result}))
       if(op==='leave')ws.close(1000)
       metrics.record(op==='join'?'join':op==='play'?'play':op==='frontier'?'activity':'other',start)
     }catch(error){
       const problem=error instanceof SyntaxError?{status:400,error:'Malformed request.'}:publicError(error)
+      if(op==='play'&&problem.status===429)metrics.record('inputRejected',start)
       if(seat&&(problem.status===400||problem.status===429)){
         if(++strikes===5&&store.safetyEvent)void store.safetyEvent('validation',seat.pilotId,null,'Repeated invalid or excessive actions').catch(()=>console.warn('Could not record validation event.'))
         if(strikes>=12)return ws.close(4400,'Too many invalid actions.')

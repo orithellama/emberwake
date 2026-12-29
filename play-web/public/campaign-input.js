@@ -1,7 +1,8 @@
 import {touchGesture} from './touch-controls.js'
 // Fixed simulation steps are independent of display refresh. No coordinates of
 // the player, damage, inventories, XP, rewards or client clocks cross the wire.
-export const stepMs=1000/30
+export const stepsPerSecond=30
+export const stepMs=1000/stepsPerSecond
 export const controlGroups=['#modal','.buildMode','.voyage','#hud']
 export const controlTypes=['button','input','select','textarea','[role="button"]','canvas','.flight-stick','#avatar']
 export const allowedKey=/^(?:[a-z1-9 ]|shift|enter|escape|arrow(?:up|down|left|right)|backspace|tab)$/i

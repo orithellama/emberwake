@@ -70,7 +70,11 @@ The following example performs one step and requests a checkpoint. Each line is 
 
 ### Campaign replay
 
-The browser predicts locally and sends ordered batches roughly every 100 ms. Start `seq` at 1 on each join and increment once per `play` batch. A batch holds 1–60 inputs. The server validates each input and applies time and action budgets. The game advances in fixed 1/30-second steps regardless of display refresh. Idle wall time cannot accumulate more than a second of simulation credit.
+The browser predicts locally and sends ordered batches roughly every 100 ms. Start `seq` at 1 on each join and increment once per `play` batch. A batch holds 1–60 inputs with at most 30 simulation steps. The server validates each input. The game advances in fixed 1/30-second steps regardless of display refresh. Idle wall time cannot accumulate more than a second of simulation credit.
+
+The server gives each player 350 ms of initial simulation credit and 60 other actions. The action budget refills at 55 per second up to 90. When delayed packets arrive together, that player's queue waits for sufficient real time before executing them in order. Other players continue immediately. The performance report tracks waits as `inputWait` and rejected gameplay rate limits as `inputRejected`.
+
+The browser sends at most eight requests awaiting replies and 24 frames per rolling second across the socket. It pauses prediction after 30 unacknowledged steps or 16 pending requests. Once replies arrive, it resumes without simulating the outage. A reconnect restores the server checkpoint and discards unconfirmed requests from the old socket.
 
 - `["step",x,y,attacking]` uses joystick axes from −1 to 1 plus a held-attack flag. Keyboard presses arrive separately.
 - `key`, `point` and `control` carry keyboard, map targeting and menu actions. `viewport` supplies logical screen dimensions for aiming building blueprints. `release` clears held controls and `dismiss` closes a panel. Use the paired [browser recorder](../public/campaign-input.js) and [server replay handler](campaign.js) from one build. The control indices depend on that build.
@@ -96,6 +100,7 @@ Run `npm ci` and `npm run build:online` before the socket and browser tests. The
 
 - `npm test` runs the game unit tests. The isolated database suite requires `PG_BIN`.
 - `npm run test:online` covers admission, origin checks, privacy, channel boundaries, combat, scores and reconnect.
+- `npm run test:online:lag` delays outgoing gameplay packets for 600 ms, 1.5 seconds and 4 seconds in Chromium. It checks the original socket, movement, weapon changes and the next login.
 - `npm run test:online:load` fills 100 loopback sockets, rejects the next pilot, exercises activity updates and checks cleanup. It uses memory storage. This short benchmark does not measure production capacity.
 - `npm run test:online:browser`, `npm run test:online:social`, `npm run test:online:campaign` and `npm run test:online:duel` exercise the full browser routes using Playwright Chromium.
 - `npm run test:phone-landscape` and `npm run test:phone-landscape -- --webkit` check both orientations with simulated iPhone 16 Pro safe areas. Run them separately. Physical device checks are still valuable for Safari toolbars, the keyboard and cutouts.

@@ -1095,10 +1095,13 @@ let accumulated=0
 function animate(now){
   requestAnimationFrame(animate)
   if(online?.recovering){prev=now;return}
+  // Keep the predicted game at most one second ahead of the host. Resume
+  // on the next acknowledgement without simulating the network outage.
+  if(online?.stalled){prev=now;return}
   if(!landing.hidden||document.hidden||inFlight||!modal.hidden){
     if(online&&!document.hidden&&(inFlight||panelName==='trials'||game.building)){
       accumulated+=Math.min(70,now-prev)
-      while(accumulated>=stepMs){online.input(['step',0,0,false]);accumulated-=stepMs}
+      while(accumulated>=stepMs&&!online.stalled){online.input(['step',0,0,false]);accumulated-=stepMs}
     }
     prev=now;view.budget.reset();touchFrames.wake();return
   }
@@ -1108,7 +1111,7 @@ function animate(now){
   prev=now
   if(online){
     accumulated+=dt*1000
-    while(accumulated>=stepMs){
+    while(accumulated>=stepMs&&!online.stalled){
       online.input(['step',axis[0],axis[1],attacking])
       simulate(stepMs/1000)
       accumulated-=stepMs

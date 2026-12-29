@@ -1,7 +1,8 @@
 // Official campaign authority. Only the server's copy of Game is ever saved.
 // The browser runs the same controls speculatively to keep input responsive.
 import {parseHTML} from 'linkedom'
-import {stepMs,controlGroups,controlTypes,allowedKey,fingerprint} from '../public/campaign-input.js'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {stepMs,stepsPerSecond,controlGroups,controlTypes,allowedKey,fingerprint} from '../public/campaign-input.js'
 import {fail} from './auth.js'
 import {nextXP} from '../public/progression.js'
 
@@ -10,6 +11,7 @@ const invalid=()=>fail(400,'Invalid player input.')
 const between=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 const unit=n=>Number.isFinite(n)&&Math.abs(n)<=1
 const bool=v=>typeof v==='boolean'
+const actionsPerMs=55/1000
 const events=new Set(['click','contextmenu','input','change','pointerdown','pointermove','pointerup','pointercancel'])
 function validateAction(a){
   if(!Array.isArray(a))return false
@@ -134,7 +136,7 @@ function controls(template){
   }
 }
 
-export function campaignHost({template,engine},state,clock=()=>performance.now()){
+export function campaignHost({template,engine},state,clock=()=>performance.now(),wait=sleep){
   const ui=controls(template),sim=engine(ui.env,{state})
   let last=clock(),credit=350,actions=60,sequence=0
   return {
@@ -146,20 +148,34 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       return {x,y,i,j,r,frontier,inside,dir,style:slot===1?'axe':slot===2?'pick':slot===6?'bow':style,
         skullUntil:g.s.skullUntil,walking:g.walking,swing:!!g.swing&&g.time-g.swing.start<g.swing.ttl}
     },
-    play(body,onXP=noop){
+    async play(body,onXP=noop,checkSeat=noop,metrics){
       const {seq,inputs}=body
       if(Object.keys(body).some(k=>!['op','requestId','seq','inputs','check'].includes(k))||
          body.check!==undefined&&!Number.isSafeInteger(body.check)||!Number.isSafeInteger(seq))invalid()
       if(!Array.isArray(inputs)||!inputs.length||inputs.length>60||!inputs.every(validateAction))invalid()
       if(seq!==sequence+1)fail(409,'Player inputs arrived out of order.')
-      const now=clock(),elapsed=Math.max(0,now-last)
-      last=now
-      credit=Math.min(1000,credit+elapsed)
-      actions=Math.min(90,actions+elapsed*.055)
       const ticks=inputs.filter(a=>a[0]==='step').length
-      if(ticks*stepMs>credit+.01||inputs.length-ticks>actions)fail(429,'Too many actions. Please reconnect.')
-      credit-=ticks*stepMs
-      actions-=inputs.length-ticks
+      if(ticks>stepsPerSecond)fail(429,'Input batch exceeds one second of gameplay.')
+      // Socket delivery can bunch several legitimate packets together. Pace
+      // this seat's ordered queue against real elapsed time. Waiting grants no
+      // extra credit, and neither the simulation nor the sequence moves early.
+      const duration=ticks*stepMs,actionsNeeded=inputs.length-ticks,started=clock()
+      let paced=false
+      for(;;){
+        const now=clock(),elapsed=Math.max(0,now-last)
+        last=now
+        credit=Math.min(1000,credit+elapsed)
+        actions=Math.min(90,actions+elapsed*actionsPerMs)
+        const delay=Math.max(duration-credit,(actionsNeeded-actions)/actionsPerMs)
+        if(delay<=.001)break
+        checkSeat()
+        paced=true
+        await wait(Math.ceil(delay))
+        checkSeat()
+      }
+      if(paced)metrics?.record('inputWait',started)
+      credit=Math.max(0,credit-duration)
+      actions=Math.max(0,actions-actionsNeeded)
       const {level,xp}=sim.game.s
       for(const [op,...a] of inputs){
         switch(op){

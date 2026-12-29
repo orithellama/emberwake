@@ -1,4 +1,5 @@
-import {fingerprint} from './campaign-input.js'
+import {fingerprint,stepsPerSecond} from './campaign-input.js'
+import {socketWindow} from './socket-window.js'
 import {updatePeers} from './friends.js'
 import {enterFrontier} from './shared.js'
 import {icon} from './art/icons.js'
@@ -20,13 +21,21 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   const population=document.getElementById('worldOnline')
   let lastCount
   let foundPit=false,seq=0,inputTimer
-  let inputs=[]
+  let inputs=[],ahead=0,lagNotice
+  const outbound=socketWindow(payload=>socket.send(payload))
+  const stalled=()=>ahead>=stepsPerSecond||waiting.size>=16
   // Predict locally, then send compact input batches in socket order. Never
   // send a save, rewards, or an asserted player position to the server.
   function input(command){
     if(closed||leaving||recovering||!session)return
     if(command[4]==='pointermove'&&inputs.at(-1)?.[4]==='pointermove')inputs.pop()
     inputs.push(command)
+    if(command[0]==='step'&&++ahead===stepsPerSecond){
+      clearTimeout(lagNotice)
+      lagNotice=setTimeout(()=>{
+        if(stalled()&&!closed&&!leaving&&!recovering)toast('Waiting for the world…')
+      },400)
+    }
     if(inputs.length>=45)sendInputs()
     else inputTimer??=setTimeout(sendInputs,100)
   }
@@ -51,11 +60,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     clearTimeout(inputTimer)
     clearTimeout(poll)
     clearTimeout(autosave)
-    for(const task of waiting.values()){
-      clearTimeout(task.timer)
-      task.reject(Error(message||interrupted))
-    }
-    waiting.clear()
+    rejectWaiting(message||interrupted)
     socket?.close()
     try{
       if(expired){
@@ -69,16 +74,21 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   function rpc(data){
     if(data.op==='frontier'||data.op==='duel')sendInputs()
     return new Promise((resolve,reject)=>{
-      if(closed||recovering&&data.op!=='join'||socket.readyState!==WebSocket.OPEN)return reject(Error(interrupted))
+      if(closed||recovering&&data.op!=='join')return reject(Error(interrupted))
+      if(socket.readyState!==WebSocket.OPEN||waiting.size>=48){
+        if(session&&!leaving)void recover()
+        return reject(Error(interrupted))
+      }
       const requestId=++serial
       const payload=JSON.stringify({...data,requestId})
-      socket.send(payload)
+      const steps=data.op==='play'?data.inputs.filter(a=>a[0]==='step').length:0
       const timer=setTimeout(()=>{
         if(recovering)rejectWaiting()
         else if(session&&!leaving)void recover()
         else lobby(interrupted)
       },15000)
-      waiting.set(requestId,{resolve,reject,timer,op:data.op})
+      waiting.set(requestId,{resolve,reject,timer,op:data.op,steps})
+      outbound.enqueue(requestId,payload)
     })
   }
   function receive(event){
@@ -86,11 +96,16 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     try{reply=JSON.parse(event.data)}catch{return lobby(interrupted)}
     const task=waiting.get(reply?.requestId)
     if(!task)return
+    // A rejected batch leaves a gap in the input sequence. Discard unsent
+    // requests before freeing a slot, then resume from the host checkpoint.
+    if(reply.error&&reply.status===429&&task.op==='play'&&!leaving)return void recover()
+    if(reply.error&&reply.status===401)return lobby(reply.error,true)
+    if(!outbound.acknowledge(reply.requestId))return
     waiting.delete(reply.requestId)
     clearTimeout(task.timer)
+    ahead-=task.steps
     if(reply.error){
       task.reject(Object.assign(Error(reply.error),{status:reply.status}))
-      if(reply.status===401)lobby(reply.error,true)
     }else{
       const result=reply.result
       if(task.op==='frontier'&&current()){
@@ -108,10 +123,13 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   }
 
   let recovering=false
-  function rejectWaiting(){
+  function rejectWaiting(message=interrupted){
+    outbound.clear()
+    clearTimeout(lagNotice)
+    ahead=0
     for(const task of waiting.values()){
       clearTimeout(task.timer)
-      task.reject(Error(interrupted))
+      task.reject(Error(message))
     }
     waiting.clear()
   }
@@ -209,6 +227,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         closed=true
         clearTimeout(autosave)
         clearTimeout(poll)
+        rejectWaiting()
         socket.close()
       })
       void sync()
@@ -351,5 +370,5 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     next=pilot?{pilot}:{chat:true}
     show()
   }
-  return {get recovering(){return recovering},join,leave,panel,destinations,contact,input,checkpoint,saveNow,settings:body=>social.settings(body),world,connected:true}
+  return {get recovering(){return recovering},get stalled(){return stalled()},join,leave,panel,destinations,contact,input,checkpoint,saveNow,settings:body=>social.settings(body),world,connected:true}
 }

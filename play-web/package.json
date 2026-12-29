@@ -29,6 +29,7 @@
     "test:online:private": "node test/private-browser.js",
     "test:online:party": "node test/online-party-browser.js",
     "test:online:campaign": "node test/online-campaign-browser.js",
+    "test:online:lag": "node test/online-lag-browser.js",
     "test:online:duel": "node test/duel-browser.js",
     "test:online:browser": "node test/official-browser.js",
     "dev": "node server.js",
