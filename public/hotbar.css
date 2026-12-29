@@ -178,3 +178,8 @@
     #hud #prompt{top:54%}
   }
 }
+
+/* Keep touch capture on the button even when the artwork changes mid-tap. */
+#quickTray button *,#combat button *,#touch button *,#prompt *,#joystick span{pointer-events:none}
+#quickTray,#combat,#touch,#prompt,#joystick{-webkit-touch-callout:none;touch-action:none}
+#hud button.fingerDown{filter:brightness(1.35)}

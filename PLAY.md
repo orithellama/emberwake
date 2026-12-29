@@ -179,6 +179,8 @@ Elites, lair keepers and bosses have a 1 in 240 chance to drop an Ancient piece.
 
 ## Learn a spell or weapon
 
+On a phone, keep your left thumb on the stick while you tap a potion, tool or combat action with your right thumb. The action button shows what you can do nearby, such as **Pick**, **Chop**, **Mine** or **Talk**. Hold to keep chopping or mining. Lift your thumb and tap the ground away from the stick to walk to a spot.
+
 Tap the **pencil** beside the hotbar to change any of the eight shortcuts. You can also right-click a slot or press and hold it on a touchscreen. Choose a slot, then select an action. A numbered action swaps places with the selected slot. **Clear slot** leaves it empty. **Reset** restores the original eight shortcuts. The layout saves automatically with your courier.
 
 - To keep mana handy, select **Items → Mana potion**. Brew one in **Craft → Camp** with one aether and two flowers, or buy one at a general store. Each blue bottle restores 40% of maximum MP, rounded up. A full mana bar leaves it untouched.

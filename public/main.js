@@ -1,3 +1,5 @@
+import {installTouchControls,byStick} from './touch-controls.js'
+import {updateTouchAction} from './touch-action.js'
 import {validate,readVoyage,writeVoyage,checkpointKey} from './voyage.js'
 import {available as countSupplies} from './harvests.js'
 import {onFrontier,enterPlanet,returnToOrbit,biomes} from './frontier.js'
@@ -75,7 +77,7 @@ const btn=(label,fn,cls='action')=>{
 }
 const describe=(b,text)=>{b.title=text;b.setAttribute('aria-label',text);return b}
 const keys=new Set()
-let axis=[0,0],stickId,attacking=false,timer,arrivalTimer,panelName='',game,view
+let axis=[0,0],stickId=null,attackId=null,attacking=false,timer,arrivalTimer,panelName='',game,view
 const modal=$('#modal'),panel=$('#panel'),landing=$('#landing')
 let hasSave=false,inFlight=false,cutting=null
 const soloKey='emberwake:slot:1'
@@ -142,7 +144,8 @@ function toast(msg){
 function release(){
   if(game)cancelPath(game)
   cutting=null
-  keys.clear();attacking=false;axis=[0,0];stickId=null
+  clearTouches?.();releaseDrop()
+  keys.clear();attacking=false;axis=[0,0];stickId=attackId=null
   $('#joystick span').style.transform=''
 }
 function close(){
@@ -278,6 +281,7 @@ function hud(){
   if(prompt.dataset.act!==act){
     prompt.dataset.act=act;prompt.replaceChildren()
     if(act)prompt.append(el('kbd','','E'),document.createTextNode(act))
+    updateTouchAction($('#use'),act)
   }
   $('#dodge').style.opacity=game.dashCD?'.5':'1'
   const tool=weaponStyle(s),art=selected(s,tool)
@@ -976,18 +980,20 @@ function releaseDrop(){
 }
 scene.onpointerdown=e=>{
   if(!canTarget()||e.button!==0||!e.isPrimary)return
+  if(e.pointerType==='touch'&&(stickId!==null||byStick(stick,e)))return
   cutting=null
   const pick=view.pick(game,e)
   const pilot=online&&e.pointerType==='touch'&&view.pickPilot(e)
-  if(pilot||e.pointerType==='touch'&&pick[1]?.kind==='pickup'){
-    // Resolve the tap on release so a long press cannot pocket the item.
-    cancelPath(game)
+  if(e.pointerType==='touch'){
+    // A drag is not a request to walk. Resolve taps only on release.
+    const inspect=pilot||pick[1]?.kind==='pickup'
+    if(inspect)cancelPath(game)
     scene.setPointerCapture(e.pointerId)
-    heldDrop={id:e.pointerId,pick,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+    heldDrop={id:e.pointerId,pick,x:e.clientX,y:e.clientY,timer:inspect?setTimeout(()=>{
       releaseDrop()
       if(pilot&&canTarget())online.contact(pilot)
       else inspectDrop(pick)
-    },430)}
+    },430):null}
     return
   }
   pointTo(game,...pick)
@@ -996,21 +1002,35 @@ scene.addEventListener('pointerup',e=>{
   if(heldDrop?.id!==e.pointerId)return
   const {pick}=heldDrop
   releaseDrop()
-  if(canTarget())pointTo(game,...pick)
+  if(stickId===null&&canTarget())pointTo(game,...pick)
 })
 scene.addEventListener('pointermove',e=>{
   if(heldDrop?.id===e.pointerId&&Math.hypot(e.clientX-heldDrop.x,e.clientY-heldDrop.y)>12)releaseDrop()
 })
-scene.addEventListener('pointercancel',releaseDrop)
+for(const type of ['pointercancel','lostpointercapture'])scene.addEventListener(type,e=>{
+  if(heldDrop?.id===e.pointerId)releaseDrop()
+})
+const clearTouches=headless?null:installTouchControls($('#hud'))
 const attackButton=$('#attack')
 attackButton.onpointerdown=e=>{
-  if(!modal.hidden||e.button!==0)return
+  if(!modal.hidden||e.button!==0||attackId!==null)return
+  attackId=e.pointerId
   cancelPath(game);attackButton.setPointerCapture(e.pointerId)
   attacking=true;game.attack()
 }
-attackButton.onlostpointercapture=attackButton.onpointerup=attackButton.onpointercancel=()=>{attacking=false}
+attackButton.onlostpointercapture=attackButton.onpointerup=attackButton.onpointercancel=e=>{
+  if(attackId===e.pointerId){attackId=null;attacking=false}
+}
 const stick=$('#joystick')
-stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stickId=e.pointerId;stick.onpointermove(e)}
+stick.onpointerdown=e=>{
+  e.preventDefault()
+  if(stickId!==null||e.button!==0)return
+  releaseDrop()
+  cancelPath(game)
+  stick.setPointerCapture(e.pointerId)
+  stickId=e.pointerId
+  stick.onpointermove(e)
+}
 stick.onpointermove=e=>{
   if(e.pointerId!==stickId)return
   const b=stick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2
@@ -1020,7 +1040,12 @@ stick.onpointermove=e=>{
   axis=len<7?[0,0]:[x/len,y/len]
   stick.firstChild.style.transform='translate('+axis[0]*Math.min(25,len)+'px,'+axis[1]*Math.min(25,len)+'px)'
 }
-stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=()=>{stickId=null;axis=[0,0];stick.firstChild.style.transform=''}
+stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=e=>{
+  if(e.pointerId!==stickId)return
+  stickId=null
+  axis=[0,0]
+  stick.firstChild.style.transform=''
+}
 window.addEventListener('resize',()=>{view?.updateSize();if(view&&landing.hidden&&!modal.hidden)view.render(game,panelName==='speech')})
 $('#region').append(el('span','blessing'))
 $('#region .blessing').id='buff'

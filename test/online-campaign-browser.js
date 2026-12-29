@@ -11,7 +11,8 @@ let browser
 try{
   await once(server.stdout,'data',{signal:AbortSignal.timeout(15000)})
   browser=await chromium.launch({executablePath:process.env.CHROMIUM})
-  const page=await browser.newPage({viewport:{width:1366,height:768}})
+  const touch=process.argv.includes('--touch')
+  const page=await browser.newPage(touch?{viewport:{width:874,height:402},hasTouch:true,isMobile:true}:{viewport:{width:1366,height:768}})
   page.setDefaultTimeout(7500)
   const errors=[],checks=[],requests=new Map()
   page.on('pageerror',e=>errors.push(e.message))
@@ -47,10 +48,29 @@ try{
   const press=k=>page.keyboard.press(k)
   const game=()=>page.evaluate(()=>currentState())
   const old=await game()
-  await page.keyboard.down('d')
-  await page.waitForTimeout(320)
-  await page.keyboard.up('d')
-  await page.locator('#switch').click()
+  if(touch){
+    const cdp=await page.context().newCDPSession(page)
+    const send=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+    async function finger(selector,id,dx=0){
+      const b=await page.locator(selector).boundingBox()
+      return {id,x:b.x+b.width/2+dx,y:b.y+b.height/2}
+    }
+    const thumb=await finger('#joystick',1,32)
+    await send('touchStart',thumb)
+    await page.waitForFunction(x=>currentState().x>x,old.x)
+    for(const selector of ['#hotbar [data-action="pick"]','#hotbar [data-action="weapon"]','#switch']){
+      const tap=await finger(selector,2)
+      await send('touchStart',thumb,tap)
+      await send('touchEnd',tap)
+      if(selector!=='#switch')assert.ok(await page.locator(selector).evaluate(el=>el.classList.contains('active')))
+    }
+    await send('touchEnd',thumb)
+  }else{
+    await page.keyboard.down('d')
+    await page.waitForTimeout(320)
+    await page.keyboard.up('d')
+    await page.locator('#switch').click()
+  }
   assert.equal((await game()).style,'gun')
   await press('Space')
   for(const key of ['b','c','g','j','k','y','m','l','u','Escape']){

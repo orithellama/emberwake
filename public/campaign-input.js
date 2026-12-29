@@ -1,3 +1,4 @@
+import {touchGesture} from './touch-controls.js'
 // Fixed simulation steps are independent of display refresh. No coordinates of
 // the player, damage, inventories, XP, rewards or client clocks cross the wire.
 export const stepMs=1000/30
@@ -30,7 +31,7 @@ export function recordControls(send,view){
   document.addEventListener('visibilitychange',()=>send(['release']))
   for(const type of ['click','input','change','contextmenu','pointerdown','pointerup','pointercancel','pointermove']){
     window.addEventListener(type,e=>{
-      if(!e.target.closest||type==='click'&&!e.isTrusted||e.target.closest('.waystoneRoutes'))return
+      if(!e.target.closest||type==='click'&&!e.isTrusted&&!touchGesture(e)||e.target.closest('.waystoneRoutes'))return
       const group=controlGroups.findIndex(sel=>e.target.closest(sel))
       if(group<0)return
       const root=e.target.closest(controlGroups[group])
@@ -38,6 +39,7 @@ export function recordControls(send,view){
         if(type==='click'&&(e.target===root||e.target.closest('.close')))send(['dismiss'])
         return
       }
+      if(type.startsWith('pointer')&&e.pointerType==='touch'&&e.target.closest('#hotbar .slot'))return
       if(type.startsWith('pointer')&&group!==1&&group!==2&&
         !e.target.closest('#attack,#prompt,#use,.slot,.packSlot,canvas'))return
       if(type==='pointermove'&&(!e.buttons||group!==1&&group!==2))return

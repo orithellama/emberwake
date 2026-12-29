@@ -36,24 +36,24 @@ function updateSlot(game,button,entry){
   button.classList.toggle('depleted',value===0)
 }
 
-// Long press opens the editor without consuming the assigned item on release.
-// Leave tap and keyboard click behavior on the native button.
+// Touch holds arrive as one context event from touch-controls, including
+// on the server. Keep native right-click and the pen hold separate.
 function holdToEdit(button,edit){
-  let timer,opened=false
+  let timer,penHold=false
   function clear(){clearTimeout(timer)}
-  function show(){
+  button.oncontextmenu=e=>{
+    e.preventDefault()
     clear()
-    if(!opened){opened=true;edit()}
+    if(!penHold)edit()
   }
-  button.oncontextmenu=e=>{e.preventDefault();show()}
   button.onpointerdown=e=>{
-    clear();opened=false
-    if(e.pointerType!=='mouse'&&e.isPrimary)timer=setTimeout(show,510)
+    clear();penHold=false
+    if(e.pointerType==='pen'&&e.isPrimary)timer=setTimeout(()=>{penHold=true;edit()},510)
   }
   button.onpointercancel=button.onpointerup=button.onpointerleave=clear
   button.addEventListener('click',e=>{
-    if(opened&&e.detail){e.stopImmediatePropagation();e.preventDefault()}
-    opened=false
+    if(penHold&&e.detail){e.stopImmediatePropagation();e.preventDefault()}
+    penHold=false
   },true)
 }
 export function buildSlots(bar,game,activate,edit,ui){
