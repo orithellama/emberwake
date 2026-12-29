@@ -62,8 +62,8 @@ header{background:#1d162d;border-bottom:1px solid #3c2b49}
 .category strong{font-size:17px;color:var(--muted);margin-left:auto}
 .category canvas{width:22px;flex-shrink:0}
 .category:hover{background:#281e38}
-.category[aria-pressed=true]{background:#423047;color:var(--gold);border-color:#79516a}
-.category[aria-pressed=true] strong{color:var(--gold)}
+.category:is([aria-pressed=true],[aria-current=page]){background:#423047;color:var(--gold);border-color:#79516a}
+.category:is([aria-pressed=true],[aria-current=page]) strong{color:var(--gold)}
 .category:is([data-cat=Gear],[data-cat=Supplies],[data-cat=Gathering]){margin-top:11px}
 .category:is([data-cat=Gear],[data-cat=Supplies],[data-cat=Gathering]):before{content:'';position:absolute;left:8px;top:-7px;right:8px;border-top:1px solid #392a48}
 .category{position:relative}

@@ -4,6 +4,23 @@ import {chromium} from 'playwright'
 const site=new URL(process.env.WIKI_URL||'http://127.0.0.1:4369/')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined})
 try{
+  // Hold the entire catalogue in flight. The opening links should already
+  // work, and a selection must survive the handoff to the full field guide.
+  const cold=await browser.newPage({serviceWorkers:'block'})
+  let release
+  const pause=new Promise(resolve=>{release=resolve})
+  await cold.route('**/assets/wiki-*.js',async route=>{
+    await pause
+    await route.continue()
+  })
+  await cold.goto(site.origin,{waitUntil:'commit'})
+  await cold.locator('#grid .card').first().waitFor({timeout:10000})
+  assert.equal(await cold.locator('#grid .card').count(),12)
+  await cold.click('#grid a[href="#guide-weather"]')
+  assert.equal(new URL(cold.url()).hash,'#guide-weather')
+  release()
+  await cold.getByRole('heading',{name:'Weather and storm forecasts'}).waitFor()
+  await cold.close()
   const page=await browser.newPage({serviceWorkers:'block'})
   page.setDefaultTimeout(15000)
   const errors=[]

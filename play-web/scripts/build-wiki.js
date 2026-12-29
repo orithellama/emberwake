@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {join, relative} from 'node:path'
 import {titleMedia} from '../online/title-media.js'
 import {wikiScenes} from '../public/wiki-scenes.js'
+import {catalogue,categories} from '../public/catalogue.js'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const site=join(root,'wiki-site')
@@ -50,14 +51,27 @@ try{
   const {code}=await transform(sheets.join('\n'),{loader:'css',minify:true})
   const entry='./'+relative(stage,bundle.path).replaceAll('\\','/')
   const preload='<link rel="modulepreload" href="'+entry+'">'
+  // Only include lightweight fields from the first two or three visible
+  // rows. The main bundle still owns all article content and filter logic.
+  const counts=new Map([['All',catalogue.length]])
+  for(const p of catalogue)counts.set(p.category,(counts.get(p.category)||0)+1)
+  const opening={
+    count:catalogue.length.toLocaleString('en-US'),
+    topics:['All',...categories.slice(0,categories.indexOf('Gear'))].map(key=>[key,counts.get(key).toLocaleString('en-US')]),
+    entries:catalogue.slice(0,12).filter(p=>p.art[0]==='icon').map(p=>[p.id,p.name,p.category,p.art[1],p.caption||p.category])
+  }
+  const preview=await build({
+    stdin:{contents:`import {opening} from './scripts/wiki-opening.js';opening(${JSON.stringify(opening)})`,resolveDir:root},
+    bundle:true,format:'iife',target:'es2022',minify:true,write:false
+  })
+  const early=preview.outputFiles[0].text
+  if(early.length>45000||/<\/script/i.test(early))throw Error('Check the inline wiki links')
   const html=(await readFile(join(root,'public/wiki.html'),'utf8'))
     .replace(/<link rel="manifest"[^>]+>/,'')
     .replace('<link rel="stylesheet" href="./wiki.css">',preload)
     .replace('<link rel="stylesheet" href="./dropdowns.css">',()=>'<style>'+code+'</style>')
     .replace('href="./wiki.html"','href="./"')
-    // Show the introduction immediately on the home page. Readers opening a
-    // deep link should never see the home page flash before their article.
-    .replace('<div class="bar">','<script>if(!location.hash&&!location.search)document.getElementById("welcome").hidden=false</script><div class="bar">')
+    .replace('<script type="module"',()=>'<script>'+early+'</script><script type="module"')
     .replaceAll('href="./index.html"','href="https://emberwake.world/"')
     .replace('./wiki.js',entry)
   if(/index\.html|manifest\.webmanifest|\.\/wiki\.js/.test(html)||!html.includes('assets/wiki-')){

@@ -1,3 +1,4 @@
+import {accents} from './wiki-accents.js'
 import {picture} from './wiki-pictures.js'
 import {installDropdowns} from './dropdown-control.js'
 import { catalogue, categories, byId, slots, gearGroups, gearLabels, gearIcons, rarities, questSeries, questTiers, seriesOf, matchingEntries, warmIndex } from './catalogue.js'
@@ -43,13 +44,6 @@ function canvas(width,height,cls='') {
   return c
 }
 
-const accents = {
-  All:['book','#ffd680'], Guides:['compass','#9bedd4'],Planets:['moon','#7cdcdc'],Places:['map','#ffc486'],
-  'Peoples & history':['crown','#ffcf80'],Minigames:['star','#a8eecf'],
-  Creatures:['skull','#ff9199'],People:['feather','#c7abff'],Quests:['mail','#ffbe7b'],Ships:['warp','#9bd2ff'],
-  Gear:['helmet','#ffce71'],Supplies:['bag','#a3e98d'],Materials:['gem','#e998eb'],Currency:['coin','#ffcd73'],
-  Treasures:['relic','#eea0ee'],Gathering:['axe','#86e1ae'],Crafting:['hammer','#ffab83'],Fishing:['fish','#85d8fb'],Skills:['star','#ffe499'],
-}
 function illustration(p,large=false) {
   const [type,id] = p.art
   const image=type==='icon'&&id!=='pack-item'?icon(id):picture(p.art)
@@ -488,6 +482,10 @@ function render(heights) {
   }
 }
 function start() {
+  // Replace the standalone site's immediately available links with the
+  // full category picker. Keep any search typed during the download.
+  $('#sections').replaceChildren()
+  const earlySearch=$('#query').value,earlyScroll=scroller.scrollTop
   $('[data-icon="star"]').append(icon('star'))
   const counts=new Map()
   for(const p of catalogue)counts.set(p.category,(counts.get(p.category)||0)+1)
@@ -568,6 +566,8 @@ function start() {
   history.scrollRestoration='manual'
   window.addEventListener('popstate',load)
   load()
+  if(earlySearch&&!selected&&earlySearch!==state.q)change({q:earlySearch},true)
+  else if(!selected&&earlyScroll&&!history.state?.y)scroller.scrollTop=earlyScroll
   // Keep the first render small, then amortize the search index while idle.
   if(window.requestIdleCallback){
     let start=0
