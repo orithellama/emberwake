@@ -78,7 +78,7 @@ The browser sends at most eight requests awaiting replies and 24 frames per roll
 
 - `["step",x,y,attacking]` uses joystick axes from −1 to 1 plus a held-attack flag. Keyboard presses arrive separately.
 - `key`, `point` and `control` carry keyboard, map targeting and menu actions. `viewport` supplies logical screen dimensions for aiming building blueprints. `release` clears held controls and `dismiss` closes a panel. Use the paired [browser recorder](../public/campaign-input.js) and [server replay handler](campaign.js) from one build. The control indices depend on that build.
-- Every twentieth batch can carry the client’s `check`. The server compares its own fingerprint and may return `state` to correct a mismatch. Only the simulated campaign is eligible for persistence. The fingerprint detects prediction drift. It grants no permissions or rewards.
+- Every twentieth batch can carry the client’s `check`. The server compares its own fingerprint and may return `state` to correct a mismatch. If newer inputs are already pending, the client can check once more on the next batch and pause prediction until it receives a current snapshot. Only the simulated campaign is eligible for persistence. The fingerprint detects prediction drift. It grants no permissions or rewards.
 - The socket accepts at most 12,000 bytes per inbound message and 36 frames per second. Chat allows five messages per five seconds. Additional limits apply to social, activity, save and duel actions. A rejected sequence, disconnection or expired session may require a fresh join.
 
 ### Shared activities and results

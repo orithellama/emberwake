@@ -616,6 +616,7 @@ export class View{
       let f=o.kind==='peer'?o.phase:(frame+Math.floor(o.phase||0))%4
       if(o.citizen)f=(f+(o.citizen.variant&3))%4
       let dir=hero?s.dir:enemy?o.facing||(x>w/2?3:1):o.facing||0
+      if(o.bargaining)dir=o.chatFacing
       let pose=o.pose||(o.warning?'windup':o.walking?'walk':'')
       if(hero){
         courier=item
@@ -628,7 +629,12 @@ export class View{
       item.y-=lift
       if(o.lift)item.y-=round(o.lift)
       if(o.shake>t&&o.kind!=='tree'&&o.kind!=='stump')item.x+=round(Math.sin((o.shake-t)*52)*2)
-      if(o.walking&&!enemy){f=Math.floor(t*9)%4;item.y-=f%2}
+      if(o.walking&&!enemy){
+        const offset=o.citizen?.variant??0
+        const rate=o.resident ? 9+(offset%5-2)*.35 : 9
+        f=(Math.floor(t*rate)+(offset&3))%4
+        item.y-=f%2
+      }
       if(o.kind==='watch'){
         const aiming=watch.aim?.guard===o
         const stance=aiming?'strike:bow':'idle:bow'
@@ -658,7 +664,7 @@ export class View{
         item.heat=firePower(s,o,item.cell)
         item.image=fireSprite(item.image,item.heat)
       }
-      if(o.kind==='villager'||o.kind==='market'||o.citizen)item.image=townSprite(item.image,o,game,f)
+      if(o.kind==='villager'||o.kind==='market'||o.citizen)item.image=townSprite(item.image,o.bargaining?{...o,facing:dir}:o,game,f)
       if(item.cell&&!item.cell.inside&&!o.camp&&!o.native&&!o.trail)item.image=biomeSprite(item.image,o,item.cell,f)
       if(o.kind==='tree')item.image=movingTree(item.image,o,t,day.sky,q,item.cell,day.breeze)
       else if(o.kind==='ore')item.image=oreMotion(o.guildOre?seamSprite(item.image,o.guildOre):item.image,o,t,q,item.cell)

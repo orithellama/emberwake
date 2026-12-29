@@ -370,6 +370,7 @@ export function refreshSite(game,z){
   const e=incident(s)
   if(!p&&!z.estateSize&&z.eventSeason===e.n&&!e.done)return
   z.eventSeason=e.n
+  const settler=p && z.objects.find(o=>o.id===z.key+'settler')
   z.objects=z.objects.filter(o=>!o.incident||o.raid)
   if(p){
     for(const o of z.objects){
@@ -381,7 +382,7 @@ export function refreshSite(game,z){
     const ruins=z.objects.filter(o=>o.ruined&&o.doorway)
     for(const o of ruins)z.objects.push({kind:'stump',x:o.x,y:o.y,id:o.id+'/ruin',incident:true,ruin:true})
     if(!p.health)z.objects.push({kind:'sign',x:18,y:47,id:z.key+'relief',incident:true,relief:true,prompt:'Rebuild '+p.name})
-    if(p.health>=98&&p.pop>=150)z.objects.push({kind:'villager',x:42,y:-35,homeX:42,homeY:-35,id:z.key+'settler',resident:3,incident:true,v:2})
+    if(p.health>=98&&p.pop>=150)z.objects.push(settler??{kind:'villager',x:42,y:-35,homeX:42,homeY:-35,id:z.key+'settler',resident:3,incident:true,v:2})
   }
   if(p){
     z.placeName=p.name

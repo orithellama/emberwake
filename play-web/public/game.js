@@ -57,7 +57,7 @@ import {contract} from './contracts.js'
 import {combatPerks,normalizeHero} from './hero.js'
 import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon} from './gear.js'
 import {initPack,settlePack,packFull,fitsPack,populateLoot,placeLoot,takeLoot} from './pack.js'
-import {talk,roam} from './town.js'
+import {talk,roam,restoreResidents} from './town.js'
 import {trophies,threatened} from './bosses.js'
 import {tickGuardian,releaseGuard} from './guardian-ai.js'
 import {initFishing,fish,cook,fishPrompt,fishingTick,nearestLine,fishGuide,dishes} from './fishing.js'
@@ -332,6 +332,7 @@ export class Game{
       populateNursery(s,z)
       markElites(s,z)
       prepareHunt(this,z)
+      restoreResidents(s,z)
       this.zones.set(key,z)
     }
     return this.zones.get(key)

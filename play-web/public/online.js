@@ -1,4 +1,4 @@
-import {fingerprint,stepsPerSecond} from './campaign-input.js'
+import {fingerprint,stepsPerSecond,checkInterval} from './campaign-input.js'
 import {socketWindow} from './socket-window.js'
 import {updatePeers} from './friends.js'
 import {enterFrontier} from './shared.js'
@@ -21,9 +21,9 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   const population=document.getElementById('worldOnline')
   let lastCount
   let foundPit=false,seq=0,inputTimer
-  let inputs=[],ahead=0,lagNotice
+  let inputs=[],ahead=0,lagNotice,recheck=false,confirming=0
   const outbound=socketWindow(payload=>socket.send(payload))
-  const stalled=()=>ahead>=stepsPerSecond||waiting.size>=16
+  const stalled=()=>confirming!==0||ahead>=stepsPerSecond||waiting.size>=16
   // Predict locally, then send compact input batches in socket order. Never
   // send a save, rewards, or an asserted player position to the server.
   function input(command){
@@ -45,9 +45,19 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     if(closed||!inputs.length)return
     const batch=inputs
     inputs=[]
-    const check=++seq%20===0?fingerprint(current().s):undefined
+    seq++
+    if(recheck){confirming=seq;recheck=false}
+    const check=seq%checkInterval===0||confirming===seq?fingerprint(current().s):undefined
     void rpc({op:'play',seq,inputs:batch,check}).then(reply=>{
-      if(!closed&&!leaving&&reply.state)correct(reply.state)
+      if(reply.seq===confirming)confirming=0
+      if(closed||leaving||!reply.state)return
+      // Never replace newer predicted steps with an earlier snapshot.
+      // Pause prediction only during the one follow-up to a late correction.
+      if(seq!==reply.seq||inputs.length){
+        if(reply.seq%checkInterval===0)recheck=true
+        return
+      }
+      correct(reply.state)
     }).catch(error=>lobby(error.message))
   }
   let poll,autosave,roster,exitFrontier,writing,saveHint='',social,next
@@ -127,6 +137,8 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     outbound.clear()
     clearTimeout(lagNotice)
     ahead=0
+    recheck=false
+    confirming=0
     for(const task of waiting.values()){
       clearTimeout(task.timer)
       task.reject(Error(message))

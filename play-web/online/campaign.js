@@ -2,7 +2,7 @@
 // The browser runs the same controls speculatively to keep input responsive.
 import {parseHTML} from 'linkedom'
 import {setTimeout as sleep} from 'node:timers/promises'
-import {stepMs,stepsPerSecond,controlGroups,controlTypes,allowedKey,fingerprint} from '../public/campaign-input.js'
+import {stepMs,stepsPerSecond,checkInterval,controlGroups,controlTypes,allowedKey,fingerprint} from '../public/campaign-input.js'
 import {fail} from './auth.js'
 import {nextXP} from '../public/progression.js'
 
@@ -138,7 +138,7 @@ function controls(template){
 
 export function campaignHost({template,engine},state,clock=()=>performance.now(),wait=sleep){
   const ui=controls(template),sim=engine(ui.env,{state})
-  let last=clock(),credit=350,actions=60,sequence=0
+  let last=clock(),credit=350,actions=60,sequence=0,recheck=false
   return {
     get game(){return sim.game},
     get state(){return sim.game.s},
@@ -193,9 +193,13 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       if(Number.isSafeInteger(earned)&&earned>0)onXP(earned)
       sequence=seq
       const reply={seq}
-      if(seq%20===0){
+      // Allow one early comparison after a mismatch. A late reply can
+      // already be behind the client by the time it reaches the browser.
+      const regular=seq%checkInterval===0
+      if(regular || (recheck && Number.isInteger(body.check))){
         reply.check=fingerprint(sim.game.s)
         if(Number.isInteger(body.check)&&body.check!==reply.check)reply.state=sim.game.s
+        recheck=regular && !!reply.state
       }
       return reply
     }

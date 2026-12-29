@@ -3,6 +3,7 @@ import {touchGesture} from './touch-controls.js'
 // the player, damage, inventories, XP, rewards or client clocks cross the wire.
 export const stepsPerSecond=30
 export const stepMs=1000/stepsPerSecond
+export const checkInterval=20
 export const controlGroups=['#modal','.buildMode','.voyage','#hud']
 export const controlTypes=['button','input','select','textarea','[role="button"]','canvas','.flight-stick','#avatar']
 export const allowedKey=/^(?:[a-z1-9 ]|shift|enter|escape|arrow(?:up|down|left|right)|backspace|tab)$/i
@@ -13,6 +14,13 @@ export function fingerprint(s){
   const text=JSON.stringify(s,(key,v)=>{
     if(key==='muted'||key==='teleportReadyAt')return
     if(typeof v==='number'&&!Number.isInteger(v))return Math.round(v*1000)/1000
+    // Loading a save or rebuilding a Game can change field insertion order.
+    // Compare records by key while keeping ordered slots and routes intact.
+    if(v&&typeof v==='object'&&!Array.isArray(v)){
+      const sorted=Object.create(null)
+      for(const field of Object.keys(v).sort())sorted[field]=v[field]
+      return sorted
+    }
     return v
   })
   let h=0

@@ -1,5 +1,5 @@
 // Real local campaign replay. A transport stall holds outgoing frames in order,
-// then delivers them together. Only the final fallback test injects a reply.
+// then delivers them together. Only the fallback test injects a reply.
 import assert from 'node:assert/strict'
 import {fork} from 'node:child_process'
 import {once} from 'node:events'
@@ -74,7 +74,8 @@ try{
     const response=await route.fetch()
     await route.fulfill({response,body:await response.text()+
       '\nwindow.position=()=>{const {x,y,steps,style}=game.s;return {x,y,steps,style}}\n'+
-      'window.waitingForHost=()=>online.stalled\n'})
+      'window.waitingForHost=()=>online.stalled\n'+
+      'window.drift=()=>{game.s.testPrediction=true}\n'})
   })
   const enter=async()=>{
     await page.goto(origin+'/?world=1')
@@ -150,6 +151,21 @@ try{
   assert.equal(server,client)
   assert.deepEqual(errors,[])
   console.log('A rejected play batch restored the checkpoint without replaying the pending weapon change.')
+
+  // One discrepancy followed by delayed replies must not cause another
+  // rollback every 20 packets. The client should request one fresh snapshot.
+  const start=checks.length
+  await page.evaluate(()=>{
+    const ws=window.transport,receive=ws.onmessage
+    ws.onmessage=event=>setTimeout(()=>receive(event),180)
+    window.drift()
+  })
+  await page.waitForFunction(()=>window.transport.ack>=80)
+  const comparisons=checks.slice(start).map(([local,host])=>local===host)
+  assert.deepEqual(comparisons,[false,false,true,true])
+  assert.equal(joins,3)
+  assert.deepEqual(errors,[])
+  console.log('Delayed correction settled on the same connection. Both subsequent checks matched.')
 }finally{
   await browser?.close()
   host.kill()

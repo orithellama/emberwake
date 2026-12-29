@@ -305,6 +305,8 @@ In **My settlement → People**, hire villagers for 8 crowns each. Choose a job 
 
 ### Run a growing settlement
 
+Residents follow their own work routes and take breaks around town. Patrols visit different landmarks, workers run errands and residents seek shelter during raids. Walk up to someone to chat. They pause briefly to greet you and then continue on their way. Shopkeepers stay at their counters.
+
 Check **My settlement → People** after each shift. Welcome newcomers, keep spare beds, a well and a food surplus, employ workers, maintain at least 65% happiness and keep taxes at or below 15%. Four good shifts in a row bring a new resident or a birth. A shortage lasting three shifts can cause fever. Bring two tonics, or stock two flowers at an infirmary.
 
 Build a depot, sign a timber route and spend 8 timber, 4 ore and 30 crowns to pave it. Reach 10 standing to negotiate an agreement for 18 crowns. Send guards to patrol open roads. Enable **Towns** on the map to follow the routes.

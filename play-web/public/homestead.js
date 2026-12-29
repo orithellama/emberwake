@@ -14,6 +14,7 @@ import { directive,realm,works,refreshSite } from './realms.js'
 import { seats,civicIssue } from './provinces.js'
 import { jobs,employee,hireLimit,mealsNeeded,countJob } from './household.js'
 import { dressCitizens } from './cultures.js'
+import { restoreResidents } from './town.js'
 import { registerLand,construction,nextCharter,ratify,plotLock,settlementStage,wilderness } from './charters.js'
 
 // Income accrues per plot. A shop built just before payday starts its own clock.
@@ -213,6 +214,7 @@ export function refreshEstate(game){
   if(t){
     populateEstate(s,next)
     refreshSite(game,next)
+    restoreResidents(s,next,true)
   }
   game.zones.set(key,next)
   if(game.current===original){

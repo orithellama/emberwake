@@ -1,7 +1,7 @@
 import {localIngredient,raw} from './harvests.js'
 import {letterOption} from './field-jobs.js'
 import {culture,civicPlace,speakerFor,customs} from './cultures.js'
-import {basesOf,baseDistance} from './obstacles.js'
+import {basesOf,baseDistance,occupiedBase} from './obstacles.js'
 import {hire} from './companions.js'
 import {realm,nearestSite} from './realms.js'
 import {fair} from './calendar.js'
@@ -70,17 +70,35 @@ const greetings = {
   ash: 'Ash in my tea again. Keep your water bottle corked.',
   mist: 'Even our lamplighters go out in pairs when the mist rolls in.',
 }
-// Keep routes and dialogue timers out of the save. Streaming a region out of
-// memory also releases its navigation grid and residents.
+// Navigation grids and dialogue are transient. The campaign keeps just the
+// current stride, goal and errand for each resident that actually moved.
 const neighborhoods = new WeakMap()
-export const invalidateStreets = zone => neighborhoods.delete(zone)
 const residents = new WeakMap()
+export function invalidateStreets(zone) {
+  if (!neighborhoods.delete(zone)) return
+  for (const o of zone.objects) if (o.resident) residents.delete(o)
+}
 const step = 8, cols = Math.floor(W / step) + 1, rows = Math.floor(H / step) + 1
 const cellX = cell => (cell % cols) * step - W / 2
 const cellY = cell => Math.floor(cell / cols) * step - H / 2
 const xIndex = x => Math.max(1, Math.min(cols - 2, Math.round((x + W / 2) / step)))
 const yIndex = y => Math.max(1, Math.min(rows - 2, Math.round((y + H / 2) / step)))
 const facing = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2)
+
+// Object IDs are local to a planet. Never create records in this reader:
+// drawing neighboring regions can generate them only in the browser.
+const walkKey = (zone, e) => zone.seed + '/' + e.id
+export function restoreResidents(s, zone, rebuilt = false) {
+  if (!s.townWalks) return
+  for (const e of zone.objects) {
+    if (!e.resident || e.guest || !e.id) continue
+    const m = s.townWalks[walkKey(zone,e)]
+    if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y) || Math.abs(m.x)>W/2 || Math.abs(m.y)>H/2) continue
+    // A newly placed house can occupy a previously valid street.
+    if (rebuilt && occupiedBase(zone,m.x,m.y)) continue
+    e.x=m.x; e.y=m.y; e.facing=m.facing; e.walking=m.walking; e.activity=m.activity
+  }
+}
 
 function streets(zone) {
   if (neighborhoods.has(zone)) return neighborhoods.get(zone)
@@ -112,10 +130,18 @@ function streets(zone) {
   return map
 }
 
+function openCell(map,n) {
+  const {walls,zone}=map
+  if (!Number.isInteger(n) || n<0 || n>=walls.length) return false
+  // Cache river and ledge collisions only for squares visited.
+  if (!walls[n] && zone.worldSeed != null) walls[n] = terrainBlock(zone,cellX(n),cellY(n)) ? 1 : 2
+  return walls[n] !== 1
+}
+
 // Plan only when starting a new errand. A blocked destination falls back to
 // the closest reachable point, so villagers never keep pushing into a wall.
 function route(map, e, x, y) {
-  const { walls, parent, queue } = map
+  const { parent, queue } = map
   const first = xIndex(e.x) + cols * yIndex(e.y)
   parent.fill(-1)
   parent[first] = first
@@ -127,12 +153,7 @@ function route(map, e, x, y) {
     if (d < score) { score = d; best = k }
     if (d <= step ** 2 / 2) break
     for (const n of [k + 1, k - 1, k + cols, k - cols]) {
-      if (walls[n] === 1 || parent[n] !== -1) continue
-      // Cache river and ledge collisions only for squares visited.
-      if (!walls[n] && map.zone.worldSeed != null) {
-        walls[n] = terrainBlock(map.zone, cellX(n), cellY(n)) ? 1 : 2
-        if (walls[n] === 1) continue
-      }
+      if (parent[n] !== -1 || !openCell(map,n)) continue
       queue[end++] = n
       parent[n] = k
     }
@@ -140,6 +161,26 @@ function route(map, e, x, y) {
   const path = []
   for (let k = best; k !== first; k = parent[k]) path.push(k)
   return path
+}
+
+const placeKey = o => o ? o.id ?? [o.kind,o.x,o.y].join('/') : null
+function resume(game, e, p, map) {
+  const key = e.id && walkKey(game.zone,e)
+  const saved = key && game.s.townWalks?.[key]
+  p.walk = saved && saved.x===e.x && saved.y===e.y ? saved : {}
+  if (key) (game.s.townWalks ??= {})[key] = p.walk
+  const {trip,target,next,goal} = p.walk
+  if (!Number.isSafeInteger(trip)) return
+  p.trip = trip
+  p.alarm = p.walk.alarm
+  p.target = target && game.zone.objects.find(o=>placeKey(o)===target && !o.gone)
+  if (!Number.isInteger(goal) || goal<0 || goal>=map.walls.length) return
+  // Finish the exact partial step before planning the rest. Rounding the
+  // moving actor to a grid square would sometimes make it turn around.
+  if (openCell(map,next) && Math.hypot(cellX(next)-e.x,cellY(next)-e.y)<=step*2) {
+    p.route=route(map,{x:cellX(next),y:cellY(next)},cellX(goal),cellY(goal))
+    p.route.push(next)
+  } else p.route=route(map,e,cellX(goal),cellY(goal))
 }
 
 function profile(game, e) {
@@ -156,10 +197,25 @@ function profile(game, e) {
   const p = {
     id, identity, address:home?'door '+(homes.indexOf(home)+1):'the travelers’ lodge', person, name: e.citizen?.name || person.names[duplicate ? 1 : 0], homeX: home?.x ?? e.homeX ?? e.x, homeY: home?home.y+19:e.homeY ?? e.y,
     slot: objects.slice(0, index).filter(o => o.resident).length,
-    next: 0, nextCall: 0, near: false, route: [], trip: 0,
+    nextCall: 0, near: false, route: [], trip: 0,
   }
   residents.set(e, p)
   return p
+}
+
+// A resident chooses the next stop from this district, not a repeating
+// waypoint list. Use the same roll on the predicted and authoritative games.
+const commons = ['bench','well','fountain','inn','bakery','garden','awning']
+const checkpoints = ['gate','lantern','bank','tower','sign','fountain','well']
+function chooseStop(map,e,p,sites,n) {
+  const options=sites.flatMap(k=>map.places[k]??[]).filter(o=>!o.gone)
+  const fresh=options.filter(o=>o!==p.target && placeKey(o)!==p.walk.previous)
+  const choices=fresh.length ? fresh : options.filter(o=>o!==p.target)
+  if (!choices.length) return options[0]
+  // Favor meaningful walks over shuffling between neighboring doorsteps.
+  const farther=choices.filter(o=>distance(e,o)>44)
+  const pool=farther.length ? farther : choices
+  return pool[n%pool.length]
 }
 
 function errand(game, e, p, map, shift, sky) {
@@ -171,7 +227,7 @@ function errand(game, e, p, map, shift, sky) {
   const busy = map.population > 6 && map.places.market?.length === 1
   const early = p.slot < 6
   let activity, sites
-  const alarm=game.zone.alarm
+  const alarm=game.zone.alarm||''
   const alerted=p.alarm!==alarm
   p.alarm=alarm
   if (e.patrol) {
@@ -209,21 +265,62 @@ function errand(game, e, p, map, shift, sky) {
   // Keep a seat until the next activity. A clock tick should never send
   // somebody wandering out of bed or out from under an awning.
   const settled = ['Resting', 'Sheltering', 'Supper', 'Breakfast', 'Packing up'].includes(activity)
-  if (!alerted && activity === e.activity && (p.route.length || settled)) return
+  const same = activity === e.activity
+  const onBreak = activity===person.work && e.activity==='Taking a break'
+  if (!alerted && (same || onBreak) && (p.route.length || settled || p.walk.pause>0)) return
   e.activity = activity
   p.chat = null
   const n = hash(id, shift, p.trip++)
-  const options = sites.flatMap(k => map.places[k] ?? []).filter(o => !o.gone)
   const market = sites[0] === 'market' && sites.length === 1
-  const target = options.length ? options[(market ? Math.floor(p.slot / 6) : n) % options.length] : null
+  const watch = activity==='On patrol'||activity==='Night watch'
+  const working = activity===person.work && !watch
+  if (watch) sites=[...new Set([...sites,...checkpoints])]
+  let target=chooseStop(map,e,p,sites,n)
+  if (working && same && (n%4===0 || !target || target===p.target || placeKey(target)===p.walk.previous)) {
+    // Break up a two-stop commute with a delivery or a visit to the square.
+    target=chooseStop(map,e,p,commons,hash(n,11)) ?? target
+    if (target && commons.includes(target.kind) && !sites.includes(target.kind)) e.activity='Taking a break'
+  }
+  if (market && target) {
+    const markets=map.places.market.filter(o=>!o.gone)
+    target=markets[Math.floor(p.slot/6)%markets.length]
+  }
   const seat = p.slot % 6
-  const x = market && target ? target.x + (seat % 3 - 1) * 24 - 5 :
-    target ? target.x + (id % 5 - 2) * 9 : homeX + (seat % 3 - 1) * 19
-  const y = market && target ? target.y + (seat < 3 ? 23 : 44) :
-    target ? target.y + 17 + ((n >> 8) & 3) * 6 : homeY + (seat < 3 ? 0 : 14)
+  let x,y
+  if (market && target) {
+    x=target.x+(seat%3-1)*24-5
+    y=target.y+(seat<3?23:44)
+  } else if (target) {
+    x=target.x+((settled ? id : n)%5-2)*9
+    y=target.y+17+((n>>8)&3)*6
+  } else {
+    x=homeX+(seat%3-1)*19
+    y=homeY+(seat<3?0:14)
+  }
+  if (!settled && !market && (!target || target===p.target || Math.hypot(e.x-x,e.y-y)<22)) {
+    // Sparse settlements still have a neighborhood to explore. Sample
+    // around a stable anchor so successive outings cannot drift off-map.
+    const radius=watch?120:target?50:84
+    const cx=target?.x??e.homeX??homeX,cy=target?.y??e.homeY??homeY
+    for (let i=0;i<8;i++) {
+      const roll=hash(n,i,27)
+      const u=cx+roll%(2*radius+1)-radius,v=cy+(roll>>>16)%radius-Math.floor(radius/2)
+      if (Math.hypot(e.x-u,e.y-v)<28 || Math.abs(u)>W/2-step || Math.abs(v)>H/2-step) continue
+      if (!openCell(map,xIndex(u)+cols*yIndex(v))) continue
+      x=u;y=v;break
+    }
+  }
   p.route = route(map, e, x, y)
+  p.walk.previous = placeKey(p.target)
   p.target = target
-  p.next = settled ? Infinity : game.time + 5 + n % 9
+  p.walk.pause = settled ? null : p.route.length ? 0 : restTime(e,p)
+}
+
+function restTime(e,p) {
+  const roll=hash(p.id,p.trip,43)
+  if (e.patrol || e.activity==='On patrol'||e.activity==='Night watch') return 1+roll%4
+  if (e.activity==='At market') return 8+roll%6
+  return 4+roll%9
 }
 
 const bargains = [
@@ -235,15 +332,17 @@ const bargains = [
 // counter so the player can still reach them during the bustle.
 function barter(game, map, e, p, d) {
   const now = game.time
-  if (!p.chat && now >= map.nextCall && d < 145) {
-    const other = map.places.villager.find(o => o !== e && !o.gone && !o.walking &&
-      o.activity === 'At market' && !residents.get(o)?.near && distance(o, e) < 44)
+  if (!p.chat && now >= map.nextCall && d < 145 && p.walk.pause>=4) {
+    const other = map.places.villager.find(o => {
+      const partner=residents.get(o)
+      return o!==e && !o.gone && !o.walking && o.activity==='At market' &&
+        partner?.walk?.pause>=4 && !partner.near && distance(o,e)<44
+    })
     if (other) {
       const reply = residents.get(other)
       const lines = bargains[(p.id + p.trip) % bargains.length]
       p.chat = { other, until: now + 4 }
       reply.chat = { other: e, until: now + 4, line: lines[1] }
-      p.next = reply.next = now + 6
       game.pop(e, lines[0], '#fff3bb')
       map.nextCall = now + 14
     }
@@ -255,7 +354,7 @@ function barter(game, map, e, p, d) {
     return
   }
   e.bargaining = true
-  e.facing = facing(chat.other.x - e.x, chat.other.y - e.y)
+  e.chatFacing = facing(chat.other.x - e.x, chat.other.y - e.y)
   if (chat.line && now >= chat.until - 2) {
     game.pop(e, chat.line, '#ffc78a')
     chat.line = ''
@@ -264,6 +363,18 @@ function barter(game, map, e, p, d) {
 
 export function roam(game, e, dt) {
   const p = profile(game, e), map = streets(game.zone)
+  if (!p.walk) resume(game,e,p,map)
+  // Only the active region ticks. A cached town and one reloaded from disk
+  // must spend the same amount of time at each stop.
+  if (p.walk.pause>0) p.walk.pause=Math.max(0,p.walk.pause-dt)
+  moveResident(game,e,p,map,dt)
+  const m=p.walk
+  m.x=e.x; m.y=e.y; m.facing=e.facing; m.walking=e.walking
+  m.activity=e.activity; m.trip=p.trip; m.target=placeKey(p.target); m.alarm=p.alarm
+  m.next=p.route.at(-1)??null; m.goal=p.route[0]??null
+}
+
+function moveResident(game, e, p, map, dt) {
   const now = game.time, s = game.s, shift = Math.floor(s.minutes / 30)
   if (map.shift !== shift) {
     map.shift = shift
@@ -271,13 +382,13 @@ export function roam(game, e, dt) {
     map.fair=s.realms&&fair(s)
   }
   if(e.patrol&&game.zone.alarm==='defend'){
-    if(!p.enemy||p.enemy.gone||now>=p.next||!game.zone.objects.includes(p.enemy)){
+    if(!p.enemy||p.enemy.gone||now>=p.pursueAt||!game.zone.objects.includes(p.enemy)){
       p.enemy=game.zone.objects.filter(o=>o.raid&&!o.gone).sort((a,b)=>distance(e,a)-distance(e,b))[0]
       if(p.enemy)p.route=route(map,e,p.enemy.x,p.enemy.y)
-      p.next=now+1.2;p.alarm='defend';e.activity='Defending'
+      p.pursueAt=now+1.2;p.alarm='defend';e.activity='Defending'
     }
     guardStrike(game,e,p.enemy,raidKill)
-  }else if (game.zone.alarm !== p.alarm || shift !== p.shift || (!p.route.length && now >= p.next)) errand(game, e, p, map, shift, map.sky)
+  }else if ((game.zone.alarm||'') !== p.alarm || shift !== p.shift || (!p.route.length && p.walk.pause===0)) errand(game, e, p, map, shift, map.sky)
   const d = distance(e, s)
   e.walking = false
   e.bargaining = false
@@ -293,8 +404,15 @@ export function roam(game, e, dt) {
       map.nextCall = now + 7
     }
   }
+  // Give the courier time to interact, then carry on. An idle player in a
+  // busy intersection should not collect a permanent ring of villagers.
+  if (d>=42) delete p.walk.greeting
   p.near = d < 32
   if (p.near && !game.zone.alarm) {
+    p.walk.greeting ??= 5 + hash(p.id,p.trip,93)%3
+    p.walk.greeting = Math.max(0,p.walk.greeting-dt)
+  }
+  if (p.near && p.walk.greeting>1e-8 && !game.zone.alarm) {
     e.facing = facing(s.x - e.x, s.y - e.y)
     return
   }
@@ -313,7 +431,7 @@ export function roam(game, e, dt) {
   e.facing = facing(dx, dy)
   if (length <= travel) {
     p.route.pop()
-    if (!p.route.length && p.next !== Infinity) p.next = now + 4 + p.id % 7
+    if (!p.route.length && p.walk.pause!==null) p.walk.pause=restTime(e,p)
   }
 }
 
