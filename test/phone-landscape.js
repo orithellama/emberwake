@@ -82,6 +82,10 @@ async function phone(browser,viewport,insets){
     await check('#heading',{wide:true})
     await check('#panel .close')
     await check(last,{scroll:true})
+    if(toggle==='#titleSettings'){
+      await check('#settings .sourceLink',{scroll:true})
+      assert.equal(await page.locator('#settings .sourceLink').getAttribute('href'),'https://github.com/orithellama/emberwake')
+    }
     await tap('#panel .close')
     await page.locator('#panel').waitFor({state:'hidden'})
   }

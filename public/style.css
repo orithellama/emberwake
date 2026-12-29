@@ -387,3 +387,5 @@ a.action{display:inline-flex;align-items:center;color:var(--cream);text-decorati
  .socialRow,.socialName{gap:5px}
  .socialRow{padding:3px 6px}
 }
+
+a.action.sourceLink{white-space:nowrap;min-height:42px;color:var(--mint)}
