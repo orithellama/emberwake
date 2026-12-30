@@ -1,6 +1,7 @@
 import {dyes,lenses,masks} from './art/heraldry.js'
 import {paintHeader,request,warning} from './lobby-ui.js'
 import {validName} from './pilot-name.js'
+import {updateNotice} from './update-notice.js'
 
 const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-US')
@@ -27,6 +28,7 @@ const post=(path,body={})=>request('auth/'+path,{
 })
 
 function lobby(){
+  const updates=updateNotice({container:$('gate'),onReady:()=>refresh(true)})
   // A redirect from /my-servers#create keeps its fragment in the
   // browser. Remember this one supported destination across a refresh.
   if(location.hash==='#create'&&new URLSearchParams(location.search).get('next')==='servers')
@@ -129,7 +131,7 @@ function lobby(){
 
   const availability=w=>!w?.available?'Offline':w.online>=w.capacity?'Full':'Open'
   function enter(id){
-    if(busy||!pilot||availability(worlds.find(w=>w.id===id))!=='Open')return
+    if(updates.held||busy||!pilot||availability(worlds.find(w=>w.id===id))!=='Open')return
     if(mode==='local')try{
       sessionStorage.setItem(key+'name',pilot.name)
       sessionStorage.setItem(key+'token',localToken)
@@ -219,6 +221,8 @@ function lobby(){
       drawDirectory()
     }catch(error){
       if(current!==pilot)return
+      updates.receive(error.update)
+      if(updates.held)return
       if(error.status===401){
         signedOut()
         message('Your session expired. Sign in again.',true)
@@ -278,14 +282,17 @@ function lobby(){
     }
   }
   async function action(run){
-    if(busy)return
+    if(updates.held||busy)return
     busy=true
     revision++
     warning()
     $('gate').setAttribute('aria-busy','true')
     const buttons=[...$('gate').querySelectorAll('form button:not(:disabled),#signout')]
     for(const b of buttons)b.disabled=true
-    try{await run()}catch(error){message(error.message,true)}
+    try{await run()}catch(error){
+      updates.receive(error.update)
+      message(updates.held?'':error.message,true)
+    }
     finally{
       busy=false
       $('gate').removeAttribute('aria-busy')
@@ -374,7 +381,7 @@ function lobby(){
     })
   }
   async function refresh(checkAccount=false){
-    if(refreshing||busy)return
+    if(updates.held||refreshing||busy)return
     refreshing=true
     $('refresh').setAttribute('aria-busy','true')
     try{
@@ -385,6 +392,8 @@ function lobby(){
       const [data,session]=await Promise.all([
         request('worlds'),checkSession?request('auth/session'):null
       ])
+      updates.receive(data.update)
+      if(updates.held)return
       if(current!==revision)return
       worlds=data.worlds
       mode=data.auth.mode
@@ -399,6 +408,8 @@ function lobby(){
         message('')
       }
     }catch(error){
+      updates.receive(error.update)
+      if(updates.held)return
       message(error.message,true)
       $('retry').hidden=false
     }finally{

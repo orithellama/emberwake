@@ -3,6 +3,7 @@ import {logo} from './art/logo.js'
 import {titleScene} from './art/title-scene.js'
 import {installHudLayout} from './hud-layout.js'
 import {previewHud} from './hud-preview.js'
+import {updateNotice} from './update-notice.js'
 
 const $=id=>document.getElementById(id)
 // Removing a failed or stalled edge image restores the local CSS backdrop.
@@ -60,6 +61,11 @@ qualities.forEach((button,i)=>button.onclick=()=>set('quality',i+1))
 $('adaptive').onclick=()=>set('adaptive',read('adaptive')==='off'?'on':'off')
 $('zoom').onclick=()=>set('zoom',zooms[(zooms.indexOf(+read('zoom')||1)+1)%zooms.length])
 const demo=document.querySelector('meta[name="emberwake-online"]')?.dataset.auth==='local'
+const updates=updateNotice({play:$('titlePlay'),onReady(){
+  $('playLabel').textContent='Play online'
+  void refreshPlay()
+  void refreshPopulation()
+}})
 // Only poll while the menu is visible. The same cached directory powers
 // world selection. Never infer population from highscores or nearby players.
 let populationTimer,populationRequest
@@ -71,8 +77,10 @@ async function refreshPopulation(){
   const timeout=setTimeout(()=>request.abort(),10000)
   try{
     const response=await fetch('/api/worlds',{cache:'no-store',signal:request.signal})
+    const {worlds,update}=await response.json()
+    if(request!==populationRequest)return
+    updates.receive(update)
     if(!response.ok)throw Error()
-    const {worlds}=await response.json()
     const count=worlds.reduce((sum,w)=>sum+w.online,0)
     if(request!==populationRequest||!Number.isSafeInteger(count))return
     const text='Players online · '+count.toLocaleString()
@@ -96,9 +104,11 @@ async function refreshPlay(){
     else{
       const response=await fetch('/api/auth/status',{cache:'no-store',signal:check.signal})
       if(!response.ok)return
-      signedIn=(await response.json()).authenticated
+      const data=await response.json()
+      updates.receive(data.update)
+      signedIn=data.authenticated
     }
-    if(!check.signal.aborted)$('playLabel').textContent=signedIn?'Play now':'Play online'
+    if(!check.signal.aborted&&!updates.held)$('playLabel').textContent=signedIn?'Play now':'Play online'
   }catch{} // Keep the last known label offline. The lobby authorizes every entry.
 }
 if(demo)void refreshPlay()

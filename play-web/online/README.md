@@ -20,7 +20,7 @@ The [Fly app](https://fly.io/apps/emberwake-world1) runs in `nrt` near [Supabase
 
 The [Fly configuration](../fly.toml) sets 4 GB RAM and [eight shared vCPUs](https://fly.io/docs/machines/cpu-performance/). Saves live in PostgreSQL so the Machine uses no persistent volume. Track CPU throttling, memory and outbound transfer in Fly. The [calculator](https://fly.io/calculator/?a=no_none&b=nrt.0&f=s&g=8_shared_720_1_4096_nrt_0_0&m=0_0_0_0_0&r=shared_0_1_nrt&t=0_0_0&u=0_1_0) estimates compute and memory. [Traffic is metered separately](https://fly.io/docs/about/pricing/). The 100-seat setting is a connection limit. Test sustained load before inviting 100 simultaneous players.
 
-One VM is a single point of failure. Keep the existing Supabase project when resizing or replacing the server. Stop the previous game service before starting a replacement.
+One VM is a single point of failure. Keep the existing Supabase project when resizing or replacing the server. Only one process may hold the world lease. During a planned release, the outgoing host can still display the waiting screen after giving up that lease.
 
 ## Play on this computer
 
@@ -108,7 +108,7 @@ The VM serves the item catalogue, recipes, graphics, maps, monsters and quest de
 
 ## 2. Updating the Fly game server
 
-Run these commands from the source checkout with Docker running and the Fly CLI signed in. Check that the player count is zero or schedule downtime first. Replacing the single Machine disconnects current players. Keep one owner of World 1 and leave automatic sleep disabled.
+Run these commands from the source checkout with Docker running and the Fly CLI signed in. The [Fly release hook](https://fly.io/docs/reference/configuration/#the-deploy-section) starts a ten-minute warning **after** the new image builds. Keep automatic sleep disabled. Use the checked-in Fly configuration for every planned update.
 
 ```sh
 npm ci
@@ -116,12 +116,27 @@ npm run online:check
 npm run package:online
 npm run test:online
 fly config validate
-fly deploy --local-only --ha=false --strategy immediate -a emberwake-world1
+fly deploy --local-only --ha=false -a emberwake-world1
 fly status -a emberwake-world1
 curl --fail https://emberwake.world/api/worlds
 ```
 
-The [Dockerfile](../Dockerfile) unpacks the server release. Browser builds, deployment archives and Docker contexts exclude private environment files. Fly stores only `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `EMBER_DATABASE_URL` as secrets. They persist across deployments. If you rotate these values, verify the local `.env` with `npm run online:check`, then stage only those three keys over stdin before deploying.
+The warning applies to official and hosted private worlds. The game remains playable until the deadline. The server then blocks joins, finishes accepted actions and saves characters and shared progress. Only after successful saves does it release the seats and database leases, disconnect clients and confirm maintenance. Players keep their account sessions. The five-minute wait is an estimate. The client checks for the replacement and reopens as soon as it is ready.
+
+The [bluegreen deployment](https://fly.io/docs/launch/deploy/#deployment-strategy) keeps the waiting screen available while the replacement starts. Fly temporarily runs the release task and later a replacement Machine. A raw restart, crash or forced replacement cannot provide advance notice. Do not skip the hook for normal updates.
+
+**One-time setup for a new installation**. Generate a dedicated 32-byte random key once. The game and its release hook read the same Fly secret. Keep this key out of client builds, logs and Git. For a first installation with no prior hook-capable game, confirm nobody is playing, then bootstrap once with the two flags below. An existing configured installation already has this key.
+
+```sh
+node -e "console.log('EMBER_UPDATE_KEY='+require('node:crypto').randomBytes(32).toString('hex'))" | fly secrets import --stage -a emberwake-world1
+fly deploy --local-only --ha=false --skip-release-command --strategy immediate -a emberwake-world1
+```
+
+**Verification and recovery**. Read `/api/update` for public status. Use `fly ssh console -a emberwake-world1 -C "node /app/online/release.js verify"` to check operator access without starting an update. Substitute `cancel` for `verify` during the warning to cancel the release. If the release task stops contacting the server for 90 seconds during the countdown, the warning is cancelled automatically. Once saving starts, keep the old host running. Check the database and Fly logs if saves are delayed. The host retries interrupted saves and the release command fails closed without confirmation. If replacement fails after the saves finish, redeploy a tested image with the normal command. A host already in maintenance confirms immediately. The new host must obtain the world leases before it can serve the game.
+
+**Standalone VM**. Set the same private `EMBER_UPDATE_KEY` in the service and operator environments. With the old game still serving, run `node --env-file=/etc/emberwake/online.env online/release.js` with read access to that file. Replace the service only after this command succeeds. On a single VM without a second frontend, new visitors may briefly lose access while the process restarts.
+
+The [Dockerfile](../Dockerfile) unpacks the server release. Browser builds, deployment archives and Docker contexts exclude private environment files. Fly stores `EMBER_UPDATE_KEY` alongside `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `EMBER_DATABASE_URL` as secrets. They persist across deployments. If you rotate the three Supabase values, verify the local `.env` with `npm run online:check`, then stage only those three keys over stdin before deploying.
 
 ```sh
 node --env-file=.env -e 'for(const k of ["SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY","EMBER_DATABASE_URL"]) console.log(k+"="+process.env[k])' | fly secrets import --stage -a emberwake-world1
@@ -193,5 +208,5 @@ The seed is stored once in `emberwake.settings`. Deploy matching world generatio
 - Dirty personal campaigns checkpoint during play at roughly 15-second intervals, on explicit save and on leave. The server checks for pending town and ranking changes every three seconds. The world snapshot and scores commit together. Personal campaigns commit separately. An abrupt crash can lose changes or leave the records at different checkpoints. Back up PostgreSQL and test restoration.
 - Test full journeys under real latency. Check touch and keyboard movement, combat and loot, inventory actions, crafting, building, flight, dialogue, transitions to group play and reconnects. Look for position jumps and differences after reload. Short socket tests cannot establish smooth gameplay at 100 simultaneous players.
 - Monitor simulation time, event-loop delay, memory, prediction corrections, database latency, egress, socket counts and disconnects. Add sustained mixed-activity tests before increasing capacity. Server replay and rate limits cannot rule out automation, collusion or harassment. Keep a moderation and incident response plan.
-- For updates, drain the world and stop the old worker cleanly. Roll out the new build and check a real registration, returning character, friend list and world join. Keep a rollback build. A single host has downtime during maintenance.
+- Follow the [planned update process](#2-updating-the-fly-game-server) and keep a rollback image. Check a returning character, friend list and world join after the update.
 - See the [API and test reference](protocol.md) and [private co-op hosting](../DEPLOYMENT.md#private-co-op).

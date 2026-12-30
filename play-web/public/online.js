@@ -9,13 +9,14 @@ import {courierPortrait} from './art/courier.js'
 import {socialPanel} from './online-social.js'
 import {duelPanel} from './duel.js'
 import {localBiome} from './forecast.js'
+import {updateNotice} from './update-notice.js'
 
 const prefix='emberwake:online:'
 const interrupted='Connection lost. Rejoin a world to resume your last saved campaign.'
 
 // Official play is a separate page lifecycle. Never fall back to a local
 // slot, even if the world is full, the token expires or a save is rejected.
-export function officialWorld({world,current,correct,show,activity,back,toast,el,btn}){
+export function officialWorld({world,current,correct,show,activity,back,toast,el,btn,pause}){
   const server=new URLSearchParams(location.search).get('server')??undefined
   const demo=document.querySelector('meta[name="emberwake-online"]')?.dataset.auth==='local'
   const destination=server===undefined?'/worlds':'/my-servers'
@@ -68,13 +69,30 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   const waiting=new Map()
   const rosters={sync:new Map(),frontier:new Map()}
   const loading=document.querySelector('#loading')
-  function lobby(message='',expired=false){
-    if(closed||recovering&&!expired)return
+  function stop(message){
     closed=true
     clearTimeout(inputTimer)
     clearTimeout(poll)
     clearTimeout(autosave)
     rejectWaiting(message||interrupted)
+  }
+  const updates=updateNotice({
+    container:document.getElementById('hud'),
+    onHold(){
+      // Stop predicting and sending input. The host owns the last save and
+      // closes the seat only after committing it. Keep the account cookie.
+      stop('World update in progress')
+      inputs=[]
+      exitFrontier?.()
+      document.getElementById('panel').replaceChildren()
+      loading.hidden=true
+      pause()
+    },
+    onReady:()=>location.replace(destination)
+  })
+  function lobby(message='',expired=false){
+    if(closed||recovering&&!expired)return
+    stop(message)
     socket?.close()
     try{
       if(expired){
@@ -108,6 +126,10 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   function receive(event){
     let reply
     try{reply=JSON.parse(event.data)}catch{return lobby(interrupted)}
+    if(reply?.update){
+      updates.receive(reply.update)
+      if(!reply.requestId||updates.held)return
+    }
     const task=waiting.get(reply?.requestId)
     if(!task)return
     // A rejected batch leaves a gap in the input sequence. Discard unsent
@@ -162,6 +184,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       connection.onmessage=e=>{if(socket===connection)receive(e)}
       connection.onclose=event=>{
         if(socket!==connection||closed)return
+        if(event.code===4412)return updates.disconnected()
         if(recovering){rejectWaiting();return}
         if(session&&!leaving&&[1001,1006,1011,1012,1013].includes(event.code))void recover()
         else lobby(event.reason||interrupted,event.code===4401)
@@ -207,6 +230,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         void sync()
         return
       }catch(error){
+        if(closed)return
         socket?.close()
         if([401,403].includes(error.status))break
       }
@@ -222,6 +246,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       // selected world is still hosted and has a seat when we arrive.
       if(!/^([1-9]|10)$/.test(world))return lobby('Select an official world.')
       const result=await connect()
+      if(closed)return
       const {campaign,...info}=result
       session=info
       social=socialPanel({rpc,session,toast,el,btn,onRename:({name,canRename})=>{
@@ -313,6 +338,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       await flush()
       if(manual)toast('Campaign saved to your account')
     }catch(error){
+      if(closed)return
       saveHint=error.message
       toast('Save failed · '+saveHint)
       checkpoint()
@@ -401,5 +427,5 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     next=pilot?{pilot}:{chat:true}
     show()
   }
-  return {get recovering(){return recovering},get stalled(){return stalled()},join,leave,panel,destinations,contact,input,checkpoint,saveNow,settings:body=>social.settings(body),world,connected:true}
+  return {get recovering(){return recovering},get updating(){return updates.held},get stalled(){return stalled()},join,leave,panel,destinations,contact,input,checkpoint,saveNow,settings:body=>social.settings(body),world,connected:true}
 }

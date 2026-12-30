@@ -1,11 +1,13 @@
 import {logo} from './art/logo.js'
 import {icon} from './art/icons.js'
+import {updateNotice} from './update-notice.js'
 
 const $=id=>document.getElementById(id)
 const status=$('status')
 const create=location.hash==='#create'
 const login='/worlds?next='+(create?'create':'servers')
 const prefix='emberwake:online:'
+const updates=updateNotice({container:$('servers'),onReady:()=>update()})
 let busy=false,first=true,page=0
 logo($('logo'))
 for(const i of document.querySelectorAll('i[data-icon]'))i.append(icon(i.dataset.icon))
@@ -26,6 +28,7 @@ function hideDirectory(){
   note('Checking your account…')
 }
 function play(id){
+  if(updates.held)return
   location.assign('/?world=1&server='+encodeURIComponent(id))
 }
 // Generating a planet's terrain is expensive. Show the actionable room
@@ -107,7 +110,7 @@ function confirmAction(button,action){
 }
 
 async function update(action,nextPage=page){
-  if(busy)return
+  if(updates.held||busy)return
   busy=true
   $('servers').setAttribute('aria-busy','true')
   const buttons=[...$('servers').querySelectorAll('button:enabled:not(.pages button)')]
@@ -132,6 +135,8 @@ async function update(action,nextPage=page){
       return location.replace(login)
     }
     const data=await response.json()
+    updates.receive(data.update)
+    if(updates.held)return
     if(!response.ok)return note(data.error||'Try again in a moment.',true)
     const {servers,pilot,directory}=data
     const expanded=$('rooms').querySelector('details[open]')?.parentNode.dataset.id

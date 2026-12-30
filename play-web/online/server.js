@@ -3,7 +3,8 @@ import {isIP} from 'node:net'
 import {WebSocketServer,WebSocket} from 'ws'
 import {localAuth,supabaseAuth,fail,validName} from './auth.js'
 import {scoreMetric} from '../public/score-skills.js'
-import {hostWorlds} from './worlds.js'
+import {drainSaves,hostWorlds} from './worlds.js'
+import {worldUpdate} from './update.js'
 import {browserSessions} from './sessions.js'
 import {latencyMonitor} from './metrics.js'
 import {privateServers} from './private-servers.js'
@@ -29,7 +30,11 @@ function limiter(){
   }
 }
 
-function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
+function api({store,auth,origin,limit,ip,sessions,privateHost,metrics,update,mutations}){
+  const notice=()=>{
+    const status=update.status()
+    return status.phase==='online'?{}:{update:status}
+  }
   // Share simultaneous public reads during lobby and ranking refreshes.
   // Never reuse a response across users for account or friend data.
   const reads=new Map()
@@ -43,12 +48,26 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
   async function route(req,res){
     const {pathname,searchParams:q}=new URL(req.url,origin)
     const addr=ip(req)
+    if(pathname==='/api/update'&&req.method==='GET'){
+      limit('notice:'+addr,2400)
+      return update.status()
+    }
+    const command=/^\/api\/update\/(start|check|cancel|verify)$/.exec(pathname)
+    if(command&&req.method==='POST'){
+      limit('release:'+addr,60)
+      return update.control(command[1],req.headers)
+    }
     limit('api:'+addr,240)
+    if(update.blocked()&&!['/api/worlds','/api/auth/status','/api/auth/logout','/api/performance','/api/highscores'].includes(pathname)){
+      res.statusCode=503
+      res.setHeader('Retry-After','5')
+      return {status:503,error:'World update in progress.',...notice()}
+    }
     const create=pathname==='/api/pilot'&&req.method==='POST'
     const identity=(name)=>sessions?sessions.user(req):auth.verify(/^Bearer (.+)$/.exec(req.headers.authorization)?.[1],name)
     if(pathname==='/api/my-servers'){
       if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))fail(403,'Invalid request.')
-      return privateHost.request(req,{origin,user:await identity(),addr,limit})
+      return {...await privateHost.request(req,{origin,user:await identity(),addr,limit}),...notice()}
     }
     if(create||sessions&&['/api/auth/otp','/api/auth/verify','/api/auth/logout'].includes(pathname)){
       if(req.method!=='POST')fail(405,'POST required.')
@@ -92,10 +111,11 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
     }
     if(req.method!=='GET')fail(405,'GET required.')
     if(pathname==='/api/performance')return metrics.report()
-    if(pathname==='/api/auth/status')return {authenticated:sessions?await sessions.signedIn(req):false}
+    if(pathname==='/api/auth/status')return {authenticated:sessions?await sessions.signedIn(req):false,...notice()}
     if(pathname==='/api/worlds'){
       const list=await publicRead('worlds',()=>store.worlds())
-      return {auth:auth.public,seed:list[0].seed,worlds:list.map(({seed,...row})=>row)}
+      return {auth:auth.public,seed:list[0].seed,...notice(),
+        worlds:list.map(({seed,...row})=>update.blocked()?{...row,available:false}:row)}
     }
     if(pathname==='/api/auth/session'&&sessions){
       try{
@@ -140,15 +160,19 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
     res.setHeader('Content-Type','application/json; charset=utf-8')
     const start=performance.now()
     res.once('finish',()=>metrics.record('api',start))
-    try{res.end(JSON.stringify(await route(req,res)))}
+    const task=route(req,res)
+    // A private-room mutation already accepted at the cutoff can affect seats.
+    const writing=req.method==='POST'&&!update.blocked()&&!req.url.startsWith('/api/update/')
+    if(writing)mutations.add(task)
+    try{res.end(JSON.stringify(await task))}
     catch(error){
       const problem=publicError(error)
       res.writeHead(problem.status).end(JSON.stringify(problem))
-    }
+    }finally{if(writing)mutations.delete(task)}
   }
 }
 
-function connect(ws,id,world,authenticate,privateHost,metrics,store){
+function connect(ws,id,world,authenticate,privateHost,metrics,store,update,clients){
   let seat,closed=false,queue=Promise.resolve(),queued=0,bytes=0
   const transport={metrics,check(){
     if(closed||ws.readyState!==WebSocket.OPEN)fail(409,'Connection closed.')
@@ -194,6 +218,8 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store){
         result=await seat.rpc(body,transport)
       }
       if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({requestId,result}))
+      if(op==='join'&&update.status().phase!=='online'&&ws.readyState===WebSocket.OPEN)
+        ws.send(JSON.stringify({update:update.status()}))
       if(op==='leave')ws.close(1000)
       metrics.record(op==='join'?'join':op==='play'?'play':op==='frontier'?'activity':'other',start)
     }catch(error){
@@ -210,7 +236,7 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store){
     }
   }
   ws.on('message',(raw,binary)=>{
-    if(ws.readyState!==WebSocket.OPEN)return
+    if(ws.readyState!==WebSocket.OPEN||update.blocked())return
     try{limit('frames',36,1000)}catch{return ws.close(1008,'Too many requests.')}
     if(binary||queued>=12||bytes+raw.length>maxPayload+65536||ws.bufferedAmount>2*1024*1024)return ws.terminate()
     queued++
@@ -218,13 +244,15 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store){
     const start=performance.now()
     queue=queue.then(()=>run(raw,start)).finally(()=>{queued--;bytes-=raw.length})
   })
-  // Queue cleanup behind in-flight joins and saves, including abrupt tab exits.
-  return new Promise(resolve=>ws.once('close',async()=>{
+  const client={settled:()=>queue,leave:async()=>{await queue;await seat?.leave()}}
+  clients.add(client)
+  ws.once('close',()=>{
     closed=true
     clearTimeout(deadline)
-    try{await queue;await seat?.leave()}catch(error){publicError(error)}
-    resolve()
-  }))
+    // During the save barrier even a vanished tab keeps its seat until its
+    // authoritative campaign is durable. Otherwise clean up in socket order.
+    if(!update.blocked()&&!client.retiring)queue=queue.then(()=>seat?.leave()).catch(publicError).finally(()=>clients.delete(client))
+  })
 }
 
 // One trusted proxy per deployment. Fly terminates HTTPS directly when the
@@ -262,7 +290,33 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
   const sessions=local?null:browserSessions(auth,store.logins)
   const metrics=latencyMonitor()
   const privateHost=privateServers({store,engine})
-  const pending=new Set(),limit=limiter()
+  const clients=new Set(),mutations=new Set(),limit=limiter()
+  let saved=false,retiring
+  function retire(){
+    return retiring??=drainSaves([privateHost.close,hosted.close],2).catch(error=>{retiring=null;throw error})
+  }
+  async function drain(){
+    if(!saved){
+      // No more frames or joins can enter. Finish everything admitted before
+      // cutoff, including a slow join or trade, then persist before disconnect.
+      await Promise.allSettled([...mutations,...Array.from(clients,c=>c.settled())])
+      await drainSaves([hosted.prepareUpdate,privateHost.prepareUpdate],2)
+      saved=true
+    }
+    await drainSaves([...clients].map(c=>c.leave),3)
+    clients.clear()
+    // Only after releasing the database leases can a replacement take over.
+    await retire()
+  }
+  function announce(status){
+    const packet=JSON.stringify({update:status})
+    for(const ws of sockets.clients)if(ws.readyState===WebSocket.OPEN){
+      ws.send(packet)
+      if(status.phase==='maintenance')ws.close(4412,'World update in progress.')
+    }
+  }
+  const update=worldUpdate({key:env.EMBER_UPDATE_KEY,notify:announce,drain,
+    warning:local&&/^[1-9]\d{0,5}$/.test(env.EMBER_LOCAL_WARNING_MS)?Number(env.EMBER_LOCAL_WARNING_MS):undefined})
   const ip=req=>visitorIP(req,{local,fly})
   const host=new URL(origin).host
   function upgrade(req,socket,head){
@@ -273,7 +327,12 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
     if(stopping||!world||req.headers.host!==host||req.headers.origin!==origin||req.headers['sec-websocket-protocol'])return reject()
     if(!local)try{limit('join:'+ip(req),60)}catch{return reject()}
     sockets.handleUpgrade(req,socket,head,ws=>{
-      const cleanup=connect(ws,id,world,async body=>{
+      if(update.blocked()){
+        ws.on('error',()=>ws.terminate())
+        ws.send(JSON.stringify({update:update.status()}))
+        return ws.close(4412,'World update in progress.')
+      }
+      connect(ws,id,world,async body=>{
         if(!sessions){
           if(!validName(body.name))fail(400,'Invalid pilot name.')
           return {user:await auth.verify(body.token,body.name),name:body.name}
@@ -282,9 +341,7 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
         const pilot=await store.pilot(user)
         if(!pilot)fail(409,'Create a courier first.')
         return {user,name:pilot.name}
-      },privateHost,metrics,store)
-      pending.add(cleanup)
-      cleanup.finally(()=>pending.delete(cleanup))
+      },privateHost,metrics,store,update,clients)
     })
   }
   server.on('upgrade',upgrade)
@@ -298,18 +355,21 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
   function close(){
     return stopping??=(async()=>{
       clearInterval(ping)
-      sessions?.close()
       server.off('upgrade',upgrade)
+      await update.stop()
+      sessions?.close()
       hosted.stopDuels()
+      for(const client of clients)client.retiring=true
       for(const ws of sockets.clients)ws.terminate()
       sockets.close()
-      await Promise.all(pending)
-      try{await Promise.all([privateHost.close(),hosted.close()])}
-      catch(error){console.error('Could not flush every world',error.code??error.status);process.exitCode=1}
+      try{
+        try{await drainSaves([...clients].map(c=>c.leave),3)}
+        finally{await retire()}
+      }catch(error){console.error('Could not flush every world',error.code??error.status);process.exitCode=1}
       finally{await store.close()}
     })()
   }
-  return {http:api({store,auth,origin,ip,limit,sessions,privateHost,metrics}),close,
+  return {http:api({store,auth,origin,ip,limit,sessions,privateHost,metrics,update,mutations}),close,
     signedIn:req=>sessions?.signedIn(req)??false}
 
 }

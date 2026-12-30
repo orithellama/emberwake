@@ -2,6 +2,20 @@
 
 The production client and game service share `https://emberwake.world`. The online title at `/` loads a small menu. Hosted pages use extensionless URLs. Old `.html` links redirect to their matching pages and keep query strings and fragments. **Play now** for a returning account or **Play online** for guests opens `/worlds`. The lobby checks the session, signs the player in if needed and asks new accounts to create a courier. Selecting a world loads `/?world=1` and opens `wss://emberwake.world/ws/1`. Returning players keep their campaign. The public rankings are at `/highscores`. Hosted private rooms are separate from official play. Self-hosted co-op and solo use separate installations.
 
+## Scheduled updates
+
+`GET /api/update` returns `phase`, server time `now`, cutoff `shutdownAt` and estimated completion `readyAt` in Unix milliseconds. Both deadlines are null while `online`. The world directory, title session status and private server directory include an `update` object during a planned release. An unsolicited WebSocket message `{"update":…}` announces each phase change and informs players joining mid-countdown. It has no RPC request ID.
+
+| Phase | Client behavior |
+| --- | --- |
+| `online` | Normal play. Clear cancelled warnings. After maintenance return to world selection. |
+| `countdown` | Keep playing. Use the server clock for the ten-minute timer. |
+| `saving` | Freeze input. The server finishes accepted work and checkpoints official and private players. |
+| `delayed` | Keep waiting. Saving needs more time. |
+| `maintenance` | Saves and world release completed. Poll for the replacement. |
+
+From the cutoff, sign-in and game APIs return HTTP 503 with `update` and `Retry-After`. The world list stays readable with entry disabled. New WebSockets receive the current phase and close with code 4412. Active gameplay sockets close with that code after saving. Account cookies survive. Keep the waiting screen if a poll fails or the five-minute estimate expires. Only an explicit `online` response reopens play.
+
 ## HTTP
 
 Send same-origin JSON POSTs with `Content-Type: application/json` and the matching Origin. Request bodies are limited to 1,024 bytes. Production uses a host-only session cookie. Only the temporary loopback demo uses a name as a test token. Responses are marked `no-store`.

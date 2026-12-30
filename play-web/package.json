@@ -22,6 +22,7 @@
     "online:check": "node --env-file-if-exists=.env online/check.js",
     "auth:templates": "node --env-file-if-exists=.env scripts/update-auth-templates.js",
     "online:local": "node server.js --online-local",
+    "test:update": "node test/update-browser.js",
     "test:online": "node test/online-server.js",
     "test:online:load": "node test/online-server.js --load",
     "test:online:social": "node test/online-social-browser.js",

@@ -89,6 +89,7 @@ let key=soloKey
 const onlineHost=document.querySelector('meta[name="emberwake-online"][content="true"]')
 const world=onlineHost&&new URLSearchParams(location.search).get('world')
 const online=world===null?null:officialWorld({world,current:()=>game,correct:reconcile,show:()=>openPanel('friends'),
+  pause:()=>{release();mix(true,true,0,'',0)},
   activity:title=>shell(title,'friends'),back:()=>openPanel('map','teleports'),toast,el,btn})
 const party=online||friends({current:()=>game,show:()=>openPanel('friends'),toast,onlineHost,
   onJoin(seed,id){
@@ -839,7 +840,7 @@ function loadSave(){
   input.click()
 }
 function audio(){
-  if(!game||headless)return
+  if(!game||headless||online?.updating)return
   const s=game.s
   let fire=0
   if(landing.hidden)for(const o of game.zone.objects){
@@ -851,7 +852,7 @@ function audio(){
   ambience(sky?.sky||'off',game.time,landing.hidden?nearbyWater(game):'',game.zone?.cavern,game.diving,localBiome(s,game.zone),s,sky)
 }
 window.addEventListener('keydown',e=>{
-  if(!game||inFlight||game.building||game.fallen||game.victory)return
+  if(!game||online?.updating||inFlight||game.building||game.fallen||game.victory)return
   if(online&&e.key==='Escape'&&!e.isComposing&&e.target.closest?.('.socialForm')){
     e.preventDefault();close();return
   }
@@ -1111,7 +1112,7 @@ function simulate(dt){
 let accumulated=0
 function animate(now){
   requestAnimationFrame(animate)
-  if(online?.recovering){prev=now;return}
+  if(online?.recovering||online?.updating){prev=now;return}
   // Keep the predicted game at most one second ahead of the host. Resume
   // on the next acknowledgement without simulating the network outage.
   if(online?.stalled){prev=now;return}

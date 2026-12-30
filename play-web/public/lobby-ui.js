@@ -14,6 +14,7 @@ export async function request(path,options={}){
   if(!response.ok||!data){
     const error=new Error(data?.error||'The world server is unavailable. Try refreshing in a moment.')
     error.status=response.status
+    error.update=data?.update
     throw error
   }
   return data

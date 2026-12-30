@@ -26,6 +26,8 @@ Explore planets, develop 27 skills, uncover hidden letters and build a settlemen
 
 The web and iPhone clients use the same official account, courier and World 1. Its seed is 413 and it has 100 seats. Password-protected PvE and PvP servers have separate saves and do not affect official highscores.
 
+Planned updates show a ten-minute countdown in the game. The server saves everyone’s progress before ending play. The login screen shows an estimated wait and reopens automatically when the new server is ready.
+
 ## Build with Emberwake
 
 We encourage you to build your own games, run servers and share improvements. The game and server code use the [MIT license](LICENSE). See [licenses and assets](play-web/README.md#license-and-assets) for dependency credits.

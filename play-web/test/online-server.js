@@ -4,6 +4,8 @@ import {once} from 'node:events'
 import {readFile} from 'node:fs/promises'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {promisify} from 'node:util'
+import {randomBytes,randomUUID} from 'node:crypto'
+import {release} from '../online/release.js'
 import assert from 'node:assert/strict'
 import {WebSocket} from 'ws'
 import {newGame} from '../public/game.js'
@@ -13,7 +15,10 @@ import {W} from '../public/world.js'
 const load=process.argv.includes('--load')
 const port=load?4364:4363
 const origin='http://127.0.0.1:'+port
-const server=fork('./server.js',['--online-local','--dist'],{silent:true,env:{PORT:String(port)}})
+const updateKey=randomBytes(32).toString('hex')
+const server=fork('./server.js',['--online-local','--dist'],{silent:true,env:{
+  PORT:String(port),EMBER_UPDATE_KEY:updateKey,EMBER_LOCAL_WARNING_MS:'2500'
+}})
 server.stderr.pipe(process.stderr)
 const clients=new Set()
 let serial=0
@@ -377,6 +382,53 @@ async function capacity(){
   console.log('Passed 100 sockets, 101st refused, raid travel and disconnect.')
 }
 
+async function scheduledUpdate(){
+  const headers={authorization:'Bearer '+updateKey,'x-update-id':randomUUID()}
+  const start=h=>fetch(origin+'/api/update/start',{method:'POST',headers:h})
+  assert.equal((await start({})).status,403)
+  assert.equal((await start({...headers,origin})).status,403)
+  assert.equal((await get('update')).phase,'online')
+  const player=await join(1,'Ferry')
+  await player('play',{seq:1,inputs:move('d')})
+  const seen=[]
+  const watch=ws=>{
+    ws.on('message',raw=>{
+      const {update}=JSON.parse(raw)
+      if(update)seen.push(update)
+    })
+    return once(ws,'close',{signal:AbortSignal.timeout(12000)})
+  }
+  const [socket]=clients
+  const left=watch(socket)
+  const first=await start(headers)
+  assert.equal(first.status,200)
+  const {shutdownAt,readyAt}=await first.json()
+  assert.equal(readyAt-shutdownAt,300000)
+  assert.equal((await get('worlds')).update.shutdownAt,shutdownAt)
+  const late=new WebSocket(origin.replace('http','ws')+'/ws/1',{origin})
+  const lateExit=watch(late)
+  await once(late,'open')
+  late.send(JSON.stringify({requestId:1,op:'join',world:1,name:'Brook',token:'Brook'}))
+  for(const exit of [left,lateExit])assert.equal((await exit)[0],4412)
+  assert.equal(seen.filter(s=>s.phase==='countdown').length,2)
+  assert.ok(seen.every(s=>s.shutdownAt===shutdownAt))
+  assert.equal(seen.filter(s=>s.phase==='saving').length,2)
+  assert.equal(seen.filter(s=>s.phase==='maintenance').length,2)
+  for(const path of ['auth/session','pilot','my-servers']){
+    const data=await get(path,503)
+    assert.equal(data.update.phase,'maintenance')
+    assert.equal(data.update.readyAt,readyAt)
+  }
+  for(const path of ['otp','verify']){
+    assert.equal((await fetch(origin+'/api/auth/'+path,{method:'POST'})).status,503)
+  }
+  const newSocket=new WebSocket(origin.replace('http','ws')+'/ws/1',{origin})
+  assert.equal((await watch(newSocket))[0],4412)
+  assert.ok((await get('worlds')).worlds.every(w=>!w.available&&!w.online))
+  await release({origin,key:updateKey})
+  console.log('Update timing, late join, logout, auth gate and confirmed lease handoff passed.')
+}
+
 try{
   const [banner]=await once(server.stdout,'data',{signal:AbortSignal.timeout(15000)})
   assert.ok(banner.toString().includes(origin))
@@ -388,6 +440,7 @@ try{
   if(load)await capacity()
   else await smoke()
   assert.ok((await get('worlds')).worlds.every(w=>w.online===0))
+  if(!load)await scheduledUpdate()
 }finally{
   for(const ws of clients)ws.terminate()
   if(server.exitCode===null){

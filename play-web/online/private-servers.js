@@ -2,7 +2,7 @@ import {randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
 import {newGame} from '../public/game.js'
 import {fail} from './auth.js'
-import {hostWorlds} from './worlds.js'
+import {drainSaves,hostWorlds} from './worlds.js'
 import {initialHero} from './pilot.js'
 import {privateMemory} from './private-database.js'
 
@@ -77,7 +77,8 @@ export function privateServers({store,engine}){
   // Keep the service bounded on the existing machine. Opening a menu or
   // listing servers never allocates a world or starts any simulation.
   async function start(id,{capacity,mode}){
-    if(rooms.get(id)?.draining)await rooms.get(id).draining
+    const previous=rooms.get(id)
+    if(previous?.draining||previous?.retryClose)await retire(id,previous)
     if(stopped)busy()
     let room=rooms.get(id)
     if(room?.failed)busy()
@@ -99,7 +100,12 @@ export function privateServers({store,engine}){
   async function retire(id,room){
     // Complete the last checkpoint before any successor loads this room.
     if(!room.draining)room.draining=room.started.then(host=>host.close())
-      .finally(()=>rooms.delete(id))
+      .then(()=>{rooms.delete(id)},error=>{
+        // Keep the writer and unsaved snapshot until a retry succeeds.
+        room.retryClose=true
+        room.draining=null
+        throw error
+      })
     return room.draining
   }
   async function join(id,user,_claimedName,disconnect,delta){
@@ -203,8 +209,23 @@ export function privateServers({store,engine}){
     return {pilot:pilot.name,servers,directory,more,page,selected}
   }
 
-  return {request,join,async close(){
+  async function prepareUpdate(){
     stopped=true
-    await Promise.all([...rooms].map(([id,room])=>retire(id,room)))
+    // Freeze duels and background checkpoints in all rooms immediately.
+    // Share one database writer between them alongside the official world.
+    const saves=[]
+    for(const [id,room] of rooms){
+      if(room.draining||room.retryClose)saves.push(()=>retire(id,room))
+      else{
+        const host=await room.started
+        host.beginUpdate()
+        saves.push(host.prepareUpdate)
+      }
+    }
+    await drainSaves(saves)
+  }
+  return {request,join,prepareUpdate,async close(){
+    stopped=true
+    await drainSaves([...rooms].map(([id,room])=>()=>retire(id,room)))
   }}
 }

@@ -14,9 +14,16 @@ kill_timeout = "40s"
   EMBER_WORLDS = "1"
   EMBER_DB_CA = "online/deploy/supabase-ca.crt"
 
-# One process owns the world. Start replacements only after stopping it.
+# The old host serves the update screen after yielding its database leases.
+# Only the replacement can accept players once its health check passes.
 [deploy]
-  strategy = "immediate"
+  release_command = "node online/release.js"
+  release_command_timeout = "16m"
+  strategy = "bluegreen"
+
+  [deploy.release_command_vm]
+    size = "shared-cpu-1x"
+    memory = "256mb"
 
 [http_service]
   internal_port = 4360

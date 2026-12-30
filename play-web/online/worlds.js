@@ -57,17 +57,31 @@ function rosterDelta(){
   }
 }
 
+// Keep room in the database pool for the world lease while saving a full
+// server. Wait for every write, even on failure, before allowing a retry.
+export async function drainSaves(tasks,concurrency=1){
+  const queue=tasks.values(),errors=[]
+  async function worker(){
+    for(const save of queue){
+      try{await save()}catch(error){errors.push(error)}
+    }
+  }
+  await Promise.all(Array.from({length:concurrency},worker))
+  if(errors.length)throw errors[0]
+}
+
 // One exclusive writer per world. SQL never participates in movement or
 // combat ticks. The checkpoint and public rankings commit together.
 export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
   const owner=randomUUID(), worlds=new Map()
+  let updating=false,closing=false
   async function open(id){
     const {seed,capacity,state,records}=await store.acquire(id,owner)
     const roster=new Map(records.map(p=>[p.id,p])), players=new Map()
     let pending,writing,renewing,expires=Date.now()+25000
     const people=await community(store,id,roster)
     const official=mode==='official',living=official?overworld(state?.living):null
-    let ledger=state,failed=false
+    let ledger=state,failed=false,prepared=false
     const frontier=createFrontier({mode,seed,records:roster,initialState:state,exchange:official?exchange:null,hidden:people.hidden,onSave:s=>{ledger=pending=s},tickMs:32})
     const bind=mode==='pvp'?(await import('./open-combat.js')).createOpenCombat({players,frontier,people}):null
     const duels=duelArena({records:state?.duels,save:frontier.recordDuels,active:frontier.active,hidden:people.hidden})
@@ -86,6 +100,12 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
       pending=null
       writing=store.checkpoint(id,owner,snapshot,scores(snapshot),batch)
         .catch(error=>{
+          // Once input is frozen, retry the same world snapshot without
+          // dropping sessions. Exchange transfers still require fail-stop.
+          if((updating||closing)&&!batch.length){
+            pending=ledger
+            throw error
+          }
           // A failed exchange may have changed both ledgers in memory.
           // Stop the lease before any independent save can expose half.
           failed=true
@@ -103,11 +123,16 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
         expires=next
         const valid=new Set(renewed)
         for(const key of keys)if(!valid.has(key))players.get(key)?.disconnect()
+      }).catch(error=>{
+        // A transient outage during a save retry must not evict the players.
+        // Never continue after losing the lease or its local safety margin.
+        if(!updating||error.status===409||Date.now()>=expires)throw error
       }).finally(()=>{renewing=null})
       return renewing
     }
     async function join(user,name,disconnect,delta=false){
       check()
+      if(updating)fail(503,'World update in progress.')
       if(players.size>=capacity)fail(409,'World full. Choose another world.')
       const key=randomUUID()
       const pilot=await store.join(id,owner,key,user,name)
@@ -172,6 +197,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
       }
       const surface=delta?rosterDelta():result=>result
       const shared=delta?rosterDelta():result=>result
+      player.saveProgress=async()=>{credit();await persist()}
       players.set(key,player)
       let left=false
       return {
@@ -185,10 +211,11 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           duels.leave(player)
           people.leave(player)
           frontier.leave(player.id)
-          try{credit();await persist()}finally{await store.leave(key)}
+          try{await player.saveProgress()}finally{await store.leave(key)}
         },
         async rpc(body,transport){
           check()
+          if(updating)fail(503,'World update in progress.')
           if(left)fail(409,'Already left.')
           if(body.op==='play'){
             if(frontier.active(player.id)&&Array.isArray(body.inputs)&&body.inputs.some(a=>a?.[0]==='step'))fail(409,'Finish the current activity first.')
@@ -280,17 +307,30 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
         }
       }
     }
-    return {join,heartbeat,checkpoint,stopDuels:duels.close,async flush(){
+    async function flush(){
       await Promise.all([writing,renewing])
-      await checkpoint()
+      if(!prepared)await checkpoint()
+    }
+    return {join,heartbeat,checkpoint,stopDuels:duels.close,flush,async prepareUpdate(){
+      check()
+      if(prepared)return
+      // Pay out outstanding activity XP before snapshotting the rankings.
+      await drainSaves([...players.values()].map(player=>player.saveProgress),official?3:1)
+      await flush()
+      check()
+      prepared=true
     }}
   }
-  const timers=[]
+  const timers=[],released=new Set()
   async function close(){
+    closing=true
     for(const timer of timers)clearInterval(timer)
-    await Promise.all([...worlds].map(async ([id,world])=>{
-      try{await world.flush()}finally{await store.release(id,owner)}
-    }))
+    await drainSaves([...worlds].map(([id,world])=>async()=>{
+      if(released.has(id))return
+      await world.flush()
+      await store.release(id,owner)
+      released.add(id)
+    }),3)
   }
   for(const id of ids){
     try{worlds.set(id,await open(id))}
@@ -302,8 +342,17 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
   }
   for(const [ms,task] of [[8000,'heartbeat'],[3000,'checkpoint']]){
     timers.push(setInterval(()=>{
+      if(updating&&task==='checkpoint')return
       for(const [id,world] of worlds)world[task]()?.catch(error=>{if(task==='heartbeat')onFault(id,error)})
     },ms))
   }
-  return {worlds,close,stopDuels(){for(const world of worlds.values())world.stopDuels()}}
+  function stopDuels(){for(const world of worlds.values())world.stopDuels()}
+  function beginUpdate(){
+    updating=true
+    stopDuels()
+  }
+  return {worlds,close,stopDuels,beginUpdate,prepareUpdate(){
+    beginUpdate()
+    return drainSaves([...worlds.values()].map(world=>world.prepareUpdate))
+  }}
 }
