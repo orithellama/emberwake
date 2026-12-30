@@ -90,6 +90,18 @@ const handle=async (req,res) => {
     const title=online&&entry&&!/^([1-9]|10)$/.test(url.searchParams.get('world'))
     const path=title?'/title.html':entry?'/index.html':url.pathname
     if (!/^\/[\w./-]*$/.test(path) || path.includes('..')) throw Error()
+    const privateDirectory=online&&!local&&path==='/my-servers.html'
+    if(privateDirectory){
+      // Check the local session before serving the directory shell. The API
+      // still verifies the pilot and authorizes every server action.
+      res.setHeader('Vary','Cookie')
+      try{
+        if(!await network.signedIn(req))
+          return res.writeHead(302,{Location:'/worlds.html?next=servers','Cache-Control':'no-store'}).end()
+      }catch{
+        return res.writeHead(503,{'Cache-Control':'no-store','Retry-After':'5'}).end('Sign-in unavailable. Please try again.')
+      }
+    }
     const file = useDist ? 'dist'+path : aliases[path] || 'public'+path
     const type = types[extname(file)] || (useDist && file.endsWith('.txt') && 'text/plain; charset=utf-8')
     if (!type) throw Error()
@@ -114,11 +126,11 @@ const handle=async (req,res) => {
     const dynamic=!useDist&&path==='/sw.js'
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
     const text=/\.(?:js|css|html|webmanifest|svg)$/.test(path)
-    if(text)res.setHeader('Vary','Accept-Encoding')
+    if(text)res.setHeader('Vary',privateDirectory?'Cookie, Accept-Encoding':'Accept-Encoding')
     res.setHeader('Content-Type',type)
     const immutable=online&&useDist&&/^\/ew-[\w-]+-[A-Z0-9]{8}\.(js|css)$/.test(path)
     const reusable=online&&useDist&&['/title.webp','/jersey.woff2','/mark.svg'].includes(path)
-    res.setHeader('Cache-Control',immutable?'public, max-age=31536000, immutable':reusable?'public, max-age=3600':'no-cache')
+    res.setHeader('Cache-Control',privateDirectory?'no-store':immutable?'public, max-age=31536000, immutable':reusable?'public, max-age=3600':'no-cache')
     let info
     if(!dynamic){
       info=await stat(asset)

@@ -268,6 +268,33 @@ body.lobby{background:#251433;isolation:isolate}
   background:#21162e9c;border:1px solid #654863;border-radius:7px;color:#ddc8df;
 }
 #choices,#friends{display:grid;gap:11px}
+#privateAccess{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;
+  margin-top:var(--inset);padding-top:var(--inset);border-top:1px solid #775575
+}
+#privateAccess h2{font-size:27px}
+#privateAccess .hint{margin-top:5px}
+#privateAccess a{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;
+  padding:8px 16px;border-radius:6px;background:#62435e;color:var(--cream);white-space:nowrap
+}
+#privateAccess #createServer{background:#8ceace;color:#281933}
+#privateAccess a:hover{filter:brightness(1.12)}
+@container(max-width:750px){
+  #privateAccess{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #privateAccess>div{grid-column:1/-1}
+}
+@container(max-width:420px){
+  #privateAccess a{padding-inline:4px;gap:4px;font-size:19px}
+  #privateAccess a i canvas{width:21px}
+}
+@container(max-height:530px) and (min-width:510px){
+  #privateAccess{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-top:10px;padding-top:10px}
+  #privateAccess>div{grid-column:1}
+  #privateAccess h2{font-size:23px}
+  #gate #privateAccess .hint{font-size:16px;margin-top:2px}
+  #privateAccess a{padding:6px 10px;min-height:42px;font-size:19px}
+}
 .world,.friend{
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;text-align:left;
   padding:12px 14px;min-height:80px;border:2px solid #845a79;border-radius:7px;

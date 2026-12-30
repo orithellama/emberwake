@@ -6,6 +6,15 @@ import {parseHTML} from 'linkedom'
 import {build} from 'esbuild'
 import {guideURL,hostedLinks} from '../public/guide-links.js'
 
+test('online title puts public destinations into one menu and keeps server tools off the landing page',async()=>{
+  const html=await readFile(new URL('../public/title.html',import.meta.url),'utf8')
+  const {document}=parseHTML(hostedLinks(html))
+  assert.equal(document.querySelectorAll('nav').length,1)
+  assert.equal(document.querySelector('a[href*="my-servers"]'),null)
+  assert.equal(document.querySelector('#choices #titleWiki').getAttribute('href'),'https://wiki.emberwake.world/')
+  assert.equal(document.querySelector('#choices #titleScores').getAttribute('href'),'/highscores.html')
+})
+
 test('hosted wiki links go directly to the guide and preserve filters and entry anchors',async t=>{
   const original=globalThis.document
   t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document})

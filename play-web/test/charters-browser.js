@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {Game,newGame} from '../public/game.js'
 import {skillThreshold} from '../public/progression.js'
+import {openSite} from './estate-fixtures.js'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']})
 try{
@@ -13,7 +14,7 @@ try{
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
     const g=new Game(newGame(413))
     g.s.journey.rep.thorns=35
-    g.jump(-1,0,210,-120)
+    openSite(g,210)
     Object.assign(g.s.bag,{wood:200,coin:4000,ore:180})
     g.s.professions.construction=skillThreshold(25)
     await page.addInitScript(s=>{

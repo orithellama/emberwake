@@ -4,6 +4,7 @@ import {Game,newGame} from '../public/game.js'
 import {buildEstate,estateReady} from '../public/homestead.js'
 import {placeCamp} from '../public/build.js'
 import {skillThreshold} from '../public/progression.js'
+import {openSite} from './estate-fixtures.js'
 import {directive,realm,workTick} from '../public/realms.js'
 import {alliedSettlement,campLock,nextCharter,ratify,settlementStage,surveyWorks} from '../public/charters.js'
 
@@ -12,7 +13,7 @@ function pilot(){
   const g=new Game(s)
   Object.assign(s.bag,{wood:200,ore:200,coin:410000,flower:20})
   Object.assign(s.workshop,{parts:30,rations:50,planks:40})
-  g.jump(-1,0,210,-120)
+  openSite(g,210)
   return g
 }
 const reload=g=>new Game(JSON.parse(JSON.stringify(g.s)))
@@ -40,7 +41,7 @@ test('campaign gates run on placement and payment as well as previews',()=>{
   assert.match(buildEstate(g,'house'),/deed/)
   g.jump(0,0)
   assert.match(ratify(g),/wilderness/)
-  g.jump(-1,0,210,-120)
+  openSite(g,210)
   assert.equal(ratify(g),'')
   assert.ok(ratify(g))
   assert.equal(s.bag.coin,before.coin-500)
@@ -118,7 +119,7 @@ test('a campaign kingdom needs a productive village, routes, government, army an
   g.jump(...g.goals.city)
   order('recognition')
   assert.match(ratify(g),/Return home/)
-  g.jump(-1,0,-190,-120)
+  openSite(g,-190)
   sign('Kingdom')
   assert.ok(alliedSettlement(reload(g).s,0))
   order('route',0)

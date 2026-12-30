@@ -4,9 +4,10 @@
 
 ## Housing & town building
 
-Reach Construction 15 and press U in open wilderness to buy a deed and name your home. Press Z and select Settlement for permanent buildings. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.
+Reach Construction 15. Open My settlement (U) and choose Pin land. Follow the marker to open wilderness. Both the deed purchase and the house site must be at least 4,500 world pixels from every registered settlement and market borough. Clear threats and press U there to buy a deed and name your home. Press Z and select Settlement for permanent buildings. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.
 
 - **Deed** 500 crowns
+- **Minimum distance** 4,500 px from town centers
 - **House** 6 timber · 2 ore · 10 crowns
 - **Limit** 1 town per world
 - **Town size** Up to 11 plots
@@ -19,7 +20,7 @@ Open My settlement with U. Buy your deed in the wilderness and sign each later c
 
 | Charter | Construction | Fee | Requirements |
 | --- | --- | --- | --- |
-| Homestead charter | 15 | 500 crowns | Buy a deed in open wilderness, then place a house. |
+| Homestead charter | 15 | 500 crowns | Buy a wilderness deed. Build your first house at least 4,500 px from a town center. |
 | Hamlet charter | 25 | 2,500 crowns | Build a well and reach 15 standing with the realm or a faction. |
 | Village charter | 35 | 10,000 crowns | Build a market, hire 10 villagers and keep morale at 60%. |
 | Town charter | 50 | 50,000 crowns | Open two depot routes and send six timber deliveries. |

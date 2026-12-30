@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {buildEstate} from '../public/homestead.js'
-import {buyDeed,trainCamper} from './estate-fixtures.js'
+import {buyDeed,openSite,trainCamper} from './estate-fixtures.js'
 const key='emberwake:slot:1'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
 const errors=[]
@@ -56,7 +56,9 @@ async function play(mobile,portrait=false){
   if(portrait){await page.close();return}
   await open(fixture(0,-42))
   await point(152,-37)
-  await wait(s=>s.bag.wood>=23,'Tree harvest failed')
+  await wait(s=>s.bag.copperbeech===1,'Copper beech harvest failed')
+  assert.equal((await saved()).harvestLog.copperbeech,1)
+  assert.equal((await saved()).bag.wood,20,'Chopping copper beech must not also give Heartwood')
   await open(fixture(0,-42))
   await point(92,56)
   await wait(s=>s.kills===1,'Targeted attack failed')
@@ -70,11 +72,11 @@ async function play(mobile,portrait=false){
     await page.keyboard.press('e')
     await page.keyboard.press('e')
   }else{
-    await button('Interact');await page.waitForTimeout(160);await button('Interact')
+    await press(page.locator('#use'));await page.waitForTimeout(160);await press(page.locator('#use'))
   }
   await wait(s=>s.fishing.lines.length===3,'Three lines failed')
   await page.locator('#prompt:has-text("Reel in")').waitFor()
-  if(mobile)await button('Interact')
+  if(mobile)await press(page.locator('#use'))
   else await page.keyboard.press('e')
   await press(page.locator('#panel').getByRole('button',{name:'Reel in',exact:true}))
   await wait(s=>s.fishing.lines.length===2,'Early retrieval failed')
@@ -119,7 +121,7 @@ async function play(mobile,portrait=false){
   const g=new Game(newGame(413))
   Object.assign(g.s.bag,{wood:200,coin:420,flower:20,ore:180})
   trainCamper(g)
-  g.jump(-1,0,0,-120)
+  openSite(g)
   buyDeed(g)
   g.s.x=-190
   assert.equal(buildEstate(g,'house'),'')

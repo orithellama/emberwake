@@ -134,23 +134,23 @@ test('a tap cannot cut a diagonal corner or skip a narrow opening between ledges
 })
 
 test('new camps and homes avoid steep faces while old home foundations stay level',()=>{
-  const s=newGame(413),loc={i:1,j:2,x:160,y:38}
-  Object.assign(s,loc)
+  const s=newGame(413)
+  Object.assign(s,{i:28,j:26,x:132,y:112})
   Object.assign(s.bag,{wood:30,ore:9,flower:5})
   const g=new Game(s)
   g.zone.objects=[]
   trainCamper(g)
   buyDeed(g)
   const before={...s.bag}
-  assert.match(placeCamp(g,'tent',160,6),/level/)
+  assert.match(placeCamp(g,'tent',132,80),/level/)
   assert.deepEqual(s.bag,before)
   assert.equal(buildEstate(g,'house'),'')
   const plot=s.estates[0].plots[0]
-  assert.notDeepEqual([plot.x,plot.y],[160,6])
+  assert.notDeepEqual([plot.x,plot.y],[132,80])
   assert.equal(terrainBlock(g.zone,s.respawn.x,s.respawn.y),'')
 
   const old=newGame(413)
-  Object.assign(old,loc)
+  Object.assign(old,{i:1,j:2,x:160,y:38})
   const prior={kind:'house',x:160,y:6,last:350}
   old.estates={0:{i:1,j:2,plots:[prior]}}
   const restored=new Game(old)

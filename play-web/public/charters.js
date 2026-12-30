@@ -3,10 +3,11 @@
 import {rank,points,describe,transfer} from './professions.js'
 import {skillLevel} from './progression.js'
 import {ingredientPlan} from './harvests.js'
+import {foundingIssue,townRule} from './settlement-space.js'
 
 export const charters=[
   {name:'Camp'},
-  {name:'Homestead',level:15,fee:500,terms:'Buy a deed in open wilderness, then place a house.'},
+  {name:'Homestead',level:15,fee:500,terms:'Buy a wilderness deed. '+townRule},
   {name:'Hamlet',level:25,fee:2500,terms:'Build a well and reach 15 standing with the realm or a faction.'},
   {name:'Village',level:35,fee:10000,terms:'Build a market, hire 10 villagers and keep morale at 60%.'},
   {name:'Town',level:50,fee:50000,terms:'Open two depot routes and send six timber deliveries.'},
@@ -106,6 +107,10 @@ export function ratify(game){
   if(s.inside||!s.continent||z.r!==s.r||z.i!==s.i||z.j!==s.j||!game.canRest())return 'Return outdoors and leave combat.'
   if(t?(t.i!==s.i||t.j!==s.j):!wilderness(z))return t?'Return home to sign.':'Choose open wilderness to buy a land deed.'
   if(next.issue)return next.issue
+  if(!t){
+    const issue=foundingIssue(s)
+    if(issue)return issue
+  }
   if(!transfer(s,{coin:next.fee}))return 'Insufficient crowns.'
   const d=s.realms[s.r].d
   d.charter=next.index

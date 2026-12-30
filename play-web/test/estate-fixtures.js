@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict'
 import {charters,ratify} from '../public/charters.js'
 import {skillThreshold} from '../public/progression.js'
+import {monsters} from '../public/world.js'
+import {retire} from '../public/respawn.js'
+
+// These wilderness regions are outside every town's 4,500-pixel radius.
+// Start after the threats have been cleared for the construction window.
+export const estateRegion=[28,26] // seed 413
+export const exactRegion=[-59,72] // seed 420, three adjacent open plots
+export function openSite(g,x=0,y=-120){
+  const ij=g.s.seed===420?exactRegion:g.s.r===1?[-28,17]:estateRegion
+  g.jump(...ij,x,y)
+  for(const o of g.zone.objects)if(monsters.includes(o.kind)&&!o.gone){
+    retire(g,o)
+    o.gone=true
+  }
+}
 
 export function trainCamper(game){
   game.train('fishing',skillThreshold(5))

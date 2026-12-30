@@ -1,6 +1,7 @@
 // Exercise real browser controls and independently check the world server's
 // replay after gameplay, inventory actions, combat and a path to a resource.
 import {chromium} from 'playwright'
+import {foundingIssue} from '../public/settlement-space.js'
 import {fork} from 'node:child_process'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -138,12 +139,20 @@ try{
   await click('Close activity menu')
   await click('‹ Teleports')
   await click('Close')
+  await press('u')
+  assert.ok(await page.getByRole('button',{name:'Buy deed',exact:true}).isDisabled())
+  await click('Pin land')
+  await page.locator('#modal').waitFor({state:'hidden'})
+  const marker=(await game()).pin
+  assert.equal(marker.r,s.r)
+  assert.equal(foundingIssue({...s,...marker},0,0),'')
   await press('p')
   await page.getByRole('button',{name:'Leave world',exact:true}).click()
   await page.waitForURL('**/worlds.html')
   await page.goto(origin+'/?world=1')
   await page.locator('#landing').waitFor({state:'hidden'})
   const saved=await game()
+  assert.deepEqual(saved.pin,marker,'the world server must retain the same wilderness marker')
   assert.equal(saved.hero.mask,3)
   assert.equal(saved.style,s.style)
   assert.equal(saved.xp,s.xp)
@@ -162,7 +171,7 @@ try{
   assert.deepEqual(errors,[])
   const ranks=await (await page.request.get(origin+'/api/highscores')).json()
   assert.equal(ranks.rows[0].xp,s.xp)
-  console.log('Verified movement, combat, menus, appearance, shared harvest, Quay transfers, rejoin and online XP.',checks.length+observerChecks.length,'matching state checks.')
+  console.log('Verified movement, combat, menus, appearance, shared harvest, Quay transfers, Pin land, rejoin and online XP.',checks.length+observerChecks.length,'matching state checks.')
 }finally{
   await browser?.close()
   server.kill()

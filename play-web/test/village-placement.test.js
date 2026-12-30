@@ -5,11 +5,11 @@ import {buildEstate,estateIssue,moveEstate,removalIssue,removeEstate,estateRefun
 import {realm,directive} from '../public/realms.js'
 import {raw} from '../public/harvests.js'
 import {capacity,stacks} from '../public/pack.js'
-import {resettle} from './estate-fixtures.js'
+import {exactRegion,openSite,resettle} from './estate-fixtures.js'
 
 function start(){
   const g=new Game(newGame(420))
-  g.jump(0,1,50,-120)
+  openSite(g,50)
   resettle(g,'Village')
   Object.assign(g.s.bag,{wood:200,ore:100,coin:500})
   return g
@@ -72,7 +72,7 @@ test('rearranging preserves doorstep, lanes, job and payday data across a reload
   const next=reload(g)
   assert.deepEqual(plots(next),plots(g))
   assert.deepEqual(next.zone.roads,g.zone.roads)
-  assert.deepEqual(next.s.respawn,{r:0,i:0,j:1,x:-90,y:-118,inside:''})
+  assert.deepEqual(next.s.respawn,{r:0,i:exactRegion[0],j:exactRegion[1],x:-90,y:-118,inside:''})
   assert.deepEqual(next.s.waystones[next.zone.key],{...next.s.respawn,name:'Starlight'})
   assert.deepEqual(realm(next.s).d.jobs,['logger'])
   next.s.workMinutes++
@@ -129,10 +129,10 @@ test('a full pack, a remote village and an unrelated respawn are safe during edi
   g.jump(0,0,0,-42)
   assert.ok(removeEstate(g,'house'))
   assert.ok(moveEstate(g,'house',-90,-140))
-  g.jump(0,1,50,-120)
+  openSite(g,50)
   s.bag.wood=2
   s.bag[Object.keys(raw)[0]]=0
-  const point={r:0,i:0,j:1,x:115,y:100,inside:''}
+  const point={r:0,i:exactRegion[0],j:exactRegion[1],x:115,y:100,inside:''}
   s.respawn={...point}
   assert.equal(moveEstate(g,'house',-90,-140),'')
   assert.deepEqual(s.respawn,point)

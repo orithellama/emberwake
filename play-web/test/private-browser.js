@@ -9,6 +9,44 @@ const host=fork(new URL('../server.js',import.meta.url),['--online-local','--dis
 host.stderr.pipe(process.stderr)
 const errors=[]
 let browser
+async function directVisits(){
+  const page=await browser.newPage()
+  page.setDefaultTimeout(8000)
+  let signedIn=false
+  // Exercise the email flow with a disposable pilot and no provider traffic.
+  await page.route('**/api/worlds',route=>route.fulfill({json:{auth:{mode:'supabase'},worlds:[]}}))
+  await page.route('**/api/auth/session',route=>route.fulfill({json:signedIn?
+    {authenticated:true,name:'Linnet'}:{authenticated:false}}))
+  await page.route('**/api/auth/otp',route=>route.fulfill({json:{ok:true}}))
+  await page.route('**/api/auth/verify',route=>{
+    signedIn=true
+    return route.fulfill({json:{ok:true}})
+  })
+  await page.route('**/api/my-servers?*',route=>signedIn?
+    route.fulfill({json:{pilot:'Linnet',servers:[],directory:[],page:0}}):route.fulfill({status:401,json:{}}))
+  for(const create of [false,true]){
+    signedIn=false
+    await page.goto('about:blank')
+    // The hosted HTTP redirect preserves the #create fragment. The local
+    // server and expired sessions instead reach the API's 401 fallback.
+    if(create)await page.route('**/my-servers.html',route=>route.fulfill({
+      status:302,headers:{Location:'/worlds.html?next=servers'}
+    }),{times:1})
+    const destination=origin+'/my-servers.html'+(create?'#create':'')
+    await page.goto(destination)
+    await page.locator('#email').waitFor()
+    assert.equal(page.url(),origin+'/worlds.html?next='+(create?'create':'servers'))
+    assert.equal(await page.getByRole('link',{name:/server/i}).count(),0)
+    await page.fill('#email','linnet@example.org')
+    await page.click('#signin button')
+    await page.fill('#code','01234567')
+    await page.click('#verify .primary')
+    await page.waitForURL(destination)
+    await page.locator('#directory').waitFor()
+    assert.equal(await page.locator('#serverName').isVisible(),create)
+  }
+  await page.close()
+}
 async function pilot(name,touch){
   const page=await browser.newPage(touch?{viewport:{width:402,height:874},isMobile:true,hasTouch:true}:{viewport:{width:1440,height:850}})
   page.setDefaultTimeout(11000)
@@ -26,11 +64,13 @@ async function pilot(name,touch){
     if(error)errors.push(error)
   }))
   const press=selector=>touch?page.tap(selector):page.click(selector)
-  await page.goto(origin)
-  await press(touch?'#titleServers':'#titleCreate')
-  await page.waitForURL(origin+'/worlds.html?next='+(touch?'servers':'create'))
+  await page.goto(origin+'/worlds.html')
   await page.fill('#name',name)
+  assert.equal(await page.getByRole('link',{name:/server/i}).count(),0)
   await press('#createPilot')
+  await page.locator('#privateAccess').waitFor()
+  await checkPublicFrame(page)
+  await press(touch?'#myServers':'#createServer')
   await page.waitForURL(origin+'/my-servers.html'+(touch?'':'#create'))
   await page.locator('#directory').waitFor()
   await checkPublicFrame(page)
@@ -55,6 +95,7 @@ async function pilot(name,touch){
 try{
   await once(host.stdout,'data',{signal:AbortSignal.timeout(15000)})
   browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
+  await directVisits()
   const owner=await pilot('Aster',false)
   await owner.page.fill('#serverName','Bracken Hill')
   await owner.page.fill('#seed','7523')

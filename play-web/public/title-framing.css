@@ -15,5 +15,8 @@
     inset:var(--art-top) 0 auto auto;
     width:var(--art-width);height:auto;transform:none
   }
-  #titleSound{inset:3cqh auto auto 2cqw}
+  /* Five rows leave the sky above the logo too short for a sound control.
+     Keep the online menu's audio button and count together below it. */
+  #titleSound{inset:auto auto 1cqh 1cqw}
+  #version{left:calc(40px + 3cqw)}
 }

@@ -1,31 +1,27 @@
 #landing:has(#titleArt){background-image:none}
 #titleArt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #titleArt{object-fit:cover;object-position:61% 50%;z-index:-2}
+#choices a{display:flex;justify-content:center;align-items:center;text-decoration:none;transition:filter .1s}
+#choices a:active{translate:0 2px}
+#titleWiki .external{position:absolute;right:9%;width:.48em;aspect-ratio:1;background:currentColor;clip-path:polygon(20% 0,100% 0,100% 80%,80% 80%,80% 40%,60% 40%,60% 60%,40% 60%,40% 80%,20% 80%,20% 100%,0 100%,0 80%,20% 80%,20% 60%,40% 60%,40% 40%,60% 40%,60% 20%,20% 20%)}
 @media (orientation:portrait) and (pointer:fine){
   #titleArt{object-position:72% 50%}
   #landing{background-position:72% 50%}
   .titleWind{left:72%;transform:translate(-72%,-50%)}
-  #titleContent{left:50%;top:max(13cqh,calc(104px + env(safe-area-inset-top)));bottom:max(6cqh,env(safe-area-inset-bottom));width:min(94cqw,65cqh);transform:translateX(-50%)}
+  #titleContent{left:50%;top:12cqh;bottom:12cqh;width:min(94cqw,65cqh);transform:translateX(-50%)}
   #subtitle{font-size:min(5.2cqw,3.8cqh);letter-spacing:.08em}
   #choices{margin-top:auto;width:76%;gap:.9cqh}
-  #choices button{height:min(14cqw,6.65cqh);font-size:min(7.5cqw,4.1cqh)}
+  #choices :is(button,a){height:min(14cqw,6.65cqh);font-size:min(7.5cqw,4.1cqh)}
   #version,#titleSound{bottom:max(2cqh,env(safe-area-inset-bottom))}
-  #links{font-size:clamp(20px,4cqw,28px);display:grid;grid-template-columns:repeat(2,1fr);text-align:center;left:3cqw;top:2cqh}
 }
 #panel{position:fixed;inset:0;margin:auto;max-height:90dvh;width:min(580px,94vw);color:var(--cream)}
 /* A modal dialog is promoted to the top layer and does not inherit the
    playfield transform. Center and turn it inside the same safe rectangle. */
 @media(pointer:coarse){
-  #links{gap:5px}
-  #links a{display:grid;place-items:center;min-height:38px;text-align:center;white-space:nowrap}
-  #choices button{min-height:40px;font-size:clamp(18px,5cqh,38px)}
-  @container(max-width:900px){
-    #links{display:grid;grid-template-columns:repeat(2,1fr)}
-    #links a{padding:.32em .6em}
-  }
-  @container(max-height:300px){
-    #choices button{min-height:34px}
-    #links a{min-height:34px}
+  #choices :is(button,a){min-height:min(40px,10.8cqh);font-size:clamp(18px,5cqh,38px)}
+  @container(max-height:365px){
+    #titleContent{width:min(42cqw,64cqh)}
+    #choices{width:82%}
   }
   #panel{
     inset:auto;left:calc((100dvw + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);

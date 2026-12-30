@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {buildEstate} from '../public/homestead.js'
 import {realm,directive,workTick,refreshSite} from '../public/realms.js'
-import {resettle} from './estate-fixtures.js'
+import {openSite,resettle} from './estate-fixtures.js'
 import {roadShipment} from '../public/caravan.js'
 import {warFront,siegeTick,homeWatch} from '../public/provinces.js'
 import {roam} from '../public/town.js'
@@ -13,7 +13,7 @@ function base(){
   const g=new Game(newGame(413)),s=g.s
   Object.assign(s.bag,{wood:500,ore:300,coin:3000,potion:10,flower:90,shroom:40})
   Object.assign(s.workshop,{planks:45,parts:50,rations:60})
-  g.jump(-1,0,-190,-120)
+  openSite(g,-190)
   resettle(g,'Kingdom')
   for(const [kind,x] of [['house',-190],['well',110]]){
     s.x=x

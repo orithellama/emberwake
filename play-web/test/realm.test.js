@@ -4,6 +4,7 @@ import { Game,newGame } from '../public/game.js'
 import { goods,price,trade,realm,nearestSite,directive,incident,workTick,caravan,siteAction } from '../public/realms.js'
 import { buildEstate } from '../public/homestead.js'
 import { ratify } from '../public/charters.js'
+import {openSite} from './estate-fixtures.js'
 import { skillThreshold } from '../public/progression.js'
 import { practice,points,trades } from '../public/professions.js'
 import { findRare,rares } from '../public/scarcity.js'
@@ -128,7 +129,7 @@ test('farm, storage, trade, armies and spaceport progress from a real house with
   s.bag.coin=400000
   s.journey.rep.thorns=55
   assert.equal(g.domain().tier,0)
-  g.jump(-1,0,0,-120)
+  openSite(g)
   assert.equal(ratify(g),'')
   for(const [name,x,y] of plots){
     Object.assign(s,{x,y})
@@ -164,7 +165,7 @@ test('farm, storage, trade, armies and spaceport progress from a real house with
   order('treaty')
   g.jump(...g.goals.city)
   order('recognition')
-  g.jump(-1,0,-190,-120)
+  openSite(g,-190)
   assert.equal(ratify(g),'')
   assert.equal(g.domain().tier,5)
   assert.match(directive(g,'port'),/Starheart/)

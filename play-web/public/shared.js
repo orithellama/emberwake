@@ -18,7 +18,7 @@ const areas={village:'Lantern Quay',raid:'Briar Hollow',arena:'Beacon Hill',wild
 const remaining=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 export function sharedPages(){
   return [
-    ['servers','Private servers','portal','Choose My servers on the title screen. Sign in, choose a room and enter its password. Create server lets you pick a name, password, seed, player limit and combat rules.',
+    ['servers','Private servers','portal','Choose Play online and sign in, or choose Play now. On the world selection screen, open My servers under Private servers. Choose a room and enter its password. Create server lets you pick a name, password, seed, player limit and combat rules.',
       {Capacity:'2–8 simultaneous players',Ownership:'One server per account',Rankings:'Official World 1 only'},'PvE disables player attacks and duels. Private PvP allows attacks in settlements and at banks, without a skull. Face a nearby player and attack. In Lantern Quay, tap a rival first. Each server keeps its own progress.'],
     ['parties','Parties and reports','pilot','Press P and select a player. Invite them to a party. They can accept in Players for one minute. Open Party chat to reach the group across the world.',
       {Party:'Up to 4',Chat:'Members only'},'Leave the party in Players. Block removes the shared party connection. To report abuse, select a player, choose Report and pick a reason. Reports go to the server operators.'],

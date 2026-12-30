@@ -27,6 +27,10 @@ const post=(path,body={})=>request('auth/'+path,{
 })
 
 function lobby(){
+  // A redirect from /my-servers.html#create keeps its fragment in the
+  // browser. Remember this one supported destination across a refresh.
+  if(location.hash==='#create'&&new URLSearchParams(location.search).get('next')==='servers')
+    history.replaceState(null,'',location.pathname+'?next=create')
   // A link preview must never consume the one-time token.
   function readLink(){
     const params=new URLSearchParams(location.hash.slice(1))

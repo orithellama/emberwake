@@ -18,7 +18,6 @@
     <nav class="wrap" aria-label="Emberwake">
       <a href="/" aria-label="Emberwake game menu"><canvas id="logo" width="160" height="37"></canvas></a>
       <a href="/worlds.html" aria-current="page"><i data-icon="map"></i>Worlds</a>
-      <a href="/my-servers.html"><i data-icon="house"></i>My servers</a>
       <a href="/highscores.html"><i data-icon="crown"></i>Highscores</a>
       <a href="/wiki.html"><i data-icon="book"></i>Wiki</a>
     </nav>
@@ -81,7 +80,7 @@
         <div class="lists">
           <section aria-labelledby="worldHeading">
             <div class="heading">
-              <h2 id="worldHeading"><i data-icon="map"></i>Worlds</h2>
+              <h2 id="worldHeading"><i data-icon="map"></i>Official worlds</h2>
               <span id="population" role="status"></span>
             </div>
             <div id="choices"></div>
@@ -95,6 +94,14 @@
             <p class="hint" id="friendNotice" hidden></p>
           </section>
         </div>
+        <section id="privateAccess" aria-labelledby="privateHeading">
+          <div>
+            <h2 id="privateHeading"><i data-icon="house"></i>Private servers</h2>
+            <p class="hint">Play with friends in PvE or PvP. Private progress is separate from highscores.</p>
+          </div>
+          <a id="createServer" href="/my-servers.html#create"><i data-icon="portal"></i>Create server</a>
+          <a id="myServers" href="/my-servers.html"><i data-icon="chart"></i>My servers</a>
+        </section>
       </section>
       <p id="accountStatus" role="status">Connecting…</p>
       <button class="link" id="retry" hidden>Try again</button>

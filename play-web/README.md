@@ -215,7 +215,7 @@ Each world seed places the four story landmarks at different bearings and distan
 
 Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Earn regional money from chests, kills and every fourth tree or ore vein outside the guild. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
 
-- **Make a home.** Reach Construction 15 and buy a 500-crown deed in open country. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → My settlement**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
+- **Make a home.** Reach Construction 15 and use **My settlement → Pin land** to find open country. Buy a 500-crown deed and place your house at least 4,500 world pixels from any registered settlement or market borough. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → My settlement**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
 - **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. The campfire shortcut (default **6**) uses any two pieces of wood. Ordinary enemies remain dangerous.
 - **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Repair Moth before taking the shuttle to Vesper. Your decisions determine the ending and its daily reward.
 - **Explore the ship.** Press **E** near your repaired ship and choose **Board**. Visit the hold, exchange currency or sleep in your bunk to set a checkpoint.
@@ -320,7 +320,7 @@ The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,296 equipment d
 
 ## Playing with friends
 
-Visit [My servers](https://emberwake.world/my-servers.html) and choose a password-protected room. Select **Create server** to choose a seed, a password, a limit of 2–8 concurrent players and a combat mode. Private **PvE** disables combat between players. In private **PvP**, attacks are possible in towns and at banks without a skull. The room saves its own campaigns and never contributes to official rankings.
+Sign in through **Play online**. On the world selection screen, open **Private servers → [My servers](https://emberwake.world/my-servers.html)** and choose a password-protected room. Select **Create server** to choose a seed, a password, a limit of 2–8 concurrent players and a combat mode. Private **PvE** disables combat between players. In private **PvP**, attacks are possible in towns and at banks without a skull. The room saves its own campaigns and never contributes to official rankings.
 
 Press **P** to form a four-player party, use party chat or report a player. At Lantern Quay, build the market to open **Quay Exchange**. Buy orders and sales run for a day. Auctions run for ten minutes. An outbid player gets their crowns back immediately. Guilds can upgrade a hall and earn achievements together.
 

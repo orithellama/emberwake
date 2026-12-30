@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
 import { buildEstate, populateEstate, collectEstate, setReturn } from '../public/homestead.js'
 import { monsters, zoneKey } from '../public/world.js'
-import { buyDeed, resettle } from './estate-fixtures.js'
+import { buyDeed, resettle, openSite, estateRegion } from './estate-fixtures.js'
 
 function begin(stage) {
   const g = new Game(newGame(413))
   Object.assign(g.s.bag,{wood:200,ore:100,coin:300})
-  g.jump(-1,0,0,-120)
+  openSite(g)
   if(stage)resettle(g,stage)
   else buyDeed(g)
   g.s.x=-190
@@ -60,7 +60,7 @@ test('protected regions, water, interiors, plot collisions and missing supplies 
     g.jump(i,j,x,y,inside)
     assert.ok(buildEstate(g,'house'))
   }
-  g.jump(-1,0,-190,-120)
+  openSite(g,-190)
   assert.ok(buildEstate(g,'garden'))
   assert.ok(buildEstate(g,'__proto__'))
   assert.deepEqual(g.s.bag,bag)
@@ -87,7 +87,7 @@ test('full settlement earns per building with a four-cycle cap, local collection
   const earnings = {coin:12,ore:1,flower:2,shroom:2,potion:1,crystal:1}
   g.jump(0,0)
   assert.deepEqual(collectEstate(g),{})
-  g.travel(g.s.waystones[zoneKey(0,-1,0)])
+  g.travel(g.s.waystones[zoneKey(0,...estateRegion)])
   assert.deepEqual(collectEstate(g),earnings)
   const again = reload(g)
   assert.deepEqual(collectEstate(again),{})
@@ -133,5 +133,6 @@ test('imported plots lose arbitrary properties and cannot install objects in pro
   assert.equal(next.s.estates[0].plots[0].boss,undefined)
   assert.ok(!next.zone.objects.some(o=>o.boss))
   next.s.estates[0].i = 0
+  next.s.estates[0].j = 0
   assert.equal(reload(next).s.estates[0],undefined)
 })

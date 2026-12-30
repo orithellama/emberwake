@@ -13,7 +13,17 @@ for(const i of document.querySelectorAll('i[data-icon]'))i.append(icon(i.dataset
 function note(text='',error=false){
   status.textContent=text
   status.classList.toggle('error',error)
+  $('retry').hidden=!error||!$('directory').hidden
   if(error)status.scrollIntoView({block:'nearest'})
+}
+function hideDirectory(){
+  previews.disconnect()
+  $('rooms').replaceChildren()
+  $('discover').replaceChildren()
+  $('directory').hidden=$('serversNav').hidden=document.querySelector('.gateHeading').hidden=true
+  $('password').value=''
+  $('who').textContent=''
+  note('Checking your account…')
 }
 function play(id){
   location.assign('/?world=1&server='+encodeURIComponent(id))
@@ -117,13 +127,16 @@ async function update(action,nextPage=page){
     }
     const query=new URLSearchParams({page:nextPage,q:$('query').value.trim()})
     const response=await fetch('/api/my-servers?'+query,options)
-    if(response.status===401||(!action&&response.status===409))return location.replace(login)
+    if(response.status===401||(!action&&response.status===409)){
+      hideDirectory()
+      return location.replace(login)
+    }
     const data=await response.json()
     if(!response.ok)return note(data.error||'Try again in a moment.',true)
     const {servers,pilot,directory}=data
     const expanded=$('rooms').querySelector('details[open]')?.parentNode.dataset.id
     $('who').textContent=pilot
-    $('directory').hidden=false
+    $('directory').hidden=$('serversNav').hidden=document.querySelector('.gateHeading').hidden=false
     $('setup').hidden=servers.some(s=>s.owner)
     previews.disconnect()
     $('rooms').replaceChildren(...servers.map(s=>{
@@ -148,7 +161,8 @@ async function update(action,nextPage=page){
       const error=sessionStorage.getItem(prefix+'error')
       sessionStorage.removeItem(prefix+'error')
       if(error)note(error,true)
-      if(create&&!$('setup').hidden){
+      if(create&&$('setup').hidden)note('You already own a server. Manage its access below.')
+      else if(create){
         $('setup').open=true
         $('serverName').focus()
       }
@@ -161,7 +175,7 @@ async function update(action,nextPage=page){
     busy=false
   }
 }
-$('refresh').onclick=()=>update()
+$('retry').onclick=$('refresh').onclick=()=>update()
 $('newServer').onsubmit=e=>{
   e.preventDefault()
   update({op:'create',name:$('serverName').value,seed:$('seed').valueAsNumber,capacity:$('capacity').valueAsNumber,
@@ -171,14 +185,7 @@ $('search').onsubmit=e=>{e.preventDefault();update(null,0)}
 $('next').onclick=()=>update(null,page+1)
 $('prev').onclick=()=>update(null,page-1)
 window.addEventListener('pageshow',e=>{if(e.persisted)update()})
-window.addEventListener('pagehide',()=>{
-  previews.disconnect()
-  $('rooms').replaceChildren()
-  $('discover').replaceChildren()
-  $('directory').hidden=true
-  $('password').value=''
-  $('who').textContent=''
-})
+window.addEventListener('pagehide',hideDirectory)
 if(window.visualViewport&&matchMedia('(pointer:coarse)').matches){
   const viewport=window.visualViewport
   const fit=()=>{

@@ -16,6 +16,7 @@ import { jobs,employee,hireLimit,mealsNeeded,countJob } from './household.js'
 import { dressCitizens } from './cultures.js'
 import { restoreResidents } from './town.js'
 import { registerLand,construction,nextCharter,ratify,plotLock,settlementStage,wilderness } from './charters.js'
+import {foundingIssue,townRule,townRadius,surveyLand} from './settlement-space.js'
 
 // Income accrues per plot. A shop built just before payday starts its own clock.
 const plans = {
@@ -249,6 +250,8 @@ function site(game,kind,auto=false) {
   const lock=plotLock(s,kind)
   if(lock)return lock
   if (!ready(town,kind)) return 'Build the '+plans[plans[kind].needs || 'house'].name.toLowerCase()+' first.'
+  let blocked=''
+  const tooClose=p=>!town&&(blocked=foundingIssue(s,p.x,p.y))
   if(auto){
     // Prefer the nearest unused frontage, then fill remaining dry lots.
     const lots=[]
@@ -260,6 +263,7 @@ function site(game,kind,auto=false) {
       lots.push(p)
     }
     for(const {score,...p} of lots.sort((a,b)=>a.score-b.score)){
+      if(tooClose(p))continue
       if(!fits(z,town?.plots||[],p,vacantPlot))continue
       if(!levelGround(z,p.x,p.y+30))continue
       // Check the whole foundation, including the sides that nine sparse
@@ -274,17 +278,18 @@ function site(game,kind,auto=false) {
         Math.abs(o.x-p.x)<extent(kind)+25&&Math.abs(o.y-p.y)<65))continue
       return p
     }
-    return 'No open lot in this region. Move away from empty building sites or pack nearby tents.'
+    return blocked||'No open lot in this region. Move away from empty building sites or pack nearby tents.'
   }
   // Search above the player, with a little room to step around a blocked plot.
   for (const dy of [32,48,68,88]) for (const dx of [0,-9,9,-18,18,-27,27,-36,36,-45,45,-56,56]) {
     const p = {kind,x:Math.round(s.x)+dx,y:Math.round(s.y)-dy,last:now(s)}
+    if(tooClose(p))continue
     if (!fits(z,town?.plots || [],p,vacantPlot)) continue
     if (z.objects.some(o => !o.gone && (o.camp || ['chest','peak','fire'].includes(o.kind)) &&
       Math.abs(o.x-p.x)<extent(kind)+24 && Math.abs(o.y-p.y)<62)) continue
     return p
   }
-  return 'No clear plot to the north. Walk closer to open ground.'
+  return blocked||'No clear plot to the north. Walk closer to open ground.'
 }
 
 // Recalculate the player's lanes when testing a move. Public routes and
@@ -315,6 +320,8 @@ export function estateReady(game,kind,moving=false){
   const lock=plotLock(s,kind)
   if(lock)return lock
   if(!ready(town,kind))return 'Build the '+plans[plan.needs||'house'].name.toLowerCase()+' first'
+  // Keep the preview available in a boundary region with legal edge plots.
+  if(!town)return foundingIssue(s,0,0,townRadius-Math.hypot(W/2-58,H/2-55))
   return ''
 }
 export function estateSiteIssue(game,kind,x,y,moving=false){
@@ -324,6 +331,12 @@ export function estateSiteIssue(game,kind,x,y,moving=false){
   const old=plots.find(p=>p.kind===kind)
   if(moving&&old.x===x&&old.y===y)return 'Choose a new location'
   if(!integer(x,W/2-58)||!integer(y,H/2-55))return 'Keep the plot inside this area'
+  // The house is the settlement center. Retain old homes within the protected
+  // radius, but never let a legal house move across the line to bypass it.
+  if(kind==='house'&&(!moving||!foundingIssue(s,old.x,old.y))){
+    const issue=foundingIssue(s,x,y)
+    if(issue)return issue
+  }
   const width=extent(kind),height=heights[kind],p={kind,x,y}
   if(Math.abs(s.x-x)<width+10&&s.y>y-height-3&&s.y<y+28)return 'Leave room to stand'
   for(const q of plots){
@@ -534,12 +547,8 @@ export function manageEmployee(game,index){
   game.emit('panel','estate')
 }
 
-function nearestWilderness(s){
-  for(let r=1;r<=6;r++)for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
-    if(Math.max(Math.abs(a),Math.abs(b))!==r)continue
-    const i=s.i+a,j=s.j+b
-    if(wilderness(region(s.seed,s.r,i,j,s.frontier)))return {r:s.r,i,j}
-  }
+export function nearestWilderness(s){
+  return surveyLand(s,z=>wilderness(z)&&fits(z,[],{kind:'house',x:0,y:0},vacantPlot)&&levelGround(z,0,30))
 }
 
 function staffPanel(game,body,local,run){
@@ -650,6 +659,7 @@ export function estatePanel(game,body,show,close,build){
     return
   }
   const banner=el('div','townBanner'), summary=el('div','townSummary')
+  const space=!town&&!s.inside&&foundingIssue(s)
   const pin=(p,name)=>button('Pin '+name,()=>{
     s.pin={r:s.r,i:p.i,j:p.j}
     game.emit('save')
@@ -665,17 +675,19 @@ export function estatePanel(game,body,show,close,build){
     banner.append(stats)
     if(!local)banner.append(pin(town,'home'))
   }else{
-    summary.append(el('b','',charter?'Start a settlement':'Place your first house'),el('small','',
-      charter?'A camp is optional. Buy land, place a house, then grow your settlement.':
-        'Deed owned · Name your settlement and preview a house. Your front door becomes a waystone.'))
-    if(!wilderness(game.zone)&&!s.inside){
+    summary.append(el('b','',charter?'Start a settlement':'Place your first house'),el('small','',space||townRule))
+    if(!s.inside)banner.append(button('Pin land',()=>{
       const site=nearestWilderness(s)
-      if(site)banner.append(pin(site,'wilderness'))
-    }
+      if(!site){feedback.textContent='No open land found nearby. Survey again farther out.';return}
+      s.pin=site
+      game.emit('save')
+      close()
+      game.emit('toast','Wilderness · '+site.i+', '+(-site.j)+' · Clear threats and find an open plot.')
+    }))
   }
   body.append(banner,feedback)
   if(page==='Build'&&charter){
-    const deed=charter.index===1,where=deed?!wilderness(game.zone):!local||s.inside
+    const deed=charter.index===1,where=deed?!wilderness(game.zone)||!!space:!local||s.inside
     const pay=button(deed?'Buy deed':'Upgrade',()=>result(ratify(game)),true)
     pay.disabled=!!(charter.issue||where||!game.canRest())
     if(deed){
@@ -684,7 +696,7 @@ export function estatePanel(game,body,show,close,build){
       for(const [done,name,explanation] of [
         [construction(s)>=charter.level,'Construction '+construction(s)+' / '+charter.level,'Fell trees, mine ore or repair public works.'],
         [s.bag.coin>=charter.fee,s.bag.coin.toLocaleString('en-US')+' / '+charter.fee+' crowns','Sell supplies or complete repair jobs.'],
-        [!where,'Open wilderness',where?'Leave towns and landmarks. Look for open ground.':'This area is suitable.']
+        [!where,'Open wilderness',where?'Use Pin land to find a site at least 4,500 px from town.':'This area is suitable.']
       ]){
         const line=el('div',done?'met':'')
         line.append(el('b','',done?'✓':'◇'),el('strong','',name),el('span','',explanation))
@@ -781,7 +793,7 @@ export function estatePanel(game,body,show,close,build){
   availablePlans.sort(([a],[b])=>Number(ready(town,b))-Number(ready(town,a)))
   for(const [kind,plan] of availablePlans){
     const bill=estateCost(kind)
-    offer(kind,plan,bill,plotLock(s,kind)||!ready(town,kind),()=>{
+    offer(kind,plan,bill,plotLock(s,kind)||!ready(town,kind)||(!town&&space&&estateReady(game,kind)),()=>{
       if(!town&&name.value.trim()&&!validName(name.value))return result(nameHint)
       build({village:true,kind,name:name.value})
     })

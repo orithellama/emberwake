@@ -8,7 +8,7 @@ Use **P** for friends and **Enter** for nearby chat. Only official online play c
 
 ## Host or join a private server
 
-Choose [Create server](https://emberwake.world/my-servers.html#create) or [My servers](https://emberwake.world/my-servers.html) on the main menu. Both use your normal Emberwake sign-in. New accounts create a pilot first. Private play uses the same name and starts a separate campaign on each server. Your gear and scores stay there.
+Choose **Play online** and sign in, or choose **Play now** if you’re already signed in. New accounts create a pilot first. On the [world selection screen](https://emberwake.world/worlds.html), look under **Private servers** for [Create server](https://emberwake.world/my-servers.html#create) and [My servers](https://emberwake.world/my-servers.html). Private play uses the same name and starts a separate campaign on each server. Your gear and scores stay there.
 
 1. **Host a game.** Pick a unique server name, a map seed from 1 to 999999, a limit of 2–8 simultaneous players and a combat mode. Keep seed 413 for the familiar map. You can own one server.
 2. **Choose who can join.** Set an 8–80 character server password and share it privately with your group. Use a unique password. Never share your email login code. Signed-in pilots can search for your server and see its name, host, seed, mode and population.
@@ -299,7 +299,9 @@ You can light a fire immediately. Reach Survival 5 through harvesting, hunting a
 | City | 70 | 250,000 | Walls, government and five guards |
 | Kingdom | 90 | — | Citadel, eight soldiers, an active route and recognition at the capital during a treaty with 50 standing |
 
-In open wilderness press **U**, or choose **Settlement → Manage** from the building toolbar. If you’re still in town, choose **Pin wilderness** to mark a nearby region. Enter a name and preview a house for 6 timber, 2 ore and 10 crowns. Choose its site and confirm with **Place** to register the waystone. Advance to Village to unlock the **Crown Bank** plan. Visit its teller to use your shared vault.
+Press **U** for **My settlement**, or choose **Settlement → Manage** from the building toolbar. Use **Pin land** to mark a patch of wilderness. Travel there, clear any threats and buy your deed. Your position when buying the deed and the site of your house must each be at least **4,500 world pixels** from the center of every registered settlement and market borough on that planet. This distance covers about eight map regions east or west and ten north or south. Temporary camps and existing homes can stay where they are.
+
+Enter a name and preview a house for 6 timber, 2 ore and 10 crowns. Choose its site and confirm with **Place** to register the waystone. Advance to Village to unlock the **Crown Bank** plan. Visit its teller to use your shared vault.
 
 In **My settlement → People**, hire villagers for 8 crowns each. Choose a job beside each name. A grower makes two meals every 90 seconds of play, enough for six hires. Without food, happiness falls. Miners, woodcutters and herbalists stop delivering below 30%. Assign sentries and build walls to help protect the treasury. Open **Ledger** at home to collect materials and business income.
 

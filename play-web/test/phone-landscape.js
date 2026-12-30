@@ -127,7 +127,20 @@ async function phone(browser,viewport,insets){
     assert.notEqual(framing.size,'cover')
   }
   await page.getByText(/^Players online · 0$/).waitFor()
-  for(const id of ['#titleOnline','#subtitle','#titleCreate','#titleServers','#titleScores','#titleWiki','#titlePlay','#titleSettings','#titleGuide','#titleSound','#version'])await check(id)
+  assert.equal(await page.locator('#links,#titleCreate,#titleServers').count(),0)
+  const rows=await page.locator('#choices > *').evaluateAll(nodes=>nodes.map(n=>[n.id,n.offsetLeft,n.offsetWidth,n.offsetTop,n.offsetHeight]))
+  assert.deepEqual(rows.map(r=>r[0]),['titlePlay','titleScores','titleGuide','titleWiki','titleSettings'])
+  for(const [i,[id,left,width,top]] of rows.entries()){
+    assert.equal(left,rows[0][1])
+    assert.equal(width,rows[0][2])
+    if(i)assert.ok(top>=rows[i-1][3]+rows[i-1][4])
+    await check('#'+id)
+  }
+  for(const id of ['#titleOnline','#subtitle','#titleSound','#version'])await check(id)
+  for(const [first,second] of [['#logo','#titleSound'],['#version','#titleSettings'],['#titleSound','#titleSettings'],['#version','#titleSound']]){
+    const a=await find(first).boundingBox(),b=await find(second).boundingBox()
+    assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,first+' overlaps '+second)
+  }
   for(const [toggle,last] of [['#titleSettings','#zoom'],['#titleGuide','#guide a']]){
     await tap(toggle)
     await check('#panel',{wide:true})
@@ -180,6 +193,8 @@ async function phone(browser,viewport,insets){
   await check('#createPilot',{scroll:true})
   await tap('#createPilot')
   await check('#friendHeading',{scroll:true})
+  await check('#createServer',{scroll:true})
+  await check('#myServers',{scroll:true})
   await check('#w1',{scroll:true})
   await tap('#w1')
   await page.waitForURL(origin+'/?world=1')

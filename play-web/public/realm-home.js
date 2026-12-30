@@ -5,6 +5,7 @@ import {realm} from './realms.js'
 import {connected} from './starwire.js'
 import {resetTownTab} from './homestead.js'
 import {civicIssue} from './provinces.js'
+import {townRule} from './settlement-space.js'
 
 export function visitSettlement(game,page='Build'){
   resetTownTab(game,page)
@@ -38,8 +39,8 @@ export function realmHome(game,body,{el,action,show,build,close},event){
       'Pack up and move anytime. Quick camp places a tent and fire for 7 timber and 2 flowers.'
   choice('camp','Camp','Survival '+survival(s),campTip,camp,action('Set respawn',()=>visitSettlement(game,'Respawn')))
   const settlementTip=t?t.name+' · '+(d.workers+d.civic.settlers)+' people · '+(civicIssue(d.civic)||d.morale+'% happy'):
-    ownsLand?'Deed owned. Name your settlement and place your first house in the wilderness.':
-      'Build a permanent home and grow it into a city. A deed costs '+deed.fee+' crowns at Construction '+deed.level+'.'
+    ownsLand?'Deed owned. '+townRule:
+      'Construction '+deed.level+' · '+deed.fee+' crowns for a deed. '+townRule
   choice('settlement',t?settlementStage(s):'Settlement','Construction '+construction(s),settlementTip,
     action(t?'Manage settlement':ownsLand?'Plan first house':'Start settlement',()=>visitSettlement(game),true),
     action('Growth',()=>show('domain')))

@@ -17,7 +17,7 @@ export async function checkPublicFrame(page){
       if(Math.abs(left-expected[0])>1||(!node.matches('.backHome')&&Math.abs(right-expected[1])>1))
         issues.push([node.id||node.className,left,right,expected])
     }
-    for(const node of document.querySelectorAll('.pageScroll,main,header nav,.gateHeading,.lists,.roomBar,.rankings,form')){
+    for(const node of document.querySelectorAll('.pageScroll,main,header nav,.gateHeading,.lists,#privateAccess,.roomBar,.rankings,form')){
       if(node.scrollWidth>node.clientWidth+1)issues.push([node.id||node.className,'horizontal overflow'])
     }
     return issues
