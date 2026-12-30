@@ -1,13 +1,13 @@
 import {icon} from './art/icons.js'
 import {logo} from './art/logo.js'
-import {titleScarf} from './art/scarf.js'
+import {titleScene} from './art/title-scene.js'
 
 const $=id=>document.getElementById(id)
 // Removing a failed or stalled edge image restores the local CSS backdrop.
 const artwork=$('titleArt')
 function showArtwork(){
   if(artwork&&!artwork.naturalWidth)artwork.remove()
-  titleScarf($('landing'))
+  titleScene($('landing'))
 }
 if(!artwork||artwork.complete)showArtwork()
 else{

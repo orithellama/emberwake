@@ -142,43 +142,13 @@ function flutter(g,strip,t,back){
   }
 }
 
-export function titleScarf(landing){
-  if(landing.querySelector('.titleWind'))return
-  // Use the existing edge image or the same URL as the CSS fallback.
-  // On a slow connection the scarf should never appear before its wearer.
-  const art=landing.querySelector('#titleArt')||new Image()
-  if(!art.src)art.src='./title.webp'
-  const layer=document.createElement('div'),canvas=document.createElement('canvas')
-  layer.className='titleWind'
-  layer.setAttribute('aria-hidden','true')
-  canvas.width=width;canvas.height=height
-  const g=canvas.getContext('2d')
-  if(!g)return
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  let sky,front,back,frame,prev=0
-  function draw(now){
-    frame=requestAnimationFrame(draw)
-    if(now-prev<1000/24)return
-    prev=now
+export function scarf(surface){
+  const g=surface('titleScarf',1170,320,width,height)
+  const sky=sunset(),front=ribbon(long),back=ribbon(short)
+  return t=>{
     g.clearRect(0,0,width,height)
     g.drawImage(sky,0,0)
-    flutter(g,back,now/1000,true)
-    flutter(g,front,now/1000,false)
+    flutter(g,back,t,true)
+    flutter(g,front,t,false)
   }
-  function sync(){
-    cancelAnimationFrame(frame)
-    layer.hidden=reduced.matches
-    if(landing.hidden||document.hidden||layer.hidden||!art.naturalWidth||!art.complete)return
-    sky??=sunset()
-    front??=ribbon(long)
-    back??=ribbon(short)
-    frame=requestAnimationFrame(draw)
-  }
-  layer.append(canvas)
-  landing.insertBefore(layer,landing.querySelector('#embers'))
-  new MutationObserver(sync).observe(landing,{attributes:true,attributeFilter:['hidden']})
-  reduced.addEventListener('change',sync)
-  document.addEventListener('visibilitychange',sync)
-  if(!art.complete)art.addEventListener('load',sync,{once:true})
-  sync()
 }

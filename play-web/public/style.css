@@ -234,7 +234,7 @@ kbd{font:inherit;line-height:1;background:#3c2c46;border:2px solid #20152a;borde
   .regionTitle{font-size:26px}
 }
 .titleSafe{position:absolute;inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);container-type:size}
-#landing{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:linear-gradient(90deg,rgba(27,10,49,.46),rgba(27,10,49,.24) 23%,transparent 51%),url(./title.webp) 61% 50% / cover no-repeat,#24102f;container-type:size}
+#landing{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:url(./title.webp) 61% 50% / cover no-repeat,#24102f;container-type:size}
 #titleContent{position:absolute;top:47.5%;left:23.5%;transform:translate(-50%,-50%);width:min(41cqw,76cqh);display:flex;flex-direction:column;align-items:center}
 #titleContent h1{width:100%;margin:0;filter:drop-shadow(0 5px 0 #12082388)}
 #logo{width:100%}
@@ -255,8 +255,10 @@ kbd{font:inherit;line-height:1;background:#3c2c46;border:2px solid #20152a;borde
 #titleSound{position:absolute;bottom:4cqh;right:3cqw;width:clamp(40px,3.8cqw,68px);height:auto;aspect-ratio:1}
 #version{position:absolute;bottom:4cqh;left:3cqw;font-size:clamp(16px,1.45cqw,29px);color:#e2c2e0;text-shadow:var(--shadow)}
 /* Follow the full-bleed illustration independently of the safe-area UI. */
-.titleWind{position:absolute;pointer-events:none;left:61%;top:50%;transform:translate(-61%,-50%);width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941}
-.titleWind canvas{position:absolute;left:calc(100% * 1170 / 1672);top:calc(100% * 320 / 941);width:calc(100% * 490 / 1672);height:calc(100% * 230 / 941)}
+#landing::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(27,10,49,.46),rgba(27,10,49,.24) 23%,transparent 51%)}
+.titleWind{position:absolute;z-index:-1;pointer-events:none;left:61%;top:50%;transform:translate(-61%,-50%);width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941}
+.titleWind canvas{position:absolute}
+.titleWind .titleScarf{z-index:1}
 #embers{position:absolute;inset:0;pointer-events:none}
 #embers i{position:absolute;bottom:0;background:#ffe497;width:3px;height:3px;box-shadow:0 0 6px #ff8e47;animation:drift 9s linear infinite;opacity:0}
 @keyframes drift{0%{transform:translate(0,0);opacity:0}20%,70%{opacity:.9}100%{transform:translate(9cqw,-47cqh);opacity:0}}

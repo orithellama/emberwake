@@ -75,20 +75,35 @@ async function phone(browser,viewport,insets){
   await page.goto(origin)
   await logo()
   assert.match(await page.locator('#landing').evaluate(el=>getComputedStyle(el).backgroundImage),/title\.webp/)
-  const scarf=page.locator('.titleWind canvas')
-  await scarf.waitFor()
-  // Sample the loose end of the cloth, away from the fixed collar.
-  await page.waitForFunction(()=>{
-    const el=document.querySelector('.titleWind canvas')
-    const tip=el.getContext('2d').getImageData(390,0,80,130).data
-    if(!tip.some(v=>v))return false
-    el.firstFrame??=tip
-    return tip.some((v,i)=>v!==el.firstFrame[i])
-  })
+  const layers=['titleScarf','titleWater','titleClouds']
+  await Promise.all(layers.map(async name=>{
+    const layer=page.locator('.titleWind canvas.'+name).first()
+    await layer.waitFor()
+    // Compare small thumbnails inside the browser, skipping initial blank frames.
+    const moving=await layer.evaluate(async el=>{
+      const sample=document.createElement('canvas')
+      sample.width=96;sample.height=64
+      const g=sample.getContext('2d',{willReadFrequently:true})
+      g.globalCompositeOperation='copy'
+      const crop=el.classList.contains('titleScarf')?[390,0,80,130]:[0,0,el.width,el.height]
+      let first
+      for(let i=0;i<25;i++){
+        g.drawImage(el,...crop,0,0,96,64)
+        const pixels=g.getImageData(0,0,96,64).data
+        if(pixels.some(v=>v)){
+          first??=pixels
+          if(pixels.some((v,j)=>v!==first[j]))return true
+        }
+        await new Promise(resolve=>setTimeout(resolve,160))
+      }
+      return false
+    })
+    assert.ok(moving,mode+' '+name+' should animate')
+  }))
   await page.emulateMedia({reducedMotion:'reduce'})
-  await scarf.waitFor({state:'hidden'})
+  await page.locator('.titleWind canvas:visible').first().waitFor({state:'hidden'})
   await page.emulateMedia({reducedMotion:'no-preference'})
-  await scarf.waitFor()
+  for(const name of layers)await page.locator('.titleWind canvas.'+name).first().waitFor()
   if(!portrait){
     // Test the production image placement as well as the local CSS fallback.
     // The iPhone 16 Pro's camera housing ends at about 264pt in landscape.
@@ -101,7 +116,7 @@ async function phone(browser,viewport,insets){
       const size=getComputedStyle(landing).backgroundSize
       landing.prepend(art)
       const box=art.getBoundingClientRect()
-      const cloth=landing.querySelector('.titleWind canvas').getBoundingClientRect()
+      const cloth=landing.querySelector('.titleWind canvas.titleScarf').getBoundingClientRect()
       art.remove()
       return {tail:box.y+box.height*.50,right:box.right,size,
         dx:cloth.x-(box.x+box.width*1170/1672),dy:cloth.y-(box.y+box.height*320/941)}

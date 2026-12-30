@@ -60,7 +60,7 @@ import {skyIcon} from './forecast.js'
 import {fishPanel} from './fishing.js'
 import {hangar,flight,shipNames,vessel} from './flight.js'
 import {logo} from './art/logo.js'
-import {titleScarf} from './art/scarf.js'
+import {titleScene} from './art/title-scene.js'
 
 import {compareGear} from './gear-comparison.js'
 import {useSlot} from './hotbar.js'
@@ -779,7 +779,7 @@ function start(){
 }
 function showTitle(){
   landing.hidden=false;$('#hud').inert=true;release()
-  titleScarf(landing)
+  titleScene(landing)
   const nav=$('#choices')
   nav.replaceChildren()
   const add=(name,artwork,handler,primary=false)=>{

@@ -5,6 +5,9 @@
   #landing,.lobby::before{
     --art-width:max(100%,238dvh);
     --art-top:min(0px,calc(67dvh - 28dvw));
+  }
+  #landing{background-size:var(--art-width) auto;background-position:right var(--art-top)}
+  .lobby::before{
     background-size:cover,var(--art-width) auto;
     background-position:center,right var(--art-top)
   }

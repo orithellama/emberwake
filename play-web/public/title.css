@@ -1,7 +1,6 @@
 #landing:has(#titleArt){background-image:none}
-#titleArt,#landing:has(#titleArt)::before{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#titleArt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #titleArt{object-fit:cover;object-position:61% 50%;z-index:-2}
-#landing:has(#titleArt)::before{content:"";z-index:-1;background:linear-gradient(90deg,rgba(27,10,49,.46),rgba(27,10,49,.24) 23%,transparent 51%)}
 @media (orientation:portrait) and (pointer:fine){
   #titleArt{object-position:72% 50%}
   #landing{background-position:72% 50%}
