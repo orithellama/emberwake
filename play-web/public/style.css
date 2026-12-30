@@ -411,3 +411,19 @@ a.action.sourceLink{white-space:nowrap;min-height:42px;color:var(--mint)}
 #titleOnline{font-size:min(1.08em,8.25cqw)}
 #worldOnline{font-size:clamp(15px,1.35cqw,20px)}
 #worldOnline.starfall::after{content:"  ✦ Starfall";color:#ffe382}
+
+/* Travels with Location & time in the layout editor. Keep the readout
+   inside the safe playfield without adding another touch target. */
+.worldStats{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;max-width:100%;gap:3px 8px}
+#performanceHud{
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;pointer-events:none;
+  font-size:clamp(15px,1.15cqw,19px);line-height:1;padding:3px 6px;
+  color:var(--cream);background:#20152edb;border-radius:4px;text-shadow:0 1px var(--ink)
+}
+#performanceHud .ping{color:var(--mint)}
+#performanceHud .ping:not([hidden])+.fps{border-left:1px solid #ac8cab;padding-left:6px}
+#performanceHud .slow{color:#ffb18e}
+@container(max-width:650px){
+  #performanceHud{gap:4px;padding:2px 4px;font-size:14px}
+  #performanceHud .ping:not([hidden])+.fps{padding-left:4px}
+}

@@ -1,4 +1,5 @@
 import {icon} from './art/icons.js'
+import {performanceHudEnabled} from './performance-preference.js'
 
 // Illustrate the map without loading terrain generation or a campaign.
 function village(canvas){
@@ -40,6 +41,7 @@ export function previewHud(){
   for(const n of hud.querySelectorAll('[data-icon]'))n.prepend(icon(n.dataset.icon))
   const count=document.getElementById('titleOnline').textContent.split(' · ')[1]
   hud.querySelector('#worldOnline').textContent=count?count+' online':'Online'
+  hud.querySelector('#performanceHud').hidden=!performanceHudEnabled
   const hotbar=hud.querySelector('#hotbar')
   const icons=['sword','axe','pick','potion','shroom','fire','bow','grimoire']
   for(const [i,name] of icons.entries()){

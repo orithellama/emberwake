@@ -136,7 +136,9 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     // requests before freeing a slot, then resume from the host checkpoint.
     if(reply.error&&reply.status===429&&task.op==='play'&&!leaving)return void recover()
     if(reply.error&&reply.status===401)return lobby(reply.error,true)
-    if(!outbound.acknowledge(reply.requestId))return
+    // Sample the regular roster sync, which runs even when standing still.
+    // Joining, saving and replaying inputs involve extra server work.
+    if(!outbound.acknowledge(reply.requestId,task.op==='sync'&&!reply.error&&!document.hidden))return
     waiting.delete(reply.requestId)
     clearTimeout(task.timer)
     ahead-=task.steps
@@ -427,5 +429,11 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     next=pilot?{pilot}:{chat:true}
     show()
   }
-  return {get recovering(){return recovering},get updating(){return updates.held},get stalled(){return stalled()},join,leave,panel,destinations,contact,input,checkpoint,saveNow,settings:body=>social.settings(body),world,connected:true}
+  return {
+    get pingMs(){return outbound.pingMs},
+    get recovering(){return recovering},
+    get updating(){return updates.held},
+    get stalled(){return stalled()},
+    join,leave,panel,destinations,contact,input,checkpoint,saveNow,settings:body=>social.settings(body),world,connected:true
+  }
 }

@@ -55,6 +55,10 @@
         <div class="info">Controls &amp; HUD<div class="desc">Arrange your controls on this screen</div></div>
         <button class="action primary" id="titleEditHud">Edit layout</button>
       </div>
+      <div class="row" data-icon="chart">
+        <div class="info">Ping &amp; FPS<div class="desc">Show network delay and frames per second.</div></div>
+        <button class="action" id="togglePerformanceHud"></button>
+      </div>
       <div class="row" data-icon="sound">
         <div class="info">Game audio<div class="desc">Music and effects</div></div>
         <button class="action" id="sound"></button>
@@ -127,7 +131,10 @@
     <button id="region" data-panel="map">
       <span class="regionTitle"><i></i><span id="location">Bloomreach</span><i></i></span>
       <span id="clock"><i data-icon="sun"></i><span id="time">Day 1 · 08:15 · 1 g</span></span>
-      <span class="playerCount" id="worldOnline"></span>
+      <span class="worldStats">
+        <span class="playerCount" id="worldOnline"></span>
+        <span id="performanceHud" hidden><span class="ping">Ping —</span><span class="fps">— FPS</span></span>
+      </span>
       <span class="blessing" id="buff"></span>
     </button>
     <nav id="nav" aria-label="Game menu">

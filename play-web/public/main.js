@@ -51,6 +51,7 @@ import {courierPortrait} from './art/courier.js'
 import {mapPanel,galaxyPanel,updateMini,mapFocus} from './maps.js'
 import {View} from './view.js'
 import {TouchFrames} from './art/budget.js'
+import {installPerformanceHud} from './performance-hud.js'
 import {actor} from './art/actors.js'
 import {vista} from './art/vista.js'
 import {icon} from './art/icons.js'
@@ -62,6 +63,7 @@ import {hangar,flight,shipNames,vessel} from './flight.js'
 import {logo} from './art/logo.js'
 import {titleScene} from './art/title-scene.js'
 import {installHudLayout} from './hud-layout.js'
+import {performanceHudEnabled,performanceToggle} from './performance-preference.js'
 
 import {compareGear} from './gear-comparison.js'
 import {useSlot} from './hotbar.js'
@@ -667,6 +669,9 @@ function openPanel(id,realmPage=0){
     arrange.id='editHud'
     arrange.dataset.localControl=''
     display.append(row('menus','Controls & HUD','Move, resize or hide controls on this device.',arrange))
+    const performanceButton=performanceToggle(el('button','action'),()=>toast('Allow browser storage to save this setting.'))
+    performanceButton.onclick=()=>play('ui')
+    display.append(row('chart','Ping & FPS','Show network delay and frames per second.',performanceButton))
     const q=view.quality
     const choices=el('div','actions');choices.id='quality'
     ;['Low','High','Ultra'].forEach((label,i)=>{
@@ -1093,7 +1098,7 @@ async function claim(link){
     },message=>dialog({title:mobileTitle,body:message,buttons:[['Try again',()=>openPanel('mobile')],['Close',()=>{}]]}))
   }finally{claiming=false}
 }
-let prev=0,lastHUD=0
+let prev=0,lastHUD=0,meter
 const touchFrames=new TouchFrames()
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>touchFrames.wake(),{passive:true})
 function simulate(dt){
@@ -1112,16 +1117,16 @@ function simulate(dt){
 let accumulated=0
 function animate(now){
   requestAnimationFrame(animate)
-  if(online?.recovering||online?.updating){prev=now;return}
+  if(online?.recovering||online?.updating){meter.reset();prev=now;return}
   // Keep the predicted game at most one second ahead of the host. Resume
   // on the next acknowledgement without simulating the network outage.
-  if(online?.stalled){prev=now;return}
+  if(online?.stalled){meter.sample(now,false);prev=now;return}
   if(!landing.hidden||document.hidden||inFlight||!modal.hidden){
     if(online&&!document.hidden&&(inFlight||panelName==='trials'||game.building)){
       accumulated+=Math.min(70,now-prev)
       while(accumulated>=stepMs&&!online.stalled){online.input(['step',0,0,false]);accumulated-=stepMs}
     }
-    prev=now;view.budget.reset();touchFrames.wake();return
+    meter.reset();prev=now;view.budget.reset();touchFrames.wake();return
   }
   if(view.quality===1&&now-prev<32)return
   if(!touchFrames.resting)view.frameTime(now-prev)
@@ -1142,11 +1147,15 @@ function animate(now){
   if(view.touch&&view.quality>1&&!touchFrames.draw(now,game.walking||attacking||cutting||game.building||game.cd||game.hurt||game.dash||!game.canRest()))return
   view.render(game,panelName==='speech')
   if(game.building)drawBuild(game,view)
+  meter.sample(now,true)
 }
 function run(){
   view=new View()
   game.s.muted=localStorage.getItem('ember:muted')==='true'
   setupHUD()
+  meter=installPerformanceHud($('#performanceHud'),online,performanceHudEnabled)
+  window.addEventListener('ember:performanceHud',event=>meter.show(event.detail))
+  document.addEventListener('visibilitychange',meter.reset)
   hudLayout=installHudLayout($('#hud'))
   if(online){
     start()

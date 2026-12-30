@@ -262,6 +262,8 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 ## Controls
 
+**Settings → Ping & FPS** shows live performance beside the online count. It starts on and remembers your choice on this device. Ping measures how long the world takes to reply to a regular sync, including travel time and server processing. FPS counts frames drawn on your device each second. If ping rises while FPS stays steady, check the connection. If FPS falls while ping stays low, try lowering graphics quality. Low quality caps the frame rate at 30, and mobile play can also settle at 30 while idle.
+
 **Settings → Controls & HUD → Edit layout** opens a blurred preview from the main menu or in play. Drag the dotted grip to move the editor out of the way. Choose a control to move, resize, fade or hide it. Use the arrow keys for small adjustments or hold Shift for larger steps. Select **Split** on the menu, combat bar or hotbar to move individual buttons. Choose **Group** to put them back together.
 
 While dragging, mint lines indicate aligned edges or centers. Matching gold markers show equal gaps between neighboring controls. Turn off **Snap** or hold **Alt** while dragging for free placement.

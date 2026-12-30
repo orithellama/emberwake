@@ -2,6 +2,7 @@ import {icon} from './art/icons.js'
 import {logo} from './art/logo.js'
 import {titleScene} from './art/title-scene.js'
 import {installHudLayout} from './hud-layout.js'
+import {performanceToggle} from './performance-preference.js'
 import {previewHud} from './hud-preview.js'
 import {updateNotice} from './update-notice.js'
 
@@ -40,6 +41,7 @@ function set(key,value){
   refresh()
 }
 const qualities=[...$('quality').children]
+performanceToggle($('togglePerformanceHud'),()=>{$('storageWarning').hidden=false})
 const zooms=[1,1.2,.85]
 function refresh(){
   const muted=read('muted')==='true'
