@@ -1,3 +1,4 @@
+import {gameKey} from './game-keys.js'
 import {dissolve} from './art/transition.js'
 import {W,H,areaName} from './world.js'
 import {pad,coordinate,touchdown,park,ready} from './airfield.js'
@@ -91,16 +92,16 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
   ascend.onclick=climb;land.onclick=touchDown;returnPad.onclick=returnHome
   on(window,'keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return
-    if(e.key==='Tab'||e.key==='Enter')return
+    const k=gameKey(e).toLowerCase()
+    if(!k||k==='tab'||k==='enter')return
     e.preventDefault();e.stopPropagation()
     if(phase!=='hover'||e.repeat)return
-    const k=e.key.toLowerCase()
     if(k===' ')return climb()
     if(k==='e'||k==='escape')return touchDown()
     if(k==='h')return returnHome()
     keys.add(k)
   })
-  on(window,'keyup',e=>keys.delete(e.key.toLowerCase()))
+  on(window,'keyup',e=>keys.delete(gameKey(e).toLowerCase()))
   on(window,'blur',()=>{keys.clear();ax=ay=0;fast=false})
   stick.onpointerdown=e=>{finger=e.pointerId;stick.setPointerCapture(finger);stick.onpointermove(e)}
   stick.onpointermove=e=>{

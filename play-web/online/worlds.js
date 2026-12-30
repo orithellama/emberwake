@@ -226,7 +226,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           if(updating)fail(503,'World update in progress.')
           if(left)fail(409,'Already left.')
           if(body.op==='play'){
-            if(frontier.active(player.id)&&Array.isArray(body.inputs)&&body.inputs.some(a=>a?.[0]==='step'))fail(409,'Finish the current activity first.')
+            if(frontier.active(player.id)&&Array.isArray(body.inputs)&&body.inputs.some(a=>a?.[0]==='step'||a?.[0]==='atlas'))fail(409,'Finish the current activity first.')
             const result=await simulate().play(body,n=>frontier.courier(player.id,simulation.state,n),()=>{
               check()
               if(left)fail(409,'Already left.')

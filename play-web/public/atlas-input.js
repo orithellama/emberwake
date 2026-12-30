@@ -1,0 +1,44 @@
+import {pad} from './airfield.js'
+import {editPoint,savePoint} from './waypoints.js'
+import {worlds} from './lore.js'
+import {W,H,zoneKey} from './world.js'
+
+// The atlas is zoomable. Replay a selection, never the screen position
+// of a pin or the index of a button in the changing results list.
+export function atlasCommand(action,point,name=''){
+  const ref=point?[point.r,point.i,point.j]:[]
+  if(point&&'x' in point)ref.push(point.x,point.y)
+  return ['atlas',action,ref,name]
+}
+
+export function validAtlasCommand(a){
+  const [,action,ref,name]=a
+  if(a.length!==4||!['travel','save','rename','remove'].includes(action)||
+     !Array.isArray(ref)||typeof name!=='string'||name.length>32)return false
+  if(!ref.length)return action==='save'
+  const [r,i,j,x,y]=ref
+  if(!Number.isInteger(r)||!worlds[r]||!Number.isInteger(i)||!Number.isInteger(j)||
+     Math.abs(i)>1e7||Math.abs(j)>1e7)return false
+  if(ref.length===3)return action==='travel'||action==='save'
+  return ref.length===5&&Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=W/2&&Math.abs(y)<=H/2
+}
+
+export function applyAtlasCommand(game,[,action,ref,name]){
+  const {s}=game
+  if(!ref.length)return savePoint(game,name)
+  const [r,i,j,x,y]=ref
+  let point={r,i,j}
+  if(ref.length===5){
+    const saved=s.waypoints.find(p=>p.r===r&&p.i===i&&p.j===j&&p.x===x&&p.y===y)
+    if(action==='remove'||action==='rename')return !!saved&&editPoint(game,saved,action==='remove'?null:name)
+    const ship=pad(s)
+    const hatch=ship.r===r&&ship.i===i&&ship.j===j&&ship.x===x&&ship.y+24===y
+    // Free selection is available only on visited ground on the open
+    // planet. Fractional coordinates must come from a saved point or ship.
+    const spot=s.continent&&r===s.r&&s.seen[zoneKey(r,i,j)]===true&&Number.isInteger(x)&&Number.isInteger(y)
+    if(!saved&&!hatch&&!spot)return false
+    point=saved||{r,i,j,x,y}
+  }
+  // The simulation owns the landing, unlock checks, combat and cooldown.
+  return action==='travel'?game.travel(point):savePoint(game,name,point)
+}

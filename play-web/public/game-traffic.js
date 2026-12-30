@@ -27,7 +27,7 @@ export function inputPacer(){
         x=y=0
         attack=false
       }
-      let urgent=op==='key'||op==='point'||op==='release'||
+      let urgent=op==='key'||op==='point'||op==='release'||op==='atlas'||
         op==='control'&&['pointerdown','pointerup','pointercancel','click'].includes(command[4])
       if(op==='step'){
         const dx=Math.sign(command[1]),dy=Math.sign(command[2])

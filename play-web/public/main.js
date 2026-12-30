@@ -25,6 +25,8 @@ import {exploreSpace,outerSystem} from './space.js'
 import {surfaceFlight} from './hover.js'
 import {launchIssue,ready,besideShip,reachable} from './airfield.js'
 import {recordControls,stepMs} from './campaign-input.js'
+import {gameKey,installHudKeyboard} from './game-keys.js'
+import {applyAtlasCommand} from './atlas-input.js'
 import {pointTo as routeTo,overlayTarget,follow,cancelPath} from './path.js'
 import {mobileTitle,handheld,installed,prepareApp,homePanel,deferClaim} from './app.js'
 import {phonePanel,receiveCopy,takeLink} from './mobile.js'
@@ -158,12 +160,19 @@ function release(){
   keys.clear();attacking=false;axis=[0,0];stickId=attackId=null
   $('#joystick span').style.transform=''
 }
+function focusScene(){
+  if(!headless&&landing.hidden&&modal.hidden&&!inFlight&&!online?.updating){
+    scene.focus({preventScroll:true})
+  }
+}
 function close(){
   hudLayout?.cancel()
   clearMenus()
   release();modal.hidden=true;panelName='';panel.replaceChildren();save()
+  focusScene()
 }
 function event(type,value){
+  if(type==='atlas'&&online&&!headless)online.input(value)
   if(type==='freeze')release()
   if(type==='panel')openPanel(value)
   if(type==='dialog')dialog(value)
@@ -802,6 +811,7 @@ function mute(){
 function start(){
   game.s.muted=localStorage.getItem('ember:muted')==='true'
   landing.hidden=true;$('#hud').inert=false;release();audio();save();hud();view.render(game)
+  focusScene()
   if(game.s.inOrbit&&ready(game.s)&&!game.s.inside)orbit(false)
 }
 function showTitle(){
@@ -862,13 +872,15 @@ function audio(){
   const sky=landing.hidden?conditions(s):null
   ambience(sky?.sky||'off',game.time,landing.hidden?nearbyWater(game):'',game.zone?.cavern,game.diving,localBiome(s,game.zone),s,sky)
 }
+if(!headless)installHudKeyboard()
 window.addEventListener('keydown',e=>{
   if(!game||online?.updating||inFlight||game.building||game.fallen||game.victory)return
-  if(online&&e.key==='Escape'&&!e.isComposing&&e.target.closest?.('.socialForm')){
+  const k=gameKey(e).toLowerCase()
+  if(!k||e.target.isContentEditable)return
+  if(online&&k==='escape'&&e.target.closest?.('.socialForm')){
     e.preventDefault();close();return
   }
-  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches?.('input,textarea')||e.target.matches?.('select')&&e.key!=='Escape')return
-  const k=e.key.toLowerCase()
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches?.('input,textarea')||e.target.matches?.('select')&&k!=='escape')return
   if((k===' '||k.startsWith('arrow'))&&modal.hidden&&landing.hidden)e.preventDefault()
   if(e.repeat)return
   if(!landing.hidden){
@@ -920,8 +932,9 @@ window.addEventListener('keydown',e=>{
   if(k==='f')game.special()
 })
 window.addEventListener('keyup',e=>{
-  if(e.key.toLowerCase()==='e')cutting=null
-  keys.delete(e.key.toLowerCase())
+  const k=gameKey(e).toLowerCase()
+  if(k==='e')cutting=null
+  keys.delete(k)
 })
 window.addEventListener('blur',()=>{release();save();if(online)mix(true,true,0,'',0)})
 window.addEventListener('focus',audio)
@@ -1046,6 +1059,9 @@ for(const type of ['pointercancel','lostpointercapture'])scene.addEventListener(
 })
 const clearTouches=headless?null:installTouchControls($('#hud'))
 const attackButton=$('#attack')
+attackButton.onclick=e=>{
+  if(!e.detail&&modal.hidden){cancelPath(game);game.attack()}
+}
 attackButton.onpointerdown=e=>{
   if(!modal.hidden||e.button!==0||attackId!==null)return
   attackId=e.pointerId
@@ -1194,6 +1210,10 @@ if(headless){
       release,
       viewport(w,h){view.w=w;view.h=h},
       dismiss(){if(!modal.hidden)directory?dismissMenus():close()},
+      atlas(command){
+        if(modal.hidden||!['map','ship'].includes(panelName)||inFlight||game.building||game.fallen||game.victory)return
+        if(applyAtlasCommand(game,command)&&command[1]==='travel')close()
+      },
       step(x,y,held){
         if(!modal.hidden&&panelName!=='trials'&&!inFlight)close()
         axis=[x,y];attacking=held;simulate(stepMs/1000)

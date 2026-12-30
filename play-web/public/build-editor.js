@@ -1,3 +1,4 @@
+import {gameKey} from './game-keys.js'
 import {W,H,distance,hash} from './world.js'
 import {icon} from './art/icons.js'
 import {footprint} from './art/footprints.js'
@@ -352,7 +353,8 @@ export function startBuild(game,view,{village:villageMode=false,kind,name,walls}
   const keys={a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0],w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1]}
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return
-    const k=e.key.toLowerCase()
+    const k=gameKey(e).toLowerCase()
+    if(!k)return
     e.stopPropagation()
     if(k==='tab'||!e.repeat&&(k==='enter'||k===' ')&&e.target.matches('button:focus-visible')&&root.contains(e.target))return
     e.preventDefault()

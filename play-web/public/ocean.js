@@ -1,3 +1,4 @@
+import {gameKey} from './game-keys.js'
 import {localIngredient,recordHarvest} from './harvests.js'
 import {harvestMinutes} from './regrowth.js'
 import {W,H,hash,random} from './world.js'
@@ -429,10 +430,10 @@ export function dive(game,mode,done){
   on(window,'keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return
     e.stopPropagation()
-    if(e.key==='Tab'||e.key==='Enter')return
+    const key=gameKey(e).toLowerCase()
+    if(!key||key==='tab'||key==='enter')return
     e.preventDefault()
     if(e.repeat)return
-    const key=e.key.toLowerCase()
     if(key==='m'||run.paused&&key==='escape')return toggleChart()
     if(run.paused)return
     if(key==='escape')return finish()
@@ -441,7 +442,7 @@ export function dive(game,mode,done){
     if(key===' ')return run.sonar()
     keys.add(key)
   })
-  on(window,'keyup',e=>{e.stopPropagation();keys.delete(e.key.toLowerCase())})
+  on(window,'keyup',e=>{e.stopPropagation();keys.delete(gameKey(e).toLowerCase())})
   canvas.onpointerdown=e=>{
     const [x,y]=delta(e,canvas)
     const dest={x:run.x+x*canvas.width/canvas.clientWidth,y:run.y+y*canvas.height/canvas.clientHeight-canvas.height*.04}

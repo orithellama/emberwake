@@ -5,6 +5,7 @@ import {setTimeout as sleep} from 'node:timers/promises'
 import {stepMs,stepsPerSecond,checkInterval,controlGroups,controlTypes,allowedKey,fingerprint} from '../public/campaign-input.js'
 import {fail} from './auth.js'
 import {nextXP} from '../public/progression.js'
+import {validAtlasCommand} from '../public/atlas-input.js'
 
 const noop=()=>{}
 const invalid=()=>fail(400,'Invalid player input.')
@@ -16,6 +17,7 @@ const events=new Set(['click','contextmenu','input','change','pointerdown','poin
 function validateAction(a){
   if(!Array.isArray(a))return false
   switch(a[0]){
+    case 'atlas':return validAtlasCommand(a)
     case 'release': case 'dismiss':return a.length===1
     case 'viewport':return a.length===3&&between(a[1],32,2048)&&between(a[2],32,2048)
     case 'step':return a.length===4&&unit(a[1])&&unit(a[2])&&bool(a[3])
@@ -114,7 +116,7 @@ function controls(template){
       const root=document.querySelector(controlGroups[group])
       if(!root||root.hidden||root.inert||group===3&&!document.getElementById('modal').hidden)return
       const node=kind<0?root:root.querySelectorAll(controlTypes[kind])[index]
-      if(!node||node.disabled||node.closest('[hidden],[disabled],[inert]'))return
+      if(!node||node.disabled||node.closest('[hidden],[disabled],[inert],.atlas [data-local-control]'))return
       if(type==='input'||type==='change'){
         if(kind===2){
           const option=node.options[value]
@@ -198,6 +200,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       for(const [op,...a] of inputs){
         switch(op){
           case 'viewport':sim.viewport(...a);break
+          case 'atlas':sim.atlas(['atlas',...a]);break
           case 'key':ui.key(...a);break
           case 'control':ui.control(...a);break
           case 'point':sim.point(...a);break

@@ -1,3 +1,4 @@
+import {gameKey} from './game-keys.js'
 import {driveLock} from './kingdoms.js'
 import {dissolve} from './art/transition.js'
 import { actor, ship as hull } from './art/actors.js'
@@ -742,7 +743,8 @@ export function flight(game,done){
   }
   function key(e){
     if(e.ctrlKey||e.altKey||e.metaKey)return
-    const k=e.key.toLowerCase(),down=e.type==='keydown'
+    const k=gameKey(e).toLowerCase(),down=e.type==='keydown'
+    if(!k)return
     if(k==='tab'){
       if(!down)return
       const choices=[...overlay.querySelectorAll('button')].filter(o=>o.offsetWidth&&!o.disabled)

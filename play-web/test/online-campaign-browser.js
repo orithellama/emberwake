@@ -1,6 +1,6 @@
 // Exercise real browser controls and independently check the world server's
 // replay after gameplay, inventory actions, combat and a path to a resource.
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 import {foundingIssue} from '../public/settlement-space.js'
 import {fork} from 'node:child_process'
 import {once} from 'node:events'
@@ -12,7 +12,8 @@ server.stderr.pipe(process.stderr)
 let browser
 try{
   await once(server.stdout,'data',{signal:AbortSignal.timeout(15000)})
-  browser=await chromium.launch({executablePath:process.env.CHROMIUM})
+  browser=process.argv.includes('--webkit')?await webkit.launch({executablePath:process.env.WEBKIT}):
+    await chromium.launch({executablePath:process.env.CHROMIUM})
   const touch=process.argv.includes('--touch')
   const page=await browser.newPage(touch?{viewport:{width:874,height:402},hasTouch:true,isMobile:true}:{viewport:{width:1366,height:768}})
   const observer=await browser.newPage()
@@ -49,6 +50,7 @@ try{
       const response=await route.fetch()
       await route.fulfill({response,body:await response.text()+`
         window.currentState=()=>game.s
+        window.swingTime=()=>game.swing?.start
         window.kindAt=id=>game.zone.objects.find(o=>o.id===id)?.kind
         window.tree=()=>{
           const t=game.zone.objects.find(o=>o.kind==="tree"&&o.x===152)
@@ -65,6 +67,16 @@ try{
   const press=k=>page.keyboard.press(k)
   const game=()=>page.evaluate(()=>currentState())
   const old=await game()
+  const places=async()=>{
+    await press('m')
+    await page.getByRole('button',{name:'Places',exact:true}).click()
+  }
+  await places()
+  const name=page.getByLabel('Point name',{exact:true})
+  await name.fill('Dock')
+  await name.press('Enter')
+  assert.equal((await game()).waypoints[0].name,'Dock')
+  await page.locator('#panel .close').click()
   if(touch){
     const cdp=await page.context().newCDPSession(page)
     const send=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
@@ -83,13 +95,54 @@ try{
     }
     await send('touchEnd',thumb)
   }else{
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'scene')
     await page.keyboard.down('d')
-    await page.waitForTimeout(320)
+    await page.waitForFunction(x=>currentState().x>x,old.x)
     await page.keyboard.up('d')
+    // Non-Latin layout on the same physical keys. Both prediction and
+    // the authoritative replay need identical down and up commands.
+    const key=(type,code,key)=>page.evaluate(({type,code,key})=>{
+      document.activeElement.dispatchEvent(new KeyboardEvent(type,{key,code,bubbles:true,cancelable:true}))
+    },{type,code,key})
+    const x=(await game()).x
+    await key('keydown','KeyD','ก')
+    await page.waitForFunction(x=>currentState().x>x+4,x)
+    await key('keyup','KeyD','Unidentified')
+    const released=(await game()).x
+    await page.waitForTimeout(130)
+    assert.equal((await game()).x,released)
+    await key('keydown','KeyB','ิ')
+    await key('keyup','KeyB','ิ')
+    await page.locator('#modal').waitFor({state:'visible'})
+    await press('Escape')
+    await page.locator('#modal').waitFor({state:'hidden'})
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'scene')
+    // A focused HUD control must receive the native keyboard click.
+    await page.locator('#minimap').focus()
+    await press('Space')
+    await page.locator('#modal').waitFor({state:'visible'})
+    await press('Escape')
     await page.locator('#switch').click()
   }
   assert.equal((await game()).style,'gun')
+  assert.ok(Math.abs((await game()).x-old.x)>=2)
+  await places()
+  const travel=page.locator('.placeRow').getByRole('button',{name:'Teleport',exact:true})
+  if(touch)await travel.tap()
+  else await travel.click()
+  await page.locator('#modal').waitFor({state:'hidden'})
+  const arrival=await game()
+  assert.equal(arrival.x,old.x)
+  assert.ok(arrival.teleportReadyAt>Date.now())
+  // Allow two complete server fingerprint windows before moving again.
+  const next=checks.length+2
+  for(let i=0;checks.length<next&&i<70;i++)await page.waitForTimeout(100)
+  assert.ok(checks.length>=next)
+  assert.equal((await game()).x,arrival.x,'position rolled back after teleport')
+  assert.equal((await game()).y,arrival.y)
+  const beforeAttack=await page.evaluate(()=>swingTime())
   await press('Space')
+  await page.waitForFunction(last=>swingTime()!=null&&swingTime()!==last,beforeAttack)
   for(const key of ['b','c','g','j','k','y','m','l','u','Escape']){
     await press(key)
     await page.locator('#modal').waitFor({state:'visible'})
@@ -152,6 +205,8 @@ try{
   await page.goto(origin+'/?world=1')
   await page.locator('#landing').waitFor({state:'hidden'})
   const saved=await game()
+  assert.equal(saved.waypoints[0].name,'Dock')
+  assert.ok(saved.teleportReadyAt>Date.now())
   assert.deepEqual(saved.pin,marker,'the world server must retain the same wilderness marker')
   assert.equal(saved.hero.mask,3)
   assert.equal(saved.style,s.style)
@@ -167,7 +222,27 @@ try{
   await page.locator('#loading').waitFor({state:'hidden'})
   assert.equal(await page.evaluate(()=>window.beforeReconnect),oldPage)
   assert.equal((await game()).xp,s.xp)
-  for(const pair of [...checks,...observerChecks])assert.equal(pair[0],pair[1])
+  // Try a fresh pilot before monsters approach the landing pad. Use an actual map click rather
+  // than a named destination to exercise zoom-dependent atlas selection.
+  const scout=await browser.newPage({viewport:{width:1170,height:732}}),mapChecks=[]
+  await enter(scout,'Gale',mapChecks)
+  await scout.bringToFront()
+  await scout.keyboard.press('m')
+  await scout.getByRole('button',{name:'Center on player'}).click()
+  await scout.getByRole('button',{name:'Zoom in',exact:true}).click()
+  const canvas=scout.locator('.atlasCanvas')
+  const rect=await canvas.boundingBox()
+  await canvas.click({position:{x:Math.round(rect.width/2)+12,y:Math.round(rect.height/2)-14}})
+  await scout.locator('.atlasFooter').getByRole('button',{name:'Teleport',exact:true}).click()
+  await scout.locator('#modal').waitFor({state:'hidden'})
+  const landed=await scout.evaluate(()=>currentState())
+  assert.ok(landed.teleportReadyAt>Date.now())
+  const verified=mapChecks.length+2
+  for(let i=0;mapChecks.length<verified&&i<70;i++)await page.waitForTimeout(100)
+  assert.ok(mapChecks.length>=verified)
+  const after=await scout.evaluate(()=>currentState())
+  assert.deepEqual([after.x,after.y],[landed.x,landed.y])
+  for(const pair of [...checks,...observerChecks,...mapChecks])assert.equal(pair[0],pair[1])
   assert.deepEqual(errors,[])
   const ranks=await (await page.request.get(origin+'/api/highscores')).json()
   assert.equal(ranks.rows[0].xp,s.xp)

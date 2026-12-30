@@ -26,7 +26,8 @@ import {walkable,surfaceAt} from './art/terrain.js'
 import {previewColor,sampleRows,bloomreach,meadowGreen,biomeInk} from './map-terrain.js'
 import {wards} from './districts.js'
 import {icon} from './art/icons.js'
-import {discovered,location,exploredPlaces,secondsLeft,travelBlock,savePoint,editPoint} from './waypoints.js'
+import {discovered,location,exploredPlaces,secondsLeft,travelBlock} from './waypoints.js'
+import {atlasCommand,applyAtlasCommand} from './atlas-input.js'
 
 const ink='#1a122c',cream='#fff5cf',gold='#ffd25d',mint='#7df4e7'
 const el=(tag,cls='',text='')=>{
@@ -527,8 +528,15 @@ function repaint(c,draw){
   }
   loop(performance.now())
 }
+function submitAtlas(game,action,point,name){
+  const command=atlasCommand(action,point,name)
+  if(!applyAtlasCommand(game,command))return false
+  game.emit('atlas',command)
+  return true
+}
 function teleportButton(game,close,point,label='Teleport'){
-  const b=button(game,label,()=>{if(game.travel(point))close()},label==='Teleport'?'action primary':'action')
+  const b=button(game,label,()=>{if(submitAtlas(game,'travel',point))close()},label==='Teleport'?'action primary':'action')
+  b.dataset.localControl=''
   const reason=travelBlock(game,point)
   b.title=reason||'Shares a 24 minute recharge with Recall and waystones'
   b.disabled=!!reason||secondsLeft(game.s)>0
@@ -554,6 +562,7 @@ function chargeClock(game,body,tabs){
 function placeList(game,body,close,point){
   const {s}=game,places=exploredPlaces(s)
   const panel=el('section','atlasPlaces'),form=el('form','atlasEditor'),filters=el('div','tabs placeFilters')
+  panel.dataset.localControl=''
   const input=el('input'),search=el('input'),list=el('div','placeList')
   const status=el('small','placeStatus')
   status.setAttribute('role','status')
@@ -577,8 +586,8 @@ function placeList(game,body,close,point){
   }
   form.onsubmit=e=>{
     e.preventDefault()
-    const name=input.value.trim()||input.placeholder
-    const saved=s.waypoints.includes(editing)?editPoint(game,editing,name):savePoint(game,name,editing)
+    const name=(input.value.trim()||input.placeholder).slice(0,32)
+    const saved=submitAtlas(game,s.waypoints.includes(editing)?'rename':'save',editing,name)
     if(!saved){status.textContent='This point is unavailable.';return}
     game.sound('ui');search.value='';edit();tab='Saved';draw()
     status.textContent='Saved · '+name
@@ -600,7 +609,7 @@ function placeList(game,body,close,point){
         const remove=button(game,'Remove',()=>{
           row.replaceChildren(details,button(game,'Cancel',draw),button(game,'Delete',()=>{
             if(editing===p)edit()
-            editPoint(game,p,null);draw()
+            submitAtlas(game,'remove',p);draw()
           }))
         })
         row.append(button(game,'Edit',()=>{edit(p);input.focus();input.select()}),remove)

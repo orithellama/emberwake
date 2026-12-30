@@ -1,3 +1,4 @@
+import {gameKey} from './game-keys.js'
 import { actor } from './art/actors.js'
 import {syncDelay} from './game-traffic.js'
 import { townscape } from './art/townscape.js'
@@ -826,11 +827,11 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
   const keyboard=e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||!root.isConnected)return
     e.stopPropagation()
-    if(e.type==='keyup'){if(keys.delete(e.key.toLowerCase()))expedite();return}
-    if(e.key==='Escape'){e.preventDefault();if(!e.repeat)view?sheet(''):leave();return}
+    const k=gameKey(e).toLowerCase()
+    if(e.type==='keyup'){if(keys.delete(k))expedite();return}
+    if(k==='escape'){e.preventDefault();if(!e.repeat)view?sheet(''):leave();return}
     if(view||e.target.matches('input,select'))return
-    if(social&&e.key==='Enter'){e.preventDefault();if(!e.repeat)openSocial();return}
-    const k=e.key.toLowerCase()
+    if(social&&k==='enter'){e.preventDefault();if(!e.repeat)openSocial();return}
     if(!['a','w','s','d','arrowright','arrowleft','arrowup','arrowdown',' ','e','q'].includes(k))return
     e.preventDefault()
     if(e.repeat)return

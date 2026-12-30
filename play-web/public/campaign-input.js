@@ -1,4 +1,5 @@
 import {touchGesture} from './touch-controls.js'
+import {gameKey} from './game-keys.js'
 // Fixed simulation steps are independent of display refresh. No coordinates of
 // the player, damage, inventories, XP, rewards or client clocks cross the wire.
 export const stepsPerSecond=30
@@ -32,9 +33,10 @@ export function recordControls(send,view){
   let width,height
   for(const name of ['keydown','keyup'])window.addEventListener(name,e=>{
     if(document.querySelector('#world.editingHud,#modal:not([hidden]) .frontier'))return
-    if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!allowedKey.test(e.key)||
-      e.target.matches?.('input,textarea,select')||e.target.closest?.('.socialForm'))return
-    send(['key',name==='keydown',e.key,!!e.target.closest?.('button')])
+    const key=gameKey(e)
+    if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!allowedKey.test(key)||
+      e.target.isContentEditable||e.target.matches?.('input,textarea,select')||e.target.closest?.('.socialForm'))return
+    send(['key',name==='keydown',key,!!e.target.closest?.('button')])
   },true)
   window.addEventListener('blur',()=>send(['release']))
   document.addEventListener('visibilitychange',()=>send(['release']))

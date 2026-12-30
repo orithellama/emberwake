@@ -1,3 +1,4 @@
+import {gameKey} from './game-keys.js'
 import {contactSignal,envoys,readContact} from './first-contact.js'
 import {cargo} from './cargo.js'
 import {bestBuyer} from './imports.js'
@@ -1541,7 +1542,8 @@ function mountSpace(run,done,warpTo){
   }
   function key(e){
     if(e.ctrlKey||e.altKey||e.metaKey)return
-    const k=e.key.toLowerCase(),down=e.type==='keydown'
+    const k=gameKey(e).toLowerCase(),down=e.type==='keydown'
+    if(!k)return
     e.stopPropagation()
     if(jump)return
     if(k==='escape'&&down&&!e.repeat){e.preventDefault();back();return}

@@ -1,3 +1,4 @@
+import {gameKey} from './game-keys.js'
 import {guideURL} from './guide-links.js'
 import {trialGuides,trialById,trialLayers,trialBosses,herbs,counters,beginTrial,tickTrial,trialInput,rankTrials,
   needle,bandWidth,attackTime} from './trials.js'
@@ -167,7 +168,7 @@ export function trialsPanel({game,body,party,el,action,openPanel,save}){
   }
   function keydown(e){
     if(!body.isConnected||body.closest('[hidden]')||!room?.run||room.run.result||e.altKey||e.metaKey||e.ctrlKey)return
-    const i=e.key===' '&&mode==='forge'?0:Number(e.key)-1
+    const key=gameKey(e),i=key===' '&&mode==='forge'?0:Number(key)-1
     if(!buttons[i])return
     e.preventDefault();e.stopPropagation()
     if(!e.repeat)play(i)
