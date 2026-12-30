@@ -27,7 +27,7 @@ const post=(path,body={})=>request('auth/'+path,{
 })
 
 function lobby(){
-  // A redirect from /my-servers.html#create keeps its fragment in the
+  // A redirect from /my-servers#create keeps its fragment in the
   // browser. Remember this one supported destination across a refresh.
   if(location.hash==='#create'&&new URLSearchParams(location.search).get('next')==='servers')
     history.replaceState(null,'',location.pathname+'?next=create')
@@ -47,7 +47,7 @@ function lobby(){
     const pending=JSON.parse(localStorage.getItem(destinationKey))
     if(pending?.expires>Date.now())next=pending.page
   }catch{}
-  const afterLogin=next==='servers'?'/my-servers.html':next==='create'?'/my-servers.html#create':null
+  const afterLogin=next==='servers'?'/my-servers':next==='create'?'/my-servers#create':null
   try{
     const message=sessionStorage.getItem(key+'error')
     sessionStorage.removeItem(key+'error')

@@ -74,7 +74,7 @@ async function checkReturningPilot(browser){
     // A missing save must never drop an existing pilot into a new game.
     ws.send(JSON.stringify({requestId,result:{name:'Finch',world:2,seed:413,campaign:null}}))
   }))
-  await page.goto(origin+'/worlds.html')
+  await page.goto(origin+'/worlds')
   await page.locator('#email').fill(email)
   await checkPublicFrame(page)
   await page.setViewportSize({width:1512,height:795})
@@ -110,13 +110,15 @@ async function checkReturningPilot(browser){
   await page.locator('#signout').click()
   await page.locator('#email').waitFor()
   assert.equal(signedIn,false)
-  await page.goto(origin+'/worlds.html#confirm='+hash)
-  await page.locator('#confirmLink').waitFor()
-  assert.equal(signedIn,false)
-  assert.equal(page.url(),origin+'/worlds.html')
+  for(const path of ['/worlds.html','/worlds']){
+    await page.goto(origin+path+'#confirm='+hash)
+    await page.locator('#confirmLink').waitFor()
+    assert.equal(signedIn,false)
+    assert.equal(page.url(),origin+'/worlds')
+  }
   await button(page,'Continue to Emberwake').click()
   await page.locator('#directory').waitFor()
-  assert.equal(page.url(),origin+'/worlds.html')
+  assert.equal(page.url(),origin+'/worlds')
   assert.equal(await page.locator('#pilotName').textContent(),'Finch')
   assert.equal(await page.locator('#create').isVisible(),false)
   assert.ok(await page.locator('#w1').isDisabled())
@@ -155,11 +157,12 @@ async function checkRankingStartup(browser){
     if(url.pathname.startsWith('/api/'))requests.push(url.pathname+url.search)
   })
   // The ranking and controls must work if the optional banner cannot load.
-  const html=await (await page.request.get(origin+'/highscores.html')).text()
+  const html=await (await page.request.get(origin+'/highscores')).text()
   await page.route('**/ew-*.js',route=>html.includes(new URL(route.request().url()).pathname)
     ?route.continue():route.abort())
-  await page.goto(origin+'/highscores.html?metric=duels')
+  await page.goto(origin+'/highscores?metric=duels')
   await page.locator('#scoreHeading').filter({hasText:'Local test'}).waitFor()
+  assert.equal(page.url(),origin+'/highscores?metric=duels')
   await checkPublicFrame(page)
   assert.match(await page.locator('.banner p').innerText(),/Only official worlds/)
   assert.deepEqual(requests,['/api/highscores?metric=duels&offset=0&limit=26'])
@@ -255,7 +258,7 @@ async function pilot(browser,name,touch=false){
   async function leave(){
     const before=saves.length
     await act('Leave world')
-    await page.waitForURL(origin+'/worlds.html')
+    await page.waitForURL(origin+'/worlds')
     await page.locator('#directory').waitFor()
     assert.equal(await page.evaluate(()=>localStorage.getItem('emberwake:slot:1')),localSave)
     assert.ok(saves.length>before)
@@ -271,7 +274,7 @@ async function pilot(browser,name,touch=false){
   }
   await page.goto(origin)
   await act('Play online')
-  await page.waitForURL(origin+'/worlds.html')
+  await page.waitForURL(origin+'/worlds')
   await checkPublicFrame(page)
   assert.equal(await page.getByText(/Play solo|Host a private world/i).count(),0)
   await join(1)
@@ -292,14 +295,14 @@ try{
   // Opening a second world as the same account must not displace the
   // original pilot. Invalid credentials must return to the selector.
   const extra=await browser.newPage()
-  await extra.goto(origin+'/worlds.html')
+  await extra.goto(origin+'/worlds')
   await extra.locator('#name').fill('Kite')
   await extra.locator('#createPilot').click()
   await extra.locator('#w1').click()
   await extra.locator('#warning').filter({hasText:/already playing/i}).waitFor()
   await extra.evaluate(()=>sessionStorage.setItem('emberwake:online:token','OtherPilot'))
   await extra.goto(origin+'/?world=1')
-  await extra.waitForURL(origin+'/worlds.html')
+  await extra.waitForURL(origin+'/worlds')
   await extra.locator('#warning').waitFor()
   assert.equal(await extra.evaluate(()=>sessionStorage.getItem('emberwake:online:token')),null)
   assert.equal(await extra.evaluate(()=>localStorage.getItem('emberwake:slot:1')),null)
@@ -327,8 +330,8 @@ try{
     await p.friends()
     await p.leave()
   }
-  await a.page.locator('header a[href="/highscores.html"]').click()
-  await a.page.waitForURL(origin+'/highscores.html')
+  await a.page.locator('header a[href="/highscores"]').click()
+  await a.page.waitForURL(origin+'/highscores')
   await a.page.waitForFunction(async()=>{
     const {rows}=await (await fetch('/api/highscores?metric=xp')).json()
     return rows.some(row=>row.name==='Kite'&&row.xp>0)
@@ -340,7 +343,7 @@ try{
     console.error(await a.page.locator('body').innerText(),errors)
     throw error
   })
-  await a.page.locator('header a[href="/worlds.html"]').click()
+  await a.page.locator('header a[href="/worlds"]').click()
   const previous=a.joins.at(-1)
   await a.join(1)
   assert.equal(a.joins.at(-1).id,previous.id)

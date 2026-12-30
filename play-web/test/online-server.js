@@ -81,12 +81,25 @@ async function localChat(){
 async function smoke(){
   await localChat()
   const assets=new Set()
-  for(const path of ['/','/?menu=1','/index.html','/?world=1','/?solo=1','/worlds.html','/highscores.html','/my-servers.html']){
-    const res=await fetch(origin+path)
-    assert.equal(res.status,200)
+  for(const [legacy,clean] of [
+    ['/worlds.html?next=create','/worlds?next=create'],
+    ['/my-servers.html','/my-servers'],
+    ['/highscores.html?metric=duels&pilot=A%20B','/highscores?metric=duels&pilot=A%20B'],
+    ['/index.html?world=1','/?world=1'],['/title.html','/'],
+    ['/worlds/','/worlds'],['/my-servers/','/my-servers'],['/highscores/','/highscores']
+  ]){
+    const moved=await fetch(origin+legacy,{redirect:'manual'})
+    assert.equal(moved.status,308,legacy)
+    assert.equal(moved.headers.get('location'),clean)
+  }
+  for(const path of ['/','/?menu=1','/?world=1','/?solo=1','/worlds','/highscores','/my-servers']){
+    const res=await fetch(origin+path,{redirect:'manual'})
+    assert.equal(res.status,200,path)
+    assert.match(res.headers.get('content-type'),/^text\/html/)
     const html=await res.text()
+    assert.doesNotMatch(html,/href="\/(?:worlds|highscores|my-servers)\.html/)
     assert.doesNotMatch(res.headers.get('cache-control'),/immutable/)
-    if(['/', '/?menu=1', '/index.html','/?solo=1'].includes(path)){
+    if(['/', '/?menu=1','/?solo=1'].includes(path)){
       assert.match(html,/id="titlePlay"/)
       assert.match(html,/Play online/)
       assert.doesNotMatch(html,/Play solo|Resume solo|New solo game|Host a private world/i)
@@ -95,11 +108,11 @@ async function smoke(){
       assert.match(html,/name="emberwake-online"/)
       assert.doesNotMatch(html,/id="titlePlay"/)
     }
-    if(path==='/worlds.html'||path==='/highscores.html'){
+    if(path==='/worlds'||path==='/highscores'){
       assert.match(html,/href="\/" aria-label="Emberwake game menu"/)
       assert.doesNotMatch(html,/menu=1/)
     }
-    if(path==='/worlds.html'){
+    if(path==='/worlds'){
       for(const field of ['email','code','createPilot','friends','choices'])assert.ok(html.includes('id="'+field+'"'))
     }
     if(html.includes('/ew-')){

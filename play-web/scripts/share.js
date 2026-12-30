@@ -13,10 +13,11 @@ export function shareTags(page,html){
   const title=html.match(/<title>([^<]+)<\/title>/)?.[1]
   const description=descriptions[page]
   if(!title||!description)throw Error('Missing link card for '+page)
-  const url=page==='wiki'?'https://wiki.emberwake.world/':page==='title'?game:game+page+'.html'
+  const url=page==='wiki'?'https://wiki.emberwake.world/':page==='title'?game:game+page
   const image=game+'emberwake-share.png'
   const alt='Emberwake · The Lost Letters. A courier beside a starship looks out over floating castles and a ringed planet.'
   return html.replace('</head>',`<meta name="description" content="${description}">
+<link rel="canonical" href="${url}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Emberwake">
 <meta property="og:title" content="${title}">

@@ -38,6 +38,9 @@ test('shared URLs include a public, correctly sized preview without room or acco
     const html=shareTags(name,await readFile(new URL('../public/'+name+'.html',import.meta.url),'utf8'))
     assert.match(html,/property="og:image" content="https:\/\/emberwake\.world\/emberwake-share\.png"/)
     assert.match(html,/name="twitter:card" content="summary_large_image"/)
-    assert.match(html,/property="og:url" content="https:\/\/(wiki\.)?emberwake\.world\/[\w.-]*"/)
+    const expected=name==='wiki'?'https://wiki.emberwake.world/':
+      'https://emberwake.world/'+(['title','index'].includes(name)?'':name)
+    assert.ok(html.includes('property="og:url" content="'+expected+'"'))
+    assert.ok(html.includes('rel="canonical" href="'+expected+'"'))
   }
 })

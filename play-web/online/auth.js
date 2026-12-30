@@ -48,7 +48,7 @@ export function supabaseAuth({origin,url,key,request=fetch}){
       return {email:settings.external?.email===true,signup:settings.disable_signup===false}
     },
     async otp(email){
-      const redirect=encodeURIComponent(origin+'/worlds.html')
+      const redirect=encodeURIComponent(origin+'/worlds')
       const res=await call('otp?redirect_to='+redirect,{},{email,create_user:true})
       await res.body?.cancel()
     },

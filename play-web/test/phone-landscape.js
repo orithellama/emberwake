@@ -169,7 +169,7 @@ async function phone(browser,viewport,insets){
     await page.locator('#panel').waitFor({state:'hidden'})
   }
   await tap('#titleScores')
-  await page.waitForURL(origin+'/highscores.html')
+  await page.waitForURL(origin+'/highscores')
   await logo()
   assert.equal(await page.locator('nav a[aria-current]').evaluate(el=>getComputedStyle(el).boxShadow),'none')
   await check('#metric',{scroll:true})
@@ -184,7 +184,7 @@ async function phone(browser,viewport,insets){
   await tap('footer a[href="/"]')
   await page.waitForURL(origin+'/')
   await tap('#titlePlay')
-  await page.waitForURL(origin+'/worlds.html')
+  await page.waitForURL(origin+'/worlds')
   await logo()
   await check('#turn',{scroll:true})
   await tap('#turn')

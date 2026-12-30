@@ -1,6 +1,6 @@
 # Launch World 1
 
-**[Play World 1](https://emberwake.world/) · [Highscores](https://emberwake.world/highscores.html) · [Wiki](https://wiki.emberwake.world/)**
+**[Play World 1](https://emberwake.world/) · [Highscores](https://emberwake.world/highscores) · [Wiki](https://wiki.emberwake.world/)**
 
 World 1 uses seed **413** and accepts up to **100** simultaneous pilots. The official site runs online only. The title screen loads independently of the game engine. Choose **Play online**, sign in or register with your email, then create a courier if your account has none. The directory shows where your online friends are playing. Choose a world to load the game and claim a seat.
 
@@ -24,7 +24,7 @@ One VM is a single point of failure. Keep the existing Supabase project when res
 
 ## Play on this computer
 
-Use a source checkout with Node 22.9 or later. Run `npm ci`, then `npm run online:local`. Open [World 1](http://127.0.0.1:4360/) in two browser profiles with different names. Use [Highscores](http://127.0.0.1:4360/highscores.html) to see the results. This demo trusts names, holds data in memory and resets on exit. Never publish it. Production refuses to boot without its own configuration.
+Use a source checkout with Node 22.9 or later. Run `npm ci`, then `npm run online:local`. Open [World 1](http://127.0.0.1:4360/) in two browser profiles with different names. Use [Highscores](http://127.0.0.1:4360/highscores) to see the results. This demo trusts names, holds data in memory and resets on exit. Never publish it. Production refuses to boot without its own configuration.
 
 ### What players share
 
@@ -70,12 +70,12 @@ The browser predicts controls immediately. The Node service validates ordered `p
    ```
 
    In `EMBER_DATABASE_URL`, use the new game password with the user `emberwake_server` for direct connections or `emberwake_server.PROJECT_REF` for the [session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres). Port 5432 works for both. The package includes the [public database CA from Supabase](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) at `online/deploy/supabase-ca.crt`. If the issuer changes, get the replacement from Supabase Database Settings and update `EMBER_DB_CA`. Keep TLS verification enabled.
-3. Keep [email sign-in](https://supabase.com/docs/guides/auth/auth-email-passwordless) and signups enabled. Require confirmed email addresses. Set Site URL to `https://emberwake.world` and the allowed redirect to `https://emberwake.world/worlds.html`. The current sign-in flow uses both the confirmation and magic link templates described below.
+3. Keep [email sign-in](https://supabase.com/docs/guides/auth/auth-email-passwordless) and signups enabled. Require confirmed email addresses. Set Site URL to `https://emberwake.world` and allow the exact redirect `https://emberwake.world/worlds`. When upgrading, add this path before deploying the server and keep `https://emberwake.world/worlds.html` during the transition. Update the email templates after deployment. The current sign-in flow uses both the confirmation and magic link templates described below.
 4. Copy your project's URL and **publishable** key starting with `sb_publishable_`. The server verifies each login with Supabase Auth. It needs no service-role key, JWT signing secret or database admin password. Supabase Realtime is unnecessary here.
 
 ### Email and sessions
 
-The [sign-in page](https://emberwake.world/worlds.html) accepts an eight-digit code or a link from the same email. Both expire after ten minutes. Using either consumes the other. The link opens a confirmation screen so opening the page alone does not spend the code. The game accepts one request per address per minute and limits verification attempts by IP and email. Check the project’s email rate limits in Supabase before opening registration.
+The [sign-in page](https://emberwake.world/worlds) accepts an eight-digit code or a link from the same email. Both expire after ten minutes. Using either consumes the other. The link opens a confirmation screen so opening the page alone does not spend the code. The game accepts one request per address per minute and limits verification attempts by IP and email. Check the project’s email rate limits in Supabase before opening registration.
 
 - [Resend SMTP](https://resend.com/docs/send-with-supabase-smtp) uses `smtp.resend.com`, port 465, user `resend`, and a send-only credential restricted to `emberwake.world`. Supabase stores the SMTP password. The sender is **Emberwake** at `login@emberwake.world`. Leave tracking off and keep the DKIM, SPF and return-path records in Cloudflare.
 - [Sign-in template](email/signin.html) and [other Auth templates](../scripts/auth-templates.js) share the banner at `/emberwake-mail.png`. Regenerate it with `node scripts/mail-banner.js` using Playwright. Deploy the public image and the code form before enabling the templates. To update the templates only, supply a temporary `SUPABASE_ACCESS_TOKEN` locally and run `npm run auth:templates`. Revoke that management token after setup. Never upload the management token or Resend key to Fly, Vercel or the game client.

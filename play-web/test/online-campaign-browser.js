@@ -148,7 +148,7 @@ try{
   assert.equal(foundingIssue({...s,...marker},0,0),'')
   await press('p')
   await page.getByRole('button',{name:'Leave world',exact:true}).click()
-  await page.waitForURL('**/worlds.html')
+  await page.waitForURL('**/worlds')
   await page.goto(origin+'/?world=1')
   await page.locator('#landing').waitFor({state:'hidden'})
   const saved=await game()

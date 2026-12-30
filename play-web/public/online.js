@@ -18,7 +18,7 @@ const interrupted='Connection lost. Rejoin a world to resume your last saved cam
 export function officialWorld({world,current,correct,show,activity,back,toast,el,btn}){
   const server=new URLSearchParams(location.search).get('server')??undefined
   const demo=document.querySelector('meta[name="emberwake-online"]')?.dataset.auth==='local'
-  const destination=server===undefined?'/worlds.html':'/my-servers.html'
+  const destination=server===undefined?'/worlds':'/my-servers'
   let socket,session,serial=0,closed=false,leaving=false,syncing=false
   const population=document.getElementById('worldOnline')
   const surface=server===undefined?surfaceReplica():null
@@ -374,7 +374,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     who.append(count)
     head.append(courierPortrait(current().s),who,btn('Leave world',()=>leave()))
     const scores=el('a','action','Highscores ↗')
-    scores.href='/highscores.html';scores.target='_blank';scores.rel='noopener'
+    scores.href='/highscores';scores.target='_blank';scores.rel='noopener'
     if(!server)head.insertBefore(scores,head.lastChild)
     body.append(head)
     if(saveHint){

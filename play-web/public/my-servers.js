@@ -4,7 +4,7 @@ import {icon} from './art/icons.js'
 const $=id=>document.getElementById(id)
 const status=$('status')
 const create=location.hash==='#create'
-const login='/worlds.html?next='+(create?'create':'servers')
+const login='/worlds?next='+(create?'create':'servers')
 const prefix='emberwake:online:'
 let busy=false,first=true,page=0
 logo($('logo'))

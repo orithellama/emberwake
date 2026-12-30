@@ -145,7 +145,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
-        let guide = GameSite.owns(url) && url.path == "/wiki.html" && action.navigationType == .linkActivated
+        let guide = GameSite.owns(url) && ["/wiki", "/wiki.html"].contains(url.path) && action.navigationType == .linkActivated
         if GameSite.owns(url) && action.targetFrame != nil && !guide {
             if action.targetFrame?.isMainFrame == true {
                 // A confirmation link must never be replayed as a retry URL.

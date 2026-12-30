@@ -1,6 +1,6 @@
 # World 1 transport
 
-The production client and game service share `https://emberwake.world`. The online title at `/` or `/index.html` loads a small menu. **Play now** for a returning account or **Play online** for guests opens `/worlds.html`. The lobby checks the session, signs the player in if needed and asks new accounts to create a courier. Selecting a world loads `/?world=1` and opens `wss://emberwake.world/ws/1`. Returning players keep their campaign. The public rankings are at `/highscores.html`. Hosted private rooms are separate from official play. Self-hosted co-op and solo use separate installations.
+The production client and game service share `https://emberwake.world`. The online title at `/` loads a small menu. Hosted pages use extensionless URLs. Old `.html` links redirect to their matching pages and keep query strings and fragments. **Play now** for a returning account or **Play online** for guests opens `/worlds`. The lobby checks the session, signs the player in if needed and asks new accounts to create a courier. Selecting a world loads `/?world=1` and opens `wss://emberwake.world/ws/1`. Returning players keep their campaign. The public rankings are at `/highscores`. Hosted private rooms are separate from official play. Self-hosted co-op and solo use separate installations.
 
 ## HTTP
 
@@ -23,7 +23,7 @@ Send same-origin JSON POSTs with `Content-Type: application/json` and the matchi
 
 ## Hosted private servers
 
-The [server directory](https://emberwake.world/my-servers.html) requires a session and a pilot. Apply [003_private_servers.sql](../supabase/migrations/003_private_servers.sql) after 002. Private worlds use separate PostgreSQL tables for membership, campaigns, social links and activity snapshots. The World 1 process starts a private simulation when the first player enters and saves it when the last player leaves. Up to eight private simulations and 16 concurrent private players share the host.
+The [server directory](https://emberwake.world/my-servers) requires a session and a pilot. Apply [003_private_servers.sql](../supabase/migrations/003_private_servers.sql) after 002. Private worlds use separate PostgreSQL tables for membership, campaigns, social links and activity snapshots. The World 1 process starts a private simulation when the first player enters and saves it when the last player leaves. Up to eight private simulations and 16 concurrent private players share the host.
 
 Use `GET /api/my-servers?q=Moon&page=0` for the user's `servers` and searchable `directory`. Search and page are optional. The response includes up to 20 directory entries and a `more` flag. Only the owner sees guest IDs and access settings. Joinable listings include the host name, server name, seed, mode, capacity, online count and server UUID. Send writes as JSON to `POST /api/my-servers` with at most 512 bytes.
 

@@ -113,7 +113,7 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
   body.classList.add('pitView')
   const scene=el('canvas','pitScene'),draw=sunscar(scene)
   const bar=el('div','row'),stats=el('div','pitStats'),scores=el('a','action','Ranks ↗')
-  scores.href='/highscores.html?metric=duels';scores.target='_blank';scores.rel='noopener'
+  scores.href='/highscores?metric=duels';scores.target='_blank';scores.rel='noopener'
   bar.append(btn('‹ Teleports',show),stats,scores)
   const content=el('div','pitContent','Entering the ring…'),warning=el('div','serverNotice')
   warning.setAttribute('role','status')

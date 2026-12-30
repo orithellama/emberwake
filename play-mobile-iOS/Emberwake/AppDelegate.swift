@@ -2,9 +2,9 @@ import UIKit
 import AVFoundation
 
 enum Destination: String {
-    case play = "worlds.html"
-    case servers = "my-servers.html"
-    case scores = "highscores.html"
+    case play = "worlds"
+    case servers = "my-servers"
+    case scores = "highscores"
 
     init?(_ item: UIApplicationShortcutItem) {
         switch item.type {

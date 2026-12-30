@@ -119,7 +119,7 @@ try{
   assert.notEqual(predicted.style,initial.style)
   assert.ok(predicted.x>initial.x)
   await page.getByRole('button',{name:'Leave world',exact:true}).click()
-  await page.waitForURL('**/worlds.html')
+  await page.waitForURL('**/worlds')
   assert.ok(saves>0)
   assert.ok(checks.length>=3)
   for(const [client,server] of checks)assert.equal(server,client,'Predicted state diverged from the host')

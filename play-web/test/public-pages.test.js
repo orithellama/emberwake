@@ -12,7 +12,16 @@ test('online title puts public destinations into one menu and keeps server tools
   assert.equal(document.querySelectorAll('nav').length,1)
   assert.equal(document.querySelector('a[href*="my-servers"]'),null)
   assert.equal(document.querySelector('#choices #titleWiki').getAttribute('href'),'https://wiki.emberwake.world/')
-  assert.equal(document.querySelector('#choices #titleScores').getAttribute('href'),'/highscores.html')
+  assert.equal(document.querySelector('#choices #titleScores').getAttribute('href'),'/highscores')
+})
+
+test('both sign-in emails keep the confirmation token in the fragment of the clean lobby URL',async()=>{
+  const {authTemplates}=await import('../scripts/auth-templates.js')
+  const templates=authTemplates()
+  for(const name of ['confirmation','magic_link']){
+    const html=templates['mailer_templates_'+name+'_content']
+    assert.ok(html.includes('href="{{ .SiteURL }}/worlds#confirm={{ .TokenHash }}"'))
+  }
 })
 
 test('hosted wiki links go directly to the guide and preserve filters and entry anchors',async t=>{

@@ -1,6 +1,6 @@
 # Emberwake · The Lost Letters
 
-[Play online](https://emberwake.world/) · [Highscores](https://emberwake.world/highscores.html) · [Download v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) · [Live wiki](https://wiki.emberwake.world/) · [Text guides](docs/wiki/README.md) · [Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Play online](https://emberwake.world/) · [Highscores](https://emberwake.world/highscores) · [Download v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) · [Live wiki](https://wiki.emberwake.world/) · [Text guides](docs/wiki/README.md) · [Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
 
@@ -320,7 +320,7 @@ The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,296 equipment d
 
 ## Playing with friends
 
-Sign in through **Play online**. On the world selection screen, open **Private servers → [My servers](https://emberwake.world/my-servers.html)** and choose a password-protected room. Select **Create server** to choose a seed, a password, a limit of 2–8 concurrent players and a combat mode. Private **PvE** disables combat between players. In private **PvP**, attacks are possible in towns and at banks without a skull. The room saves its own campaigns and never contributes to official rankings.
+Sign in through **Play online**. On the world selection screen, open **Private servers → [My servers](https://emberwake.world/my-servers)** and choose a password-protected room. Select **Create server** to choose a seed, a password, a limit of 2–8 concurrent players and a combat mode. Private **PvE** disables combat between players. In private **PvP**, attacks are possible in towns and at banks without a skull. The room saves its own campaigns and never contributes to official rankings.
 
 Press **P** to form a four-player party, use party chat or report a player. At Lantern Quay, build the market to open **Quay Exchange**. Buy orders and sales run for a day. Auctions run for ten minutes. An outbid player gets their crowns back immediately. Guilds can upgrade a hall and earn achievements together.
 
@@ -348,9 +348,9 @@ Open the map with **M** or press **E** at a waystone. Choose **Teleports** to fi
 
 **Eclipse** unlocks after one Expedition guardian. In Expedition choose **Eclipse**, or enter from **?** in Lantern Quay. Form a party first or go solo. Hit all three guardians in the final 30 seconds of each fight to earn the Sunbreaker title and gold corona. Each clear rolls for Nightglass Edge, a permanent +8 damage weapon for Quay monster fights. It drops at 1 in 8 and is guaranteed by clear ten. If the entire party leaves, the next run starts on floor one.
 
-Choose a name on [Highscores](https://emberwake.world/highscores.html) to see the pilot’s 27 skills, quest count and current story chapter. Total level, skill XP, monster kills, boss kills and quests have their own boards. Boss kills start counting with the lodge release.
+Choose a name on [Highscores](https://emberwake.world/highscores) to see the pilot’s 27 skills, quest count and current story chapter. Total level, skill XP, monster kills, boss kills and quests have their own boards. Boss kills start counting with the lodge release.
 
-The [online XP board](https://emberwake.world/highscores.html) combines existing group XP with new campaign XP earned under server simulation. Each gain counts once. Earlier personal saves receive no retroactive XP. Separate rankings track territory wins, expedition clears, depth and Sunscar Pit wins. Solo, private co-op and local demo progress never enters the official standings.
+The [online XP board](https://emberwake.world/highscores) combines existing group XP with new campaign XP earned under server simulation. Each gain counts once. Earlier personal saves receive no retroactive XP. Separate rankings track territory wins, expedition clears, depth and Sunscar Pit wins. Solo, private co-op and local demo progress never enters the official standings.
 
 For a temporary local demo, run `npm ci` and `npm run online:local` from source. Open the [title screen](http://127.0.0.1:4360/). Test characters disappear on exit. See the [hosting guide](online/README.md) for the online build, [single SQL setup](supabase/migrations/002_emberwake_online.sql) and [input protocol](online/protocol.md).
 

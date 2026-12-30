@@ -131,7 +131,7 @@ try{
           process.send('revoked')
           return new Response(null,{status:204})
         }
-        assert.equal(url,'https://auth.invalid/auth/v1/otp?redirect_to=${encodeURIComponent(origin+'/worlds.html')}')
+        assert.equal(url,'https://auth.invalid/auth/v1/otp?redirect_to=${encodeURIComponent(origin+'/worlds')}')
         assert.deepEqual(body,{email:'${email}',create_user:true})
         return Response.json({})
       }
@@ -157,7 +157,13 @@ try{
   await start()
   assert.match(await page('/'),/name="emberwake-online"/)
   assert.match(await page('/'),/Play online/)
-  assert.match(await page('/worlds.html'),/online-lobby/)
+  assert.match(await page('/worlds'),/online-lobby/)
+  const privateRequest=request(origin+'/my-servers',agent)
+  privateRequest.end()
+  const [privateRedirect]=await once(privateRequest,'response')
+  assert.equal(privateRedirect.statusCode,302)
+  assert.equal(privateRedirect.headers.location,'/worlds?next=servers')
+  privateRedirect.resume()
   const guide=request(origin+'/wiki.html?category=Guides',agent)
   guide.end()
   const [redirect]=await once(guide,'response')
@@ -180,6 +186,7 @@ try{
   await http('auth/verify',{email,code:'000000'},401)
   await http('auth/verify',{email,code:'01234567'})
   const firstCookie=cookie
+  assert.match(await page('/my-servers'),/id="directory"/)
   assert.match(await page('/'),/Play now/)
   assert.match(await page('/?menu=1'),/Play now/)
   assert.deepEqual(await http('auth/status'),{authenticated:true})

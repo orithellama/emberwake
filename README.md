@@ -2,7 +2,7 @@
 
 [![Emberwake · The Lost Letters](play-web/public/emberwake-share.png)](https://emberwake.world/)
 
-[Play online](https://emberwake.world/) · [My servers](https://emberwake.world/my-servers.html) · [Highscores](https://emberwake.world/highscores.html) · [Wiki](https://wiki.emberwake.world/) · [Player guide](play-web/PLAY.md)
+[Play online](https://emberwake.world/) · [My servers](https://emberwake.world/my-servers) · [Highscores](https://emberwake.world/highscores) · [Wiki](https://wiki.emberwake.world/) · [Player guide](play-web/PLAY.md)
 
 Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
 
@@ -13,7 +13,7 @@ Explore planets, develop 27 skills, uncover hidden letters and build a settlemen
 - Hunt a roaming monster together. Each contributor earns their own loot roll. Trees and ore disappear for everyone and grow back in place.
 - Take a warrant from Master Fen in **Quests → Guild quests → Hunter lodge**. Follow treasure maps, hatch guardian pets and complete planetary diaries.
 - Move backpack supplies to the Quay Exchange or share them through a guild bank. Form a party and clear an Expedition to unlock the three-floor Eclipse vault.
-- Select a name on [Highscores](https://emberwake.world/highscores.html) to see the pilot’s skills, completed quest count and story chapter.
+- Select a name on [Highscores](https://emberwake.world/highscores) to see the pilot’s skills, completed quest count and story chapter.
 
 ## Choose a platform
 

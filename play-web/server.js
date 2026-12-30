@@ -46,6 +46,14 @@ const aliases = {
   '/three.core.js': 'node_modules/three/build/three.core.js',
   '/jersey.woff2': 'node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2',
 }
+// Only named online pages have clean public routes. Assets, API endpoints,
+// WebSockets and the downloadable offline build keep their existing paths.
+const onlinePages=new Map(['/worlds','/highscores','/my-servers'].map(route=>[route,route+'.html']))
+const legacyPages=new Map([['/index.html','/'],['/title.html','/']])
+for(const [route,file] of onlinePages){
+  legacyPages.set(file,route)
+  legacyPages.set(route+'/',route)
+}
 const compress=promisify(gzip)
 const cachedGzip=gzipCache()
 const canonicalHost=fly&&new URL(origin).host
@@ -76,8 +84,6 @@ const handle=async (req,res) => {
         return res.writeHead(308,{Location:origin+req.url}).end()
       return res.writeHead(421).end()
     }
-    if(req.url==='/wiki.html'||req.url.startsWith('/wiki.html?'))
-      return res.writeHead(302,{Location:guide.hostedWiki+new URL(req.url,origin).search}).end()
   }
   res.setHeader('Content-Security-Policy',standardPolicy)
   if(online&&req.url.startsWith('/api/'))return network.http(req,res)
@@ -86,9 +92,17 @@ const handle=async (req,res) => {
   if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end()
   try {
     const url = new URL(req.url,'http://localhost')
+    if(online){
+      const canonical=legacyPages.get(url.pathname)
+      // Leave the fragment to the browser so email tokens stay off the wire.
+      if(canonical)return res.writeHead(308,{Location:canonical+url.search}).end()
+      if(['/wiki','/wiki/','/wiki.html'].includes(url.pathname))
+        return res.writeHead(302,{Location:guide.hostedWiki+url.search}).end()
+    }
     const entry=url.pathname==='/'||url.pathname==='/index.html'
     const title=online&&entry&&!/^([1-9]|10)$/.test(url.searchParams.get('world'))
-    const path=title?'/title.html':entry?'/index.html':url.pathname
+    const page=online&&onlinePages.get(url.pathname)
+    const path=title?'/title.html':entry?'/index.html':page||url.pathname
     if (!/^\/[\w./-]*$/.test(path) || path.includes('..')) throw Error()
     const privateDirectory=online&&!local&&path==='/my-servers.html'
     if(privateDirectory){
@@ -97,7 +111,7 @@ const handle=async (req,res) => {
       res.setHeader('Vary','Cookie')
       try{
         if(!await network.signedIn(req))
-          return res.writeHead(302,{Location:'/worlds.html?next=servers','Cache-Control':'no-store'}).end()
+          return res.writeHead(302,{Location:'/worlds?next=servers','Cache-Control':'no-store'}).end()
       }catch{
         return res.writeHead(503,{'Cache-Control':'no-store','Retry-After':'5'}).end('Sign-in unavailable. Please try again.')
       }
@@ -107,7 +121,7 @@ const handle=async (req,res) => {
     if (!type) throw Error()
     const asset=new URL(file,import.meta.url)
     if(online && path==='/sw.js')throw Error()
-    if(online && (path==='/index.html'||path==='/title.html'||(!useDist&&['/worlds.html','/highscores.html','/my-servers.html'].includes(path)))){
+    if(online&&(entry||page&&!useDist)){
       const mode=local?'local':'supabase'
       const regional=path==='/title.html'&&edgeTitle
       if(regional)res.setHeader('Content-Security-Policy',titlePolicy)

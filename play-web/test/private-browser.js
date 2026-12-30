@@ -29,13 +29,13 @@ async function directVisits(){
     await page.goto('about:blank')
     // The hosted HTTP redirect preserves the #create fragment. The local
     // server and expired sessions instead reach the API's 401 fallback.
-    if(create)await page.route('**/my-servers.html',route=>route.fulfill({
-      status:302,headers:{Location:'/worlds.html?next=servers'}
+    if(create)await page.route(origin+'/my-servers',route=>route.fulfill({
+      status:302,headers:{Location:'/worlds?next=servers'}
     }),{times:1})
-    const destination=origin+'/my-servers.html'+(create?'#create':'')
-    await page.goto(destination)
+    const destination=origin+'/my-servers'+(create?'#create':'')
+    await page.goto(create?destination:origin+'/my-servers.html')
     await page.locator('#email').waitFor()
-    assert.equal(page.url(),origin+'/worlds.html?next='+(create?'create':'servers'))
+    assert.equal(page.url(),origin+'/worlds?next='+(create?'create':'servers'))
     assert.equal(await page.getByRole('link',{name:/server/i}).count(),0)
     await page.fill('#email','linnet@example.org')
     await page.click('#signin button')
@@ -64,14 +64,16 @@ async function pilot(name,touch){
     if(error)errors.push(error)
   }))
   const press=selector=>touch?page.tap(selector):page.click(selector)
-  await page.goto(origin+'/worlds.html')
+  await page.goto(origin+'/worlds')
   await page.fill('#name',name)
   assert.equal(await page.getByRole('link',{name:/server/i}).count(),0)
   await press('#createPilot')
   await page.locator('#privateAccess').waitFor()
+  assert.equal(await page.locator('#createServer').getAttribute('href'),'/my-servers#create')
+  assert.equal(await page.locator('#myServers').getAttribute('href'),'/my-servers')
   await checkPublicFrame(page)
   await press(touch?'#myServers':'#createServer')
-  await page.waitForURL(origin+'/my-servers.html'+(touch?'':'#create'))
+  await page.waitForURL(origin+'/my-servers'+(touch?'':'#create'))
   await page.locator('#directory').waitFor()
   await checkPublicFrame(page)
   if(process.env.PRIVATE_SCREENSHOTS)await page.screenshot({path:'/tmp/ew-private-'+name+'.png'})
@@ -87,7 +89,7 @@ async function pilot(name,touch){
   async function leave(){
     await page.keyboard.press('p')
     await page.getByRole('button',{name:'Leave world'}).click()
-    await page.waitForURL(origin+'/my-servers.html')
+    await page.waitForURL(origin+'/my-servers')
     await page.locator('.play').waitFor()
   }
   return {page,press,play,leave,joins}
@@ -135,7 +137,7 @@ try{
   if(process.env.PRIVATE_SCREENSHOTS)await owner.page.screenshot({path:'/tmp/ew-private-owner.png'})
   await owner.press('.guest button')
   await owner.press('.guest button')
-  await guest.page.waitForURL(origin+'/my-servers.html')
+  await guest.page.waitForURL(origin+'/my-servers')
   await guest.page.locator('#directory').waitFor()
   assert.equal(await guest.page.locator('.play').count(),0)
   await owner.play()

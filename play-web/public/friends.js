@@ -222,7 +222,7 @@ export function friends({current,onJoin,onLeave,show,toast,onlineHost=false}){
           try{await connect(name.value.trim(),invite.value.trim())}finally{invite.value='';join.disabled=false}
         })
       }
-      if(onlineHost)body.append(n('h3','Official worlds'),element('Play online',()=>location.assign('./worlds.html'),true),
+      if(onlineHost)body.append(n('h3','Official worlds'),element('Play online',()=>location.assign('./worlds'),true),
         n('div','Sign in to play together. For a private invitation, open the host’s server below.','desc'),note)
       else body.append(n('h3','Join this server'),n('div',location.origin,'desc'),form,note)
       body.append(n('div','Join only a host you trust. Your solo slot stays separate. Other players see your name, player ID and position.','desc'),

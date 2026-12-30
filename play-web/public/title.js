@@ -118,7 +118,7 @@ function openPanel(guide){
   $('heading').textContent=guide?'Field Guide':'Settings'
   panel.showModal()
 }
-$('titlePlay').onclick=()=>location.assign('/worlds.html')
+$('titlePlay').onclick=()=>location.assign('/worlds')
 $('titleSettings').onclick=()=>openPanel(false)
 $('titleGuide').onclick=()=>openPanel(true)
 $('titleEditHud').onclick=()=>{

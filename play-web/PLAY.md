@@ -4,11 +4,11 @@ At [emberwake.world](https://emberwake.world/) choose **Play now** if signed in.
 
 Use **M → Teleports** or interact with a lit waystone. **Trade & raids** takes you to Lantern Quay. **Duel Arena** opens ranked duels in Sunscar Pit. **Wilderness** asks before you enter PvP. Attacking another player there marks you with a skull for an hour. City guards hunt marked players. Banks are safe.
 
-Use **P** for friends and **Enter** for nearby chat. Only official online play counts toward the [highscores](https://emberwake.world/highscores.html).
+Use **P** for friends and **Enter** for nearby chat. Only official online play counts toward the [highscores](https://emberwake.world/highscores).
 
 ## Host or join a private server
 
-Choose **Play online** and sign in, or choose **Play now** if you’re already signed in. New accounts create a pilot first. On the [world selection screen](https://emberwake.world/worlds.html), look under **Private servers** for [Create server](https://emberwake.world/my-servers.html#create) and [My servers](https://emberwake.world/my-servers.html). Private play uses the same name and starts a separate campaign on each server. Your gear and scores stay there.
+Choose **Play online** and sign in, or choose **Play now** if you’re already signed in. New accounts create a pilot first. On the [world selection screen](https://emberwake.world/worlds), look under **Private servers** for [Create server](https://emberwake.world/my-servers#create) and [My servers](https://emberwake.world/my-servers). Private play uses the same name and starts a separate campaign on each server. Your gear and scores stay there.
 
 1. **Host a game.** Pick a unique server name, a map seed from 1 to 999999, a limit of 2–8 simultaneous players and a combat mode. Keep seed 413 for the familiar map. You can own one server.
 2. **Choose who can join.** Set an 8–80 character server password and share it privately with your group. Use a unique password. Never share your email login code. Signed-in pilots can search for your server and see its name, host, seed, mode and population.

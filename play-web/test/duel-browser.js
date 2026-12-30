@@ -50,7 +50,7 @@ try{
   const page=await browser.newPage({viewport:{width:420,height:500}})
   page.on('pageerror',error=>errors.push(error.message))
   page.setDefaultTimeout(21000)
-  await page.goto(origin+'/highscores.html?metric=duels')
+  await page.goto(origin+'/highscores?metric=duels')
   await page.locator('#scores tr').first().waitFor()
   assert.deepEqual(await page.locator('#scores tr:first-child td').allTextContents(),['1','Fennec','1','0','0'])
   await page.evaluate(()=>{
