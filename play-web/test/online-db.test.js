@@ -341,7 +341,13 @@ test('official worlds on disposable PostgreSQL', { skip: !bin && 'Set PG_BIN to 
     await assert.rejects(store.join(2, host2, randomUUID(), users[0]), { status: 409 });
     await assert.rejects(store.join(2, host2, randomUUID(), users[1], 'nIA'), { status: 409 });
     const save = { ...pilot.campaign, xp: 49 };
-    await store.saveCampaign(session, save);
+    // A failed exchange must roll back the pilot write as well as the world.
+    await store.checkpoint(1, host, { stock: 1 }, [], [[session, save]]);
+    await assert.rejects(store.checkpoint(1, host, { stock: 0 }, [], [
+      [session, { ...save, xp: 200 }], [randomUUID(), save]
+    ]), { status: 409 });
+    const savedStock = await db.query('select state from emberwake.snapshots where world_id = 1');
+    assert.deepEqual(savedStock.rows[0].state, { stock: 1 });
     assert.deepEqual(await store.highscores('xp'), []);
     assert.deepEqual(await store.heartbeat(1, host, [session]), [session]);
     await store.leave(session);
@@ -398,7 +404,15 @@ test('official worlds on disposable PostgreSQL', { skip: !bin && 'Set PG_BIN to 
   });
 
   await t.test('rankings aggregate trusted results and snapshot writes roll back on error', async () => {
-    const guest = await store.join(1, host, randomUUID(), users[104], 'Zed');
+    const seat = randomUUID();
+    const guest = await store.join(1, host, seat, users[104], 'Zed');
+    const record = guest.campaign;
+    record.skill.ore = 432;
+    record.kills = 57;
+    record.ledger = {bossKills: 6, stories: {lighthouse: {done: true}}};
+    record.journey.step = 2;
+    record.progress[0].job = {done: true};
+    await store.saveCampaign(seat, record);
     const first = { id: pilot.id, xp: 12, level: 2, wins: 1, clears: 3, depth: 5 };
     const next = { id: guest.id, xp: 24, level: 4, wins: 3, clears: 1, depth: 2 };
     const state = { version: 1, people: { [pilot.id]: { level: 2 } } };
@@ -413,6 +427,18 @@ test('official worlds on disposable PostgreSQL', { skip: !bin && 'Set PG_BIN to 
     assert.equal((await store.highscores('wins', null, 1, 1))[0].rank, 2);
     assert.equal((await store.highscores('clears'))[0].name, 'Nia');
     assert.equal((await store.highscores('depth'))[0].depth, 5);
+    const cold = await store.rankedPilot('Zed');
+    assert.deepEqual([cold.quests, cold.kills, cold.bosses], [4, 57, 6]);
+    assert.equal(await store.rankedPilot('Alicia'), null);
+    const mining = await store.highscores('skill-mining');
+    assert.deepEqual([mining[0].name, mining[0].level, mining[0]['skill-mining']], ['Zed', 4, 432]);
+    assert.deepEqual(await store.rankedPilot('zed'), cold);
+    assert.equal(mining.filter(row => row.name === 'Nia').length, 1);
+    const ranked = await store.rankedPilot('NIA');
+    assert.equal(ranked.skills.length, 27);
+    assert.equal(mining.find(row => row.name === 'Nia')['skill-mining'], ranked.skills.find(s => s.id === 'mining').xp);
+    assert.equal((await store.highscores('total', 2))[0].total, ranked.total);
+    assert.equal(await store.rankedPilot('Alicia'), null);
     await assert.rejects(store.highscores('bad'), { status: 400 });
     await store.release(1, host);
     await db.query(sql); // idempotent re-install even after checkpoints

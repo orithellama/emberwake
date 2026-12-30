@@ -6,6 +6,8 @@ import { newGame } from '../public/game.js';
 import { validName } from './auth.js';
 import { initialHero, lobbyProfile } from './pilot.js';
 import { privateDatabase } from './private-database.js';
+import { scoreMetric } from '../public/score-skills.js';
+import { postgresProfiles } from './rankings.js';
 
 function failure(status, message) {
   return Object.assign(new Error(message), { status });
@@ -57,6 +59,7 @@ export function postgresStore({ connectionString, ssl = { rejectUnauthorized: tr
   }
   const pool = new Pool({ connectionString, ssl: host.startsWith('/') ? false : ssl, max: 5, connectionTimeoutMillis: 5000, statement_timeout: 8000, query_timeout: 10000 });
   pool.on('error', error => console.error('Idle database connection closed', error.code));
+  const profiles = postgresProfiles(pool);
 
   // Every world mutation locks its row first. A new owner waits for any
   // in-flight checkpoint and a stale process cannot overwrite its successor.
@@ -277,11 +280,23 @@ export function postgresStore({ connectionString, ssl = { rejectUnauthorized: tr
       });
     },
 
-    checkpoint(worldId, owner, state, scores) {
+    checkpoint(worldId, owner, state, scores, transfers = []) {
       // Only server-computed Frontier totals enter this transaction. Ignore
       // orphaned historical pilots if an auth account has been deleted.
       return transaction(async db => {
         await lockWorld(db, worldId, owner);
+        // A consignment moves goods between two saved inventories. Include
+        // the pilot's debit/credit and the exchange ledger in one commit.
+        for (const [key, campaign] of transfers) {
+          const updated = await db.query(`
+            update emberwake.campaigns set data = $3::jsonb, updated_at = now()
+            where pilot_id = (
+              select pilot_id from emberwake.sessions
+              where world_id = $1 and session_id = $2 and expires_at > clock_timestamp()
+              for update
+            )`, [worldId, key, JSON.stringify(campaign)]);
+          if (!updated.rowCount) throw failure(409, 'Exchange session expired.');
+        }
         await db.query(`
           insert into emberwake.snapshots (world_id, state) values ($1, $2::jsonb)
           on conflict (world_id) do update set state = excluded.state, updated_at = now()`,
@@ -299,12 +314,15 @@ export function postgresStore({ connectionString, ssl = { rejectUnauthorized: tr
       });
     },
 
+    rankedPilot: profiles.rankedPilot,
     async highscores(metric, worldId = null, limit = 50, offset = 0) {
-      if (!['xp', 'wins', 'clears', 'depth', 'duels'].includes(metric) ||
+      const adventure = scoreMetric(metric);
+      if ((!adventure && !['xp', 'wins', 'clears', 'depth', 'duels'].includes(metric)) ||
           (worldId !== null && (!Number.isInteger(worldId) || worldId < 1 || worldId > 10)) ||
           !Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0) {
         throw failure(400, 'Invalid leaderboard query.');
       }
+      if (adventure) return profiles.highscores(metric, worldId, limit, offset);
       if (metric === 'duels') {
         // Only the simulation writes these counters. Never use campaign
         // JSON for ranks or return opponent IDs or practice cooldowns.

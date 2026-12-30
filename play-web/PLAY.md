@@ -345,6 +345,16 @@ Each planet offers four field jobs. Press **J** and choose **Field jobs**. On su
 - **Community project** tracks your own harvests and the supplies in your bag. Gather on the requesting planet and deliver the materials outdoors in its village.
 - **Sealed letter** starts with a resident walking outside in the village. Recover the hidden record from a cave or vault. Choose whether to turn it over to the court or share it with the people.
 
+### Visit the Hunter lodge
+
+Open **J → Guild quests → Hunter lodge**. Accept **The broken fence** on Bloomreach, then defeat four wild enemies outdoors on that planet. Return to the Hunts tab to claim two marks. Save 12 for Fen’s glass to improve map drops or 25 for the Field case to double study specimens.
+
+- **Stories** has four quest chains with puzzles and permanent recipes. Start **The keeper’s last watch** on Bloomreach.
+- **Diaries** tracks the six goals on each of 20 planets. Finishing a diary improves your chance of finding specimens there.
+- **Maps** leads you to three sites. Visit the right district, leave combat and search to uncover the next clue. The last stop grants a seal, crowns, marks and Archaeology XP.
+- **Trophies** lets you hatch four guardian pets. Each family guarantees its egg after 28 qualifying victories.
+- **Patterns** shows the materials and level for each recipe. Find specimens while woodcutting, mining, fishing or gathering herbs from level 12. Studies become guaranteed at 99.
+
 ### Train your skills
 
 Press **K** or tap your portrait. Choose one of 27 skills to see field activities and every XP threshold from level 1 to 99. Choose **Unlocks only** to browse rewards or **My level** to return to your progress. Search the wiki for **Skills and training** to browse all four groups.
@@ -444,9 +454,13 @@ Use **B** for the backpack, **U** for town building and the campfire shortcut (d
 
 Open **Journal → Wiki** for equipment, potions, special powers, monster tactics and planets. Use **Menus → Friends** on a private host to join a shared seed. To host one on this computer, run `node server.js --friends` and open the printed address. Read [the setup guide](DEPLOYMENT.md) for HTTPS on other devices.
 
-On a private server, choose **Friends → Enter Lantern Quay** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. At Lantern Quay, gather one Quay oak per tree or one Tide iron per vein. They return after 14 and 24 seconds respectively. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
+On **World 1**, open **P → Messages** to whisper to an online friend. If someone cuts a tree or mines a vein, it returns to that spot in 15 real minutes. Both players can help kill a roaming monster. Do damage in the last 20 seconds and stay within 300 pixels to earn a personal reward roll. Roaming monsters return in five minutes. Your story, dungeon saves, farms and ground loot remain personal.
 
-Private campaign progress stays in that browser at that address. Use **Settings → Export** before clearing browser data or changing devices. Import your JSON save from Settings. Nothing syncs automatically.
+Visit **M → Teleports → Trade & raids → Trade** to move spare goods between your backpack and the Quay Exchange. Select a trade partner for barter. After building the market you can sell for crowns, post a buy order or hold a ten-minute auction. Bring purchases back with **To pack**. Choose **Guild** for the guild bank, member grants and shared achievements.
+
+On a local co-op host, choose **Friends → Enter Lantern Quay** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. At Lantern Quay, gather one Quay oak per tree or one Tide iron per vein. They return after 14 and 24 seconds respectively. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
+
+Local co-op campaign progress stays in that browser at that address. Use **Settings → Export** before clearing browser data or changing devices. Import your JSON save from Settings. Nothing syncs automatically.
 
 [Source and controls](https://github.com/orithellama/emberwake) · [Report a problem](https://github.com/orithellama/emberwake/issues/new/choose)
 
@@ -457,6 +471,12 @@ The game code is MIT licensed. The bundled license texts are in `dist/licenses/`
 Choose **Expedition** at Lantern Quay. Toggle **Attack** and move within 96 pixels. Defeat all sentries to break the shield. Dodge the second circle on Ashfall, run out of the wide ring on Rime Shelf, avoid the life-draining pool in Sunken Vault and spread out for the simultaneous strikes in Starless Spire.
 
 Hit the guardian in the last 30 seconds of the fight to record a clear. The next sector begins after 12 seconds. Difficulty rises each circuit for up to 12 increases. Open **?** to see your clears and the top five pilots. Guardians pay 22 crowns and one or two shards while bounties last. Briar Hollow and expeditions share the same ten-minute allowance of three guardians and six sentries.
+
+### Eclipse vault
+
+Clear an Expedition guardian, then choose **Eclipse** from Expedition or **? → Enter Eclipse** in the Quay. Invite friends before entering, or start a solo run. Defeat each floor’s sentries to break the shield. Move diagonally out of Glass Gate’s cross, spread out at Mirror Lake to prevent healing and dodge the faster cross once Black Sun drops to half health.
+
+Hit all three guardians during their last 30 seconds and be present for each kill. Your first clear grants a Sunbreaker title and gold corona at the Quay. Nightglass Edge adds 8 damage against Quay monsters. It has a one-in-eight chance per complete run and drops by the tenth clear. If the whole group leaves or the host restarts, the next run begins at the gate.
 
 ### Recover a save
 

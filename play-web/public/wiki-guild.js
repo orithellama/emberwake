@@ -1,5 +1,6 @@
 import {guildQuests,guildRecipes,guildSupplies,guildSkill,guildLabel,guildWorld,ingredientName} from './guild-data.js'
 import {workshopItems} from './professions.js'
+import {stories,contracts,disciplines,patterns,pets,studyRanks} from './lodge-data.js'
 
 const quest=id=>'guild-quest-'+id
 const recipe=id=>'guild-recipe-'+id
@@ -105,6 +106,41 @@ export function guildGearPage(g,stats){
   }
 }
 
+function lodgePages(){
+  const path='J → Guild quests → Hunter lodge'
+  const chapter=id=>'lodge-story-'+id
+  const studyGuide=studyRanks.map(([level,n])=>'Lv. '+level+' · '+(n===1?'guaranteed':'1 in '+n)).join(', ')
+  const references=Object.fromEntries(Object.entries(disciplines).map(([id,[name]])=>[
+    name,patterns.filter(p=>p.skill===id).map(p=>[guildSkill(id)+' '+p.level+' · '+p.name+' · '+p.notes+' specimen'+(p.notes>1?'s':''),skill(id)])
+  ]))
+  return [{
+    id:'guide-lodge',name:'Hunter lodge',category:'Guides',art:['icon','bow'],
+    description:'Open '+path+'. Take one warrant at a time from Master Fen. Hunt on the planet where you signed up and claim your marks there. Abandoning a warrant costs all progress on it.',
+    stats:{Warrants:contracts.length,Stories:stories.length,Diaries:20,Patterns:patterns.length,'Guardian eggs':pets.length},
+    source:'Gather, fish or fight to find maps. Follow three clues outdoors to recover a seal, 5 marks, 90 Archaeology XP and 55–100 crowns. Check Trophies for guardian eggs. Every 28th matching defeat guarantees a missing egg.',
+    steps:[
+      {text:'Spend your marks',guide:'Buy Fen’s glass for 12 marks to improve map odds from 1 in 32 to 1 in 16. A field case costs 25 marks and doubles specimens.'},
+      {text:'Complete a diary on each planet',guide:'Harvest six times, defeat five enemies, visit a village and a city, enter a cave and kill a guardian or lair chief. Claim 12 marks and 160 Astronomy XP. Your local specimen odds improve by one step, for example from 1 in 8 to 1 in 7.'},
+      {text:'Collect specimens',guide:'Chop trees, mine veins, catch fish or pick flowers and mushrooms. Odds by gathering skill level are '+studyGuide+'. Each successful study awards 10 XP plus the skill level. Spend specimens in Patterns.'},
+      {text:'Follow a treasure map',guide:'You can hold one map at a time. Gathering, fishing and kills guarantee one within 60 attempts. Every third warrant also awards a map if you have none. Open Maps at each outdoor clue location and choose Search here.'}
+    ],
+    refs:{Stories:stories.map(q=>[q.name,chapter(q.id)]),Hunts:contracts.map(q=>['Hunting '+q.level+' · '+q.goal+' × '+q.count+' · '+q.marks+' marks',skill('hunting')]),
+      Eggs:pets.map((p,i)=>[p.title+' · '+Array.from({length:5},(_,j)=>guildWorld(i+4*j)).join(', '),'companion-'+p.kind]),
+      ...references},
+    related:['guide-guilds','guide-harvesting','guide-skills','guide-dungeons']
+  },...stories.map(q=>{
+    const r=patterns.find(p=>p.story===q.id)
+    return {
+      id:chapter(q.id),name:q.name,category:'Quests',art:['icon',q.art],caption:'Hunter lodge · '+guildWorld(q.world),
+      description:q.text,stats:{Planet:guildWorld(q.world),Steps:q.steps.length,Marks:8,Reward:q.reward},
+      source:'Land on '+guildWorld(q.world)+'. Open '+path+' → Stories and select Begin story. Visits register on arrival, so leave the region and come back if you are already there.',
+      refs:{World:[[guildWorld(q.world),site(q.world)]],Formula:[[r.name+' · '+guildSkill(r.skill)+' '+r.level,skill(r.skill)]],Ingredients:list(r.cost,true),Output:list(r.gain)},
+      steps:q.steps.map(t=>({text:t.text,guide:t.kind==='puzzle'?'Choose “'+t.options[t.answer]+'”.':t.site?'Pin the '+t.site+' in Stories.':'Stay on '+guildWorld(q.world)+' until the counter fills.'})),
+      spoiler:q.ending,related:['guide-lodge','guide-guilds']
+    }
+  })]
+}
+
 export function guildPages(){
   const pages=[{
     id:'guide-guilds',name:'Guild quests and crafting',category:'Guides',art:['icon','hammer'],
@@ -118,7 +154,7 @@ export function guildPages(){
       {text:'Accept a quest',guide:'Check the levels, earlier quests and planet before setting out. Only actions taken during the current step advance it.'},
       {text:'Gather and craft',guide:'Pick up drops with E. Open '+workshopPath+' and choose the recipe for the current task.'},
       {text:'Collect the reward',guide:'Return to the named district outdoors. Keep the delivery in your pack. Choose Hand in from the quest page.'}
-    ],related:['creature-cow','guide-loot','guide-trials','guide-gear','guide-kingdoms']
+    ],related:['guide-lodge','creature-cow','guide-loot','guide-trials','guide-gear','guide-kingdoms']
   }]
   for(const [key,[name,,description,source]] of Object.entries(guildSupplies)){
     const made=guildRecipes.filter(r=>r.gain[key]),used=guildRecipes.filter(r=>r.cost[key])
@@ -132,5 +168,5 @@ export function guildPages(){
       related:['guide-guilds',...(key==='cowhide'?['creature-cow']:[]),...quests.map(q=>quest(q.id))]
     })
   }
-  return [...pages,...guildQuests.map(questPage),...guildRecipes.map(recipePage)]
+  return [...pages,...guildQuests.map(questPage),...guildRecipes.map(recipePage),...lodgePages()]
 }

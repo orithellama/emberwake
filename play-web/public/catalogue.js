@@ -324,10 +324,10 @@ export function guidePages() {
     'Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.',
     ['place-waystone','planet-vesper','quest-drive','ship-launch','ship-orbits','space-cruise','flight-pirate'])
   add('coop','Friends & co-op',['icon','portal'],
-    'Have the host start a friends server with npm run friends. Open the host’s address, enter a pilot name and the private invitation, then send another player a friend request.',
+    'On an official world, open the map, choose Teleports and select Trade & raids to visit Lantern Quay. Trade directly with another pilot or pool supplies at your guild bank. For self-hosted co-op, run npm run friends and share the private invitation.',
     {Menu:'P or Menus → Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Online friends only','Lantern Quay':'Each tree gives one Quay oak and each vein one Tide iron.'},
     'The host can read chat. Messages clear on disconnect. You follow the same story as in solo play. Your chapters, decisions and gear stay in your own Friends save. Leave the session to return to solo play.',
-    ['shared-frontier','shared-wilderness','shared-bank','guide-trials','skill-heal','guide-saves'])
+    ['shared-frontier','shared-market','shared-guild','shared-wilderness','shared-bank','guide-trials','skill-heal','guide-saves'])
   add('saves','Settings & local saves',['icon','gear'],
     'Open the cog or press Esc to change sound, zoom or graphics. Progress saves locally in the current browser. Different devices, browsers, hosts and ports keep separate voyages.',
     {Low:'30 FPS cap',High:'2× with sun shadows',Ultra:'3× with bloom',Auto:'Adjusts to frame rate',Fixed:'Hold your selected quality',Zoom:'85%, 100% or 120%'},

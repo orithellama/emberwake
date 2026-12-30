@@ -9,6 +9,7 @@ import {trail} from './trail.js'
 import {storyBosses,realmBosses} from './boss-roster.js'
 import {branches,duty,cacheSite} from './orders.js'
 import {guildQuests,guildRecipes,guildLabel} from './guild-data.js'
+import {stories} from './lodge-data.js'
 import {thrones} from './mythics.js'
 import {trophies} from './bosses.js'
 
@@ -414,6 +415,18 @@ campaign.forEach((entry,i)=>{
 acts.forEach((_,i)=>routes.set('kingdoms-act-'+(i+1),()=>actRoute(i)))
 branches.forEach((_,i)=>routes.set('order-case-'+i,()=>orderRoute(i)))
 guildQuests.forEach(q=>routes.set('guild-quest-'+q.id,()=>guildRoute(q)))
+stories.forEach(q=>routes.set('lodge-story-'+q.id,()=>{
+  const w=q.world
+  const steps=[travel(w),'Open J → Guild quests → Hunter lodge → Stories and begin the story.']
+  for(const task of q.steps){
+    if(task.site){
+      const interior=['dungeon','cave'].includes(task.site)
+      steps.push('Travel to '+at(w,task.site)+(interior?' and go inside with E.':' and stay outdoors.'))
+    }else if(task.kind==='puzzle')steps.push('Return to Stories and choose “'+task.options[task.answer]+'”.')
+    else steps.push(task.text)
+  }
+  return route(placeName(w),at(w,q.steps.find(t=>t.site).site),steps,q.reward)
+}))
 thrones.forEach(q=>routes.set('throne-quest-'+q.id,()=>throneRoute(q.id)))
 worlds.forEach((_,i)=>routes.set('quest-job-'+i,page=>villageJob(i,page)))
 for(let i=0;i<7;i++)routes.set('incident-'+i,()=>incidentRoute(i))

@@ -9,6 +9,7 @@
   <link rel="preload" href="/jersey.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/online.css">
   <link rel="stylesheet" href="/duel.css">
+  <link rel="stylesheet" href="/highscores.css">
   <link rel="stylesheet" href="/dropdowns.css">
   <script type="module" src="/highscores.js"></script>
 </head>
@@ -35,7 +36,7 @@
       <div class="heading scoreControls">
         <div class="pageTitle">
           <h2 id="scoreHeading"><i data-icon="crown"></i>Pilot rankings</h2>
-          <p id="scoreHint" class="hint">Updates every 15 seconds.</p>
+          <p id="scoreHint" class="hint">Select a pilot for their skills and story. Updates every 15 seconds.</p>
         </div>
         <select id="metric" aria-label="Rank by">
           <option value="xp">Online XP</option>
@@ -79,6 +80,16 @@
     <a href="/">‹ Game menu</a>
     <a href="/worlds.html">Play online ›</a>
   </footer>
+  </div>
+  <div id="profileLayer" hidden>
+    <section class="pilotSheet" role="dialog" aria-modal="true" aria-labelledby="pilotName">
+      <div class="pilotTop">
+        <i data-icon="crown"></i>
+        <h2 id="pilotName"></h2>
+        <button id="closePilot" aria-label="Close pilot profile">×</button>
+      </div>
+      <div id="pilotStats" tabindex="0" aria-live="polite"></div>
+    </section>
   </div>
 </body>
 </html>

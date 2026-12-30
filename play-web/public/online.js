@@ -1,4 +1,6 @@
 import {fingerprint,stepsPerSecond,checkInterval} from './campaign-input.js'
+import {surfaceReplica} from './living.js'
+import {applyExchange} from './exchange-goods.js'
 import {socketWindow} from './socket-window.js'
 import {updatePeers} from './friends.js'
 import {enterFrontier} from './shared.js'
@@ -19,7 +21,8 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   const destination=server===undefined?'/worlds.html':'/my-servers.html'
   let socket,session,serial=0,closed=false,leaving=false,syncing=false
   const population=document.getElementById('worldOnline')
-  let lastCount
+  const surface=server===undefined?surfaceReplica():null
+  let lastCount,starfall=false
   let foundPit=false,seq=0,inputTimer
   let inputs=[],ahead=0,lagNotice,recheck=false,confirming=0
   const outbound=socketWindow(payload=>socket.send(payload))
@@ -58,6 +61,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         return
       }
       correct(reply.state)
+      surface?.attach(current())
     }).catch(error=>lobby(error.message))
   }
   let poll,autosave,roster,exitFrontier,writing,saveHint='',social,next
@@ -119,6 +123,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     }else{
       const result=reply.result
       if(task.op==='frontier'&&current()){
+        if(result.exchangeDelta)applyExchange(current().s,result.exchangeDelta)
         if(result.earned)current().xp(result.earned)
         if(result.me?.skullUntil)current().s.skullUntil=result.me.skullUntil
       }
@@ -195,6 +200,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         rosters.sync.clear();rosters.frontier.clear()
         seq=0
         correct(campaign,'reconnect')
+        surface?.attach(current())
         recovering=false
         loading.hidden=true
         toast('Reconnected · Last server save restored')
@@ -228,6 +234,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       }})
       try{
         start(result.seed,campaign)
+        surface?.attach(current())
         if(server)toast(session.mode==='pvp'?'PvP everywhere · Attack nearby rivals. Banks are exposed.':'PvE only · Player attacks disabled')
       }catch{
         return lobby('Could not open this campaign. Your previous checkpoint was kept.')
@@ -249,8 +256,20 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     if(closed||leaving||syncing)return
     syncing=true
     try{
-      const {players,online,events,revision,wounded}=await rpc({op:'sync'})
+      const {players,online,events,revision,wounded,area,assist}=await rpc({op:'sync'})
       if(closed||leaving)return
+      if(assist){
+        // A late sync must not rewind newer movement. The next replay
+        // checkpoint also reconciles loot if prediction has moved ahead.
+        if(!ahead&&!inputs.length)correct(assist)
+        toast('Assist · Hunt XP earned')
+      }
+      surface?.receive(current(),area)
+      if(area&&starfall!==area.starfall){
+        starfall=area.starfall
+        population?.classList.toggle('starfall',starfall)
+        if(starfall)toast('Starfall · +4 XP for wood and ore · +10 XP for hunts')
+      }
       if(wounded)correct(wounded,'hit')
       updatePeers(current(),players)
       if(population&&online!==lastCount&&Number.isSafeInteger(online)){

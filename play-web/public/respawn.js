@@ -19,6 +19,10 @@ export function trackHarvest(s,z,o){
   z.regrowing??=new Set()
   z.regrowing.add(o)
 }
+export function harvestBlocked(game,z,o){
+  return z===game.zone&&distance(game.s,o)<13||o.kind==='stump'&&o.gone||occupiedBase(z,o.x,o.y,0,o)||
+    z.estateSize&&onStreet(z,o.x,o.y,footprint(o))
+}
 function regrow(game,z){
   const {s}=game
   for(const o of z.regrowing){
@@ -26,8 +30,7 @@ function regrow(game,z){
     if(!Number.isFinite(due)){z.regrowing.delete(o);continue}
     if(due>s.huntTime)continue
     // A player, camp or new village may occupy the old harvest site.
-    if(z===game.zone&&distance(s,o)<13||o.kind==='stump'&&o.gone||occupiedBase(z,o.x,o.y,0,o)||
-      z.estateSize&&onStreet(z,o.x,o.y,footprint(o)))continue
+    if(harvestBlocked(game,z,o))continue
     if(o.kind==='stump')o.kind='tree'
     o.gone=false
     if(o.hardness)o.cuts=0
@@ -57,6 +60,7 @@ export function prepareHunt(game,z){
   if(spawns.length)cohorts.set(z,spawns)
 }
 export function retire(game,o){
+  if(game.living?.retire(game,o))return
   if(resources.includes(o.kind)){
     trackHarvest(game.s,game.zone,o)
     invalidateStreets(game.zone)

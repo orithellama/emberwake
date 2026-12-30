@@ -1,5 +1,6 @@
 import {contactAction} from './first-contact.js'
 import {guildAction} from './guild.js'
+import {fieldLedger} from './lodge.js'
 import {charge} from './campaign.js'
 import {fieldStudy} from './professions.js'
 import {fishGuide,shoals} from './fish-species.js'
@@ -74,6 +75,7 @@ export function fieldAction(game,kind,value){
   charge(game,kind,value)
   fieldStudy(game,kind,value)
   guildAction(game,kind,value)
+  fieldLedger(game,kind,value)
   if(onFrontier(game.s))contactAction(game,kind,value)
   const {s}=game,fish=kind==='catch'
   if(kind==='arrive'){

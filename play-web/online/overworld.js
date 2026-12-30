@@ -1,0 +1,158 @@
+import {areaKey,population,setAbsent,observe} from '../public/living.js'
+import {harvestMinutes,huntDelay} from '../public/respawn.js'
+
+// One authority per leased world, shared by all of its campaign simulations.
+// Never accept an object ID, damage claim or resource timer from the socket.
+export function overworld(initial,clock=Date.now){
+  const rooms=new Map()
+  let dirty=false,nextSweep=0
+  function room(area){
+    if(!rooms.has(area))rooms.set(area,{timers:new Map(),foes:new Map(),last:clock()})
+    return rooms.get(area)
+  }
+  for(const [area,id,until] of initial||[]){
+    if(Number.isFinite(until)&&until>clock())room(area).timers.set(id,until)
+  }
+  function expire(r,t){
+    for(const [id,end] of r.timers)if(end<=t){
+      r.timers.delete(id)
+      dirty=true
+    }
+  }
+  function sweep(t=clock()){
+    if(t<nextSweep)return
+    nextSweep=t+60000
+    for(const [area,r] of rooms){
+      expire(r,t)
+      if(t-r.last>90000){
+        r.foes.clear()
+        if(!r.timers.size)rooms.delete(area)
+      }
+    }
+  }
+  function snapshot(){
+    const data=[],t=clock()
+    for(const [area,r] of rooms){
+      expire(r,t)
+      for(const [id,end] of r.timers)data.push([area,id,end])
+    }
+    dirty=false
+    return data
+  }
+  function seat(player,active,assist){
+    let game,lastSent
+    function refresh(g,playing=true){
+      const area=areaKey(g),r=room(area),t=clock()
+      expire(r,t)
+      r.last=t
+      g.starfall=!g.s.inside&&t%900000<300000
+      for(const [id,spawn] of population(g)){
+        const {o}=spawn
+        setAbsent(g,g.zone,spawn,r.timers.has(id))
+        if(spawn.down||!spawn.mob)continue
+        let foe=r.foes.get(id)
+        if(!foe){
+          foe={x:o.x,y:o.y,hp:o.max,contributors:new Map()}
+          r.foes.set(id,foe)
+        }
+        // Prefer a nearby target, with hysteresis to prevent two pilots
+        // stealing every other tick. Finish an attack on the same target.
+        const d=Math.hypot(g.s.x-foe.x,g.s.y-foe.y)
+        const committed=foe.action?.state==='windup'||foe.action?.state==='rush'
+        if(playing&&(!foe.owner||foe.owner===player.id||t-foe.seen>450||!committed&&d+18<foe.range)){
+          foe.owner=player.id;foe.seen=t;foe.range=d
+        }
+        observe(o,g.time,foe.owner===player.id?null:foe.action||{})
+        if(foe.hp<o.hp)o.hit=.15
+        o.hp=foe.hp;o.x=foe.x;o.y=foe.y
+      }
+      return r
+    }
+    function assistKill(area,id){
+      if(!game||!active()||game.s.hp<=0||areaKey(game)!==area)return
+      const s=population(game).get(id)
+      if(!s?.mob||s.down||s.o.gone)return
+      const f=room(area).foes.get(id)
+      if(!f||Math.hypot(f.x-game.s.x,f.y-game.s.y)>300)return
+      s.o.x=f.x;s.o.y=f.y
+      assist(game,s.o)
+      setAbsent(game,game.zone,s,true)
+    }
+    const hooks={
+      enter:refresh,
+      hit(g,o){
+        if(population(g).get(o.id)?.o!==o)return
+        const f=room(areaKey(g)).foes.get(o.id)
+        if(!f||f.hp<=o.hp)return
+        f.hp=Math.max(0,o.hp)
+        f.contributors.set(player.id,{at:clock(),assistKill})
+      },
+      retire(g,o){
+        const spawn=population(g).get(o.id)
+        if(spawn?.o!==o)return false
+        const area=areaKey(g),r=room(area),t=clock()
+        if(r.timers.has(o.id))return true
+        const seconds=spawn.mob?huntDelay:harvestMinutes[spawn.kind]*60
+        r.timers.set(o.id,t+seconds*1000)
+        dirty=true
+        const foe=r.foes.get(o.id)
+        if(foe){
+          for(const [id,tag] of foe.contributors)if(id!==player.id&&t-tag.at<=20000)tag.assistKill(area,o.id)
+          r.foes.delete(o.id)
+        }
+        setAbsent(g,g.zone,spawn,true)
+        return true
+      }
+    }
+    function before(g){
+      game=g
+      g.living=hooks
+      refresh(g)
+    }
+    function after(g){
+      if(game!==g)before(g)
+      const r=room(areaKey(g)),t=clock()
+      for(const [id,spawn] of population(g)){
+        if(!spawn.mob||spawn.down)continue
+        const f=r.foes.get(id),o=spawn.o
+        if(!f)continue
+        if(o.gone){hooks.retire(g,o);continue}
+        // Faction fights can also take health. Only a pilot or their
+        // companion hit can tag the foe for a personal reward.
+        if(o.hp<f.hp)f.hp=o.hp
+        if(f.owner!==player.id)continue
+        f.seen=t;f.range=Math.hypot(g.s.x-o.x,g.s.y-o.y)
+        f.x=o.x;f.y=o.y
+        const warning=o.state==='windup'||o.state==='rush'
+        f.action={facing:o.facing,pose:o.pose,state:o.state,aim:warning?o.aim:undefined,
+          remaining:warning?Math.max(0,o.until-g.time):0,duration:warning?o.until-o.windup:0}
+      }
+    }
+    function sync(){
+      if(!game||!active())return
+      const area=areaKey(game),r=refresh(game,false)
+      const foes=[]
+      for(const [id,f] of r.foes){
+        const s=population(game).get(id)
+        if(!s||s.down)continue
+        const row=[id,f.hp,Math.round(f.x*10)/10,Math.round(f.y*10)/10]
+        if(f.owner!==player.id)row.push(f.action||{})
+        foes.push(row)
+      }
+      const packet={area,down:[...r.timers.keys()],foes,starfall:game.starfall}
+      const stamp=JSON.stringify(packet)
+      if(stamp===lastSent&&clock()-sentAt<2500)return
+      lastSent=stamp;sentAt=clock()
+      return packet
+    }
+    let sentAt=0
+    return {before,after,sync,leave(){
+      game=null
+      for(const r of rooms.values())for(const f of r.foes.values()){
+        f.contributors.delete(player.id)
+        if(f.owner===player.id)delete f.owner
+      }
+    }}
+  }
+  return {seat,snapshot,sweep,get dirty(){return dirty}}
+}

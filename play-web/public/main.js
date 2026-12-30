@@ -568,7 +568,7 @@ function openPanel(id,realmPage=0){
   const forge=id==='forge',wearing=id==='equipment'
   if(forge||wearing)id='armory'
   const s=game.s, w=game.w
-  const body=shell(({guild:'Guild quests',trials:'Starfall Trials',dungeons:'Dungeons',thrones:'The Twelve Thrones',survey:'Planet survey',localLog:'Expedition journal',departure:shipNames[s.shipIndex],bank:'Crown Bank',loadout:'Equipment',grimoire:'Fighting book',hangar:'Ship hangar',fish:'Fishing & cooking',ship:shipNames[s.shipIndex]+'  ·  Warp deck'})[id]||titles[id],id)
+  const body=shell(({hunts:'Hunter lodge',guild:'Guild quests',trials:'Starfall Trials',dungeons:'Dungeons',thrones:'The Twelve Thrones',survey:'Planet survey',localLog:'Expedition journal',departure:shipNames[s.shipIndex],bank:'Crown Bank',loadout:'Equipment',grimoire:'Fighting book',hangar:'Ship hangar',fish:'Fishing & cooking',ship:shipNames[s.shipIndex]+'  ·  Warp deck'})[id]||titles[id],id)
   const action=(label,fn,main=false)=>btn(label,fn,main?'action primary':'action')
   const inventory=[['inventory','Items'],['armory','Gear'],['craft','Craft'],['fish','Fish'],['money','Wallet']]
   if(id!=='craft'&&inventory.some(([k])=>k===id))tabs(body,inventory)
@@ -576,7 +576,7 @@ function openPanel(id,realmPage=0){
     const back=describe(btn('‹ Realm',()=>openPanel('realm'),'returnMenu realmBack'),'Back to Realm')
     panel.querySelector('header .close').before(back)
   }
-  if(id==='guild')guildPanel(game,body,{el,btn,openPanel,close,toast})
+  if(id==='guild'||id==='hunts')guildPanel(game,body,{el,btn,openPanel,close,toast,entry:id})
   if(id==='dungeons'||id==='thrones')delvePanel(game,body,id,{el,btn,openPanel,close})
   if(id==='trials')trialsPanel({game,body,party,el,btn,action,openPanel,save})
   if(id==='milestones')milestones(game,body,{el,btn,openPanel,close})

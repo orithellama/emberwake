@@ -70,6 +70,7 @@
     "test:app": "node test/app-browser.js",
     "test:delves": "node test/delves-browser.js",
     "test:trials": "node test/trials-browser.js",
+    "test:lodge": "node test/lodge-browser.js",
     "test:guild": "node test/guild-browser.js",
     "test:story": "node test/throne-browser.js",
     "test:atlas": "node test/atlas-browser.js && node test/atlas-layers-browser.js",

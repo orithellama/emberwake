@@ -1,0 +1,56 @@
+#scores tr{cursor:pointer}
+#scores .scorePilot{
+  color:var(--cream);font:inherit;background:none;padding:0;border:0;
+  text-align:left;box-shadow:none;overflow-wrap:anywhere;min-height:0
+}
+#scores .scorePilot::after{content:' ›';color:var(--mint)}
+#scores tr:hover .scorePilot,#scores .scorePilot:focus-visible{color:var(--mint)}
+#profileLayer{
+  position:fixed;inset:0;background:#10091cba;display:grid;place-items:center;
+  grid-template:minmax(0,1fr)/minmax(0,1fr);
+  z-index:10;padding:clamp(6px,2%,20px);overscroll-behavior:contain
+}
+@media(pointer:coarse){#profileLayer{position:absolute}}
+.pilotSheet{
+  width:min(100%,960px);max-height:100%;min-height:0;display:flex;flex-direction:column;
+  background:#35243f;color:var(--cream);border:2px solid #d99378;border-radius:10px;
+  box-shadow:inset 0 0 0 3px #593955,0 6px #0d081b;container-type:inline-size
+}
+.pilotTop{display:flex;align-items:center;padding:12px 16px;gap:10px;border-bottom:2px solid #62435d;color:var(--gold)}
+.pilotTop h2{font-size:30px;overflow-wrap:anywhere}
+.pilotTop button{margin-left:auto;font:28px/1 Jersey,monospace;padding:0;width:40px;height:40px;flex:none}
+#pilotStats{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:manipulation;padding:16px;font-size:20px}
+#pilotStats:focus-visible{outline-offset:-3px}
+.pilotTotals,.pilotSkills{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pilotTotals div,.pilotStory,.pilotSkills section{padding:10px;background:#241a31;border-radius:6px}
+.pilotTotals div{color:var(--dim);text-align:center}
+.pilotTotals strong{display:block;font-size:28px;color:var(--mint);overflow-wrap:anywhere}
+.pilotStory{margin:12px auto}
+.pilotSheet h3{margin:0;font:inherit;font-size:23px;color:var(--gold)}
+.pilotStory h3{display:flex;align-items:center;gap:8px}
+.pilotStory canvas{width:24px;flex:none}
+.pilotStory progress{display:block;accent-color:var(--mint);width:100%;height:12px;margin:5px 0}
+.pilotSkills section div{
+  display:grid;grid-template-columns:26px 1fr auto;column-gap:6px;align-items:center;
+  padding:4px 0;border-top:1px solid #503b59;margin-top:4px
+}
+.pilotSkills section canvas{grid-row:span 2;width:26px}
+.pilotSkills span{overflow-wrap:anywhere}
+.pilotSkills strong{color:var(--mint);grid-column:3;grid-row:1/3;white-space:nowrap}
+.pilotSkills small{color:var(--dim)}
+@container(max-width:770px){
+  .pilotSkills{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #pilotStats{padding:8px;font-size:18px}
+  .pilotTotals,.pilotSkills{gap:6px}
+  .pilotTotals div{padding:5px 2px}
+  .pilotTotals strong{font-size:23px}
+  .pilotTop{padding:5px 10px}
+  .pilotTop h2{font-size:23px}
+  .pilotSheet h3{font-size:20px}
+}
+@container(max-width:420px){
+  .pilotTotals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pilotSkills section div{grid-template-columns:24px 1fr}
+  .pilotSkills section canvas{width:24px;grid-row:span 3}
+  .pilotSkills strong{grid-column:2;grid-row:auto}
+}

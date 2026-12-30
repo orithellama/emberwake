@@ -332,6 +332,10 @@ Press **P** to form a four-player party, use party chat or report a player. At L
 
 Use **Enter** for nearby chat and **P** for friends and social actions. Right-click or long-press a player to inspect their gear, see skill levels and rankings, invite them to trade, add a friend or block them. Your story choices, backpack and settlements stay personal.
 
+In World 1 a felled tree leaves a stump for everyone. Wild resources return to the same spot in 10–15 minutes. Roaming enemies share HP, respawn after five minutes and award nearby contributors their own loot rolls. Hit within the last 20 seconds and stay within 300 pixels. **Starfall** runs outdoors for the first five minutes of each quarter hour, adding 4 XP for trees and ore and 10 XP for ordinary monster kills.
+
+Open **J → Guild quests → Hunter lodge** to take one of nine repeatable warrants from Master Fen. Solve four stories for permanent recipes, fill 20 planetary diaries, follow three clues to buried treasure and hatch four guardian pets. Woodcutting, Mining, Fishing and Herbalism unlock specimen studies from level 12 to 99. The lodge has 24 patterns.
+
 Open the map with **M** or press **E** at a waystone. Choose **Teleports** to find group activities.
 
 | Teleport | What happens there |
@@ -339,6 +343,12 @@ Open the map with **M** or press **E** at a waystone. Choose **Teleports** to fi
 | **Trade & raids** | In Lantern Quay, join a guild, trade supplies, improve the town and tackle Briar Hollow raids or escalating expeditions. Choose **PvP** for Beacon Hill guild territory fights without a skull. Your activity level, combat kit, supplies and town vault stay in this world. Raid XP also advances your courier. |
 | **Wilderness** | Confirm entry before PvP. Select a rival outside the mint bank ring and attack. Each hit marks you with a skull for one real hour. Guards attack marked players in town. Banks are safe. Wilderness defeats cost no supplies and award no ranked wins. |
 | **Duel Arena** | Challenge another pilot in Sunscar Pit with equal health and no equipment advantage. Choose Strike, Guard or Feint. Ranked rematches have a five-minute cooldown. |
+
+**Trade** in Lantern Quay lets you move eligible backpack materials, potions and spare forged gear to the exchange and back. Sell, bid, place buy orders or barter directly. Members can bank goods for their guild. Leaders issue supplies, and groups unlock bonuses by donating and defeating guardians together. **P → Messages** keeps private conversations with online friends for this session.
+
+**Eclipse** unlocks after one Expedition guardian. In Expedition choose **Eclipse**, or enter from **?** in Lantern Quay. Form a party first or go solo. Hit all three guardians in the final 30 seconds of each fight to earn the Sunbreaker title and gold corona. Each clear rolls for Nightglass Edge, a permanent +8 damage weapon for Quay monster fights. It drops at 1 in 8 and is guaranteed by clear ten. If the entire party leaves, the next run starts on floor one.
+
+Choose a name on [Highscores](https://emberwake.world/highscores.html) to see the pilot’s 27 skills, quest count and current story chapter. Total level, skill XP, monster kills, boss kills and quests have their own boards. Boss kills start counting with the lodge release.
 
 The [online XP board](https://emberwake.world/highscores.html) combines existing group XP with new campaign XP earned under server simulation. Each gain counts once. Earlier personal saves receive no retroactive XP. Separate rankings track territory wins, expedition clears, depth and Sunscar Pit wins. Solo, private co-op and local demo progress never enters the official standings.
 

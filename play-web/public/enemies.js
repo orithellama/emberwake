@@ -296,7 +296,7 @@ export function advanceBolts(game,dt){
         if(other.hp<=0){
           // Persist the casualty without granting a bystander XP or loot.
           other.gone=true
-          game.mark(other)
+          if(!game.living?.retire(game,other))game.mark(other)
           game.fx.push({defeat:other.kind,native:other.native,x:other.x,y:other.y,dir:other.facing,life:.55,ttl:.55})
         }
         break

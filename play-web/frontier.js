@@ -4,7 +4,8 @@
 import { worldStore } from './world-store.js'
 
 const resources = [
-  // A Quay oak gives a single log and keeps its original per-player cooldown.
+  // Official worlds share these timers. Friends hosts keep their original
+  // per-player cooldowns so existing local co-op saves remain compatible.
   {kind:'tree',x:65,y:159,item:'wood',amount:1,delay:14000},
   {kind:'ore',x:448,y:157,item:'ore',amount:1,delay:24000},
   {kind:'shroom',x:142,y:238,item:'tonic',amount:1,delay:60000},
@@ -62,6 +63,19 @@ function expedition(number){
   for(const e of run.foes)e.hp=e.max=e.id?70+depth*9:420+number%4*40+depth*75
   return run
 }
+// A party owns one live three-floor instance. Only its rewards are
+// persisted. If the entire crew leaves or wipes, the next run starts fresh.
+const eclipseSites=[
+  {name:'Glass Gate',hint:'Break the sentries. Dodge diagonally to escape the cross.',radius:45,delay:1150},
+  {name:'Mirror Lake',hint:'Spread out. Each hit heals the mirror guardian.',radius:58,delay:1100},
+  {name:'Black Sun',hint:'Spread out. At half health the guardian adds a fast cross blast.',radius:48,delay:1050},
+]
+function eclipseFloor(number,size){
+  const run=expedition(number)
+  const factor=1+.55*(size-1)
+  for(const e of run.foes)e.hp=e.max=Math.round(factor*(e.id?100+number*30:620+number*230))
+  return run
+}
 function approach(actor,destination,step) {
   const d=distance(actor,destination)
   if(d<.1)return false
@@ -87,7 +101,9 @@ function validWave(run,known){
       return Object.entries(e.damage).every(([id,d])=>known(id)&&count(d?.n)&&Number.isFinite(d.at))
     })
 }
-function validWorld(world){
+const good=(exchange,item)=>typeof item==='string'&&(Object.hasOwn(labels,item)||!!exchange?.name(item))
+const stock=(exchange,ledger)=>record(ledger)&&Object.entries(ledger).every(([item,n])=>good(exchange,item)&&count(n))
+function validWorld(world,exchange){
   if(world?.version!==1||!count(world.next)||!world.next||!record(world.people)||
     !Array.isArray(world.plots)||world.plots.length!==projects.length||
     !world.plots.every((n,i)=>count(n)&&n<=projects[i].need)||
@@ -97,6 +113,8 @@ function validWorld(world){
     record(row)&&[row.duels,row.losses,row.draws].every(count)&&record(row.rematches)&&
     Object.values(row.rematches).every(count))))return false
   const known=id=>typeof id==='string'&&Object.hasOwn(world.people,id)
+  if(world.regrow!==undefined&&(!record(world.regrow)||!Object.entries(world.regrow).every(([k,v])=>
+    resources.some(o=>o.item===k)&&count(v))))return false
   const groups=new Map()
   const unique=(list,test)=>Array.isArray(list)&&new Set(list).size===list.length&&list.every(test)
   const identifier=id=>count(id)&&id>0&&id<world.next
@@ -105,6 +123,10 @@ function validWorld(world){
       !g.members.includes(g.leader)||!unique(g.invites,known))return false
     if(g.hall!=null&&(!count(g.hall)||g.hall>halls.length)||g.raids!=null&&!count(g.raids)||
       g.captured!=null&&typeof g.captured!=='boolean')return false
+    if(g.vault!==undefined&&!stock(exchange,g.vault)||g.expeditions!==undefined&&!count(g.expeditions)||
+      g.donors!==undefined&&(!unique(g.donors,known)||g.donors.length>2)||
+      g.ledger!==undefined&&(!Array.isArray(g.ledger)||g.ledger.length>8||!g.ledger.every(o=>o&&
+        known(o.member)&&good(exchange,o.item)&&validQty(Math.abs(o.qty))&&count(o.at))))return false
     groups.set(g.id,g)
   }
   const group=id=>groups.has(id)
@@ -113,11 +135,12 @@ function validWorld(world){
       !g.members.every(id=>world.people[id]?.guild===g.id))return false
   }
   for(const [id,p] of Object.entries(world.people)){
-    if(!record(p?.bag)||!Object.keys(labels).every(k=>count(p.bag[k]))||
+    if(!stock(exchange,p?.bag)||!Object.keys(labels).every(k=>count(p.bag[k]))||
       ![p.hp,p.power,p.level,p.wins,p.defeats,p.exp,p.sequence].every(count)||p.level<1||p.level>12||p.power>5||
       !record(p.ready)||!Object.values(p.ready).every(Number.isFinite)||
       p.guild!=null&&!groups.get(p.guild)?.members.includes(id))return false
     if(p.payouts!=null&&![p.payouts.boss,p.payouts.minion,p.payouts.until].every(count))return false
+    if(p.eclipseClears!=null&&!count(p.eclipseClears)||p.eclipseBlade!=null&&p.eclipseBlade!==true)return false
     if(p.expeditions!=null&&(!count(p.expeditions)||!count(p.deepest)))return false
     for(const field of ['skullUntil','strikeReady','guardReady','courierLevel','storyXP'])if(p[field]!==undefined&&!count(p[field]))return false
     if(p.vault!==undefined&&(!record(p.vault)||!Object.keys(labels).every(k=>count(p.vault[k]))))return false
@@ -125,11 +148,11 @@ function validWorld(world){
   if(world.owners!=null&&(!record(world.owners)||!Object.values(world.owners).every(id=>id==null||group(id))))return false
   if(world.owner!=null&&!group(world.owner))return false
   if(world.sales!==undefined&&(!Array.isArray(world.sales)||world.sales.length>32||
-    !world.sales.every(s=>s&&Object.hasOwn(labels,s.item)&&s.item!=='coin'&&validQty(s.qty)&&validQty(s.price)&&count(s.at))))return false
+    !world.sales.every(s=>s&&good(exchange,s.item)&&s.item!=='coin'&&validQty(s.qty)&&validQty(s.price)&&count(s.at))))return false
   const orders=new Set()
   for(const o of world.orders){
     if(!identifier(o?.id)||group(o.id)||orders.has(o.id)||!known(o.owner)||o.buyer!==null&&!known(o.buyer)||
-      typeof o.item!=='string'||typeof o.want!=='string'||!Object.hasOwn(labels,o.item)||!Object.hasOwn(labels,o.want)||o.item===o.want||
+      !good(exchange,o.item)||!good(exchange,o.want)||o.item===o.want||
       !validQty(o.qty)||!validQty(o.price)||!Number.isFinite(o.until))return false
     if(o.auction!==undefined&&(o.auction!==true||o.buyer!==null||o.want!=='coin'||
       o.bidder!=null&&(!known(o.bidder)||o.bidder===o.owner)))return false
@@ -139,16 +162,24 @@ function validWorld(world){
   return validWave(world.raid,known)&&(world.expedition===undefined||validWave(world.expedition,known))
 }
 
-export function createFrontier({mode='official',dir,seed,now=Date.now,records,hidden,initialState,onSave,tickMs=0}) {
-  const store=worldStore(dir,seed,'frontier',validWorld,1)
+export function createFrontier({mode='official',dir,seed,now=Date.now,records,hidden,initialState,onSave,tickMs=0,exchange,roll=Math.random}) {
+  const store=worldStore(dir,seed,'frontier',s=>validWorld(s,exchange),1)
   const live=new Map()
-  if(initialState!=null&&!validWorld(initialState))throw Error('Invalid Frontier checkpoint.')
+  if(initialState!=null&&!validWorld(initialState,exchange))throw Error('Invalid Frontier checkpoint.')
   const world=initialState??store.value??{version:1,next:1,people:{},plots:[0,0,0,0],guilds:[],orders:[],owners:{},raid:wave(0)}
   // Keep the original single-beacon claim when the host upgrades.
   world.owners??={beacon:world.owner}
   delete world.owner
   world.expedition??=expedition(0)
   world.sales??=[]
+  if(exchange)world.regrow??={}
+  const goodsName=key=>labels[key]||exchange?.name(key)
+  // Adventure goods are sparse. Do not allocate a zero for every design.
+  function adjust(ledger,item,delta){
+    const next=(ledger[item]??0)+delta
+    if(!next&&!Object.hasOwn(labels,item))delete ledger[item]
+    else ledger[item]=next
+  }
   // Rank on a clear, then filter for the requesting pilot at snapshot time.
   let standings
   function leaderboard(id){
@@ -170,8 +201,8 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
   const allies = (a,b) => same(a,b) || !!guild(a)?.allies.includes(b)
   const holds = (p,id) => allies(p.guild,world.owners[id])
   const ready = index => world.plots[index] >= projects[index].need
-  const maximum = p => 80 + (ready(0)?20:0) + (p.level-1)*5
-  const attack = (p,arena=false) => 12 + p.power*4 + p.level-1+(arena?0:(holds(p,'forge')?3:0)+2*(guild(p.guild)?.hall||0))
+  const maximum = p => 80 + (ready(0)?20:0) + (p.level-1)*5 + (guild(p.guild)?.donors?.length===2?10:0)
+  const attack = (p,arena=false) => 12 + p.power*4 + p.level-1+(arena?0:(p.eclipseBlade?8:0)+(holds(p,'forge')?3:0)+2*(guild(p.guild)?.hall||0)+(guild(p.guild)?.expeditions>=4?2:0))
   const tonic = p => 40+(holds(p,'spring')?15:0)
   const active = id => (live.get(id)?.last ?? -Infinity)>now()-4000
   function save() {
@@ -191,7 +222,8 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     if(a){a.notice=message;a.serial++}
   }
   function travel(a,zone) {
-    const hunt=zone==='raid'||zone==='expedition'
+    if(zone!=='eclipse')delete a.run
+    const hunt=zone==='raid'||zone==='expedition'||zone==='eclipse'
     const x=hunt?64:249,y=hunt?145:zone==='arena'?238:banks[zone].y
     Object.assign(a,{zone,x,y,dest:null,walking:false,firing:false,target:null,slash:null,pvpAt:0})
     if(zone==='village')pilot(a.id).hp=maximum(pilot(a.id))
@@ -224,7 +256,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     const p=pilot(a.id),target=live.get(a.target)
     if(mode==='pvp'){
       if(!a.firing||a.input<t-750||p.strikeReady>t||a.cool>t||!target||target===a||
-        target.zone!==a.zone||!seen(a.id,target.id)||allies(p.guild,pilot(target.id).guild)||
+        target.zone!==a.zone||target.run!==a.run||!seen(a.id,target.id)||allies(p.guild,pilot(target.id).guild)||
         pilot(target.id).recover>t||p.recover>t||distance(a,target)>wildReach)return
       p.strikeReady=a.cool=t+strikeDelay
       a.slash={x:target.x,y:target.y,at:t}
@@ -264,8 +296,8 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     damage(a,hit)
   }
   function loot(e,t,run) {
-    const boss=e.id===0,deep=run===world.expedition
-    const eligible=Object.keys(e.damage).filter(id=>e.damage[id].at>=t-30000)
+    const boss=e.id===0,deep=run===world.expedition,eclipse=!!run.stamps
+    const eligible=Object.keys(e.damage).filter(id=>e.damage[id].at>=t-30000&&(!eclipse||live.get(id)?.run===run))
     if(boss){
       const crews=new Map()
       for(const id of eligible){
@@ -274,6 +306,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       }
       for(const [g,size] of crews)if(size>=2){
         g.raids=(g.raids||0)+1
+        if(deep)g.expeditions=(g.expeditions||0)+1
         if(g.raids===1)for(const member of g.members)report(member,'Guild achievement · Shoulder to shoulder')
       }
     }
@@ -289,6 +322,19 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
         p.deepest=run.number+1
         standings=null
       }
+      let prize=''
+      if(eclipse&&boss){
+        const mask=(run.stamps.get(id)||0)|(1<<run.number)
+        run.stamps.set(id,mask)
+        if(mask===7){
+          p.eclipseClears=(p.eclipseClears||0)+1
+          prize=p.eclipseClears===1?' · Sunbreaker title & corona':' · Eclipse clear '+p.eclipseClears
+          if(!p.eclipseBlade&&(p.eclipseClears>=10||roll()<.125)){
+            p.eclipseBlade=true
+            prize+=' · Nightglass Edge equipped (+8 raid damage)'
+          }
+        }else if(run.number===2)prize=' · Hit all three guardians for the relic roll'
+      }
       const reward=paid?(boss?(deep?22:14):2)+(holds(p,'beacon')?2:0):0
       const shards=boss&&paid?(e.damage[id].n===top?2:1):0
       p.bag.coin+=reward
@@ -296,10 +342,10 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       p.exp+=boss?(deep?60:36):8
       if(p.exp>=p.level*32&&p.level<12){p.exp-=p.level*32;p.level++}
       if(ready(3))p.hp=Math.min(maximum(p),p.hp+20)
-      report(id,(boss?'Guardian down':'Foe down')+(paid?' · +'+reward+' crowns'+(shards?' · +'+shards+' shards':''):' · XP only. Bounties return soon.'))
+      report(id,(boss?'Guardian down':'Foe down')+(paid?' · +'+reward+' crowns'+(shards?' · +'+shards+' shards':''):' · XP only. Bounties return soon.')+prize)
     }
     e.damage={}
-    if(run.foes.every(o=>!o.hp))run.until=t+(deep?12000:18000)
+    if(run.foes.every(o=>!o.hp))run.until=t+(eclipse?6500:deep?12000:18000)
     dirty=true
     save()
   }
@@ -315,14 +361,15 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       target.damage[a.id]={n:(target.damage[a.id]?.n||0)+attack(p),at:t}
       target.hit=t
       dirty=true
-      if(!target.hp)loot(target,t,world[a.zone])
+      if(!target.hp)loot(target,t,a.run??world[a.zone])
     }
   }
-  function hunt(zone,actors,t,dt) {
-    const run=world[zone],deep=zone==='expedition',site=deep&&sector(run)
+  function hunt(zone,actors,t,dt,run=world[zone]) {
+    const eclipse=zone==='eclipse',deep=eclipse||zone==='expedition'
+    const site=eclipse?eclipseSites[run.number]:deep&&sector(run)
     for(const enemy of run.foes) {
       if(!enemy.hp)continue
-      const hunters=actors.filter(a=>a.zone===zone)
+      const hunters=actors.filter(a=>a.zone===zone&&(!eclipse||a.run===run))
       if(!hunters.length){enemy.warning=null;continue}
       const boss=enemy.id===0,warden=deep&&boss
       if(warden&&shielded(run))continue
@@ -332,19 +379,24 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
         const w=enemy.warning
         if(t>=w.until) {
           for(const a of hunters)if([w,...(w.extra||[])].some(point=>distance(a,point)<=w.radius)){
-            const amount=(boss?24:9)+(deep?tier(run)+3:0)
+            const amount=(boss?24:9)+(eclipse?6+run.number*4:deep?tier(run)+3:0)
             damage(a,amount)
-            if(warden&&site===sectors[2])enemy.hp=Math.min(enemy.max,enemy.hp+Math.ceil(amount/2))
+            if(warden&&(site===sectors[2]||site===eclipseSites[1]))enemy.hp=Math.min(enemy.max,enemy.hp+Math.ceil(amount/2))
           }
           enemy.warning=null;enemy.ready=t+(boss?1700:1150)
         }
       } else if(d>(boss?73:30)) {
         approach(enemy,target,Math.min(dt*(boss?31:40),d))
       } else if(enemy.ready<=t) {
-        const duration=warden?site.delay:boss?1250:720
+        const enraged=warden&&eclipse&&run.number===2&&enemy.hp*2<=enemy.max
+        const duration=enraged?820:warden?site.delay:boss?1250:720
         const w=enemy.warning={x:target.x,y:target.y,duration,until:t+duration,radius:warden?site.radius:boss?52:33}
         if(warden&&site===sectors[0])w.extra=[{x:target.x+(target.x<250?68:-68),y:target.y}]
-        if(warden&&site===sectors[3])w.extra=hunters.slice(1).map(({x,y})=>({x,y}))
+        if(warden&&(site===sectors[3]||eclipse&&run.number>0))w.extra=hunters.slice(1).map(({x,y})=>({x,y}))
+        if(warden&&(site===eclipseSites[0]||enraged)){
+          w.extra??=[]
+          for(const [dx,dy] of [[72,0],[-72,0],[0,72],[0,-72]])w.extra.push({x:w.x+dx,y:w.y+dy})
+        }
       }
     }
   }
@@ -357,14 +409,34 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       }
     }
     const actors=[...live.values()]
+    const instances=new Set()
+    for(const a of actors)if(a.run){
+      if(a.run.party&&!a.run.party.has(a.user)){
+        travel(a,'village')
+        report(a.id,'You left your party and returned to the Quay.')
+      }else instances.add(a.run)
+    }
+    for(const run of instances)if(run.until&&run.until<=t){
+      const team=actors.filter(a=>a.run===run)
+      if(run.number===2){
+        for(const a of team)travel(a,'village')
+        instances.delete(run)
+      }else{
+        Object.assign(run,eclipseFloor(run.number+1,team.length))
+        for(const a of team){
+          travel(a,'eclipse')
+          report(a.id,eclipseSites[run.number].hint)
+        }
+      }
+    }
     const arena=actors.filter(a=>a.zone==='arena')
     for(const a of actors) {
       const moving=a.dest && a.input>t-3000
       a.walking=!!moving&&approach(a,a.dest,dt*102)
       if(mode==='pvp'&&a.target)continue
       if(!a.firing||a.input<t-750||a.cool>t||a.zone==='village'||a.zone==='wilderness')continue
-      const run=world[a.zone]
-      const ward=a.zone==='expedition'&&shielded(run)
+      const run=a.run??world[a.zone]
+      const ward=(a.run||a.zone==='expedition')&&shielded(run)
       const targets=a.zone!=='arena'?run.foes.filter(o=>o.hp>0&&(!ward||o.id)):
         arena.filter(b=>b.zone==='arena'&&b!==a&&seen(a.id,b.id)&&!allies(pilot(a.id).guild,pilot(b.id).guild))
       const target=targets.sort((x,y)=>distance(a,x)-distance(a,y))[0]
@@ -377,6 +449,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     }
     hunt('raid',actors,t,dt)
     hunt('expedition',actors,t,dt)
+    for(const run of instances)hunt('eclipse',actors,t,dt,run)
     for(const point of territories) {
       const ring=arena.filter(a=>a.zone==='arena'&&distance(a,point)<=point.radius)
       const holding=ring.map(a=>pilot(a.id).guild)
@@ -402,9 +475,9 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
   }
   function settle(order,t){
     if(!order.bidder)return cancel(order)
-    pilot(order.bidder).bag[order.item]+=order.qty
+    adjust(pilot(order.bidder).bag,order.item,order.qty)
     pilot(order.owner).bag.coin+=order.price
-    report(order.bidder,'Auction won · +'+order.qty+' '+labels[order.item])
+    report(order.bidder,'Auction won · +'+order.qty+' '+goodsName(order.item))
     report(order.owner,'Auction closed · +'+order.price+' crowns')
     sale(order,t)
     world.orders.splice(world.orders.indexOf(order),1)
@@ -412,7 +485,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
   }
   function cancel(order) {
     if(order.bidder)pilot(order.bidder).bag.coin+=order.price
-    pilot(order.owner).bag[order.item]+=order.qty
+    adjust(pilot(order.owner).bag,order.item,order.qty)
     world.orders.splice(world.orders.indexOf(order),1)
     dirty=true
   }
@@ -435,19 +508,19 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     if(c.kind==='list'||c.kind==='auction') {
       const auction=c.kind==='auction'
       const {item,qty,want,price,buyer}=c
-      if(typeof item!=='string'||!Object.hasOwn(labels,item)||typeof want!=='string'||!Object.hasOwn(labels,want)||
+      if(!good(exchange,item)||!good(exchange,want)||
         item===want || !validQty(qty)||!validQty(price))return 'Choose different goods and whole amounts from 1 to 999.'
       if(auction&&(buyer!==null||want!=='coin'))return 'Auctions sell supplies for crowns.'
       if(buyer!==null) {
         if(typeof buyer!=='string'||buyer===id||!active(buyer)||!seen(id,buyer))return 'Choose an online pilot.'
       } else if(!ready(1)||want!=='coin'&&item!=='coin')return 'Build the market before opening a shop.'
       if(world.orders.filter(o=>o.owner===id).length>=4)return 'Cancel a listing first. Four offers per pilot.'
-      if(p.bag[item]<qty)return 'Not enough '+labels[item]+'.'
+      if((p.bag[item]??0)<qty)return 'Not enough '+goodsName(item)+'.'
       if(!buyer) {
         if(p.bag.coin<2+(item==='coin'?qty:0))return 'Set aside 2 crowns for the listing fee.'
         p.bag.coin-=2
       }
-      p.bag[item]-=qty
+      adjust(p.bag,item,-qty)
       world.orders.push({id:world.next++,owner:id,buyer,item,qty,want,price,
         ...(auction?{auction:true}:{}),until:t+(auction?600000:86400000)})
       if(auction)return 'Bidding open for ten minutes.'
@@ -479,14 +552,14 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       return 'High bid · '+c.amount+' crowns held'
     }
     if(c.kind!=='take')return 'Choose a listing to trade.'
-    if(p.bag[order.want]<order.price)return 'Insufficient '+labels[order.want]+'.'
-    p.bag[order.want]-=order.price
-    pilot(order.owner).bag[order.want]+=order.price
-    p.bag[order.item]+=order.qty
+    if((p.bag[order.want]??0)<order.price)return 'Insufficient '+goodsName(order.want)+'.'
+    adjust(p.bag,order.want,-order.price)
+    adjust(pilot(order.owner).bag,order.want,order.price)
+    adjust(p.bag,order.item,order.qty)
     world.orders.splice(world.orders.indexOf(order),1)
     if(!order.buyer)sale(order,t)
-    report(order.owner,'Trade filled · +'+order.price+' '+labels[order.want])
-    return 'Trade complete · +'+order.qty+' '+labels[order.item]
+    report(order.owner,'Trade filled · +'+order.price+' '+goodsName(order.want))
+    return 'Trade complete · +'+order.qty+' '+goodsName(order.item)
   }
 
   function society(id,c) {
@@ -510,6 +583,26 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       return 'Joined '+other.name
     }
     if(!g)return 'Found or join a guild in the village.'
+    if(c.kind==='guildDeposit'||c.kind==='guildGrant'){
+      const grant=c.kind==='guildGrant'
+      const {item,qty}=c
+      if(!good(exchange,item)||!validQty(qty))return 'Choose a supply and a whole amount from 1 to 999.'
+      if(grant&&(id!==g.leader||!g.members.includes(c.to)||!seen(id,c.to)))return 'Only the leader may distribute supplies to members.'
+      const vault=g.vault??={}
+      const member=grant?c.to:id
+      const [from,to]=grant?[vault,pilot(member).bag]:[p.bag,vault]
+      if((from[item]??0)<qty||!count((to[item]??0)+qty))return 'Insufficient supplies.'
+      adjust(from,item,-qty)
+      adjust(to,item,qty)
+      const events=g.ledger??=[]
+      events.unshift({member,item,qty:grant?-qty:qty,at:Math.floor(now())})
+      if(events.length>8)events.pop()
+      if(!grant){
+        const donors=g.donors??=[]
+        if(donors.length<2&&!donors.includes(id))donors.push(id)
+      }else report(member,'Guild grant · +'+qty+' '+goodsName(item))
+      return (grant?'Granted to '+name(member):'Deposited in guild bank')+' · '+qty+' '+goodsName(item)
+    }
     if(c.kind==='hall'){
       const cost=halls[g.hall||0]
       if(!cost)return 'The hall is complete.'
@@ -519,8 +612,10 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       return 'Guild hall level '+g.hall+' · +'+g.hall*2+' raid damage'
     }
     if(c.kind==='leaveGuild') {
+      if(g.members.length===1&&Object.values(g.vault||{}).some(n=>n>0))return 'Empty the guild bank before disbanding.'
       g.members=g.members.filter(u=>u!==id)
       p.guild=null
+      p.hp=Math.min(p.hp,maximum(p))
       if(g.leader===id)g.leader=g.members[0]
       if(!g.members.length) {
         world.guilds=world.guilds.filter(v=>v!==g)
@@ -554,10 +649,18 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     const id=a.id,p=pilot(id)
     if(c.kind==='travel') {
       if(mode==='pve'&&['arena','wilderness'].includes(c.zone))return 'PvP is disabled here.'
-      if(!['village','raid','expedition','arena','wilderness'].includes(c.zone))return 'Unknown destination.'
+      if(!['village','raid','expedition','eclipse','arena','wilderness'].includes(c.zone))return 'Unknown destination.'
       if((c.zone==='arena'||c.zone==='wilderness')&&c.optIn!==true)return 'Confirm PvP before crossing.'
       if(c.zone===a.zone)return 'Already here.'
       if(c.zone!=='village'&&p.recover>t)return 'Recover in the village for a few seconds.'
+      if(c.zone==='eclipse'){
+        if(!p.expeditions)return 'Clear one Expedition guardian to unlock Eclipse.'
+        const party=a.user.party
+        const group=party&&[...live.values()].find(b=>b.run?.party===party)
+        a.run=group?.run??{...eclipseFloor(0,party?.size||1),party,stamps:new Map()}
+        travel(a,c.zone)
+        return eclipseSites[a.run.number].hint
+      }
       travel(a,c.zone)
       if(c.zone==='expedition')return sector(world.expedition).hint
       if(mode==='pvp'&&c.zone!=='arena')return 'Open PvP · Tap a rival to target them, even at banks.'
@@ -587,8 +690,9 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     if(c.kind==='gather') {
       const node=resources.find(o=>o.item===c.item)
       if(!node||distance(a,node)>48)return 'Walk closer to the resource.'
-      if(p.ready[node.item]>t)return 'Wait a moment for more supplies.'
-      p.ready[node.item]=t+node.delay
+      const timers=world.regrow??p.ready
+      if(timers[node.item]>t)return 'Wait a moment for more supplies.'
+      timers[node.item]=Math.ceil(t+node.delay)
       p.bag[node.item]+=node.amount
       return '+'+node.amount+' '+labels[node.item]
     }
@@ -607,19 +711,21 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       return 'Weapon tempered · +4 damage'
     }
     if(['list','cancel','take','auction','bid'].includes(c.kind))return market(id,c,t)
-    if(['hall','found','joinGuild','leaveGuild','invite','pact','break'].includes(c.kind))return society(id,c)
+    if(['hall','found','joinGuild','leaveGuild','invite','pact','break','guildDeposit','guildGrant'].includes(c.kind))return society(id,c)
     return 'Unknown activity.'
   }
   function snapshot(id,t) {
     const p=pilot(id), me=live.get(id)
-    const players=[...live.values()].filter(a=>seen(id,a.id)).map(a=>{
+    const players=[...live.values()].filter(a=>seen(id,a.id)&&a.run===me.run).map(a=>{
       const q=pilot(a.id)
-      return {id:a.id,name:name(a.id),zone:a.zone,x:a.x,y:a.y,walking:a.walking,hit:a.hit,slash:a.slash,
+      return {id:a.id,name:name(a.id),sunbreaker:!!q.eclipseClears,zone:a.zone,x:a.x,y:a.y,walking:a.walking,hit:a.hit,slash:a.slash,
         hp:q.hp,max:maximum(q),guild:q.guild,ally:allies(q.guild,p.guild),
         skulled:q.skullUntil>t,safe:mode!=='pvp'&&inBank(a),atBank:inBank(a),guardShot:a.guardShot?.at>t-300?a.guardShot:null}
     })
     const guilds=world.guilds.filter(g=>seen(id,g.leader)||g.members.includes(id)).map(g=>({
       hall:g.hall||0,cost:halls[g.hall||0],raids:g.raids||0,captured:!!g.captured,
+      ...(p.guild===g.id?{vault:g.vault||{},donors:g.donors?.length||0,expeditions:g.expeditions||0,
+        ledger:(g.ledger||[]).filter(e=>seen(id,e.member)).map(e=>({...e,member:name(e.member)}))}:{}),
       id:g.id,name:g.name,leader:seen(id,g.leader)?g.leader:null,invited:g.invites.includes(id),
       members:g.members.filter(u=>seen(id,u)).map(u=>({id:u,name:name(u)})),allies:g.allies,
       seeking:g.requests.includes(p.guild),incoming:!!guild(p.guild)?.requests.includes(g.id),
@@ -631,18 +737,18 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       return {...point,owner:guild(world.owners[point.id])?.name,allied:holds(p,point.id),
         claim:claim&&{seconds:claim.seconds,name:guild(claim.guild)?.name}}
     })
-    const run=me.zone==='expedition'?world.expedition:world.raid
-    const site=sector(world.expedition)
+    const run=me.run??(me.zone==='expedition'?world.expedition:world.raid)
+    const site=me.run?eclipseSites[run.number]:sector(world.expedition)
     const pvp=me.zone==='arena'||me.zone==='wilderness'
-    return {id,t,mode,players,me:{...p,max:maximum(p),attack:attack(p,pvp),tonic:tonic(p),upgradeCost:forgeBill(p.power)},notice:me.notice,serial:me.serial,
+    return {id,t,mode,players,exchange:!!exchange,me:{...p,ready:world.regrow??p.ready,max:maximum(p),attack:attack(p,pvp),tonic:tonic(p),upgradeCost:forgeBill(p.power)},notice:me.notice,serial:me.serial,
       bank:banks[me.zone],watch:me.zone==='village'?{guards,damage:guardDamage(p)}:undefined,wildReach,
       zone:me.zone,resources,projects:projects.map((o,i)=>({...o,count:world.plots[i]})),guilds,orders,sales:me.zone==='village'?world.sales.slice(0,12):[],
       territories:areas,owner:areas[1].owner,claim:areas[1].claim,
-      expedition:{name:site.name,hint:site.hint,ward:shielded(world.expedition),leaders:leaderboard(id)},
+      expedition:{name:site.name,hint:site.hint,ward:shielded(me.run??world.expedition),leaders:leaderboard(id)},
       raid:{number:run.number,until:run.until,foes:run.foes.map(({damage,...o})=>o)}}
   }
   function leave(id){live.delete(id);save()}
-  function handle(user,body) {
+  function handle(user,body,campaign) {
     if(halted)fail(503,'Lantern Quay paused by host.')
     const {id}=user,t=now()
     if(body.exit===true){leave(id);return {}}
@@ -655,6 +761,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       save()
     }
     const a=live.get(id),p=pilot(id)
+    a.user=user
     a.last=t
     if(body.move!=null) {
       const {x,y}=body.move
@@ -665,14 +772,29 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     a.target=a.firing&&typeof body.target==='string'?body.target:null
     a.input=t
     const c=body.command
-    if(c) {
-      if(!Number.isSafeInteger(c.sequence)||c.sequence!==p.sequence+1)return snapshot(id,t)
+    let exchangeDelta
+    function transfer(){
+      if(!exchange||!campaign||a.zone!=='village')return 'Visit the Quay Exchange in town on an official world.'
+      const {item,qty}=c
+      if(!exchange.name(item)||!validQty(qty))return 'Choose a tradeable stack and a whole amount from 1 to 999.'
+      const collect=c.kind==='collect'
+      const delta={item,qty:collect?qty:-qty}
+      if(!count((p.bag[item]??0)-delta.qty))return 'Not enough stock at the exchange.'
+      if(!exchange.move(campaign,delta))return collect?'Make space in your backpack.':'You need more spare items in your backpack.'
+      adjust(p.bag,item,-delta.qty)
+      exchangeDelta=delta
+      return (collect?'To backpack':'To exchange')+' · '+qty+' '+goodsName(item)
+    }
+    if(c&&Number.isSafeInteger(c.sequence)&&c.sequence===p.sequence+1) {
       p.sequence=c.sequence
-      report(id,command(a,c,t))
+      report(id,c.kind==='consign'||c.kind==='collect'?transfer():command(a,c,t))
       dirty=true
       save()
     }
-    return snapshot(id,t)
+    const result=snapshot(id,t)
+    if(exchangeDelta)result.exchangeDelta=exchangeDelta
+    if(exchange&&campaign&&body.trade===true&&a.zone==='village')result.pack=exchange.pack(campaign)
+    return result
   }
   function cancelBetween(a,b){
     for(const o of [...world.orders]){
@@ -682,7 +804,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
   }
   function nearby(a,b,radius){
     const first=live.get(a),second=live.get(b)
-    return active(a)&&active(b)&&first.zone===second.zone&&distance(first,second)<=radius
+    return active(a)&&active(b)&&first.zone===second.zone&&first.run===second.run&&distance(first,second)<=radius
   }
   // Keep the character's level and verified gains attached to their server
   // record. The activity kit is balanced separately for group encounters.

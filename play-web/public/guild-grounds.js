@@ -4,6 +4,7 @@ import {random,solid,distance} from './world.js'
 import {occupiedBase} from './obstacles.js'
 import {placeLoot} from './pack.js'
 import {guildAction,guildSites} from './guild.js'
+import {fieldLedger} from './lodge.js'
 import {retire} from './respawn.js'
 
 // The coach must fit past the whole ore sprite, even on a tight turn.
@@ -50,9 +51,10 @@ export function harvestSeam(game,o,bonus=0){
   o.gone=true
   retire(game,o)
   game.pop(o,'+1 '+game.itemName(id))
-  game.xp(12+bonus,'ore')
+  game.xp(12+bonus+(game.starfall?4:0),'ore')
   game.train('engineering',6)
   guildAction(game,'mine',o.guildOre)
+  fieldLedger(game,'harvest',{type:'ore',id})
   game.sound('mine')
   game.emit('save')
 }

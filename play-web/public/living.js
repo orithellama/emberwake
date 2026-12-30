@@ -1,0 +1,122 @@
+// Only the open map and ordinary caves are public. Story encounters, farms,
+// placed objects and personal vaults belong to their original save.
+import {monsters,resources} from './world.js'
+import {CLEARED} from './build.js'
+import {harvestBlocked} from './respawn.js'
+import {invalidateStreets} from './town.js'
+
+export const areaKey=(g,z=g.zone)=>[g.s.seed,g.s.frontier??'home',z.key].join(':')
+const indexed=new WeakMap()
+export function population(g,z=g.zone){
+  const known=indexed.get(z)
+  if(known)return known
+  const spawns=new Map()
+  indexed.set(z,spawns)
+  if(z.inside&&z.inside!=='cave'||z.depth||z.shop||z.cabin||z.moon)return spawns
+  for(const o of z.objects){
+    if(!o.id||o.story||o.placed||o.incident||o.bed||o.raid||o.guardPost||o.nightborn||
+       o.ambush!=null||o.wildDanger||o.retinue||o.boss||o.profile||o.champion||o.native?.lair)continue
+    const timed=Number.isFinite(g.s.changes[o.id]?.returnAt)
+    if(o.gone&&!timed)continue
+    const kind=timed&&o.kind==='stump'?'tree':o.kind
+    const mob=monsters.includes(kind)
+    if(!mob&&!resources.includes(kind))continue
+    // Retire legacy personal timers once, never reinstate a permanent clearing.
+    if(timed){
+      delete g.s.changes[o.id]
+      z.regrowing?.delete(o)
+      o.kind=kind;o.gone=false
+      if(o.hardness)o.cuts=0
+    }
+    spawns.set(o.id,{o,kind,mob,down:false,base:mob?{...o,hp:o.max,gone:false}:null})
+  }
+  return spawns
+}
+
+export function setAbsent(g,z,spawn,down){
+  if(spawn.down===down)return
+  const {o,kind,mob}=spawn
+  // A pilot can pay to clear a stump and put their camp in that spot.
+  // Public regrowth must respect their private construction.
+  if(!mob&&(g.s.changes[o.id]===CLEARED||!down&&harvestBlocked(g,z,o)))return
+  spawn.down=down
+  if(mob){
+    if(down)o.gone=true
+    else{
+      // Preserve object identity and ordering for server-replayed pointer targets.
+      for(const key of Object.keys(o))delete o[key]
+      Object.assign(o,spawn.base)
+    }
+    if(o.warning)o.warning.life=0
+  }else{
+    o.kind=down&&kind==='tree'?'stump':kind
+    o.gone=down&&kind!=='tree'
+    if(o.hardness)o.cuts=0
+    delete g.s.chops[o.id]
+    z.regrowing?.delete(o)
+    invalidateStreets(z)
+  }
+}
+
+// Only one pilot is pursued at a time. Show that attack to the others,
+// without running another copy of the AI or spawning duplicate projectiles.
+export function observe(o,t,action){
+  if(!action){
+    if(o.observing){
+      o.observing=false
+      o.aim=null
+      o.state=o.pose=''
+      o.ready=t+.2
+      o.lift=0
+    }
+    return
+  }
+  o.observing=true
+  o.facing=action.facing
+  o.pose=action.pose
+  o.state=action.state
+  o.aim=action.aim
+  o.until=t+(action.remaining||0)
+  o.windup=o.until-(action.duration||0)
+}
+
+// Public state never enters a campaign upload. Predict a local depletion,
+// then use a complete set of depleted IDs when the server revision changes.
+export function surfaceReplica(){
+  let last,active
+  function apply(g,z,packet){
+    if(!packet||packet.area!==areaKey(g,z))return
+    const spawns=population(g,z)
+    const down=new Set(packet.down)
+    for(const [id,s] of spawns)setAbsent(g,z,s,down.has(id))
+    for(const [id,hp,x,y,action] of packet.foes){
+      const entry=spawns.get(id)
+      if(!entry?.mob||entry.down)continue
+      const o=entry.o
+      if(hp<o.hp)o.hit=.15
+      observe(o,g.time,action)
+      o.hp=hp
+      if(Math.hypot(o.x-x,o.y-y)>1.5){o.x=x;o.y=y}
+    }
+    g.starfall=packet.starfall
+  }
+  const hooks={
+    enter(g){population(g);g.starfall=false;apply(g,g.zone,last)},
+    retire(g,o){
+      const spawn=population(g).get(o.id)
+      if(spawn?.o!==o)return false
+      setAbsent(g,g.zone,spawn,true)
+      return true
+    }
+  }
+  function attach(g){
+    if(!g||active===g)return
+    active=g
+    g.living=hooks
+    hooks.enter(g)
+  }
+  return {attach,receive(g,packet){
+    attach(g)
+    if(packet){last=packet;apply(g,g.zone,packet)}
+  }}
+}

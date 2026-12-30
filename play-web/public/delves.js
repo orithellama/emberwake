@@ -193,6 +193,7 @@ export function applyDamage(game,e,amount){
   const floor=e.seals?[0,1,Math.ceil(e.max/3),Math.ceil(e.max*2/3)][e.seals]:0
   const before=e.hp
   e.hp=floor?Math.max(floor,e.hp-amount):e.hp-amount
+  if(e.hp<before)game.living?.hit?.(game,e)
   // Includes sealed hits, venom, bleeds and burns.
   if(e.profile)advancePhase(game,e,e.hp)
   if(floor&&e.hp===floor&&!e.sealed){

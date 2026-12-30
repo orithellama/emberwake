@@ -213,6 +213,25 @@ export function weatherFX(g,game,w,h,quality=2,night=0,kind=weather(game.s),ox=r
     else currents(g,game,w,h,count,t,cx,cy,layer)
     if(surge)stormSky(g,w,h,t,layer,quality,still,cx,cy)
   }
+  if(game.starfall&&!still&&!s.inside){
+    // Sparse gold sparks behind the combat warnings. Use the render clock
+    // only. A pilot's current weather and simulation RNG stay untouched.
+    for(let i=0;i<(quality===1?3:7);i++){
+      const phase=(t*.28+i*.617)%1
+      const x=round(((i*.38197+.18)%1)*w+44-95*phase),y=round(h*phase)
+      const alpha=.8*Math.sin(Math.PI*phase)
+      g.globalAlpha=alpha
+      g.fillStyle='#ffdb72'
+      g.fillRect(x-2,y,5,1)
+      g.fillRect(x,y-2,1,5)
+      g.fillStyle='#fffbd2'
+      g.fillRect(x,y,1,1)
+      for(let j=1;j<=5;j++){
+        g.globalAlpha=alpha*(1-j/6)
+        g.fillRect(x+j,y-3*j,1,2)
+      }
+    }
+  }
   if(game.fx?.length)weatherStrikes(g,game.fx,w,h,ox,oy,quality,still)
   g.restore()
 }

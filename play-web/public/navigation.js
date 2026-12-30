@@ -64,7 +64,7 @@ const sections=[
   ['grimoire','Fighting book','grimoire',['loadout']],
   ['craft','Crafting','hammer',[]],
   ['skills','Skills','star',['professions','adventure','companions','hero','collection']],
-  ['journal','Quests','book',['letters','jobs','localLog','controls','fieldbook','survey','thrones','dungeons','trials','guild']],
+  ['journal','Quests','book',['letters','jobs','localLog','controls','fieldbook','survey','thrones','dungeons','trials','guild','hunts']],
   ['milestones','Milestones','relic',['relics']],
   ['realm','Realm','crown',['village','exchange','council','domain','estate','dispatch']]
 ]

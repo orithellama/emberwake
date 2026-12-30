@@ -25,6 +25,11 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       }
       people=data.players
       blocked=data.blocked
+      // A friend removing or blocking us also closes their thread.
+      const friends=new Set(people.filter(p=>p.friend).map(p=>p.id))
+      const closed=key=>key!=='local'&&key!=='party'&&!friends.has(key)
+      for(const key of unread.keys())if(closed(key))unread.delete(key)
+      for(let i=inbox.length-1;i>=0;i--)if(closed(inbox[i].channel))inbox.splice(i,1)
       badge()
       if(visible())active.paint()
     }).catch(err=>toast(err.message)).finally(()=>{
@@ -65,6 +70,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
     const tabs=new Map()
     const view=active={root,paint,messages(){
       if(chatPaint)chatPaint()
+      else if(!mode&&tab==='Messages')threads()
       else if(!mode&&tab==='Friends')list()
       else if(!mode&&tab==='Players'){
         const chat=pane.querySelector('.partyChat')
@@ -72,7 +78,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       }
       labels()
     }}
-    for(const key of ['Players','Friends','Local chat','Blocked']){
+    for(const key of ['Players','Friends','Messages','Local chat','Blocked']){
       const button=btn(key,()=>{target=null;mode='';tab=key;paint()},'')
       nav.append(button)
       tabs.set(key,button)
@@ -81,19 +87,38 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
     function labels(){
       for(const [key,button] of tabs){
         let count=0
-        if(key==='Friends'){
-          count=people.filter(p=>p.incoming).length
+        if(key==='Friends')count=people.filter(p=>p.incoming).length
+        if(key==='Messages'){
           for(const [id,n] of unread)if(id!=='local'&&id!=='party')count+=n
         }
         if(key==='Players')count=people.filter(p=>p.invited).length+(unread.get('party')||0)
         if(key==='Local chat')count=unread.get('local')
-        button.textContent=withCount(key,count)
+        button.textContent=withCount(key,Math.min(count||0,99))
         button.classList.toggle('current',key===tab)
         button.setAttribute('aria-pressed',String(key===tab))
       }
     }
     function actions(p){
       target=p;mode='actions';paint()
+    }
+    function threads(){
+      const recent=new Map()
+      inbox.forEach((msg,i)=>recent.set(msg.channel,{msg,i}))
+      const friends=people.filter(p=>p.friend).sort((a,b)=>
+        (recent.get(b.id)?.i??-1)-(recent.get(a.id)?.i??-1)||Number(b.online)-Number(a.online)||a.name.localeCompare(b.name))
+      const rows=el('div','socialRows')
+      if(!friends.length)rows.append(helper('Add a friend from Players. You can message each other once they accept.'))
+      for(const p of friends){
+        const msg=recent.get(p.id)?.msg
+        const button=btn('',()=>{target=p;mode='dm';paint()},'socialRow privateThread')
+        button.setAttribute('aria-label','Message '+p.name)
+        const copy=el('span','threadCopy',p.name)
+        copy.append(helper(msg?(msg.mine?'You · ':'')+msg.text:p.online?'Start a conversation':'Friend offline'))
+        button.append(portrait({name:p.name,role:'hero'},false),copy,el('span',unread.get(p.id)?'threadUnread':'desc',
+          withCount(p.online?'Online':'Offline',unread.get(p.id))))
+        rows.append(button)
+      }
+      pane.replaceChildren(helper('Private messages · Friends only · History clears when you disconnect.'),rows)
     }
     async function send(op,id,reason){
       if(busy)return
@@ -164,7 +189,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
           body.append(grid)
         }
         if(h)section('Online highscores',[['Rank',h.rank?'#'+h.rank:'Unranked'],['Level',h.level],['XP',h.xp],['Wins',h.wins],['Clears',h.clears],['Best depth',h.depth]])
-        body.append(helper('Campaign gear and levels come from the last save and do not affect rankings.'))
+        body.append(helper('Equipment and skill levels reflect the last save.'))
         section('Equipment',gear.map(g=>[g.slot,g.name]))
         if(!gear.length)body.append(helper('No saved equipment.'))
         section('Skill levels',levels.map(s=>[s.name,s.level]))
@@ -179,7 +204,10 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       const form=el('form','socialForm'),input=el('input'),submit=el('button','action primary','Send')
       const roster=group?btn('',()=>{mode='';paint()}):null
       if(group)pane.append(roster)
-      else if(p)pane.append(btn('‹ '+p.name,()=>actions(p)))
+      else if(p)pane.append(btn('‹ '+p.name,()=>{
+        if(tab!=='Messages')return actions(p)
+        mode='';target=null;paint()
+      }))
       else pane.append(helper('Nearby players within 140 px. Friends can whisper from anywhere.'))
       input.placeholder=group?'Talk to your party…':p?'Whisper to '+p.name:'Talk to nearby players…'
       input.setAttribute('aria-label','Message')
@@ -222,6 +250,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       input.focus({preventScroll:true})
     }
     function paint(){
+      if(mode==='dm'&&!find(target.id)?.friend){mode='';target=null;tab='Messages'}
       if(mode==='party'&&!party.length)mode=''
       if(mode==='party'&&chatPaint){chatPaint();labels();return}
       if(mode==='inspect')return
@@ -266,6 +295,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
         card.append(choices,helper('Meet in Lantern Quay to exchange supplies.'))
         pane.append(card)
       }else if(mode==='party'||mode==='dm'||tab==='Local chat')conversation(target)
+      else if(tab==='Messages')threads()
       else list()
       labels()
     }

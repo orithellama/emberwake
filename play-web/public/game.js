@@ -366,6 +366,7 @@ export class Game{
     refreshHunt(this)
     stageChapter(this)
     enterDelve(this)
+    this.living?.enter(this)
     if(s.skullUntil||this.cityWatch)enterWatch(this)
     fieldAction(this,'arrive',this.zone)
     if(announce){
@@ -568,6 +569,7 @@ export class Game{
     if(type==='tree')o.kind='stump'
     else o.gone=true
     this.pop(o,'+'+amount+' '+this.itemName(id)+' '+(mineral&&s.drops.harvest%4===0?earnMoney(this,type):''));this.xp(8+(mineral?this.harvestBonus(skill):0),skill)
+    if(this.starfall&&mineral)this.xp(4,skill)
     fieldAction(this,'harvest',{type,id})
     this.sound(skill==='wood'?'chop':skill==='ore'?'mine':'loot')
     if(!pet)this.strike(o.x,o.y)
@@ -910,7 +912,7 @@ export class Game{
     }else this.defeat(enemy)
     return Math.min(damage,before)
   }
-  defeat(enemy){
+  defeat(enemy,assisting=false){
     if(enemy.gone)return
     if(enemy.kind==='cow')return harvestCow(this,enemy)
     if(enemy.wildDanger||enemy.ambush!=null)expeditionKill(this,enemy)
@@ -923,12 +925,13 @@ export class Game{
     const s=this.s
     if(enemy.raid)raidKill(this,enemy)
     else if(enemy.incident)eventKill(this,enemy)
-    else if(!enemy.nightborn)retire(this,enemy)
     const lair=enemy.native?.lair
     const major=lair||enemy.profile
     const training=enemy.elite?Math.max(3,Math.min(15,Math.ceil(enemy.max/120))):enemy.native?.veteran?Math.max(2,Math.min(10,Math.floor(enemy.max/200))):1
     this.train('hunting',major?180:enemy.crawler?25:10*training)
     fieldAction(this,'defeat',enemy)
+    if(!enemy.raid&&!enemy.incident&&!enemy.nightborn&&!assisting)retire(this,enemy)
+    if(this.starfall&&!enemy.boss&&!major)this.xp(10,'combat')
     enemy.gone=true;s.kills++
     if(s.inside==='cave'||runOf(s))courtEvent(this,'hunt')
     const ttl=enemy.kind==='guardian'?.82:.55
@@ -1156,6 +1159,7 @@ export class Game{
       if(e.stunned>0){e.stunned-=dt;if(!e.boss&&!e.champion){e.hit=e.lift=0;e.state=e.pose="";continue}}
       if(e.boss&&!this.p.dungeon)continue
       e.hit=Math.max(0,(e.hit||0)-dt)
+      if(e.observing)continue
       if(e.kind==='cow'){graze(this,e,dt);continue}
       const dist=distance(s,e)
       const guard=e.boss||e.champion

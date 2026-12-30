@@ -18,7 +18,8 @@ Send same-origin JSON POSTs with `Content-Type: application/json` and the matchi
 | GET /api/pilot | Authenticated. Returns `{"name":null}` when uncreated or `{name,hero}`. |
 | POST /api/pilot | Authenticated. Send `{"name":"Piper","hero":{"mask":2,"dye":4,"eyes":1}}`. Use integers 0–4 for mask and 0–5 for dye and eyes. Creates a pilot and campaign together, without occupying a seat. Returns the profile. A taken name or a second creation returns 409. |
 | GET /api/friends/online | Authenticated. Returns `{"friends":[{"name":"Wren","world":1}]}`. Requires mutual friendship, an unexpired seat and a live enabled world. |
-| GET /api/highscores | Public. Choose `metric=xp` (default), `wins`, `clears`, `depth` or `duels`. Optional `world` (1–10), `limit` (1–100) and zero-based `offset` (up to 1,000,000). Returns `rows`. Ties share rank. |
+| GET /api/highscores | Public. Choose `metric=xp` (default), `wins`, `clears`, `depth`, `duels`, `total`, `quests`, `bosses`, `kills` or `skill-<id>`, e.g. `skill-mining`. See [skill IDs](../public/score-skills.js). Optional `world` (1–10), `limit` (1–100) and zero-based `offset` (up to 1,000,000). Returns `rows`. Ties share rank. |
+| GET /api/highscores?pilot=Piper | Public summary of one ranked pilot. Returns `profile` with name, skill levels and XP, total level, quest counts, current chapter, commissions, hunts and kill totals. Unranked pilots return 404. |
 
 ## Hosted private servers
 
@@ -85,12 +86,16 @@ The browser sends at most eight requests awaiting replies and 24 frames per roll
 
 **P** opens social controls. For activities, players open the map with **M** or press **E** at a waystone and choose **Teleports**. **Trade & raids** opens Lantern Quay and **Wilderness** opens its PvP warning. **Duel Arena** opens Sunscar Pit.
 
-Send `{"op":"frontier","requestId":7}` while connected to open Lantern Quay. Send `move` as a waypoint or `stop:true` to cancel movement. Use `command.sequence = me.sequence + 1` from the latest activity response. A `travel` command accepts `village`, `raid`, `expedition`, `arena` or `wilderness`. Both PvP destinations require `optIn:true`. Send `exit:true` before resuming the personal campaign.
+Send `{"op":"frontier","requestId":7}` while connected to open Lantern Quay. Send `move` as a waypoint or `stop:true` to cancel movement. Use `command.sequence = me.sequence + 1` from the latest activity response. A `travel` command accepts `village`, `raid`, `expedition`, `eclipse`, `arena` or `wilderness`. Both PvP destinations require `optIn:true`. Send `exit:true` before resuming the personal campaign.
 
+- Official `sync` replies include `area` when public state changes, with a periodic full refresh. It identifies the map, depleted spawn IDs, live monster positions and HP, and the Starfall flag. The server replays hits and gathers in order. Assists may include a corrected campaign for that pilot alone. Live monster motion and party rooms are transient. Public depletion timers survive a host restart.
+- A trade view can include `trade:true` to read the pilot’s eligible backpack stacks. Official village commands `consign` and `collect` move `item` and `qty` between the backpack and the exchange, with a signed quantity in `exchangeDelta`. A single database transaction commits both inventories. Guild vault actions are `guildDeposit` and leader-only `guildGrant` with recipient `to`.
+- Eclipse requires an Expedition clear. The server uses the authenticated party membership for instance access. Solo players each get a private run. The three floor stamps are awarded on verified guardian damage within 30 seconds of the kill.
 - In the Wilderness, `attack:true` also requires the chosen rival’s ID in `target`. The server checks visibility, range, cooldowns, allies and bank boundaries. Each successful hit renews a one-hour skull. The mint rings protect both sides of the boundary. Guard attacks scale with level.
 - A `deposit` or `withdraw` command at the bank moves the entire stack of `item`. In town, `list` takes `item`, `qty`, `want`, `price` and `buyer` (null for a public listing). `take` and `cancel` identify the order. The [activity simulation](../frontier.js) controls supplies, levels, raid rewards, guilds and territory.
 - Poll `duel` without an action for Sunscar Pit status. Use `action:"challenge"` with `target`. Answer with `accept` or `decline` and the match token. A `move` action requires `token`, `round` and a choice of `strike`, `guard` or `feint`. `yield` forfeits and `dismiss` closes the result. See [duel rules](duel.js).
 - XP combines verified campaign gains since server replay was introduced with group activity XP. Raid XP also advances the courier and counts once. Territory wins, expedition clears and depth have separate metrics. Sunscar Pit standings return wins as `duels`, plus `losses` and `draws`. Local and private progress never enters the official board.
+- Skill boards rank by lifetime skill XP. Total level sums all 27 levels. The quest count includes completed chapters, guild quests, village errands, The Black Post and Lodge stories. Skill and adventure boards read the latest saved campaign once per pilot across official worlds. Filtering by world limits eligibility to pilots ranked there. The server reuses public summaries for up to five seconds.
 
 ## Verification
 

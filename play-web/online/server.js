@@ -2,6 +2,7 @@ import {readFile} from 'node:fs/promises'
 import {isIP} from 'node:net'
 import {WebSocketServer,WebSocket} from 'ws'
 import {localAuth,supabaseAuth,fail,validName} from './auth.js'
+import {scoreMetric} from '../public/score-skills.js'
 import {hostWorlds} from './worlds.js'
 import {browserSessions} from './sessions.js'
 import {latencyMonitor} from './metrics.js'
@@ -114,6 +115,13 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
       return {friends:await store.onlineFriends(user)}
     }
     if(pathname==='/api/highscores'){
+      if(q.has('pilot')){
+        const name=q.get('pilot')
+        if(!validName(name))fail(400,'Invalid pilot name.')
+        const profile=await publicRead('pilot/'+name.toLowerCase(),()=>store.rankedPilot(name))
+        if(!profile)fail(404,'Pilot is not ranked.')
+        return {profile}
+      }
       const metric=q.get('metric')??'xp'
       const number=(key,min,max,fallback)=>{
         if(!q.has(key))return fallback
@@ -121,7 +129,7 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics}){
         if(!/^\d+$/.test(val)||Number(val)<min||Number(val)>max)fail(400,'Invalid '+key+'.')
         return Number(val)
       }
-      if(!['xp','wins','clears','depth','duels'].includes(metric))fail(400,'Invalid ranking.')
+      if(!scoreMetric(metric)&&!['xp','wins','clears','depth','duels'].includes(metric))fail(400,'Invalid ranking.')
       const args=[metric,number('world',1,10,null),number('limit',1,100,50),number('offset',0,1000000,0)]
       return {auth:auth.public,rows:await publicRead(args.join('/'),()=>store.highscores(...args))}
     }

@@ -71,6 +71,43 @@ Start at Moth’s landing on Bloomreach (0, 0). Go east for cows, west for coppe
 | Fishing | Breakfast for the Ferryman |
 | Finale | Twenty Signatures |
 
+## Hunter lodge
+
+Open J → Guild quests → Hunter lodge. Take one warrant at a time from Master Fen. Hunt on the planet where you signed up and claim your marks there. Abandoning a warrant costs all progress on it.
+
+- **Warrants** 9
+- **Stories** 4
+- **Diaries** 20
+- **Patterns** 24
+- **Guardian eggs** 4
+
+Gather, fish or fight to find maps. Follow three clues outdoors to recover a seal, 5 marks, 90 Archaeology XP and 55–100 crowns. Check Trophies for guardian eggs. Every 28th matching defeat guarantees a missing egg.
+
+**Spend your marks** Buy Fen’s glass for 12 marks to improve map odds from 1 in 32 to 1 in 16. A field case costs 25 marks and doubles specimens.
+
+**Complete a diary on each planet** Harvest six times, defeat five enemies, visit a village and a city, enter a cave and kill a guardian or lair chief. Claim 12 marks and 160 Astronomy XP. Your local specimen odds improve by one step, for example from 1 in 8 to 1 in 7.
+
+**Collect specimens** Chop trees, mine veins, catch fish or pick flowers and mushrooms. Odds by gathering skill level are Lv. 12 · 1 in 8, Lv. 30 · 1 in 6, Lv. 45 · 1 in 4, Lv. 65 · 1 in 3, Lv. 85 · 1 in 2, Lv. 99 · guaranteed. Each successful study awards 10 XP plus the skill level. Spend specimens in Patterns.
+
+**Follow a treasure map** You can hold one map at a time. Gathering, fishing and kills guarantee one within 60 attempts. Every third warrant also awards a map if you have none. Open Maps at each outdoor clue location and choose Search here.
+
+| Hunter lodge | Unlocks |
+| --- | --- |
+| Stories | The keeper’s last watch · The boiler on platform six · The silent orchard · One seat on the ferry |
+| Hunts | Hunting 1 · Defeat wild enemies outdoors × 4 · 2 marks · Hunting 6 · Clear cave creatures × 3 · 4 marks · Hunting 12 · Hunt creatures of the night × 6 · 7 marks · Hunting 20 · Defeat vault sentries × 4 · 10 marks · Hunting 32 · Hunt veterans and elites × 5 · 14 marks · Hunting 45 · Defeat a guardian × 1 · 17 marks · Hunting 60 · Take down elite enemies × 6 · 22 marks · Hunting 75 · Defeat lair chiefs or deep sentinels × 3 · 28 marks · Hunting 90 · Defeat nine bosses × 9 · 40 marks |
+| Eggs | Briarling · Bloomreach, Coral sea, Opal shelf, Ivory crown, Lantern moor · Furnace imp · Cinderdeep, Frost plain, Bellwood, Hollow forest, Saffron steppe · Nimbus spirit · Highmere, Amber waste, Rain orchard, Solar salt, Night reef · Veil spirit · The Hush, Brass caldera, Mirror fen, Cinnabar delta, Neon Meridian |
+| Grain print | Woodcutting 18 · Seasoned beams · 1 specimen · Woodcutting 36 · Horn bows · 2 specimens · Woodcutting 55 · Ship frames · 3 specimens · Woodcutting 76 · Hollow mast · 4 specimens · Woodcutting 95 · Royal arrow chest · 6 specimens |
+| Core sample | Mining 18 · Geode split · 1 specimen · Mining 36 · Smoked ingots · 2 specimens · Mining 55 · Crystal lattice · 3 specimens · Mining 76 · Siege plating · 4 specimens · Mining 95 · Crown vault · 6 specimens |
+| Pearl scale | Fishing 18 · Scented lure · 1 specimen · Fishing 36 · Reef meal · 2 specimens · Fishing 55 · Prism oil · 3 specimens · Fishing 76 · Deepwater lines · 4 specimens · Fishing 95 · Drowned treasure · 6 specimens |
+| Spore print | Herbalism 18 · Wound dressing · 1 specimen · Herbalism 36 · Spore tea · 2 specimens · Herbalism 55 · Redroot poultice · 3 specimens · Herbalism 76 · Guard incense · 4 specimens · Herbalism 95 · Orchard feast · 6 specimens |
+
+| Planet | Story | Permanent reward |
+| --- | --- | --- |
+| Bloomreach | The keeper’s last watch | A lamp lens · +2 Fishing XP per catch and the Lantern cordial formula. |
+| Cinderdeep | The boiler on platform six | A pressure gauge · +3 Mining XP per vein and the Boiler rivets formula. |
+| Highmere | The silent orchard | A tuning fork · +3 Woodcutting XP per tree and the Singing arrows formula. |
+| The Hush | One seat on the ferry | The ferryman’s seal · +2 marks per warrant and the Last fare formula. |
+
 ## The five orders
 
 Choose a local case in J → Story. Accept one commission at a time. Work performed before acceptance or on another planet does not count. Return outdoors to the named district and choose Report. After the second and fifth jobs, track a cache, follow its pin and interact with the chest.
@@ -127,7 +164,7 @@ Three correct actions in a row earn 110 + 120 + 130 points. Finish layer one wit
 
 ## Friends & co-op
 
-Have the host start a friends server with npm run friends. Open the host’s address, enter a pilot name and the private invitation, then send another player a friend request.
+On an official world, open the map, choose Teleports and select Trade & raids to visit Lantern Quay. Trade directly with another pilot or pool supplies at your guild bank. For self-hosted co-op, run npm run friends and share the private invitation.
 
 - **Menu** P or Menus → Friends
 - **Heal pair** Up to 12 HP each
@@ -148,6 +185,25 @@ Open the map with M or press E at a waystone. Choose Teleports → Trade & raids
 
 Leave Lantern Quay to return to your personal campaign. Rejoin the same world to resume your town activities.
 
+## Quay Exchange
+
+Choose Trade in Lantern Quay. On official worlds, select spare wood, ore, potions or forged equipment and choose To exchange. Send another pilot a direct offer for free. Pick To pack to bring purchases home. Equipped items and two health tonics stay with you.
+
+- **Offers** 4 per owner
+- **Expiry** 24 hours
+- **Price** 1–999 per lot
+
+After building the market, spend 2 Quay crowns per public listing to sell, post a buy order or auction a lot for ten minutes. Type at least two letters to search for forged gear. Listings stay open while you are away. Cancel to recover unsold stock. Bids stay reserved until outbid or settled. Auctions with bids cannot be cancelled.
+
+## Guilds & alliances
+
+Found a guild or accept an invitation at Lantern Quay. Leaders can invite unaffiliated pilots and propose a pact. Build three hall levels for +2 raid damage each. Earn guild achievements for construction, a joint boss kill and capturing territory. The other leader must accept it.
+
+- **Members** Up to 16
+- **Alliances** No friendly fire
+
+Members deposit Quay supplies and trade goods in the guild bank. Only the leader can distribute them. Two different donors unlock +10 max HP. Defeat four expedition guardians together for +2 raid damage. Allied guilds share territory bonuses. When a leader leaves, the next member takes over.
+
 ## Beyond the Quay
 
 Choose Expedition in Lantern Quay. Defeat every sentry to expose the guardian. Ashfall strikes twice, Rime Shelf freezes a wide area, Sunken Vault drains life and Starless Spire targets every pilot.
@@ -157,6 +213,26 @@ Choose Expedition in Lantern Quay. Defeat every sentry to expose the guardian. A
 - **Guardian bounty** 22 crowns and 1–2 shards
 
 Strike the guardian within 30 seconds of victory to record a clear. Each circuit increases the challenge. Bounty limits are shared with Briar Hollow. Open ? for the server records.
+
+## Eclipse vault
+
+Defeat an Expedition guardian. In Expedition choose Eclipse, or use the ? menu. Invite your crew before entering. Each party gets a separate vault. Solo pilots can enter alone. Break the sentries first. At Glass Gate dodge diagonally, at Mirror Lake avoid healing the guardian, and at Black Sun spread out for the fast cross at half health.
+
+- **Floors** 3
+- **Party** 1–4 pilots
+- **Relic** 1 in 8, guaranteed by clear 10
+
+Hit each guardian in its last 30 seconds and be present for each kill. Earn the Sunbreaker title and gold corona on your first clear. Nightglass Edge automatically adds 8 damage against Quay monsters. If everyone leaves, the run ends.
+
+## Hunting together
+
+Official worlds share trees, ore, forage and roaming monsters on the same planet. One pilot gets the harvest. Find a new tree while the stump regrows. Help defeat a monster to earn your own XP and loot roll.
+
+- **Regrowth** 10–15 real minutes
+- **Monsters** 5 minutes
+- **Starfall** First 5 minutes of every quarter hour
+
+Stay within 300 pixels and deal damage in the last 20 seconds. Story encounters and farms remain personal. During Starfall on the surface get 4 extra XP per tree or ore node and 10 extra XP per ordinary monster.
 
 ## Beacon Hill territories
 

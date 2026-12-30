@@ -148,7 +148,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       return {x,y,i,j,r,frontier,inside,dir,style:slot===1?'axe':slot===2?'pick':slot===6?'bow':style,
         skullUntil:g.s.skullUntil,walking:g.walking,swing:!!g.swing&&g.time-g.swing.start<g.swing.ttl}
     },
-    async play(body,onXP=noop,checkSeat=noop,metrics){
+    async play(body,onXP=noop,checkSeat=noop,metrics,surface){
       const {seq,inputs}=body
       if(Object.keys(body).some(k=>!['op','requestId','seq','inputs','check'].includes(k))||
          body.check!==undefined&&!Number.isSafeInteger(body.check)||!Number.isSafeInteger(seq))invalid()
@@ -177,6 +177,9 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       credit=Math.max(0,credit-duration)
       actions=Math.max(0,actions-actionsNeeded)
       const {level,xp}=sim.game.s
+      // Re-read the shared area *after* pacing. From here to after() there
+      // is no await: a second pilot cannot collect the same final hit.
+      surface?.before(sim.game)
       for(const [op,...a] of inputs){
         switch(op){
           case 'viewport':sim.viewport(...a);break
@@ -188,6 +191,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
           case 'dismiss':sim.dismiss();break
         }
       }
+      surface?.after(sim.game)
       let earned=sim.game.s.xp-xp
       for(let n=level;n<sim.game.s.level;n++)earned+=nextXP({level:n})
       if(Number.isSafeInteger(earned)&&earned>0)onXP(earned)

@@ -60,9 +60,13 @@ function adventure() {
     guide('guide-skills', 'Open K and select a skill to see its XP thresholds. Choose Unlocks only to see rewards.'),
     table(['Group', 'Skills'], referenceRows(page('guide-skills').refs)),
     guide('guide-guilds'), table(['Guild path', 'Quests to look up'], referenceRows(page('guide-guilds').refs)),
+    guide('guide-lodge'), ...page('guide-lodge').steps.map(s=>'**'+s.text+'** '+s.guide),
+    table(['Hunter lodge', 'Unlocks'], referenceRows(page('guide-lodge').refs)),
+    table(['Planet', 'Story', 'Permanent reward'], entries('lodge-story-').map(q=>[q.stats.Planet,q.name,q.stats.Reward])),
     guide('guide-five-orders'), guide('guide-dungeons'), guide('guide-thrones'), guide('guide-trials'),
     ...page('guide-trials').refs.Trials.map(([name, id]) => '**' + name + '** ' + page(id).description),
-    guide('guide-coop'), guide('shared-frontier'), guide('shared-expedition'), guide('shared-arena'), guide('shared-wilderness'), guide('shared-bank'), guide('guide-saves'), guide('guide-mobile')
+    guide('guide-coop'), guide('shared-frontier'), guide('shared-market'), guide('shared-guild'),
+    guide('shared-expedition'), guide('shared-eclipse'), guide('shared-overworld'), guide('shared-arena'), guide('shared-wilderness'), guide('shared-bank'), guide('guide-saves'), guide('guide-mobile')
   )
 }
 

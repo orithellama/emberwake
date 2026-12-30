@@ -1,7 +1,6 @@
 import {validName,fail} from './auth.js'
 import {gearInfo,gearCount,slots} from '../public/gear.js'
-import {rank,trades} from '../public/professions.js'
-import {skillLevel} from '../public/progression.js'
+import {skillSummary} from './rankings.js'
 import {W,H} from '../public/world.js'
 
 const radius=140
@@ -24,17 +23,14 @@ function appearance(s={}){
     const item=gearInfo(id)
     if(item.slot===slot.id)gear.push({slot:slot.label,name:item.name})
   }
-  const levels=trades.map(t=>({name:t.name,level:rank(s??{},t.id)}))
-  for(const [key,name] of [['combat','Combat'],['fire','Firemaking'],['craft','Crafting']]){
-    const xp=s?.skill?.[key]
-    levels.push({name,level:skillLevel(Number.isSafeInteger(xp)&&xp>=0?xp:0)})
-  }
+  const levels=skillSummary(s??{}).map(({name,level})=>({name,level}))
   return {gear,levels,totalLevel:levels.reduce((sum,v)=>sum+v.level,0)}
 }
 
 export async function community(store,id,roster){
   const online=new Map(),edges=new Map()
   const edge=(a,b)=>edges.get(a)?.get(b)
+  const friends=(a,b)=>edge(a,b)==='friend'&&edge(b,a)==='friend'
   function set(a,b,kind){
     if(!kind)return edges.get(a)?.delete(b)
     if(!edges.has(a))edges.set(a,new Map())
@@ -80,7 +76,7 @@ export async function community(store,id,roster){
   function sync(p,frontier){
     const active=frontier.active(p.id)
     if(active!==!!p.shared){p.shared=active;revision++}
-    const events=p.events.splice(0).filter(e=>!e.from||!hidden(p,{id:e.from}))
+    const events=p.events.splice(0).filter(e=>e.kind==='dm'?friends(e.from,e.target):!e.from||!hidden(p,{id:e.from}))
     return {events,revision}
   }
   function social(p,frontier){
@@ -94,7 +90,7 @@ export async function community(store,id,roster){
       if(next==='block')blocked.push({id:key,name:target.name})
       if(hidden(p,target))continue
       const peer=online.get(key)
-      players.push({party:!!p.party&&p.party===peer?.party,invited:p.invite?.by===peer&&!!peer&&p.invite.until>Date.now(),id:key,name:target.name,online:online.has(key),friend:next==='friend',
+      players.push({party:!!p.party&&p.party===peer?.party,invited:p.invite?.by===peer&&!!peer&&p.invite.until>Date.now(),id:key,name:target.name,online:online.has(key),friend:friends(p.id,key),
         sent:next==='request',incoming:edge(key,p.id)==='request',frontier:frontier.active(key)})
     }
     return {players,blocked,party:p.party?[...p.party].map(q=>q.name):[]}
@@ -204,14 +200,14 @@ export async function community(store,id,roster){
       return {name:q.name,...q.look,highscores}
     }
     if(op==='chat'){
-      if(edge(p.id,q.id)!=='friend')fail(403,'Private messages are for friends.')
+      if(!friends(p.id,q.id))fail(403,'Private messages are for friends.')
       const e={kind:'dm',from:p.id,target:q.id,name:p.name,text:message(body.text)}
       send(q,e);send(p,e)
       return {ok:true}
     }
     fail(400,'Unknown action.')
   }
-  return {enter,leave,hidden,sync,rpc,friend:(p,q)=>edge(p.id,q.id)==='friend',save(p,campaign){p.look=appearance(campaign)}}
+  return {enter,leave,hidden,sync,rpc,friend:(p,q)=>friends(p.id,q.id),save(p,campaign){p.look=appearance(campaign)}}
 }
 
 function message(text){

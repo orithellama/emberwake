@@ -9,6 +9,7 @@ import {itemArt} from './pack-art.js'
 import {journalScene} from './art/journal.js'
 import {bonuses,gearInfo} from './gear.js'
 import {surveys} from './starfields.js'
+import {lodgePanel} from './lodge-panel.js'
 
 const memory=new WeakMap()
 const pictures=['cow','villager','angel','ship','letter','portal']
@@ -21,7 +22,8 @@ const supplies={
 const state=(s,q)=>s.guild[q.id]?.done?'Complete':s.guild[q.id]?.step===q.steps.length?'Deliver':
   s.guild[q.id]?'Active':guildLock(s,q)?'Locked':'Available'
 
-export function guildPanel(game,body,{el,btn,openPanel,close,toast}){
+export function guildPanel(game,body,{el,btn,openPanel,close,toast,entry}){
+  if(entry==='hunts')return lodgePanel(game,body,{el,btn,openPanel,close,toast})
   const {s}=game
   const view=memory.get(game)||{quest:guildQuests[0].id,recipe:guildRecipes[0].id}
   memory.set(game,view)
@@ -41,7 +43,7 @@ export function guildPanel(game,body,{el,btn,openPanel,close,toast}){
   }
   const ledger=btn('Quests',()=>{filter='';choose(false)},''),workshop=btn('Workshop',()=>choose(true),'')
   const active=btn('Active',()=>{filter='In progress';choose(false)},'')
-  tabs.append(ledger,active,workshop,btn('Journal',()=>openPanel('journal'),''),score)
+  tabs.append(ledger,active,workshop,btn('Hunter lodge',()=>openPanel('hunts'),''),btn('Journal',()=>openPanel('journal'),''),score)
   side.append(pick,list);stage.append(side,page);body.append(tabs,stage)
   function wiki(id){
     const a=el('a','guildWiki','Guide ↗')

@@ -360,8 +360,8 @@ a.action{display:inline-flex;align-items:center;color:var(--cream);text-decorati
 
 /* Official world player actions and whispers */
 #worldPilots[data-news]:not([data-news=""])::before{content:attr(data-news);position:absolute;right:-5px;top:-6px;line-height:1;padding:1px 5px;background:#b33754;border:2px solid var(--ink);border-radius:6px;color:var(--cream);font-size:18px}
-.worldSocial .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-.worldSocial .tabs button{padding-inline:4px;white-space:nowrap}
+.worldSocial .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.worldSocial .tabs button{padding-inline:4px;white-space:normal}
 .worldSocial .tabs .current{color:var(--gold);border-color:#efba77}
 .socialRow,.socialName,.pilotActions h3,.socialForm,.pilotProfile{display:flex;align-items:center;gap:8px}
 .socialRow{background:#261932;border:2px solid #5c4166;border-radius:6px;min-height:44px;padding:6px 10px;margin:6px 0}
@@ -369,6 +369,11 @@ a.action{display:inline-flex;align-items:center;color:var(--cream);text-decorati
 .socialName{justify-content:start;min-width:0}
 .socialName>.desc{margin-left:auto}
 .socialName .portrait,.pilotActions .portrait{height:39px;width:39px;flex-shrink:0}
+.privateThread{width:100%;text-align:left}
+.privateThread .portrait{height:39px;width:39px;flex:none}
+.threadCopy{flex:1;min-width:0;text-align:left}
+.threadCopy .desc{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.threadUnread{color:var(--mint)}
 .worldMessages{height:clamp(110px,24dvh,260px);overflow-y:auto;overscroll-behavior:contain;user-select:text;border:2px solid #60426a;border-radius:6px;background:var(--ink);padding:8px 12px;margin:6px 0;line-height:1.25;overflow-wrap:anywhere}
 .worldMessages:empty::after{content:'No messages yet';color:#bdaac8}
 .worldMessages button{color:var(--mint);margin-right:7px}
@@ -399,3 +404,4 @@ a.action.sourceLink{white-space:nowrap;min-height:42px;color:var(--mint)}
 .playerCount::before{content:'';display:inline-block;width:.41em;height:.41em;vertical-align:.09em;margin-right:.38em;background:currentColor;box-shadow:0 0 0 2px var(--ink)}
 #titleOnline{margin-left:1em;font-size:1.13em}
 #worldOnline{font-size:clamp(15px,1.35cqw,20px)}
+#worldOnline.starfall::after{content:"  ✦ Starfall";color:#ffe382}

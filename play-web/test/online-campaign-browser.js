@@ -3,6 +3,7 @@
 import {chromium} from 'playwright'
 import {fork} from 'node:child_process'
 import {once} from 'node:events'
+import {setTimeout as wait} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 const port=4472,origin='http://127.0.0.1:'+port
 const server=fork(new URL('../server.js',import.meta.url),['--online-local'],{silent:true,env:{PORT:String(port)}})
@@ -13,37 +14,52 @@ try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM})
   const touch=process.argv.includes('--touch')
   const page=await browser.newPage(touch?{viewport:{width:874,height:402},hasTouch:true,isMobile:true}:{viewport:{width:1366,height:768}})
-  page.setDefaultTimeout(7500)
-  const errors=[],checks=[],requests=new Map()
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('websocket',ws=>{
-    ws.on('framesent',({payload})=>{
-      const data=JSON.parse(payload)
-      requests.set(data.requestId,data)
+  const observer=await browser.newPage()
+  const errors=[],checks=[],observerChecks=[]
+  async function enter(client,name,results){
+    client.setDefaultTimeout(7500)
+    client.on('pageerror',e=>errors.push(name+' · '+e.message))
+    client.on('websocket',ws=>{
+      const requests=new Map()
+      ws.on('framesent',({payload})=>{
+        const data=JSON.parse(payload)
+        if(data.check!==undefined)requests.set(data.requestId,data.check)
+      })
+      ws.on('framereceived',({payload})=>{
+        const data=JSON.parse(payload)
+        if(data.error)errors.push(name+' · '+data.error)
+        if(requests.has(data.requestId)){
+          results.push([requests.get(data.requestId),data.result?.check])
+          requests.delete(data.requestId)
+        }
+      })
     })
-    ws.on('framereceived',({payload})=>{
-      const data=JSON.parse(payload)
-      if(data.error)errors.push(data.error)
-      const req=requests.get(data.requestId)
-      if(req?.check!==undefined)checks.push([req.check,data.result?.check])
+    await client.addInitScript(name=>{
+      const Original=window.WebSocket
+      window.WebSocket=class extends Original{
+        constructor(...args){super(...args);window.testWorldSocket=this}
+      }
+      sessionStorage.setItem('emberwake:online:token',name)
+      sessionStorage.setItem('emberwake:online:name',name)
+      localStorage.setItem('ember:muted','true')
+      localStorage.setItem('ember:quality','1')
+    },name)
+    await client.route('**/main.js',async route=>{
+      const response=await route.fetch()
+      await route.fulfill({response,body:await response.text()+`
+        window.currentState=()=>game.s
+        window.kindAt=id=>game.zone.objects.find(o=>o.id===id)?.kind
+        window.tree=()=>{
+          const t=game.zone.objects.find(o=>o.kind==="tree"&&o.x===152)
+          const b=scene.getBoundingClientRect()
+          return {id:t.id,x:b.x+(view.ox+t.x)*b.width/view.w,y:b.y+(view.oy+t.y-15)*b.height/view.h}
+        }
+      `})
     })
-  })
-  await page.addInitScript(()=>{
-    const Original=window.WebSocket
-    window.WebSocket=class extends Original{
-      constructor(...args){super(...args);window.testWorldSocket=this}
-    }
-    sessionStorage.setItem('emberwake:online:token','Tide')
-    sessionStorage.setItem('emberwake:online:name','Tide')
-    localStorage.setItem('ember:muted','true')
-    localStorage.setItem('ember:quality','1')
-  })
-  await page.route('**/main.js',async route=>{
-    const response=await route.fetch()
-    await route.fulfill({response,body:await response.text()+'\nwindow.currentState=()=>game.s;window.tree=()=>{const t=game.zone.objects.find(o=>o.kind==="tree"&&o.x===152);const b=scene.getBoundingClientRect();return [b.x+(view.ox+t.x)*b.width/view.w,b.y+(view.oy+t.y-15)*b.height/view.h]}\n'})
-  })
-  await page.goto(origin+'/?world=1')
-  await page.locator('#landing').waitFor({state:'hidden'})
+    await client.goto(origin+'/?world=1')
+    await client.locator('#landing').waitFor({state:'hidden'})
+  }
+  await Promise.all([enter(page,'Tide',checks),enter(observer,'Pine',observerChecks)])
   await page.waitForTimeout(600)
   const press=k=>page.keyboard.press(k)
   const game=()=>page.evaluate(()=>currentState())
@@ -86,13 +102,42 @@ try{
   await page.locator('#panel .close').click()
   assert.equal((await game()).hero.mask,3)
   await page.waitForTimeout(400)
-  const coords=await page.evaluate(()=>tree())
-  await page.mouse.click(...coords)
-  await page.waitForTimeout(4900)
+  const {id,x,y}=await page.evaluate(()=>tree())
+  assert.equal(await observer.evaluate(id=>kindAt(id),id),'tree')
+  const before=await observer.evaluate(()=>currentState().bag)
+  await page.mouse.click(x,y)
+  await Promise.all([page,observer].map(client=>client.waitForFunction(id=>kindAt(id)==='stump',id)))
+  // Wait for a verified replay on each connection after the shared change.
+  // Entering the activity menu pauses campaign input batches.
+  const required=Math.max(2,checks.length+1),watched=observerChecks.length
+  const deadline=Date.now()+7500
+  while((checks.length<required||observerChecks.length===watched)&&Date.now()<deadline)await wait(50)
+  assert.ok(checks.length>=required&&observerChecks.length>watched)
+  assert.deepEqual(await observer.evaluate(()=>currentState().bag),before)
   const s=await game()
   assert.equal(s.style,'staff')
   assert.ok(s.steps>old.steps)
   assert.ok(s.xp>old.xp,'cutting a tree should earn verified XP')
+  const click=name=>{
+    const button=page.getByRole('button',{name,exact:true})
+    return touch?button.tap():button.click()
+  }
+  await press('m')
+  await click('Teleports')
+  await click('Trade & raids')
+  await click('Trade')
+  const item=page.getByLabel('Backpack item',{exact:true})
+  await item.waitFor()
+  const key=(await item.inputValue()).slice(5)
+  assert.equal(s.bag[key],1)
+  await click('To exchange')
+  await page.waitForFunction(key=>currentState().bag[key]===0,key)
+  await page.getByText('Spare in pack 0 · At exchange 1').waitFor()
+  await click('To pack')
+  await page.waitForFunction(key=>currentState().bag[key]===1,key)
+  await click('Close activity menu')
+  await click('‹ Teleports')
+  await click('Close')
   await press('p')
   await page.getByRole('button',{name:'Leave world',exact:true}).click()
   await page.waitForURL('**/worlds.html')
@@ -113,12 +158,11 @@ try{
   await page.locator('#loading').waitFor({state:'hidden'})
   assert.equal(await page.evaluate(()=>window.beforeReconnect),oldPage)
   assert.equal((await game()).xp,s.xp)
-  assert.ok(checks.length>=2)
-  assert.equal(checks.filter(([a,b])=>a!==b).length,0,JSON.stringify(checks))
+  for(const pair of [...checks,...observerChecks])assert.equal(pair[0],pair[1])
   assert.deepEqual(errors,[])
   const ranks=await (await page.request.get(origin+'/api/highscores')).json()
   assert.equal(ranks.rows[0].xp,s.xp)
-  console.log('Verified movement, combat, menus, appearance, harvest, rejoin and online XP.',checks.length,'matching state checks.')
+  console.log('Verified movement, combat, menus, appearance, shared harvest, Quay transfers, rejoin and online XP.',checks.length+observerChecks.length,'matching state checks.')
 }finally{
   await browser?.close()
   server.kill()

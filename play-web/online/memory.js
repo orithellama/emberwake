@@ -2,14 +2,25 @@
 import {randomUUID} from 'node:crypto'
 import {newGame} from '../public/game.js'
 import {initialHero,lobbyProfile} from './pilot.js'
+import {scoreMetric} from '../public/score-skills.js'
+import {adventureBoards,findRankedPilot,publicProgress} from './rankings.js'
 
 const conflict=message=>{throw Object.assign(Error(message),{status:409})}
 export function memoryStore(ids=[1]){
   const accounts=new Map(), sessions=new Map(), edges=new Map()
   const worlds=ids.map(id=>({id,capacity:100,seed:413,online:0,available:false,scores:[]}))
   const duels=new Map()
+  const snapshots=new Map()
   const world=id=>worlds.find(w=>w.id===id)
   const byName=name=>[...accounts.values()].find(a=>a.name.toLowerCase()===name.toLowerCase())
+  function profiles(){
+    const result=[]
+    for(const {id,name,campaign} of accounts.values()){
+      const ranked=worlds.filter(w=>w.scores.some(row=>row.id===id)).map(w=>w.id)
+      if(ranked.length)result.push({name,worlds:ranked,progress:publicProgress(campaign)})
+    }
+    return result
+  }
   function create(user,name,hero){
     if(accounts.has(user))conflict('This account already has a pilot.')
     if(byName(name))conflict('That pilot name is taken.')
@@ -37,7 +48,7 @@ export function memoryStore(ids=[1]){
     async acquire(id){
       const w=world(id)
       w.available=true
-      return {seed:w.seed,capacity:w.capacity,records:[]}
+      return {seed:w.seed,capacity:w.capacity,state:structuredClone(snapshots.get(id)),records:[...accounts.values()].map(({id,name})=>({id,name}))}
     },
     async heartbeat(id,host,ids){return ids.filter(key=>sessions.has(key))},
     async release(id){
@@ -102,11 +113,16 @@ export function memoryStore(ids=[1]){
     },
     async saveCampaign(key,data){sessions.get(key).account.campaign=structuredClone(data)},
     async leave(key){leave(key)},
-    async checkpoint(id,host,state,scores){
+    async checkpoint(id,host,state,scores,transfers=[]){
+      for(const [key] of transfers)if(sessions.get(key)?.w.id!==id)conflict('Exchange session expired.')
+      for(const [key,data] of transfers)sessions.get(key).account.campaign=structuredClone(data)
+      snapshots.set(id,structuredClone(state))
       world(id).scores=scores
       duels.set(id,structuredClone(state.duels??{}))
     },
-    async highscores(metric,worldId,limit,offset){
+    async rankedPilot(name){return findRankedPilot(profiles(),name)},
+    async highscores(metric,worldId=null,limit=50,offset=0){
+      if(scoreMetric(metric))return adventureBoards(profiles())(metric,worldId,limit,offset)
       const totals=new Map()
       const names=new Map([...accounts.values()].map(a=>[a.id,a.name]))
       for(const w of worlds){

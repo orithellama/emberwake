@@ -10,6 +10,7 @@ import {argumentsByLevel} from './bargain.js'
 import {charters} from './charters.js'
 import {milestones,batchSizes} from './progression.js'
 import {bladeRanks,recipes,weapons} from './game.js'
+import {contracts,disciplines as studies,patterns,stories,studyRanks} from './lodge-data.js'
 
 const techniques={swordsmanship:['sword'],archery:['bow','gun'],magic:['staff']}
 const bill=cost=>Object.entries(cost).map(([id,n])=>n+' '+guildLabel(id)).join(' · ')
@@ -26,6 +27,18 @@ export function skillUnlocks(t,s){
   const add=(level,title,art=t.art,detail='',gear)=>levels.push({level,title,art,detail,gear})
   add(1,t.name+' basics',t.art,t.desc+(techniques[t.id]?' Direct damage earns 1 extra XP per 4 against elites, 5 against veterans and bosses, or 12 against ordinary foes with at least 100 HP.':''))
   add(99,t.name+' mastery cape','star','Courier → Awards · Wear this woven cape.')
+  const study=studies[t.id]
+  if(study)for(const [level,odds] of studyRanks){
+    add(level,study[0]+' · '+(odds===1?'Guaranteed':'1 in '+odds),study[2],
+      study[1]+' to study it. Each specimen gives 10 XP plus your skill level. Spend specimens in Hunter lodge → Patterns.')
+  }
+  if(t.id==='hunting')for(const q of contracts){
+    add(q.level,q.name,'bow','Hunter lodge · '+q.goal+' × '+q.count+' for '+q.marks+' marks.')
+  }
+  for(const r of patterns)if(r.skill===t.id){
+    const needs=r.story?stories.find(q=>q.id===r.story).name:r.notes+' × '+study[0]
+    add(r.level,r.name,t.art,'Hunter lodge → Patterns · '+needs+' · '+ingredients(r.cost)+' → '+bill(r.gain))
+  }
   if(t.action){
     add(2,t.action,t.art,'Professions · '+ingredients(t.cost)+' → '+bill(s?localYield(s,t.gain):t.gain))
   }else add(2,t.reward,'compass')

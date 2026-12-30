@@ -8,6 +8,13 @@ Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in 
 
 Explore planets, develop 27 skills, uncover hidden letters and build a settlement. Play through your own story alongside other couriers. Form parties, join a guild, trade at the Quay Exchange or enter the duel arena. [Explore all the game features and skills](play-web/README.md).
 
+## Things to try in World 1
+
+- Hunt a roaming monster together. Each contributor earns their own loot roll. Trees and ore disappear for everyone and grow back in place.
+- Take a warrant from Master Fen in **Quests → Guild quests → Hunter lodge**. Follow treasure maps, hatch guardian pets and complete planetary diaries.
+- Move backpack supplies to the Quay Exchange or share them through a guild bank. Form a party and clear an Expedition to unlock the three-floor Eclipse vault.
+- Select a name on [Highscores](https://emberwake.world/highscores.html) to see the pilot’s skills, completed quest count and story chapter.
+
 ## Choose a platform
 
 | Project | What’s here |

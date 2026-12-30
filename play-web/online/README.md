@@ -28,7 +28,8 @@ Use a source checkout with Node 22.9 or later. Run `npm ci`, then `npm run onlin
 
 ### What players share
 
-- **Enter** opens local chat within 140 game pixels. Planets, interiors and activity zones have separate audiences. Friends in the same official world can whisper from farther away.
+- **Enter** opens local chat within 140 game pixels. Planets, interiors and activity zones have separate audiences.
+- **P → Messages** lists your friends, recent private conversations and unread counts. You can whisper anywhere in the same world once both pilots agree to be friends. Removing or blocking a friend ends the conversation. Message history stays in the current session and clears on disconnect.
 - **P** opens friends and social actions. Right-click or long-press a pilot to **Inspect** their name, equipped gear, skill levels, total level and highscore summary. Personal gear and levels reflect the last checkpoint. **Settings → Profile** allows one rename.
 
 Open the map with **M** or press **E** at a waystone. Choose **Teleports** for these destinations.
@@ -37,7 +38,9 @@ Open the map with **M** or press **E** at a waystone. Choose **Teleports** for t
 - **Wilderness** opens a PvP warning. Confirm to enter. Target a rival and attack outside the mint bank ring. A successful hit marks the attacker for one real hour from the latest hit. The skull persists across reconnects. Level-scaled guards attack marked pilots at Lantern Quay and in campaign towns and ports. Watch the dotted shot lines and step out of red circles. Take shelter in a bank or inside its mint ring. Wilderness kills grant no ranked wins.
 - **Duel Arena** opens Sunscar Pit for one-on-one duels with equal health, no stakes and a five-minute practice window for rematches after a scored fight. Duels give no skull.
 
-**Highscores** combines existing group XP and newly earned campaign XP on one online board. Earlier personal saves receive no retroactive credit. Raid XP also advances the main courier and is counted once. Separate rankings cover territory wins, expedition clears, depth and Sunscar Pit wins. Solo, private servers and the loopback demo never contribute to official rankings.
+**Highscores** combines group XP and verified campaign XP on one online board. Earlier personal saves receive no retroactive online XP. Raid XP advances the main courier and counts once. Separate rankings cover territory wins, expedition clears, depth and Sunscar Pit wins. Solo, private servers and the loopback demo never contribute to official rankings.
+
+Select a pilot to see all 27 skill levels and XP, total level, current story chapter, quest progress, hunts and kill counts. The dropdown ranks pilots by each skill, total level, completed quests, monsters or bosses. These boards use the latest persisted official campaign for each ranked pilot. Older saves retain existing skill and quest progress. The boss counter starts when the Lodge update begins recording kills. Each player appears once across worlds. Public profiles omit IDs, locations, inventory, bank contents, contacts and story decisions.
 
 ### How the game stays responsive
 

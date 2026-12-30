@@ -11,6 +11,7 @@ import {harvestStack,raw,costPlan,ingredientPlan} from './harvests.js'
 import {cargoArt} from './cargo.js'
 import {adjustStack,capacity,fitsPack,knownStack,packFull,stacks} from './pack.js'
 import {itemArt} from './pack-art.js'
+import {pets} from './lodge-data.js'
 
 // New arrivals use town stables rather than increasing wild encounter rates.
 const stable={
@@ -60,6 +61,8 @@ const kinds={
     trait:'Loyal',work:'Protects you by striking enemies who give chase. Protecting your flank builds trust.',
     source:'Help a resident on two separate days and offer 32 crowns during conversation. Three trail partners can join the roster.'}
 }
+for(const pet of pets)kinds[pet.kind]={...pet,skill:'summoning',cost:{},flies:true,bossPet:true,
+  source:'Defeat guardians or lair chiefs. Check Hunter lodge → Trophies for the planets that drop this egg.'}
 const species=Object.keys(kinds)
 const wild=['fox','elk','lynx']
 const traits={
@@ -178,6 +181,11 @@ function recruit(g,kind,id=kind,name=kinds[kind].name,v=0){
   return save(g,name+' joined your party','level')
 }
 const inTown=g=>!g.s.inside&&(g.zone.type==='harbor'||wards.includes(g.zone.type)||!!g.zone.estateName)
+export function hatchTrophy(g,kind){
+  const i=pets.findIndex(p=>p.kind===kind)
+  if(i<0||g.s.ledger?.scales[i]!==28||owns(g.s,kind))return false
+  return recruit(g,kind)
+}
 export function adopt(g,kind){
   if(!Object.hasOwn(stable,kind)||owns(g.s,kind))return false
   if(!inTown(g))return fail(g,'Visit a town or village to adopt')
@@ -323,6 +331,21 @@ function help(g,o){
     const duration=.45+distance(g.trailPet,item)/180
     g.trailPet.leap={x:item.x,y:item.y,until:g.time+duration,duration}
     return true
+  }else if(o.kind==='briarling'){
+    if(s.hp>=g.max)return false
+    g.heal(Math.min(g.max-s.hp,6))
+    o.cooldown=25
+  }else if(o.kind==='nimbusling'){
+    if(s.adventure.stamina>=80)return false
+    s.adventure.stamina=value(s.adventure.stamina+8)
+    g.pop(s,'+8 stamina','#9cffe2')
+    o.cooldown=12
+  }else if(o.kind==='veilling'){
+    if(s.adventure.mana>=g.maxMana)return false
+    const n=Math.min(6,g.maxMana-s.adventure.mana)
+    s.adventure.mana+=n
+    g.pop(s,'+'+Math.floor(n)+' mana','#8fbaff')
+    o.cooldown=20
   }else if(o.kind==='wisp'){
     if(s.hp>=g.max)return false
     g.heal(Math.min(g.max-s.hp,4+Math.floor(o.bond/25)))
@@ -338,11 +361,12 @@ function help(g,o){
     s.adventure.stamina=value(s.adventure.stamina+12)
     g.pop(s,'+12 stamina','#9cffe2')
     o.cooldown=15
-  }else if(o.kind==='lynx'||o.kind==='recruit'){
+  }else if(o.kind==='lynx'||o.kind==='recruit'||o.kind==='furnaceling'){
     const enemy=g.zone.objects.find(e=>monsters.includes(e.kind)&&!e.gone&&!e.boss&&!e.champion&&e.hp>1&&distance(e,s)<64&&(e.alert>g.time||e.state==='windup'))
     if(!enemy||s.adventure.stealth)return false
-    const damage=Math.min(enemy.hp-1,(o.kind==='lynx'?6:4)+Math.floor(o.bond/20))
+    const damage=Math.min(enemy.hp-1,(o.kind==='furnaceling'?8:o.kind==='lynx'?6:4)+Math.floor(o.bond/20))
     enemy.hp-=damage;enemy.hit=.16
+    g.living?.hit?.(g,enemy)
     g.pop(enemy,'−'+damage,'#93ffda')
     g.fx.push({x:enemy.x,y:enemy.y-5,nova:13,ttl:.32,life:.32,color:'#afffe2'})
     o.cooldown=o.kind==='lynx'?3.8:3
@@ -428,6 +452,7 @@ export function tickCompanions(g,dt){
 const noMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
 const sprites=new Map()
 const tones={
+  ...Object.fromEntries(pets.map(p=>[p.kind,p.colors])),
   dog:['#66313f','#a75035','#df863c','#ffbf61','#fff1c2'],
   cat:['#413267','#635b91','#9c91c7','#d1c5ee','#fff5e6'],
   hare:['#775484','#977fa8','#e5cff1','#fff8ed','#ffb6c3'],
@@ -532,6 +557,21 @@ function sprite(kind,frame=0,left=false,variant=0,pose=''){
       line(22,h+2,27,h+3,B)
       dot(26,h-1,5,3,N);dot(27,h-1,3,2,gold);dot(29,h-3,2,2,N);dot(29,h-3,1,1,D)
     }
+  }else if(kinds[kind].bossPet){
+    const y=asleep?7:10+up,h=asleep?0:[2,0,-2,0][f]
+    for(const dir of [-1,1]){
+      const x=16+dir*6
+      for(let i=0;i<6;i++)line(x,y-3+i,x+dir*(8-i),y+5+h-i,i===0?N:i<3?B:D)
+      dot(x+dir*8,y+8+h,1,2,E)
+      for(let i=0;i<7;i++)dot(x+Math.floor(dir*i/2)-1,y+3+i,3,1,N)
+      for(let i=0;i<6;i++)dot(x+Math.floor(dir*i/2),y+3+i,1,1,i<2?B:gold)
+    }
+    oval(16,y,7,7,N);oval(16,y,6,6,A);oval(16,y+1,6,5,C)
+    oval(16,y+1,5,3,N)
+    for(const x of [13,18])dot(x,y+1,2,asleep?1:3,D)
+    dot(11,y-3,11,2,B);dot(14,y-4,5,2,gold);dot(16,y-4,1,3,E)
+    for(let i=-1;i<=1;i++)dot(15+i*3,y+6,2,3-Math.abs(i),gold)
+    dot(12,y+5,8,2,gold);dot(15,y+6,2,2,E)
   }else if(kind==='wisp'){
     const y=asleep?8:11+up
     for(const dir of [-1,1]){
@@ -975,7 +1015,7 @@ export function companionPanel(g,body,show,close){
 export function companionPages(){
   return species.map(kind=>{
     const spec=kinds[kind]
-    const stats={Personality:spec.trait,Cost:describe(spec.cost),Care:kind==='beetle'?'1 part':'1 workshop ration'}
+    const stats={Personality:spec.trait,Cost:spec.bossPet?'Guardian egg':describe(spec.cost),Care:kind==='beetle'?'1 part':'1 workshop ration'}
     if(wild.includes(kind)){
       stats.Hunting='Level '+spec.level+' · Defeat enemies or mix bait to train'
       stats.Sightings='Rare · Search separate wilderness regions for a rose heart'

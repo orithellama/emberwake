@@ -6,6 +6,9 @@ import {community} from './social.js'
 import {duelArena} from './duel.js'
 import {validate} from '../public/voyage.js'
 import {onFrontier,planetSeed} from '../public/frontier.js'
+import {overworld} from './overworld.js'
+import {exchange} from '../public/exchange-goods.js'
+import {nextXP} from '../public/progression.js'
 
 function scores(state){
   // Ranked XP counts server-earned adventure XP plus group activity XP once.
@@ -63,20 +66,32 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
     const roster=new Map(records.map(p=>[p.id,p])), players=new Map()
     let pending,writing,renewing,expires=Date.now()+25000
     const people=await community(store,id,roster)
-    const frontier=createFrontier({mode,seed,records:roster,initialState:state,hidden:people.hidden,onSave:s=>{pending=s},tickMs:32})
+    const official=mode==='official',living=official?overworld(state?.living):null
+    let ledger=state,failed=false
+    const frontier=createFrontier({mode,seed,records:roster,initialState:state,exchange:official?exchange:null,hidden:people.hidden,onSave:s=>{ledger=pending=s},tickMs:32})
     const bind=mode==='pvp'?(await import('./open-combat.js')).createOpenCombat({players,frontier,people}):null
     const duels=duelArena({records:state?.duels,save:frontier.recordDuels,active:frontier.active,hidden:people.hidden})
     function check(){
-      if(Date.now()>=expires)fail(503,'World unavailable. Please reconnect.')
+      if(failed||Date.now()>=expires)fail(503,'World unavailable. Please reconnect.')
     }
-    function checkpoint(){
+    function checkpoint(batch=[]){
       if(writing)return writing
+      if(failed)return
+      living?.sweep()
       duels.tick()
       frontier.save()
-      if(!pending)return
-      const snapshot=structuredClone(pending)
+      if(!pending&&!living?.dirty&&!batch.length)return
+      const snapshot=structuredClone(ledger)
+      if(living)snapshot.living=living.snapshot()
       pending=null
-      writing=store.checkpoint(id,owner,snapshot,scores(snapshot))
+      writing=store.checkpoint(id,owner,snapshot,scores(snapshot),batch)
+        .catch(error=>{
+          // A failed exchange may have changed both ledgers in memory.
+          // Stop the lease before any independent save can expose half.
+          failed=true
+          onFault(id,error)
+          throw error
+        })
         .finally(()=>{writing=null})
       return writing
     }
@@ -108,8 +123,16 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
       if(pilot.campaign.hero)pilot.campaign.hero.name=pilot.name
       const prior=frontier.courier(player.id,pilot.campaign)
       if(prior.skullUntil)pilot.campaign.skullUntil=prior.skullUntil
-      let simulation,dirty=false,writing,checkpointAt=0,previousXP=prior.xp
-      let damaged=false
+      let simulation,dirty=false,saving,checkpointAt=0,previousXP=prior.xp
+      let damaged=false,assisted=false,transferring
+      const terrain=living?.seat(player,()=>players.has(key)&&!frontier.active(player.id),(game,enemy)=>{
+        const {xp,level}=game.s
+        game.defeat(enemy,true)
+        let earned=game.s.xp-xp
+        for(let n=level;n<game.s.level;n++)earned+=nextXP({level:n})
+        frontier.courier(player.id,game.s,Math.max(0,earned))
+        dirty=assisted=true
+      })
       const markHit=()=>{dirty=true;damaged=true}
       function simulate(){
         if(!simulation){
@@ -134,14 +157,16 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
         return earned
       }
       const persist=async()=>{
-        if(writing)await writing
+        if(transferring)await transferring
+        if(failed)return
+        if(saving)await saving
         if(!dirty)return
         const data=simulation.state
         if(!campaignValid(data,seed))fail(409,'Unable to checkpoint. Previous save kept.')
         const snapshot=structuredClone(data)
         dirty=false
-        writing=store.saveCampaign(key,snapshot).catch(error=>{dirty=true;throw error}).finally(()=>{writing=null})
-        await writing
+        saving=store.saveCampaign(key,snapshot).catch(error=>{dirty=true;throw error}).finally(()=>{saving=null})
+        await saving
         people.save(player,snapshot)
         checkpointAt=Date.now()
       }
@@ -156,6 +181,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           if(left)return
           left=true
           players.delete(key)
+          terrain?.leave()
           duels.leave(player)
           people.leave(player)
           frontier.leave(player.id)
@@ -170,12 +196,12 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
               check()
               if(left)fail(409,'Already left.')
               transport?.check()
-            },transport?.metrics)
+            },transport?.metrics,terrain)
             dirty=true
             if(bind&&player.game!==simulation.game)bind(player,simulation.game,markHit)
             player.pos=simulation.position
             if(!checkpointAt)checkpointAt=Date.now()
-            if(!writing&&Date.now()-checkpointAt>=15000){
+            if(!saving&&Date.now()-checkpointAt>=15000){
               checkpointAt=Date.now()
               void persist().catch(()=>{console.error('Campaign checkpoint deferred.',id)})
             }
@@ -193,6 +219,12 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
               peers.push({id:p.id,name:p.name,pos:b,friend:people.friend(player,p)})
             }
             const reply=surface({players:peers,world:id,online:players.size,...people.sync(player,frontier)})
+            const area=terrain?.sync()
+            if(area)reply.area=area
+            if(assisted){
+              reply.assist=simulation.state
+              assisted=false
+            }
             if(damaged){
               const {hp,adventure:{mana,stamina,recoveryIn}}=simulation.state
               reply.wounded=hp>0?{hp,adventure:{mana,stamina,recoveryIn}}:simulation.state
@@ -204,9 +236,30 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           if(body.op==='duel')return duels.rpc(player,body)
           if(body.op==='frontier'){
             if(duels.busy(player.id)&&!body.exit)fail(409,'Finish your duel in Sunscar Pit first.')
-            const result=frontier.handle(player,body)
+            const exchangeRequest=official&&(body.command?.kind==='consign'||body.command?.kind==='collect')
+            // Wait before touching either ledger. From the final lease
+            // check through checkpoint() we own the next database write.
+            if(exchangeRequest){
+              if(saving)await saving
+              while(writing)await writing
+            }
+            check()
+            if(left)fail(409,'Already left.')
+            const pack=official&&(body.trade===true||exchangeRequest)?simulate().state:null
+            const result=frontier.handle(player,body,pack)
             const earned=credit()
             if(earned)result.earned=earned
+            if(result.exchangeDelta){
+              const data=structuredClone(pack)
+              dirty=false
+              transferring=(async()=>{
+                await checkpoint([[key,data]])
+                check()
+                people.save(player,data)
+                checkpointAt=Date.now()
+              })()
+              try{await transferring}finally{transferring=null}
+            }
             return shared(result)
           }
           if(body.op==='save'){
@@ -249,7 +302,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
   }
   for(const [ms,task] of [[8000,'heartbeat'],[3000,'checkpoint']]){
     timers.push(setInterval(()=>{
-      for(const [id,world] of worlds)world[task]()?.catch(error=>onFault(id,error))
+      for(const [id,world] of worlds)world[task]()?.catch(error=>{if(task==='heartbeat')onFault(id,error)})
     },ms))
   }
   return {worlds,close,stopDuels(){for(const world of worlds.values())world.stopDuels()}}
