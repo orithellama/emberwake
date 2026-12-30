@@ -133,16 +133,10 @@ function openPanel(guide,download=false){
 const devices=document.querySelectorAll('#downloads [data-device]')
 function selectDevice(platform){
   for(const button of devices)button.setAttribute('aria-pressed',String(button.dataset.device===platform))
-  const mac=platform==='macOS'
-  $('installTitle').textContent=mac?'macOS 13+ · Intel and Apple silicon':platform+' · Play from your Home Screen'
-  $('installHelp').textContent=mac
-    ?'You can also open emberwake.world in Safari and choose File → Add to Dock on macOS 14 or later.'
-    :'Open emberwake.world in Safari. Tap Share → Add to Home Screen → Add to install the web app.'
-  $('appleBuild').href=$('downloads').querySelector('.appleSource').href.replace('Xcode.zip',mac?'macOS-universal.zip':platform+'-Simulator.zip')
-  $('appleBuild').textContent=mac?'Download for Mac ↓':'Download '+platform+' Simulator build ↓'
-  $('installNote').textContent=mac
-    ?'Developer preview. This app is not notarized and macOS may block it.'
-    :'Developer preview for Xcode on Mac only. The native app isn’t on the App Store yet.'
+  $('installTitle').textContent=platform+' · Coming soon'
+  $('installHelp').textContent=platform==='macOS'
+    ?'On macOS 14 or later, open emberwake.world in Safari and choose File → Add to Dock.'
+    :'Open emberwake.world in Safari and tap Share → Add to Home Screen → Add.'
 }
 for(const button of devices)button.onclick=()=>selectDevice(button.dataset.device)
 $('downloadApps')?.addEventListener('click',()=>{

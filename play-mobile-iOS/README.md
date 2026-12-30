@@ -41,4 +41,4 @@ In Xcode, choose an iPhone 16 Pro simulator and press **Test**. The UI tests cov
 
 For manual local play, set the scheme's Run environment variable `EMBER_TEST_PORT` to `4498`. Only Debug simulator builds accept this option, which always uses loopback. Remove it to use the live site.
 
-GitHub Actions builds an unsigned device app, compiles the UI tests and packages an iPhone Simulator build. To run the simulator download, unzip it and drag Emberwake.app onto a running iPhone simulator. Distribution requires your own signing and release process. The source is available under the [MIT license](../LICENSE).
+GitHub Actions builds an unsigned device app, compiles the UI tests and packages an iPhone Simulator build. To run the simulator build from the workflow artifacts, unzip it and drag Emberwake.app onto a running iPhone simulator. Distribution requires your own signing and release process. The source is available under the [MIT license](../LICENSE).

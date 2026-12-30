@@ -42,13 +42,15 @@ npm start
 
 Open [the local game](http://127.0.0.1:4281/). For a temporary multiplayer world on the same computer, use `npm run online:local` from `play-web` and open [port 4360](http://127.0.0.1:4360/). The demo accepts local names without email and discards its world when it stops.
 
-## Apple developer preview
+## Apple apps
 
-Use **Download** on the [game menu](https://emberwake.world/) or open the [Apple downloads](https://github.com/orithellama/emberwake/releases/tag/apple-v1.0.0). For a normal iPhone or iPad, visit the game in Safari and use **Share → Add to Home Screen**. The two mobile app downloads require Xcode Simulator on a Mac. The Mac developer build is ad hoc signed and macOS may block it. For a local build, open the relevant project in Xcode.
+The iPhone, iPad and Mac apps are in development. Public downloads will be available after Apple’s review. **Download** on the [website](https://emberwake.world/) shows each platform’s status. The native apps omit that button. On iPhone and iPad, you can already play in Safari and use **Share → Add to Home Screen**.
+
+For a local developer build, open the relevant Xcode project.
 
 - [iPhone](play-mobile-iOS/README.md) and [iPad](play-iPad/README.md) share game navigation, session recovery, touch feedback and controller settings.
 - [Mac](play-macOS/README.md) uses native AppKit windows and menus.
-- Keep all the folders together when extracting the Xcode download. All three apps use [shared Swift code](play-apple/) and load the hosted game in WebKit. Each app keeps its own sign-in session.
+- Keep all the folders together when extracting an Xcode source archive. All three apps use [shared Swift code](play-apple/) and load the hosted game in WebKit. Each app keeps its own sign-in session.
 
 Run `./play-apple/package-source.sh` from a Git checkout to package the Apple sources at the current commit.
 
