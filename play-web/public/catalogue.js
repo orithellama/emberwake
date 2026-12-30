@@ -236,7 +236,7 @@ export function guidePages() {
       Journal:'J Quest log · Story · Guild quests · Dungeons · Twelve Thrones · Starfall Trials · Letters · Fieldbook',Activities:'Professions · Fish · Forge · Z Build mode',
       Realm:'L Realm overview · U My settlement · Growth · War & aid',Travel:'M World map · Ships · Ship upgrades · Take off',
       System:'H Guide · P Friends · Esc Settings'},
-    'Use the pencil beside the hotbar to customize all eight shortcuts. To trade at a shop or use Crown Bank, visit the building in person.',
+    'Open Menus → Hotbar to customize all eight shortcuts. Right-click a slot or press and hold it on a touchscreen to edit it directly. To trade at a shop or use Crown Bank, visit the building in person.',
     ['guide-hotbar','guide-skills','guide-pack','guide-gear','guide-housing','ship-moth','guide-coop'])
   const refs={Combat:[],Gathering:[],Artisan:[],Advanced:[]}
   for(const t of trades)refs[t.group].push([t.name,'profession-'+t.id])
@@ -270,7 +270,7 @@ export function guidePages() {
     'Check the timer beneath the clock. Find the four guardian powers in Menus → Relics.',
     ['trophy-0','trophy-1','trophy-2','trophy-3'])
   add('potions','Health tonics, mana potions & food',['icon','potion'],
-    'Brew drinks in Craft → Camp or buy them at a general store. Use a bottle in the backpack or pin it with the pencil beside your hotbar. Choose Items → Mana potion to keep a refill ready.',
+    'Brew drinks in Craft → Camp or buy them at a general store. Drink from the backpack or open Menus → Hotbar, select a slot and choose Items → Mana potion to keep a refill ready.',
     {'Health tonic':'36 HP · 2 mushrooms + 1 flower · default key 4','Mana potion':'40% of max MP, rounded up · 1 aether + 2 flowers',
       'Ion fizz':'35 MP and −80 thirst · 1 flask drink + 1 aether · requires thirst',
       Mushroom:'14 HP and −20 hunger · default key 5','Fish meals':'18–48 HP',Campfire:'Full health',Chapel:'Full health for 1 flower',

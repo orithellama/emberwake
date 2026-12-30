@@ -9,7 +9,7 @@ const widgets={
 }
 const groups={
   nav:{menus:'Menus',inventory:'Backpack',book:'Fighting book',journal:'Journal',shortcut:'Friends / map',settings:'Settings'},
-  quickTray:{...Object.fromEntries(Array.from({length:8},(_,i)=>['slot'+(i+1),'Slot '+(i+1)])),editBar:'Edit hotbar'},
+  quickTray:Object.fromEntries(Array.from({length:8},(_,i)=>['slot'+(i+1),'Slot '+(i+1)])),
   combat:{guard:'Guard',switch:'Weapon switch',special:'Special',blink:'Teleport'}
 }
 const transient=['arrival','bossBar','toast']
@@ -80,9 +80,8 @@ export function installHudLayout(hud){
   }
   function measure(entry){
     const rect=box(entry.node)
-    const extra=entry.id==='quickTray'?'#editBar':entry.id==='player'?'#level':null
-    if(extra&&rect.w){
-      const addon=box(hud.querySelector(extra))
+    if(entry.id==='player'&&rect.w){
+      const addon=box(hud.querySelector('#level'))
       const left=Math.min(rect.x,addon.x),top=Math.min(rect.y,addon.y)
       rect.w=Math.max(rect.x+rect.w,addon.x+addon.w)-left
       rect.h=Math.max(rect.y+rect.h,addon.y+addon.h)-top
@@ -188,7 +187,7 @@ export function installHudLayout(hud){
     refreshSlots(){
       const slots=hud.querySelector('#hotbar').children
       for(const e of entries){
-        if(e.parent!=='quickTray'||e.id==='editBar')continue
+        if(e.parent!=='quickTray')continue
         sizes.unobserve(e.node)
         e.node=slots[Number(e.id.slice(4))-1]
         sizes.observe(e.node)

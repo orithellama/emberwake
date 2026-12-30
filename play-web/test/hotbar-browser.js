@@ -36,6 +36,7 @@ async function visit(width,height){
   await press('Continue')
   await loc('#landing').waitFor({state:'hidden'})
   assert.equal(await loc('#hotbar .slot').count(),8)
+  assert.equal(await loc('#quickTray button').count(),8)
   await shot('play')
   if(!mobile)await slot(4).click({button:'right'})
   else if(engine===chromium){
@@ -68,7 +69,9 @@ async function visit(width,height){
   else await page.keyboard.press('4')
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).bag.manaPotion===2,key)
   assert.ok((await saved()).adventure.mana>=40)
-  await press('Edit hotbar')
+  await press('Backpack (B)')
+  await press('Go to Hotbar')
+  await loc('.railLink[data-page="hotbar"][aria-current="page"]').waitFor()
   await press('Gear')
   await press('Pickaxe')
   assert.equal((await saved()).hotbar[2],'weapon')
@@ -97,7 +100,8 @@ async function visit(width,height){
     assert.ok(await slot(1).evaluate(b=>b.classList.contains('active')))
     await page.keyboard.press('3')
     assert.ok(await slot(3).evaluate(b=>b.classList.contains('active')))
-    await press('Edit hotbar')
+    await press('Menus (N)')
+    await press('Hotbar')
     if(engine===chromium){
       const preview=loc('.barPreview .slot')
       await preview.nth(3).dragTo(preview.nth(5))

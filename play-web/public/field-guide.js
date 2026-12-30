@@ -54,7 +54,7 @@ const guides=[
     ['Shelter','Stay near a fire or return to town to banish hunters. Rain dims campfires. Rest at one to heal and save a checkpoint.']
   ]],
   ['Tools & fishing','fish','villager','Gather and cook supplies','Use quick slots 1–8 to change tools, heal or make camp.',[
-    ['Edit hotbar','Tap the pencil, right-click a slot or press and hold it. Choose a number and an action. Picking an action already on the bar swaps the two shortcuts.'],
+    ['Edit hotbar','Open Menus → Hotbar and choose a slot, or edit it directly with a right-click or long press. Pick an action. Choosing one already on the bar swaps the two shortcuts.'],
     ['Mana potion','Brew 1 aether and 2 flowers in Craft → Camp or buy a potion at a general store. Drink from your backpack or put it on the hotbar to restore 40% of maximum mana.'],
     ['Harvest','Hold E or the action button for four or five chops to fell a tree. Each tree, log or vein gives one piece of the named material. Skill levels, tools and kits add XP when you finish a tree or vein.'],
     ['Refine','Select timber or ordinary ore in Backpack → Refine → Refine one. You spend one piece to make forge stock. Refined ore has a 25% chance to give aether.'],

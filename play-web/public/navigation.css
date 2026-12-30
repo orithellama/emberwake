@@ -19,7 +19,7 @@
 .openMenus{gap:4px;margin-left:auto;padding-left:7px}
 .openMenus canvas{width:1.18em}
 #menuIndex footer,.directory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-#menuIndex footer{grid-template-columns:repeat(4,minmax(0,1fr))}
+#menuIndex footer{grid-template-columns:repeat(5,minmax(0,1fr))}
 .directory{min-height:0;overflow:auto;padding:3px;scrollbar-width:thin}
 .directory,.directory *{touch-action:pan-y}
 .directory section{
@@ -67,7 +67,7 @@
   #menuIndex{display:grid;grid-template:min-content minmax(0,1fr)/auto 1fr auto;gap:4px 13px;padding:9px 12px}
   #menuIndex header{display:contents}
   #menuIndex header button{grid-column:3;grid-row:1}
-  #menuIndex footer{grid-column:2;grid-row:1;grid-template-columns:1.45fr repeat(3,1fr);gap:3px}
+  #menuIndex footer{grid-column:2;grid-row:1;grid-template-columns:1.45fr repeat(4,1fr);gap:3px}
   #menuIndex footer .menuLink{gap:3px;padding:1px;font-size:17px}
   .directory{grid-column:1/-1;grid-row:2}
   .menuLink{min-height:clamp(23px,calc(11.5cqh - 14px),36px)}

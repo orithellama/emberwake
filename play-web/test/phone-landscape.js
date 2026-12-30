@@ -188,7 +188,8 @@ async function phone(browser,viewport,insets){
   await page.getByText(/^1 online$/).waitFor()
   await check('#worldOnline')
   await check('#player',{wide:true})
-  for(const id of ['#region','#quest','#worldPilots','#minimap','#joystick','#attack','#use','#dodge','#guard','#switch','#special','#blink','#quickTray','#editBar'])await check(id)
+  for(const id of ['#region','#quest','#worldPilots','#minimap','#joystick','#attack','#use','#dodge','#guard','#switch','#special','#blink','#quickTray'])await check(id)
+  assert.equal(await page.locator('#quickTray button').count(),8)
   assert.equal(await page.locator('#hotbar .slot').count(),8)
   for(const item of await page.locator('#nav button:visible,#hotbar .slot').all())await check(item)
   // Both axes turn with the playfield. Test the actual hit rectangles,
@@ -204,7 +205,8 @@ async function phone(browser,viewport,insets){
     return collisions
   })
   assert.deepEqual(overlaps,[])
-  await tap('#editBar')
+  await tap(button('Menus (N)'))
+  await tap(button('Hotbar'))
   await check('#modal[data-panel="hotbar"] #panel',{wide:true})
   await tap(button('Close'))
   await tap('#minimap')

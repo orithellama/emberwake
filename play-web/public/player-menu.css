@@ -18,7 +18,7 @@
 #panel:has(.playerRail)>.body{min-height:0}
 .playerRail{
   position:absolute;left:7px;top:7px;bottom:7px;width:calc(var(--rail) - 7px);
-  display:grid;grid-template-rows:1.45fr repeat(8,minmax(0,1fr));
+  display:grid;grid-template-rows:1.45fr;grid-auto-rows:minmax(0,1fr);
   background:linear-gradient(90deg,#2a1a33,#25182f 76%,#1f1429);
   padding:6px 8px 9px;gap:4px;border-right:2px solid #77455c;
   box-shadow:2px 0 #25152d;isolation:isolate
@@ -46,7 +46,7 @@
 }
 @container(max-width:925px) or (max-height:525px){
   #modal[data-panel] #panel:has(>.playerRail){--rail:55px;--gutter:12px}
-  .playerRail{padding:4px 5px 6px;grid-template-rows:repeat(8,minmax(0,1fr));gap:3px}
+  .playerRail{padding:4px 5px 6px;grid-template-rows:none;gap:3px}
   .railBadge,.playerRail .railLink span{display:none}
   .playerRail .railLink{justify-content:center;padding:0}
   .railLink canvas{width:29px}

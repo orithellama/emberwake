@@ -110,7 +110,7 @@ export function combatPages(){
     ['guide-casting','guide-techniques','art-staff','art-water','art-fire','art-spark','adventure-guardian','adventure-spells'])
 
   add('hotbar','Custom hotbar',['icon','editBar'],
-    'Tap the pencil beside the bar, right-click a shortcut or hold it on a touchscreen. Select a number and choose an action. Choosing one already on the bar swaps the two slots. Each courier saves a separate layout.',
+    'Open Menus → Hotbar and choose a slot. You can also right-click a slot or press and hold it on a touchscreen to edit it directly. Pick an action. Choosing one already on the bar swaps the two slots. Each courier saves separate shortcuts.',
     {'Defaults 1–4':defaults.slice(0,4).map(id=>actions.get(id).name).join(' · '),
       'Defaults 5–8':defaults.slice(4).map(id=>actions.get(id).name).join(' · '),
       Items:'Show the remaining supply. Try Mana potion or Ion fizz.',

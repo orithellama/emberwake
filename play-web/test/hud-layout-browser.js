@@ -62,24 +62,26 @@ async function exercise(browser,origin,title,viewport,insets){
     if(title)assert.equal(await find('#hud').count(),0,'Title must discard its preview')
     assert.deepEqual(await page.evaluate(()=>window.stray),[],'Editor activated a gameplay control')
   }
-  async function drag(id,dx,dy){
+  async function drag(id,dx,dy,guides=[]){
     const handle=editor.locator('button[data-hud-id="'+id+'"]')
     await handle.waitFor()
     const p=center(await handle.boundingBox()),before=center(await rect(id))
     // The playfield turns clockwise on a phone held upright.
     const x=rotated?-dy:dx,y=rotated?dx:dy
+    const send=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
     if(mobile){
-      const send=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
       await send('touchStart',{id:1,...p})
       for(const f of [.25,.5,1])await send('touchMove',{id:1,x:p.x+x*f,y:p.y+y*f})
-      await send('touchEnd')
     }else{
       await page.mouse.move(p.x,p.y)
       await page.mouse.down()
       await page.mouse.move(p.x+x,p.y+y,{steps:5})
-      await page.mouse.up()
     }
+    for(const axis of guides)await editor.locator('.hudGuide'+axis).waitFor({state:'visible'})
+    if(mobile)await send('touchEnd')
+    else await page.mouse.up()
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)))
+    assert.equal(await editor.locator('.hudGuideX:visible,.hudGuideY:visible').count(),0,'Guides cleared on release')
     const box=await rect(id),after=center(box)
     assert.ok(Math.abs(after.x-before.x-x)<12&&Math.abs(after.y-before.y-y)<12,id+' should follow the pointer in both axes')
     if(mobile)assert.ok(box.x>=insets.left-1&&box.y>=insets.top-1&&
@@ -88,6 +90,20 @@ async function exercise(browser,origin,title,viewport,insets){
   }
 
   await open(true)
+  // Aim slightly off the lines. Check the rendered widgets in playfield
+  // coordinates so portrait rotation and unequal safe insets are exercised.
+  const logical=b=>rotated?{x:b.y,y:viewport.width-b.x-b.width,width:b.height,height:b.width}:b
+  const screen=logical(await editor.boundingBox()),player=logical(await rect('player'))
+  const banner=await rect('region'),start=logical(banner)
+  const left=logical(await drag('region',player.x+3-start.x,screen.height*.62-center(start).y,['X']))
+  assert.ok(Math.abs(left.x-player.x)<1,'Banner snaps to the left edge of the health panel')
+  const middle=center(screen).x
+  const top=logical(await drag('region',middle+3-center(left).x,player.y-1.5-left.y,['X','Y']))
+  assert.ok(Math.abs(center(top).x-middle)<1,'Banner centers inside the safe area')
+  assert.ok(Math.abs(top.y-player.y)<1,'Banner at '+top.y+' should align with the health panel at '+player.y)
+  await tap('#hudUndo')
+  await tap('#hudUndo')
+  same(await rect('region'),banner,'Undo snapped movement')
   const initial=await rect('minimap')
   const moved=await drag('minimap',mobile?-38:-186,mobile?84:122)
   await tap('#hudLarger')
@@ -115,6 +131,7 @@ async function exercise(browser,origin,title,viewport,insets){
     saved.attack=await drag('attack',-18,-124)
   }
   await tap('[data-hud-id="quickTray"]')
+  assert.equal(await find('#quickTray button').count(),8)
   await tap('#hudRows')
   await tap('#hudRows')
   assert.equal(await find('#quickTray').getAttribute('data-hud-rows'),'2')

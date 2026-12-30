@@ -18,7 +18,7 @@ const groups=[
   ['Travel',[
     ['map','World map','map','M'],['hangar','Ships','pilot'],['upgrades','Ship upgrades','gear'],['launch','Take off','warp']]],
 ]
-const system=[['trials','Starfall Trials','star'],['controls','Guide','book','H'],['friends','Friends','portal','P'],['settings','Settings','gear','Esc']]
+const system=[['trials','Starfall Trials','star'],['controls','Guide','book','H'],['friends','Friends','portal','P'],['hotbar','Hotbar','editBar'],['settings','Settings','gear','Esc']]
 export const shortcuts={n:'menus',i:'inventory'}
 for(const [,entries] of [...groups,['System',system]]){
   for(const [id,,,key] of entries)if(key)shortcuts[key==='Esc'?'escape':key.toLowerCase()]=id
@@ -60,6 +60,7 @@ export function menuIndex(current,{el,btn,visit,dismiss}){
 const sections=[
   ['inventory','Backpack','bag',['money','fish']],
   ['equipment','Equipment','shield',['armory']],
+  ['hotbar','Hotbar','editBar',[]],
   ['grimoire','Fighting book','grimoire',['loadout']],
   ['craft','Crafting','hammer',[]],
   ['skills','Skills','star',['professions','adventure','companions','hero','collection']],

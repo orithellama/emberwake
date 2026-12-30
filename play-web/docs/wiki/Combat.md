@@ -32,7 +32,7 @@ The first three styles have starter weapons. Equipping an upgrade keeps it out o
 
 ## Custom hotbar
 
-Tap the pencil beside the bar, right-click a shortcut or hold it on a touchscreen. Select a number and choose an action. Choosing one already on the bar swaps the two slots. Each courier saves a separate layout.
+Open Menus → Hotbar and choose a slot. You can also right-click a slot or press and hold it on a touchscreen to edit it directly. Pick an action. Choosing one already on the bar swaps the two slots. Each courier saves separate shortcuts.
 
 - **Defaults 1–4** Main weapon · Wood axe · Pickaxe · Health tonic
 - **Defaults 5–8** Eat mushroom · Campfire · Bow / crossbow · Quick spell
@@ -46,7 +46,7 @@ Clear slot leaves one space empty. Reset restores all eight defaults. If you cle
 
 ## Health tonics, mana potions & food
 
-Brew drinks in Craft → Camp or buy them at a general store. Use a bottle in the backpack or pin it with the pencil beside your hotbar. Choose Items → Mana potion to keep a refill ready.
+Brew drinks in Craft → Camp or buy them at a general store. Drink from the backpack or open Menus → Hotbar, select a slot and choose Items → Mana potion to keep a refill ready.
 
 - **Health tonic** 36 HP · 2 mushrooms + 1 flower · default key 4
 - **Mana potion** 40% of max MP, rounded up · 1 aether + 2 flowers

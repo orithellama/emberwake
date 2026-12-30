@@ -31,10 +31,16 @@
   background-size:28px 28px;background-position:center;isolation:isolate;
   font:20px/1 var(--font);-webkit-touch-callout:none
 }
-#hudEditor:before,#hudEditor:after{content:'';position:absolute;pointer-events:none;background:var(--mint);opacity:0}
-#hudEditor:before{width:1px;height:100%;left:50%}
-#hudEditor:after{height:1px;width:100%;top:50%}
-#hudEditor.alignedX:before,#hudEditor.alignedY:after{opacity:.8}
+.hudGuides{position:absolute;inset:0;z-index:3;pointer-events:none}
+.hudGuides i{position:absolute;background:var(--mint);box-shadow:0 0 3px #1d0938}
+.hudGuideX{top:0;width:1px;height:100%}
+.hudGuideY{left:0;width:100%;height:1px}
+.hudGuides .hudGapX,.hudGuides .hudGapY{background:var(--gold)}
+.hudGapX{height:2px}
+.hudGapY{width:2px}
+.hudGapX:after,.hudGapY:after{content:'';position:absolute;border:solid var(--gold)}
+.hudGapX:after{inset:-4px 0;border-width:0 2px}
+.hudGapY:after{inset:0 -4px;border-width:2px 0}
 .hudHandles{position:absolute;inset:0}
 #hudEditor button:active{translate:none}
 .hudHandles button{
@@ -69,7 +75,9 @@
 }
 .hudBar button:disabled{opacity:.45}
 .hudBar button:enabled:is(:hover,:focus-visible),.hudPicker button:hover{background-color:#704763}
-#hudUndo,.hudPicker .hudTools button{margin-left:auto}
+#hudSnap,.hudPicker .hudTools button{margin-left:auto}
+#hudSnap[aria-pressed=true]{color:var(--mint);background:#214447;box-shadow:inset 0 0 0 1px #6fc9b9}
+#hudSnap[aria-pressed=true]:before{content:'✓ '}
 #hudEditor #hudSave{background:#ffcb64;color:#451b34;text-shadow:none;padding-inline:19px;box-shadow:inset 0 -3px #e08a55}
 #hudGrip{
   min-width:24px;align-self:stretch;padding:0;box-shadow:none;cursor:move;touch-action:none;
@@ -99,8 +107,8 @@
   .hudFade output{display:none}
   .hudFade input{width:100%;margin:0}
 }
+@container(max-width:545px){.hudDevice{display:none}}
 @container(max-width:485px){
-  .hudDevice{display:none}
   .hudDetail{flex-wrap:wrap}
   .hudOptions{flex:1 1 290px}
   .hudTools strong{font-size:1.05em}

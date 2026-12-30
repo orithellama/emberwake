@@ -59,7 +59,7 @@ Open **Backpack → Craft → Camp**. Each batch grants 15 Crafting XP and 15 Al
 
 For fruit tonics, add a Roseberry and a Dewpear, an Emberplum and a Frostaloe, two Cloudberries, or a Nightcurrant and a Dusknectar. A mushroom eaten on its own restores up to 14 HP and reduces hunger by 20 and exhaustion by 5.
 
-To carry a mana potion into a fight, tap the pencil by the [eight quick slots](wiki/Combat.md), choose a slot and assign the drink. You keep the bottle if your mana is full.
+To keep a mana potion ready, open **Menus → Hotbar**, select one of the [eight quick slots](wiki/Combat.md#custom-hotbar) and choose **Items → Mana potion**. You can also right-click a slot or press and hold it on a touchscreen to edit it directly. You keep the bottle if your mana is full.
 
 ## Grow a cutting
 

@@ -1,3 +1,5 @@
+import {alignHud} from './hud-alignment.js'
+
 function element(tag,cls='',text=''){
   const el=document.createElement(tag)
   el.className=cls
@@ -56,8 +58,12 @@ export function openHudEditor(ctx){
   const grip=button('hudGrip','',()=>{},'Move layout panel')
   const heading=element('strong','','HUD layout')
   const platform=element('span','hudDevice',ctx.touch?'Touch':'Desktop')
+  const snap=button('hudSnap','Snap',()=>{
+    snap.setAttribute('aria-pressed',String(snap.getAttribute('aria-pressed')!=='true'))
+  },'Snap to edges, centers and equal spacing')
+  snap.setAttribute('aria-pressed','true')
   const save=button('hudSave','Save',commit)
-  head.append(grip,heading,platform,undo,reset,button('hudCancel','Cancel',cancel),save)
+  head.append(grip,heading,platform,snap,undo,reset,button('hudCancel','Cancel',cancel),save)
   const edit=element('div','hudTools hudDetail')
   const choose=button('hudPick','Controls',showPicker,'Choose a control')
   const hint=element('span','hudHint',ctx.touch?'Drag a control or move this panel by the grip.':'Drag a control to move it. Use the arrow keys for fine adjustments.')
@@ -172,16 +178,43 @@ export function openHudEditor(ctx){
     const {w,h}=dimensions()
     return {x:limit((b.x-4)/Math.max(1,w-b.w-8)),y:limit((b.y-4)/Math.max(1,h-b.h-8))}
   }
-  function move(e,x,y,snap){
-    const {w,h}=dimensions(),b=e.box
-    const cx=(w-b.w)/2,cy=(h-b.h)/2
-    if(snap&&Math.abs(cx-x)<5)x=cx
-    if(snap&&Math.abs(cy-y)<5)y=cy
-    editor.classList.toggle('alignedX',snap&&x===cx)
-    editor.classList.toggle('alignedY',snap&&y===cy)
+  const guides=element('div','hudGuides')
+  guides.setAttribute('aria-hidden','true')
+  function makeGuide(axis){
+    const line=element('i','hudGuide'+axis)
+    const gaps=[element('i','hudGap'+axis),element('i','hudGap'+axis)]
+    guides.append(line,...gaps)
+    const horizontal=axis==='X'
+    return (match,cross)=>{
+      line.hidden=!match
+      for(const gap of gaps)gap.hidden=!match?.gaps
+      if(!match)return
+      line.style[horizontal?'left':'top']=match.line+'px'
+      if(!match.gaps)return
+      const {left,right,gap}=match.gaps
+      for(const [i,mark] of gaps.entries()){
+        mark.style[horizontal?'left':'top']=(i?right-gap:left)+'px'
+        mark.style[horizontal?'top':'left']=cross+'px'
+        mark.style[horizontal?'width':'height']=gap+'px'
+      }
+    }
+  }
+  const guideX=makeGuide('X'),guideY=makeGuide('Y')
+  guideX();guideY()
+  function move(e,x,y,magnetic){
+    const b=e.box,bounds=dimensions()
+    let match
+    if(magnetic&&snap.getAttribute('aria-pressed')==='true'){
+      const peers=entries.filter(p=>p!==e&&!p.handle.hidden&&!ctx.layout[p.id]?.hidden).map(p=>p.box)
+      match=alignHud({...b,x,y},bounds,peers,ctx.touch?9:6)
+      x=match.x?.at??x
+      y=match.y?.at??y
+    }
     Object.assign(ctx.layout[e.id]??={},coordinates({...b,x,y}))
-    ctx.place(e)
+    ctx.place(e,bounds)
     drawHandle(e)
+    guideX(match?.x,b.y+b.h/2)
+    guideY(match?.y,b.x+b.w/2)
   }
   function start(event,e){
     if(drag||event.button!==0)return
@@ -209,13 +242,14 @@ export function openHudEditor(ctx){
       drag.moved=true
       if(e){snapshot();editor.classList.add('moving')}
     }
-    if(e)move(e,x+dx,y+dy,true)
+    if(e)move(e,x+dx,y+dy,!event.altKey)
     else{barPos={x:x+dx,y:y+dy};placeBar()}
   }
   editor.onpointerup=editor.onpointercancel=editor.onlostpointercapture=event=>{
     if(event.pointerId!==drag?.id)return
     drag=null
-    editor.classList.remove('moving','alignedX','alignedY')
+    editor.classList.remove('moving')
+    guideX();guideY()
   }
   editor.onpointerdown=e=>{
     if(e.target===editor||e.target===handles)select(null)
@@ -243,7 +277,7 @@ export function openHudEditor(ctx){
     }
     e.stopImmediatePropagation()
   }
-  editor.append(handles,bar,picker)
+  editor.append(handles,guides,bar,picker)
   world.append(editor)
   world.classList.add('editingHud')
   hud.inert=true

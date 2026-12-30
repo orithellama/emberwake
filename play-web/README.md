@@ -264,11 +264,13 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 **Settings → Controls & HUD → Edit layout** opens a blurred preview from the main menu or in play. Drag the dotted grip to move the editor out of the way. Choose a control to move, resize, fade or hide it. Use the arrow keys for small adjustments or hold Shift for larger steps. Select **Split** on the menu, combat bar or hotbar to move individual buttons. Choose **Group** to put them back together.
 
+While dragging, mint lines indicate aligned edges or centers. Matching gold markers show equal gaps between neighboring controls. Turn off **Snap** or hold **Alt** while dragging for free placement.
+
 Find hidden controls in the dropdown and choose **Show**. **Undo** reverses an edit, **Reset all** restores the defaults and **Cancel** discards the session. **Save** keeps separate touch and desktop layouts in this browser. Clearing site data removes them.
 
-**Customize all eight slots** with the pencil beside the hotbar. Pin supplies, combat actions, weapons, learned spells or menus. Choose an action already on the bar to swap positions. Each save remembers its own layout.
+**Menus → Hotbar** lets you assign actions to all eight slots. Right-click a slot or press and hold it on a touchscreen to edit it directly. Pin supplies, combat actions, weapons, learned spells or menus. Choose an action already on the bar to swap positions. Each courier remembers its own shortcuts.
 
-**Mana potions** restore 40% of maximum MP. Brew one from one aether and two flowers in **Craft → Camp**, or buy one at a general store. Drink from the backpack or assign it under **Edit hotbar → Items**.
+**Mana potions** restore 40% of maximum MP. Brew one from one aether and two flowers in **Craft → Camp**, or buy one at a general store. Drink from the backpack or open **Menus → Hotbar**, select a slot and choose **Items → Mana potion**.
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
@@ -290,7 +292,7 @@ Find hidden controls in the dropdown and choose **Show**. **Undo** reverses an e
 | Dodge | Shift | Boots |
 | Teleport forward, roll or jump | T | Selected movement skill |
 | Use a hotbar shortcut | 1–8 | Tap a slot |
-| Edit hotbar | Right-click a slot or click the pencil | Hold a slot or tap the pencil |
+| Edit hotbar | Menus → Hotbar or right-click a slot | Menus → Hotbar or press and hold a slot |
 | Inventory, gear and crafting | B, G, C | Backpack tabs |
 | Skills | K | Menus → Skills |
 | Quest log, story, letters and Fieldbook | J | Journal |
