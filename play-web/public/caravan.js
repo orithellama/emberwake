@@ -5,6 +5,8 @@ import {occupiedBase} from './obstacles.js'
 
 const {abs,round,floor,min,max,hypot}=Math
 const routes=new WeakMap(),traffic=new WeakMap()
+let tradeRoutes
+export function useTradeRoutes(cache){tradeRoutes=cache}
 const bandOf=site=>floor(site.j/2)
 
 // Use the outermost doorstep as the loading bay so a wagon does not
@@ -122,9 +124,32 @@ function sample(route,d){
   return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}
 }
 
+// A scheduled change of route can hit every player on the same tick. Static
+// roads depend only on the world and the two town coordinates. Never put
+// towns, plot layouts, wagon progress or a pilot's market data in this map.
+function townRoad(s,from,to){
+  if(!tradeRoutes||from.plots||to.plots)return survey(s,from,to)
+  const key=[s.seed,s.r,from.i,from.j,to.i,to.j].join('/')
+  if(!tradeRoutes.has(key)){
+    const path=survey(s,from,to)
+    if(path){
+      for(const node of path.nodes)Object.freeze(node)
+      Object.freeze(path.nodes)
+    }
+    if(tradeRoutes.size>=256)tradeRoutes.delete(tradeRoutes.keys().next().value)
+    tradeRoutes.set(key,path&&Object.freeze({nodes:path.nodes,length:path.length}))
+  }
+  const geometry=tradeRoutes.get(key)
+  return geometry&&{...geometry,from,to}
+}
+
 export function shipment(s,from,to,progress){
-  if(!routes.has(from))routes.set(from,survey(s,from,to))
-  const route=routes.get(from)
+  let link=routes.get(from)
+  if(link?.to!==to||link.seed!==s.seed||link.r!==s.r){
+    link={to,seed:s.seed,r:s.r,route:townRoad(s,from,to)}
+    routes.set(from,link)
+  }
+  const {route}=link
   if(!route)return null
   const d=progress*route.length
   return {route,d,...sample(route,d)}

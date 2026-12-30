@@ -1,5 +1,6 @@
 import {guideURL} from './guide-links.js'
 import {useStreetTerrain} from './town.js'
+import {useTradeRoutes} from './caravan.js'
 import {installTouchControls,byStick} from './touch-controls.js'
 import {updateTouchAction} from './touch-action.js'
 import {validate,readVoyage,writeVoyage,checkpointKey} from './voyage.js'
@@ -1182,6 +1183,7 @@ function run(){
 if(headless){
   boot.mount=campaign=>{
     useStreetTerrain(boot.streetTerrain)
+    useTradeRoutes(boot.tradeRoutes)
     view=new View()
     view.g=document.createElement('canvas').getContext('2d')
     game=new Game(campaign,event)

@@ -12,7 +12,8 @@ import {newGame} from '../public/game.js'
 import {community} from '../online/social.js'
 import {W} from '../public/world.js'
 
-const load=process.argv.includes('--load')
+const soak=process.argv.includes('--soak')
+const load=soak||process.argv.includes('--load')
 const port=load?4364:4363
 const origin='http://127.0.0.1:'+port
 const updateKey=randomBytes(32).toString('hex')
@@ -354,13 +355,17 @@ function reportTimes(label,durations,elapsed){
 // separate clock for each pilot so a single slow response doesn't stall
 // everyone else or conceal time spent waiting behind other players.
 async function crowdedCombat(all,seq){
-  const play=[],sync=[],gaps=[]
+  // Four minutes take a fresh campaign past the 15:00 caravan departure.
+  // That route surveys multiple bridges on the same tick for all pilots.
+  const frames=soak?3000:210
+  const play=[],sync=[],gaps=[],saves=[]
+  let worstAt=0,longest=0
   let moves=0
   const began=performance.now()
   await Promise.all(all.map(async(rpc,i)=>{
     let nextPlay=began+i*.8,nextSync=began+((i*37)%140),previous
     let frame=0
-    while(frame<210){
+    while(frame<frames){
       const acting=nextPlay<=nextSync
       const delay=(acting?nextPlay:nextSync)-performance.now()
       if(delay>0)await sleep(delay)
@@ -374,6 +379,11 @@ async function crowdedCombat(all,seq){
         const result=await rpc('play',{seq:seq+(++frame),inputs})
         play.push(performance.now()-sent)
         assert.equal(result.seq,seq+frame)
+        if(soak&&frame%188===0){
+          const start=performance.now()
+          await rpc('save')
+          saves.push(performance.now()-start)
+        }
         nextPlay=Math.max(nextPlay+80,performance.now())
       }else{
         const result=await rpc('sync',{motion:true})
@@ -381,13 +391,26 @@ async function crowdedCombat(all,seq){
         sync.push(received-sent)
         assert.equal(result.online,100)
         moves+=result.motion?.length??0
-        if(previous)gaps.push(received-previous)
+        if(previous){
+          const gap=received-previous
+          gaps.push(gap)
+          if(gap>longest){longest=gap;worstAt=received-began}
+        }
         previous=received
         nextSync=Math.max(nextSync+140,received)
       }
     }
   }))
   const elapsed=(performance.now()-began)/1000
+  if(soak){
+    assert.equal(saves.length,1500)
+    reportTimes('Player saves',saves,elapsed)
+    const {minutes}=await get('performance/history')
+    assert.ok(minutes.filter(m=>m.milliseconds.play?.count>50000).length>=3,
+      'Expected three complete minutes of active gameplay in the history')
+  }
+  console.log('Delivery gaps over 200 ms:',gaps.filter(ms=>ms>200).length,
+    'of',gaps.length,'· longest gap ended at',Math.round(worstAt),'ms')
   reportTimes('Crowded combat input',play,elapsed)
   reportTimes('Crowded combat sync',sync,elapsed)
   const p99=reportTimes('Crowded combat delivery interval',gaps,elapsed)
