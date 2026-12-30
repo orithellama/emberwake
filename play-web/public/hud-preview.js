@@ -1,4 +1,5 @@
 import {icon} from './art/icons.js'
+import {positionClock} from './hud-readouts.js'
 import {performanceHudEnabled} from './performance-preference.js'
 
 // Illustrate the map without loading terrain generation or a campaign.
@@ -40,7 +41,8 @@ export function previewHud(){
   const hud=fragment.getElementById('hud'),toast=fragment.getElementById('toast')
   for(const n of hud.querySelectorAll('[data-icon]'))n.prepend(icon(n.dataset.icon))
   const count=document.getElementById('titleOnline').textContent.split(' · ')[1]
-  hud.querySelector('#worldOnline').textContent=count?count+' online':'Online'
+  positionClock(hud.querySelector('#clock'),8*60+15)
+  hud.querySelector('.playerTotal').textContent=count||'—'
   hud.querySelector('#performanceHud').hidden=!performanceHudEnabled
   const hotbar=hud.querySelector('#hotbar')
   const icons=['sword','axe','pick','potion','shroom','fire','bow','grimoire']

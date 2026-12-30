@@ -74,6 +74,8 @@ See the [nature guide](docs/nature.md) for habitats, growth times and recipes.
 
 **[Play online](https://emberwake.world/)** in your browser. Choose **Play online**, sign in by email, create your courier on your first visit and select **World 1**. The official site runs online only.
 
+**Pair a phone or tablet** from [Worlds](https://emberwake.world/worlds) on the device where you signed in by email. Choose **Pair device**. On the new device, tap **Scan QR code** on the sign-in screen, or use the phone camera to open the browser. Enter the four digits on the original device, approve and check your pilot name on the new one. Each code expires in two minutes. Signing out of the original session ends its paired sessions too. Camera frames stay on the scanning device.
+
 ### Local and private play
 
 [Download Emberwake v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) and extract the entire ZIP. With Node.js 22 or newer installed, run `node server.js` inside the extracted `Emberwake` folder. The portable version includes its dependencies.
@@ -262,7 +264,9 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 ## Controls
 
-**Settings → Ping & FPS** shows live performance beside the online count. It starts on and remembers your choice on this device. Ping measures how long the world takes to reply to a regular sync, including travel time and server processing. FPS counts frames drawn on your device each second. If ping rises while FPS stays steady, check the connection. If FPS falls while ping stays low, try lowering graphics quality. Low quality caps the frame rate at 30, and mobile play can also settle at 30 while idle.
+Tap the sun or moon under the area name to see the day, time, gravity and weather. Tap the area name to open the map.
+
+The numbers under the minimap show **players online · ping in milliseconds · FPS**. Tap for larger, labeled readings. You can move this strip in the HUD editor. **Settings → Ping & FPS** starts on and remembers your choice on this device. Ping measures how long the world takes to reply to a regular sync, including travel time and server processing. FPS counts frames drawn on your device each second. If ping rises while FPS stays steady, check the connection. If FPS falls while ping stays low, try lowering graphics quality. Low quality caps the frame rate at 30, and mobile play can also settle at 30 while idle.
 
 **Settings → Controls & HUD → Edit layout** opens a blurred preview from the main menu or in play. Drag the dotted grip to move the editor out of the way. Choose a control to move, resize, fade or hide it. Use the arrow keys for small adjustments or hold Shift for larger steps. Select **Split** on the menu, combat bar or hotbar to move individual buttons. Choose **Group** to put them back together.
 

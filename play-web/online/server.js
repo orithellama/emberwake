@@ -5,6 +5,7 @@ import {localAuth,supabaseAuth,fail,validName} from './auth.js'
 import {scoreMetric} from '../public/score-skills.js'
 import {drainSaves,hostWorlds} from './worlds.js'
 import {worldUpdate} from './update.js'
+import {devicePairs} from './device-pair.js'
 import {browserSessions} from './sessions.js'
 import {latencyMonitor} from './metrics.js'
 import {privateServers} from './private-servers.js'
@@ -31,6 +32,7 @@ function limiter(){
 }
 
 function api({store,auth,origin,limit,ip,sessions,privateHost,metrics,update,mutations}){
+  const pair=sessions&&devicePairs({sessions,store})
   const notice=()=>{
     const status=update.status()
     return status.phase==='online'?{}:{update:status}
@@ -69,7 +71,8 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics,update,mut
       if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))fail(403,'Invalid request.')
       return {...await privateHost.request(req,{origin,user:await identity(),addr,limit}),...notice()}
     }
-    if(create||sessions&&['/api/auth/otp','/api/auth/verify','/api/auth/logout'].includes(pathname)){
+    const pairing=!!sessions&&pathname==='/api/auth/pair'
+    if(create||pairing||sessions&&['/api/auth/otp','/api/auth/verify','/api/auth/logout'].includes(pathname)){
       if(req.method!=='POST')fail(405,'POST required.')
       if(req.headers.origin!==origin||!/^application\/json\b/i.test(req.headers['content-type']))fail(403,'Invalid request.')
       if(pathname==='/api/auth/logout'){
@@ -77,7 +80,7 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics,update,mut
         return {ok:true}
       }
       const sending=pathname==='/api/auth/otp'
-      limit((create?'create:':sending?'mail:':'verify:')+addr,sending?10:30,600000)
+      if(!pairing)limit((create?'create:':sending?'mail:':'verify:')+addr,sending?10:30,600000)
       const data=[]
       let size=0
       for await(const chunk of req){
@@ -87,6 +90,10 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics,update,mut
       let input
       try{input=JSON.parse(Buffer.concat(data))}catch{fail(400,'Invalid request.')}
       if(!record(input))fail(400,'Invalid request.')
+      if(pairing){
+        if(input.action!=='watch')limit('pair:'+addr,40)
+        return pair(req,res,input)
+      }
       if(create){
         const user=await identity(input.name)
         if(!record(input.hero)||Object.keys(input).some(k=>!['name','hero'].includes(k))||
@@ -121,7 +128,7 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics,update,mut
       try{
         const user=await sessions.user(req)
         const pilot=await store.lobbyPilot(user)
-        return {authenticated:true,name:null,...pilot}
+        return {authenticated:true,name:null,...pilot,...(await sessions.paired(req)?{paired:true}:{})}
       }catch(error){
         if(error.status===401)return {authenticated:false}
         throw error

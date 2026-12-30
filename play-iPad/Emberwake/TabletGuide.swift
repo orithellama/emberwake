@@ -3,7 +3,7 @@ import UIKit
 
 // The wiki gets its own browser and no game bridge. The original game stays
 // connected, with the same viewport, while the player looks up a location.
-final class TabletGuide: UIView, WKNavigationDelegate {
+final class TabletGuide: UIView, WKNavigationDelegate, WKUIDelegate {
     static let home = URL(string: "https://wiki.emberwake.world/")!
     static func trusted(_ url: URL) -> Bool {
         url.scheme == "https" && url.host?.lowercased() == home.host &&
@@ -60,6 +60,7 @@ final class TabletGuide: UIView, WKNavigationDelegate {
         }
         control("xmark", "Close wiki") { $0.close() }
         web.navigationDelegate = self
+        web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         web.scrollView.keyboardDismissMode = .interactive
         web.isOpaque = false
@@ -120,6 +121,12 @@ final class TabletGuide: UIView, WKNavigationDelegate {
     func close() {
         web.stopLoading()
         removeFromSuperview()
+    }
+
+    // WebKit's default is to prompt. The wiki has no camera or microphone use.
+    func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+                 initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision {
+        .deny
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

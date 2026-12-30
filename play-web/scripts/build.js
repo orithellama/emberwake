@@ -11,6 +11,7 @@ const extras = {
   'three.module.js': 'node_modules/three/build/three.module.js',
   'three.core.js': 'node_modules/three/build/three.core.js',
   'jersey.woff2': 'node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2',
+  'licenses/jsqr.txt': 'node_modules/jsqr/LICENSE',
   'licenses/three.txt': 'node_modules/three/LICENSE',
   'licenses/noble-post-quantum.txt': 'node_modules/@noble/post-quantum/LICENSE',
   'licenses/noble-hashes.txt': 'node_modules/@noble/hashes/LICENSE',

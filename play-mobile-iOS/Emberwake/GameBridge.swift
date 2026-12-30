@@ -14,6 +14,7 @@ final class GameBridge: NSObject, WKScriptMessageHandler {
     (() => {
       const send = name => window.webkit.messageHandlers.emberwake.postMessage(name);
       document.getElementById('downloadApps')?.remove();
+      document.getElementById('scanDevice')?.setAttribute('data-camera', '');
       const settings = document.querySelector('#settings');
       if (settings && document.querySelector('#titlePlay')) {
         const row = document.createElement('div');

@@ -302,6 +302,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       if(population&&online!==lastCount&&Number.isSafeInteger(online)){
         lastCount=online
         population.textContent=online+' online'
+        document.querySelector('#worldStats .playerTotal').textContent=online
         population.title=server===undefined?'Players in World '+world:'Players on this private server'
         population.hidden=false
       }

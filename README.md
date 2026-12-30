@@ -8,6 +8,8 @@ Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in 
 
 Explore planets, develop 27 skills, uncover hidden letters and build a settlement. Play through your own story alongside other couriers. Form parties, join a guild, trade at the Quay Exchange or enter the duel arena. [Explore all the game features and skills](play-web/README.md).
 
+**Playing on a second device?** Open [Worlds](https://emberwake.world/worlds) where you signed in by email, then choose **Pair device**. Use **Scan QR code** on the new device and confirm the four digits on the first one.
+
 ## Things to try in World 1
 
 - Hunt a roaming monster together. Each contributor earns their own loot roll. Trees and ore disappear for everyone and grow back in place.

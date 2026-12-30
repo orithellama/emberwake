@@ -245,6 +245,15 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         present(alert, animated:true)
     }
 
+    func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+                 initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision {
+        guard webView === web, GameSite.canPromptForQR(
+            page: webView.url, frame: frame.request.url, mainFrame: frame.isMainFrame,
+            cameraOnly: type == .camera, scheme: origin.protocol, host: origin.host, port: origin.port
+        ) else { return .deny }
+        return .prompt
+    }
+
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         notice("Emberwake", message, dismiss:completionHandler)

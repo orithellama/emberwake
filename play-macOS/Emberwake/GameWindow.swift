@@ -47,6 +47,7 @@ final class GameWindow: NSWindowController, NSWindowDelegate, WKNavigationDelega
         // The native app already runs on this device. Hide website install links.
         config.userContentController.addUserScript(WKUserScript(source: """
             document.getElementById('downloadApps')?.remove();
+            document.getElementById('scanDevice')?.setAttribute('data-no-camera', '');
             """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let frame = NSRect(x: 0, y: 0, width: page == .game ? 1280 : 960, height: 720)
         web = WKWebView(frame: frame, configuration: config)

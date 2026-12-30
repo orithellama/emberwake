@@ -2,6 +2,8 @@
 
 Play the live [Emberwake game](https://emberwake.world/) in either landscape orientation on iPadOS 16 or later. Your character, worlds and progress use the same account as the website. Sign in once inside the app. WebKit keeps the session on this device. An internet connection is required.
 
+To sign in with your phone or tablet camera, tap **Scan QR code** in the app. On a device already signed in by email, open [Worlds](https://emberwake.world/worlds) and choose **Pair device**. Scan the code, enter the four digits on the original device and confirm the pilot name in the app. Camera access is optional. The system Camera app opens a separate browser session.
+
 ## Build and play
 
 1. Check out the repository and open `play-iPad/Emberwake.xcodeproj` in Xcode 16 or later. Keep `play-apple` and `play-mobile-iOS` alongside this folder. The app references the shared WebKit client, controller support, launch screen, icon and privacy manifest directly.

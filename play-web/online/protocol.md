@@ -25,6 +25,7 @@ Send same-origin JSON POSTs with `Content-Type: application/json` and the matchi
 | GET /api/worlds | Public. Returns the shared seed, `auth.mode` and worlds with `id`, `capacity`, `online` and `available`. Check capacity separately from host availability. |
 | POST /api/auth/otp | Send `{"email":"pilot@example.org"}`. Supabase emails a one-time code and confirmation link through Resend. |
 | POST /api/auth/verify | Send `email` and `code` as strings or `hash` from the confirmation fragment after explicit confirmation. The production template uses eight digits. A successful response sets the session cookie. |
+| POST /api/auth/pair | Pair a signed-out device with a verified browser login. See below. |
 | GET /api/auth/session | Returns `{"authenticated":false}` or `authenticated: true` with `name: null` for a new account or the saved name and appearance. |
 | GET /api/auth/status | Checks the title button state without loading a character. |
 | GET /api/performance | Recent server durations in milliseconds for API, join, campaign and activity operations. Aggregates up to 4,096 samples per category over five minutes. |
@@ -34,6 +35,14 @@ Send same-origin JSON POSTs with `Content-Type: application/json` and the matchi
 | GET /api/friends/online | Authenticated. Returns `{"friends":[{"name":"Wren","world":1}]}`. Requires mutual friendship, an unexpired seat and a live enabled world. |
 | GET /api/highscores | Public. Choose `metric=xp` (default), `wins`, `clears`, `depth`, `duels`, `total`, `quests`, `bosses`, `kills` or `skill-<id>`, e.g. `skill-mining`. See [skill IDs](../public/score-skills.js). Optional `world` (1–10), `limit` (1–100) and zero-based `offset` (up to 1,000,000). Returns `rows`. Ties share rank. |
 | GET /api/highscores?pilot=Piper | Public summary of one ranked pilot. Returns `profile` with name, skill levels and XP, total level, quest counts, current chapter, commissions, hunts and kill totals. Unranked pilots return 404. |
+
+### Pair an additional device
+
+Use the same-origin JSON endpoint above with an `action` field. A signed-in pilot uses `start` to issue a random ticket with a two-minute lifetime. Render `/worlds#pair=<ticket>` at the public origin. Never place tickets in a query string, logs or persistent browser storage. A new ticket invalidates the previous one for that login.
+
+The new device sends `claim` with the ticket. It receives the pilot name, a private claim identifier, a four-digit confirmation number and the remaining lifetime in milliseconds. Both clients call `watch` every two seconds with the ticket. The new device also sends the claim identifier. The issuing browser must send `approve` with the ticket and the number shown on the new device. A mismatch cancels the request. Either participant can send `cancel`. After approval, the new device confirms the pilot name and sends `finish` with the ticket and claim identifier to receive its own HttpOnly cookie.
+
+Only the original email login can pair devices. Paired sessions return `paired: true` from the session endpoint and cannot outlive the parent login. They use the existing sealed session table and the original login's provider renewal. Signing out on a paired device affects only that device. Signing out of the original session invalidates its paired devices too. A host restart discards unfinished requests.
 
 ## Hosted private servers
 

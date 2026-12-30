@@ -18,6 +18,18 @@ enum GameSite {
         url.port == root.port && url.user == nil && url.password == nil
     }
 
+    /// Only the production sign-in page may ask for camera access. Check the
+    /// initiating frame and the current page in case navigation has started.
+    static func canPromptForQR(page: URL?, frame: URL?, mainFrame: Bool, cameraOnly: Bool,
+                               scheme: String, host: String, port: Int) -> Bool {
+        guard mainFrame, cameraOnly, root.scheme == "https", scheme.lowercased() == "https",
+              host.lowercased() == root.host, port == 0 || port == 443,
+              let page, let frame else { return false }
+        return [page, frame].allSatisfy {
+            owns($0) && URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedPath == "/worlds"
+        }
+    }
+
     static func playing(_ url: URL?) -> Bool {
         guard let url, owns(url), ["/", "/index.html"].contains(url.path),
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),

@@ -128,14 +128,19 @@
         <span id="wallet"><i data-icon="coin"></i><span id="coin">104</span><i data-icon="crystal"></i><span id="crystal">8</span></span>
       </span>
     </button>
-    <button id="region" data-panel="map">
-      <span class="regionTitle"><i></i><span id="location">Bloomreach</span><i></i></span>
-      <span id="clock"><i data-icon="sun"></i><span id="time">Day 1 · 08:15 · 1 g</span></span>
-      <span class="worldStats">
-        <span class="playerCount" id="worldOnline"></span>
-        <span id="performanceHud" hidden><span class="ping">Ping —</span><span class="fps">— FPS</span></span>
-      </span>
+    <div id="region">
+      <button class="regionTitle" data-panel="map"><i></i><span id="location">Bloomreach</span><i></i></button>
+      <button type="button" id="clock" data-local-control aria-label="Time and weather" aria-expanded="false" aria-controls="clockDetails">
+        <span class="skyPath" aria-hidden="true">
+          <svg viewBox="0 0 120 12" preserveAspectRatio="none"><path d="M0 10 Q60 -6 120 10"/></svg>
+          <i data-icon="sun"></i>
+        </span>
+      </button>
       <span class="blessing" id="buff"></span>
+    </div>
+    <button type="button" id="worldStats" data-local-control aria-label="Players, ping and FPS" aria-expanded="false" aria-controls="statsDetails">
+      <span class="playerTotal">—</span>
+      <span id="performanceHud" hidden><span class="ping">—</span><span class="fps">—</span></span>
     </button>
     <nav id="nav" aria-label="Game menu">
       <button class="menu" data-icon="menus" aria-label="Menus"><small>N</small></button>

@@ -2,6 +2,8 @@
 
 Play the full [online game](https://emberwake.world/) on iPhone in either landscape orientation. This Xcode project uses Swift, UIKit and WKWebView. The app loads the live game, so web updates apply to iPhone too. Your existing account, courier, friends, private servers and progress carry over. An internet connection is required.
 
+To sign in with your phone or tablet camera, tap **Scan QR code** in the app. On a device already signed in by email, open [Worlds](https://emberwake.world/worlds) and choose **Pair device**. Scan the code, enter the four digits on the original device and confirm the pilot name in the app. Camera access is optional. The system Camera app opens a separate browser session.
+
 ## Run the app
 
 1. Keep the Apple source folders together. Open [Emberwake.xcodeproj](Emberwake.xcodeproj) on a Mac with a compatible Xcode and iOS SDK.

@@ -2,7 +2,7 @@ import {openHudEditor} from './hud-editor.js'
 
 // Use the existing DOM order. The online game identifies buttons by index.
 const widgets={
-  player:'Health & mana',region:'Location & time',nav:'Menu buttons',minimap:'Minimap',
+  player:'Health & mana',region:'Location & time',nav:'Menu buttons',minimap:'Minimap',worldStats:'Players, ping & FPS',
   quest:'Quest tracker',quickTray:'Hotbar',combat:'Combat bar',hints:'Key hints',
   joystick:'Joystick',dodge:'Dodge',use:'Interact',attack:'Attack',
   prompt:'Action prompt',bossBar:'Boss health',arrival:'Area name',toast:'Messages'
@@ -181,7 +181,7 @@ export function installHudLayout(hud){
   window.addEventListener('resize',render)
   render()
   return {
-    edit,cancel:()=>editor?.cancel(),
+    box,edit,cancel:()=>editor?.cancel(),
     // Equipping an item rebuilds these buttons. Keep the position tied to
     // its slot number, independent of which weapon or potion it holds.
     refreshSlots(){

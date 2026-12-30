@@ -111,7 +111,13 @@
   #hud .regionTitle{max-width:100%;font-size:clamp(20px,3.4cqw,33px)}
   #hud .regionTitle i,#hud #prompt kbd{display:none}
   #hud #location{overflow:hidden;text-overflow:ellipsis}
-  #hud #clock{font-size:clamp(15px,2.4cqw,21px)}
+  #hud #clock{font-size:clamp(20px,2.4cqw,26px);height:33px}
+  #hud #worldStats{
+    top:calc(var(--pad) + clamp(70px,11cqw,102px) + 2px);
+    min-height:36px;font-size:clamp(16px,2cqw,19px);padding:0 7px
+  }
+  #hud #worldStats::before{inset:6px 0}
+  #hud #bossBar{top:max(18%,calc(var(--pad) + 40px + clamp(20px,3.4cqw,33px)))}
   #hud #minimap{width:clamp(70px,11cqw,102px);top:var(--pad);right:var(--pad)}
   #hud #nav{
     top:var(--pad);right:calc(var(--pad) + clamp(70px,11cqw,102px) + 6px);
@@ -163,7 +169,6 @@
     #hud #quickTray{--unit:36px}
     #hud #hotbar{display:grid;grid-template-columns:repeat(4,1fr)}
     #hud #region{width:26cqw;left:48%}
-    #hud #clock{display:none}
     #hud #prompt{top:54%}
   }
 }

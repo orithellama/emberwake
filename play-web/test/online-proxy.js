@@ -44,15 +44,17 @@ async function http(path,body,status=200,headers={}){
   assert.equal(res.headers['cache-control'],'no-store')
   const data=JSON.parse(Buffer.concat(chunks))
   const set=res.headers['set-cookie']
-  if(status===200&&(path==='auth/verify'||path==='auth/logout')){
+  const paired=path==='auth/pair'&&body?.action==='finish'
+  if(status===200&&(paired||path==='auth/verify'||path==='auth/logout')){
     assert.deepEqual(data,{ok:true})
     assert.equal(set.length,1)
     const [pair,...flags]=set[0].split('; ')
     assert.ok(flags.includes('Path=/')&&flags.includes('HttpOnly')&&flags.includes('Secure')&&flags.includes('SameSite=Lax'))
     assert.ok(!flags.some(f=>/^Domain=/i.test(f)))
-    if(path==='auth/verify'){
+    if(paired||path==='auth/verify'){
       assert.match(pair,/^__Host-emberwake=[\w-]{43}$/)
-      assert.ok(flags.includes('Max-Age=86400'))
+      if(paired)assert.ok(flags.some(f=>/^Max-Age=[1-9]\d+$/.test(f)&&Number(f.slice(8))<=86400))
+      else assert.ok(flags.includes('Max-Age=86400'))
       cookie=pair
     }else{
       assert.equal(pair,'__Host-emberwake=')
@@ -217,11 +219,30 @@ try{
   await rpc('save')
   await rpc('frontier',{command:{kind:'travel',zone:'raid',sequence:1}})
   await rpc('leave')
+  // Test cookie boundaries through the production HTTPS routing and session store.
+  const pair=(action,fields={},status,headers)=>http('auth/pair',{action,...fields},status,headers)
+  await pair('start',{},403,{origin:'https://other.invalid'})
+  await pair('start',{},403,{'Content-Type':'text/plain'})
+  const {ticket}=await pair('start')
+  cookie=undefined
+  const {claim,code}=await pair('claim',{ticket})
+  await pair('finish',{ticket,claim},409)
+  cookie=firstCookie
+  await pair('approve',{ticket,code})
+  cookie=undefined
+  await pair('finish',{ticket,claim})
+  assert.notEqual(cookie,firstCookie)
+  await pair('finish',{ticket,claim},409)
   await stop(worker)
   await sleep(100)
   await db.query('insert into emberwake.worlds(id) values (10)')
   await start('1,10')
   assert.deepEqual((await http('worlds')).worlds.map(w=>w.id),[1,10])
+  // Both cookies restore the same pilot. Child logout keeps the source session.
+  assert.deepEqual(await http('auth/session'),{authenticated:true,name:'Mist',hero,paired:true})
+  await pair('start',{},403)
+  await http('auth/logout',{})
+  cookie=firstCookie
   // A refresh after the host has restarted must restore the same pilot.
   assert.match(await page('/'),/Play now/)
   assert.deepEqual(await http('auth/session'),{authenticated:true,name:'Mist',hero})

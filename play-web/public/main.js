@@ -58,6 +58,7 @@ import {icon} from './art/icons.js'
 import {unlock,mix,play,step,ambience} from './sound.js'
 import {firePower,conditions,nearbyWater,localBiome,forecastLabel} from './climate.js'
 import {skyIcon} from './forecast.js'
+import {installReadouts,positionClock} from './hud-readouts.js'
 import {fishPanel} from './fishing.js'
 import {hangar,flight,shipNames,vessel} from './flight.js'
 import {logo} from './art/logo.js'
@@ -265,8 +266,9 @@ function hud(){
   const weatherAlert=sky.approaching?sky.approaching+' approaching':sky.storm
   label('#buff',fighting?(alarm==='defend'?'Raiders':'Town guard')+' · '+fighting+' left':warning||barrier||weatherAlert||buff||(s.adventure.stealth?'Sneaking':game.zone.veteran?'Veteran '+game.zone.veteran+' · Hunting grounds':''))
   $('#buff').classList.toggle('danger',!!alarm||!night.safe||!!weatherAlert)
-  const sun=$('#clock i'),kind=skyIcon(sky,hour<6||hour>=19)
-  if(sun.dataset.icon!==kind){sun.dataset.icon=kind;sun.replaceChildren(icon(kind))}
+  const nightSky=positionClock($('#clock'),s.minutes,s.frontier)
+  const weatherIcon=$('#weatherIcon'),kind=skyIcon(sky,nightSky)
+  if(weatherIcon.dataset.icon!==kind){weatherIcon.dataset.icon=kind;weatherIcon.replaceChildren(icon(kind))}
   const pinned=s.pin?.r===s.r&&!s.inside&&(!game.isPinnedHere()||s.pin.dispatch)
   const run=runOf(s)
   const targetPanel=run?'dungeons':'journal'
@@ -285,7 +287,9 @@ function hud(){
     label('#bossBar span',(wardHint(game,boss)||title)+'  ·  '+boss.hp+' / '+boss.max)
     $('#bossBar i').style.width=100*boss.hp/boss.max+'%'
   }
-  $('#region').title=game.ground+'  ·  '+forecastLabel(s)
+  const forecast=forecastLabel(s)
+  label('#forecast',forecast)
+  $('#region').title=game.ground+'  ·  '+forecast
   const prompt=$('#prompt'),act=game.action
   if(prompt.dataset.act!==act){
     prompt.dataset.act=act;prompt.replaceChildren()
@@ -1157,6 +1161,7 @@ function run(){
   window.addEventListener('ember:performanceHud',event=>meter.show(event.detail))
   document.addEventListener('visibilitychange',meter.reset)
   hudLayout=installHudLayout($('#hud'))
+  installReadouts($('#hud'),hudLayout.box)
   if(online){
     start()
     toast('World '+world)

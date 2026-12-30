@@ -1,6 +1,7 @@
 import {dyes,lenses,masks} from './art/heraldry.js'
 import {paintHeader,request,warning} from './lobby-ui.js'
 import {validName} from './pilot-name.js'
+import {installPairLogin} from './pair-login.js'
 import {updateNotice} from './update-notice.js'
 
 const $ = id => document.getElementById(id)
@@ -34,10 +35,12 @@ function lobby(){
   if(location.hash==='#create'&&new URLSearchParams(location.search).get('next')==='servers')
     history.replaceState(null,'',location.pathname+'?next=create')
   // A link preview must never consume the one-time token.
+  let pairToken
   function readLink(){
     const params=new URLSearchParams(location.hash.slice(1))
     if(location.hash)history.replaceState(null,'',location.pathname+location.search)
     if(params.has('error')||params.has('error_description')||params.has('access_token'))warning('Please request a new sign-in email.')
+    pairToken=params.get('pair')
     return params.get('confirm')
   }
   let hash=readLink()
@@ -56,6 +59,11 @@ function lobby(){
     if(message)warning(message)
   }catch{warning('Enable browser storage to join a world.')}
 
+  const pairing=installPairLogin({post,complete:async()=>{
+    await account()
+    if(pilot)void onlineFriends()
+    else message('Enable cookies and try signing in again.',true)
+  },message})
   const status=$('accountStatus'),email=$('email'),code=$('code'),name=$('name')
   const labels={signin:'Play online',verify:'Check your email',confirmLink:'Sign in',create:'Create your pilot',directory:'Choose a world'}
   let stage,mode,pilot,localToken,busy=false,resendTimer,refreshing=false,revision=0
@@ -72,6 +80,10 @@ function lobby(){
     for(const id of Object.keys(labels))$(id).hidden=id!==next
     $('gate').dataset.stage=next
     $('pageTitle').textContent=labels[next]
+    const scan=$('scanDevice')
+    const oldApp=window.webkit?.messageHandlers?.emberwake&&!scan.hasAttribute('data-camera')
+    scan.hidden=mode!=='supabase'||next!=='signin'||oldApp||scan.hasAttribute('data-no-camera')||!navigator.mediaDevices?.getUserMedia
+    if(next!=='directory')$('pairDevice').hidden=true
     $('signout').hidden=next!=='directory'&&(next!=='create'||mode==='local')
     $('signout').textContent=mode==='local'?'Switch test pilot':'Sign out on this device'
     $('retry').hidden=true
@@ -243,6 +255,7 @@ function lobby(){
       return
     }
     pilot=user
+    $('pairDevice').hidden=mode!=='supabase'||!!user.paired
     code.value=email.value=''
     update($('pilotName'),user.name)
     portrait($('portrait'),user.hero??{})
@@ -265,13 +278,22 @@ function lobby(){
     if(check!==revision)return
     if(mode==='supabase'&&!user.authenticated){
       if(stage!=='verify')signedOut()
+      if(pairToken)pairing.accept(pairToken)
+      pairToken=null
       return
+    }
+    if(pairToken){
+      pairToken=null
+      warning('Already signed in. To pair a different account, sign out and scan a new code.')
     }
     if(user.name){
       if(stage!=='directory'||pilot?.name!==user.name){
         friends=[]
         openDirectory(user)
-      }else portrait($('portrait'),user.hero??{})
+      }else{
+        $('pairDevice').hidden=mode!=='supabase'||!!user.paired
+        portrait($('portrait'),user.hero??{})
+      }
       return
     }
     if(stage!=='create'){
@@ -381,7 +403,7 @@ function lobby(){
     })
   }
   async function refresh(checkAccount=false){
-    if(updates.held||refreshing||busy)return
+    if(updates.held||refreshing||busy||pairing.active)return
     refreshing=true
     $('refresh').setAttribute('aria-busy','true')
     try{
@@ -425,6 +447,7 @@ function lobby(){
   window.addEventListener('hashchange',()=>{
     hash=readLink()
     if(hash&&mode==='supabase')show('confirmLink')
+    else if(pairToken)refresh(true)
   })
   setInterval(()=>{if(!document.hidden&&(stage==='directory'||!stage))refresh()},15000)
   refresh()

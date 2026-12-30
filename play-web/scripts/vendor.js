@@ -1,6 +1,7 @@
 // Copy only the ML-DSA module graph. Make bare package specifiers relative
 // so browsers and the extracted ZIP can use the same pinned implementation.
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
+import { build } from 'esbuild'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,3 +18,6 @@ for(const [pkg,files] of Object.entries({
   }
 }
 await writeFile(join(output,'qrcode.js'),await readFile(join(root,'node_modules/qrcode-generator/dist/qrcode.mjs')))
+// Load this fallback only when a browser lacks native QR detection.
+await build({entryPoints:[join(root,'node_modules/jsqr/dist/jsQR.js')],bundle:true,
+  format:'esm',minify:true,outfile:join(output,'jsqr.js')})

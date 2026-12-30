@@ -3,7 +3,7 @@
 // online input recorder. Keyboard, mouse and assistive clicks stay native.
 const gestures=new WeakSet()
 export const touchGesture=event=>gestures.has(event)
-const tapControls='#quickTray button,#combat button,#dodge,#use,#prompt'
+const tapControls='#quickTray button,#combat button,#dodge,#use,#prompt,#clock,#worldStats'
 export function installTouchControls(hud){
   const fingers=new Map()
   const active=new Map()

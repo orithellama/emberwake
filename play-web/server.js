@@ -105,6 +105,8 @@ const handle=async (req,res) => {
     const path=title?'/title.html':entry?'/index.html':page||url.pathname
     if (!/^\/[\w./-]*$/.test(path) || path.includes('..')) throw Error()
     const privateDirectory=online&&!local&&path==='/my-servers.html'
+    if(page==='/worlds.html'&&!local)
+      res.setHeader('Permissions-Policy','camera=(self), microphone=(), geolocation=()')
     if(privateDirectory){
       // Check the local session before serving the directory shell. The API
       // still verifies the pilot and authorizes every server action.

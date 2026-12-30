@@ -61,14 +61,27 @@
         <span id="wallet"><i data-icon="coin"></i><span id="coin"></span><i data-icon="crystal"></i><span id="crystal"></span></span>
       </span>
     </button>
-    <button id="region" data-panel="map">
-      <span class="regionTitle"><i></i><span id="location"></span><i></i></span>
-      <span id="clock"><i data-icon="sun"></i><span id="time"></span></span>
-      <span class="worldStats">
-        <span class="playerCount" id="worldOnline" hidden></span>
-        <span id="performanceHud" hidden><span class="ping">Ping —</span><span class="fps">— FPS</span></span>
-      </span>
+    <div id="region">
+      <button class="regionTitle" data-panel="map"><i></i><span id="location"></span><i></i></button>
+      <button type="button" id="clock" data-local-control aria-label="Time and weather" aria-expanded="false" aria-controls="clockDetails">
+        <span class="skyPath" aria-hidden="true">
+          <svg viewBox="0 0 120 12" preserveAspectRatio="none"><path d="M0 10 Q60 -6 120 10"/></svg>
+          <i data-icon="sun"></i>
+        </span>
+      </button>
+    </div>
+    <button type="button" id="worldStats" data-local-control aria-label="Players, ping and FPS" aria-expanded="false" aria-controls="statsDetails">
+      <span class="playerTotal">—</span>
+      <span id="performanceHud" hidden><span class="ping">—</span><span class="fps">—</span></span>
     </button>
+    <div id="clockDetails" class="hudDetails" data-local-control hidden>
+      <span id="time"></span>
+      <span class="skyReport"><i id="weatherIcon" data-icon="sun"></i><span id="forecast"></span></span>
+    </div>
+    <div id="statsDetails" class="hudDetails" data-local-control hidden>
+      <span id="worldOnline" class="playerCount" hidden></span>
+      <span class="ping">Ping —</span><span class="fps">— FPS</span>
+    </div>
     <nav id="nav" aria-label="Game menu"></nav>
     <button id="minimap" data-panel="map" aria-label="Explore the map"></button>
     <button id="quest" data-panel="journal"><i data-icon="mail"></i><span><b>The Forgotten Kingdom</b><span id="objective"></span></span></button>

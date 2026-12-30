@@ -34,6 +34,7 @@
           <canvas id="portrait" width="43" height="36" aria-hidden="true"></canvas>
           <div>
             <p id="pilotName"></p>
+            <button id="pairDevice" class="link" hidden>Pair device</button>
             <button id="signout" class="link" hidden>Sign out on this device</button>
           </div>
         </div>
@@ -46,6 +47,7 @@
         <label for="email">Email address</label>
         <input type="email" id="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
         <button class="primary"><i data-icon="mail"></i>Email me a code</button>
+        <button id="scanDevice" type="button" hidden>Scan QR code</button>
       </form>
       <form id="verify" hidden>
         <p id="sentTo" class="hint"></p>
@@ -107,6 +109,30 @@
       <p id="accountStatus" role="status">Connecting…</p>
       <button class="link" id="retry" hidden>Try again</button>
     </article>
+    <section class="panel" id="pairPanel" aria-labelledby="pairTitle" hidden>
+      <div class="pairMedia">
+        <canvas id="pairQr" aria-label="One-time pairing QR code" hidden></canvas>
+        <video id="pairVideo" playsinline muted hidden></video>
+      </div>
+      <div class="pairBody">
+        <h1 id="pairTitle" tabindex="-1">Pair device</h1>
+        <p id="pairHelp" role="status"></p>
+        <p id="pairTime" class="hint" hidden></p>
+        <p id="pairCode" hidden></p>
+        <form id="pairConfirm" hidden>
+          <label for="pairPin">Number on the new device</label>
+          <div class="pairActions">
+            <input id="pairPin" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4" placeholder="0000" required>
+            <button id="pairApprove" class="primary">Approve</button>
+          </div>
+        </form>
+        <div class="pairActions">
+          <button id="pairAccept" class="primary" hidden>Continue pairing</button>
+          <button id="pairFinish" class="primary" hidden>Sign in</button>
+          <button id="pairCancel">Cancel</button>
+        </div>
+      </div>
+    </section>
     <a class="backHome" href="/">‹ Game menu</a>
   </main>
   </div>
