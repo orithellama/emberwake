@@ -197,6 +197,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         socket.onopen=()=>{clearTimeout(timer);resolve()}
         socket.onerror=()=>{clearTimeout(timer);reject(Error('Could not connect to this world.'))}
       })
+      if(!recovering)loading.textContent='Loading your pilot…'
       const result=await rpc({op:'join',world:Number(world),server,token,name,delta:true})
       if(result.world!==Number(world)||!Number.isInteger(result.seed))throw Error('Unexpected world. Please try again.')
       return result
@@ -244,7 +245,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   }
 
   async function join(start){
-    loading.textContent='Joining World '+world+'…'
+    loading.textContent=server?'Joining private server…':'Joining World '+world+'…'
     try{
       // The lobby lists the enabled worlds. The socket server checks the
       // selected world is still hosted and has a seat when we arrive.

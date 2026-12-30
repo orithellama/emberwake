@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32" shape-rendering="crispEdges">
+  <!-- Moth in flight. Drawn on a one-pixel grid so the loading screen
+       can paint before the sprite renderer and world bundle arrive. -->
+  <path fill="#6799e8" d="M3 12h17v2H3zm3 10h16v2H6z"/>
+  <path fill="#65edff" d="M1 17h19v3H1zm8-5h10v1H9zm3 10h8v1h-8z"/>
+  <path fill="#fffadc" d="M8 17h13v2H8z"/>
+  <path fill="#1b1032" d="M16 3h10v2h2v2h2v2h10V7h9v1h3v2h2v3h4v1h3v2h2v5h-3v2h-5v1H39v2h-4v2H22v-3h3v-2h-7v-2h-3v-8h4v-2h2V9h-2V7h-3z"/>
+  <path fill="#b62e58" d="M18 4h7v2h2v2h2v2h6v4H22v-4h-1V7h-3z"/>
+  <path fill="#ff5550" d="M18 4h7v2h2v2h2v1h-5V7h-3V6h-3zm5 7h9v2h-9z"/>
+  <path fill="#ffedba" d="M19 5h6v1h-6zm3 3h4v1h-4z"/>
+  <path fill="#907095" d="M16 14h6v7h-6zm4-2h4v10h-4z"/>
+  <path fill="#44daf6" d="M16 15h2v5h-2z"/>
+  <path fill="#41284c" d="M18 15h2v5h-2zm3-2h2v8h-2z"/>
+  <path fill="#ffeec8" d="M24 13h5v-3h11v4h17v1h3v2h2v3h-3v2h-6v1H25v-2h-1z"/>
+  <path fill="#d49996" d="M24 18h33v3h-3v2H25v-2h-1z"/>
+  <path fill="#82516e" d="M25 21h29v2H25zm10-10h1v4h-1zm13 4h1v6h-1z"/>
+  <path fill="#cf214a" d="M54 14h3v1h3v2h2v3h-3v2h-7v-4h2z"/>
+  <path fill="#ff6253" d="M54 14h3v1h3v2h-6zM25 14h4v5h-4z"/>
+  <path fill="#fff" d="M29 10h9v1h-9zm11 4h15v1H40zm15 1h4v1h-4z"/>
+  <path fill="#1b163a" d="M38 10h3V8h8v1h2v2h2v3H38z"/>
+  <path fill="#287cc9" d="M39 11h3V9h6v1h2v1h1v2H39z"/>
+  <path fill="#55f7ff" d="M39 11h3V9h6v1h-3v2h-3v1h-3z"/>
+  <path fill="#fffbe1" d="M42 9h5v1h-5zm-2 2h3v1h-3z"/>
+  <path fill="#412342" d="M23 18h8v-2h13v1h3v3h-4v2h-4v2h-4v2H24v-2h2v-2h-3z"/>
+  <path fill="#d71d49" d="M24 19h8v-2h12v1h2v1h-4v2h-5v2h-3v2h-8v-1h2v-3h-4z"/>
+  <path fill="#ff6458" d="M24 19h8v-2h11v2h-6v1H24zm4 3h8v1h-8z"/>
+  <path fill="#ffefb9" d="M33 17h10v1H33zm-6 6h5v1h-5z"/>
+</svg>

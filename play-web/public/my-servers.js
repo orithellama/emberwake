@@ -1,9 +1,11 @@
+import {travelLoader} from './travel-loader.js'
+import {fitLobbyInputs} from './lobby-input.js'
 import {logo} from './art/logo.js'
 import {icon} from './art/icons.js'
 import {updateNotice} from './update-notice.js'
 
 const $=id=>document.getElementById(id)
-const status=$('status')
+const status=$('status'),travel=travelLoader()
 const create=location.hash==='#create'
 const login='/worlds?next='+(create?'create':'servers')
 const prefix='emberwake:online:'
@@ -29,7 +31,7 @@ function hideDirectory(){
 }
 function play(id){
   if(updates.held)return
-  location.assign('/?world=1&server='+encodeURIComponent(id))
+  travel.go('/?world=1&server='+encodeURIComponent(id),'Joining private server…')
 }
 // Generating a planet's terrain is expensive. Show the actionable room
 // list first, then paint only visible previews, one per animation frame.
@@ -112,6 +114,7 @@ function confirmAction(button,action){
 async function update(action,nextPage=page){
   if(updates.held||busy)return
   busy=true
+  if(first||action?.op==='join')travel.show(action?'Checking server access…':'Checking your account…')
   $('servers').setAttribute('aria-busy','true')
   const buttons=[...$('servers').querySelectorAll('button:enabled:not(.pages button)')]
   buttons.forEach(b=>b.disabled=true)
@@ -132,7 +135,7 @@ async function update(action,nextPage=page){
     const response=await fetch('/api/my-servers?'+query,options)
     if(response.status===401||(!action&&response.status===409)){
       hideDirectory()
-      return location.replace(login)
+      return travel.go(login,'Opening sign-in…',true)
     }
     const data=await response.json()
     updates.receive(data.update)
@@ -169,7 +172,7 @@ async function update(action,nextPage=page){
       if(create&&$('setup').hidden)note('You already own a server. Manage its access below.')
       else if(create){
         $('setup').open=true
-        $('serverName').focus()
+        if(!matchMedia('(pointer:coarse)').matches)$('serverName').focus()
       }
     }
     first=false
@@ -177,6 +180,7 @@ async function update(action,nextPage=page){
   finally{
     buttons.forEach(b=>b.disabled=false)
     $('servers').removeAttribute('aria-busy')
+    travel.hide()
     busy=false
   }
 }
@@ -191,16 +195,5 @@ $('next').onclick=()=>update(null,page+1)
 $('prev').onclick=()=>update(null,page-1)
 window.addEventListener('pageshow',e=>{if(e.persisted)update()})
 window.addEventListener('pagehide',hideDirectory)
-if(window.visualViewport&&matchMedia('(pointer:coarse)').matches){
-  const viewport=window.visualViewport
-  const fit=()=>{
-    if(viewport.scale!==1)return
-    document.body.style.setProperty('--view-h',viewport.height+'px')
-    document.body.style.setProperty('--view-y',viewport.offsetTop+'px')
-    if(document.activeElement.matches('input'))document.activeElement.scrollIntoView({block:'nearest',inline:'nearest'})
-  }
-  viewport.addEventListener('resize',fit)
-  viewport.addEventListener('scroll',fit)
-  fit()
-}
+fitLobbyInputs()
 update()

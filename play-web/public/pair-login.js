@@ -61,7 +61,7 @@ export function installPairLogin({post,complete,message}){
         $('pairTitle').textContent='Confirm device'
         help.textContent='Enter the four digits shown on your other device. Cancel if you didn’t scan the code yourself.'
         $('pairConfirm').hidden=false
-        pin.focus()
+        if(!matchMedia('(pointer:coarse)').matches)pin.focus()
         return
       }
       if(flow.claim&&state==='approved'){

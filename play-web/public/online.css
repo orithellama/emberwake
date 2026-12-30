@@ -33,7 +33,7 @@ body{
   #world #gameChoices{position:absolute}
 }
 @media(pointer:coarse) and (orientation:portrait){
-  body{
+  body:not(.textEntry){
     width:var(--screen-h);height:var(--screen-w);
     transform-origin:top left;transform:rotate(90deg) translateY(-100%);
   }
@@ -86,15 +86,20 @@ form input::placeholder{color:#b69dbe}
 form input:read-only{color:var(--mint)}
 form .hint{margin-top:9px}
 #sentTo{margin:0 0 12px;overflow-wrap:anywhere}
-#code{letter-spacing:.18em;text-align:center;font-size:32px;color:var(--gold)}
+.codeEntry{display:flex;gap:8px;min-width:0}
+#code{letter-spacing:.13em;text-align:center;font-size:clamp(23px,6cqw,32px);color:var(--gold);padding-inline:4px}
+#pasteCode{display:flex;align-items:center;justify-content:center;color:var(--mint);background:#392746;border-color:#825976;font-size:20px}
+#codeHelp.error{color:#ffb0a5}
+#gate input{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+#gate input:focus{outline:2px solid var(--gold);outline-offset:1px}
 .authActions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-#accountStatus.error{color:#ffb0a5}
 .primary{
   display:block;width:100%;margin-top:18px;
   background:#ffc463;box-shadow:none;
   color:#402037;border:0;text-align:center;font-size:25px;min-height:49px;line-height:1.3;
 }
 #accountStatus:not(:empty){font-size:20px;color:var(--mint);margin-top:16px;overflow-wrap:anywhere}
+#accountStatus.error{color:#ffb0a5}
 .link{font-size:19px;border:0;min-height:36px;box-shadow:none;background:none;color:var(--gold);padding:4px 0;margin-top:11px}
 .tip h2{font-size:25px;color:var(--cream);margin-bottom:6px}
 #empty strong{color:var(--mint)}
@@ -404,9 +409,24 @@ body.lobby{background:#251433;isolation:isolate}
   .lists{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
   #signin,#verify{max-width:580px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:13px}
   :is(#signin,#verify)>:is(p,label,div){grid-column:1/-1}
+  #verify>.codeEntry{grid-column:1}
   #gate :is(#signin,#verify) .primary{margin:0;padding:4px 12px}
   #verify .primary{grid-column:2;grid-row:3}
   #gate #sentTo{margin:7px 0 0}
+}
+/* The keyboard can leave under 200px of usable landscape height.
+   Keep a visible submit control beside the field on numeric pads. */
+@container(max-height:320px){
+  .textEntry #gate:is([data-stage="signin"],[data-stage="verify"]) .gateHeading,
+  .textEntry #signin>.hint,.textEntry #verify #sentTo{display:none}
+  .textEntry #gate label{margin-top:0}
+  .lobby.textEntry main{padding-block:5px}
+}
+@container(max-height:320px) and (min-width:510px){
+  .textEntry #verify .primary{grid-row:2}
+}
+@container(max-width:545px){
+  #pasteCode{font-size:18px;padding-inline:9px}
 }
 @container(max-height:530px) and (min-width:555px){
   #gate[data-stage="create"] .pageTitle{flex-basis:0}

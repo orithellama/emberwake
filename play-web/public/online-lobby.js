@@ -1,3 +1,6 @@
+import {travelLoader} from './travel-loader.js'
+import {installCodeEntry} from './signin-code.js'
+import {fitLobbyInputs} from './lobby-input.js'
 import {dyes,lenses,masks} from './art/heraldry.js'
 import {paintHeader,request,warning} from './lobby-ui.js'
 import {validName} from './pilot-name.js'
@@ -8,27 +11,14 @@ const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-US')
 const key = 'emberwake:online:'
 
-if(matchMedia('(pointer:coarse)').matches&&window.visualViewport){
-  const viewport=window.visualViewport
-  // On iOS the keyboard resizes the visual viewport, not the layout.
-  // Follow it without overriding the user's pinch zoom.
-  function fit(){
-    if(viewport.scale!==1)return
-    document.body.style.setProperty('--view-h',viewport.height+'px')
-    document.body.style.setProperty('--view-y',viewport.offsetTop+'px')
-    if(document.activeElement.matches('input'))
-      document.activeElement.scrollIntoView({block:'nearest',inline:'nearest'})
-  }
-  viewport.addEventListener('resize',fit)
-  viewport.addEventListener('scroll',fit)
-  fit()
-}
+fitLobbyInputs()
 
 const post=(path,body={})=>request('auth/'+path,{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
 })
 
 function lobby(){
+  const travel=travelLoader()
   const updates=updateNotice({container:$('gate'),onReady:()=>refresh(true)})
   // A redirect from /my-servers#create keeps its fragment in the
   // browser. Remember this one supported destination across a refresh.
@@ -65,6 +55,8 @@ function lobby(){
     else message('Enable cookies and try signing in again.',true)
   },message})
   const status=$('accountStatus'),email=$('email'),code=$('code'),name=$('name')
+  const resetCode=installCodeEntry(code,$('pasteCode'),$('codeHelp'))
+  const touch=matchMedia('(pointer:coarse)')
   const labels={signin:'Play online',verify:'Check your email',confirmLink:'Sign in',create:'Create your pilot',directory:'Choose a world'}
   let stage,mode,pilot,localToken,busy=false,resendTimer,refreshing=false,revision=0
   let worlds=[],friends=[],direction=0
@@ -73,10 +65,14 @@ function lobby(){
   function message(text,error=false){
     status.textContent=text
     status.classList.toggle('error',error)
+    if(error&&text)status.scrollIntoView({block:'nearest'})
   }
+  for(const field of [email,code,name])field.addEventListener('input',()=>message(''))
   function show(next){
     if(next===stage)return
     stage=next
+    resetCode()
+    document.querySelector('.pageScroll').scrollTop=0
     for(const id of Object.keys(labels))$(id).hidden=id!==next
     $('gate').dataset.stage=next
     $('pageTitle').textContent=labels[next]
@@ -148,7 +144,7 @@ function lobby(){
       sessionStorage.setItem(key+'name',pilot.name)
       sessionStorage.setItem(key+'token',localToken)
     }catch{return warning('Enable browser storage for the local demo.')}
-    location.assign('/?world='+id)
+    travel.go('/?world='+id,'Joining World '+id+'…')
   }
   // Patch only changed text and remove vanished rows. Polling keeps keyboard
   // focus, scroll and pending pointer clicks on the same buttons.
@@ -251,7 +247,7 @@ function lobby(){
     }catch{}
     if(afterLogin){
       pilot=user
-      location.replace(afterLogin)
+      travel.go(afterLogin,'Opening private servers…',true)
       return
     }
     pilot=user
@@ -303,9 +299,12 @@ function lobby(){
       show('create')
     }
   }
-  async function action(run){
+  async function action(label,run){
     if(updates.held||busy)return
     busy=true
+    resetCode()
+    message('')
+    travel.show(label)
     revision++
     warning()
     $('gate').setAttribute('aria-busy','true')
@@ -317,12 +316,12 @@ function lobby(){
     }
     finally{
       busy=false
+      travel.hide()
       $('gate').removeAttribute('aria-busy')
       for(const b of buttons)if(b.id!=='resend'||!resendTimer)b.disabled=false
     }
   }
   async function sendCode(){
-    message('Sending your code…')
     const address=email.value.trim()
     await post('otp',{email:address})
     try{
@@ -333,7 +332,7 @@ function lobby(){
     show('verify')
     message('')
     code.value=''
-    code.focus()
+    if(!touch.matches)code.focus()
     const until=Date.now()+60000
     clearTimeout(resendTimer)
     function countdown(){
@@ -344,20 +343,19 @@ function lobby(){
     }
     countdown()
   }
-  $('signin').onsubmit=event=>{event.preventDefault();action(sendCode)}
-  $('resend').onclick=()=>action(sendCode)
+  $('signin').onsubmit=event=>{event.preventDefault();action('Sending your code…',sendCode)}
+  $('resend').onclick=()=>action('Sending a new code…',sendCode)
   $('changeEmail').onclick=$('discardLink').onclick=()=>{
     hash=null
     code.value=''
     show('signin')
-    email.focus()
+    if(!touch.matches)email.focus()
   }
-  code.oninput=()=>{code.value=code.value.replace(/[^0-9]/g,'').slice(0,8)}
   $('verify').onsubmit=$('confirmLink').onsubmit=event=>{
     event.preventDefault()
-    action(async()=>{
-      message('Checking your sign-in…')
+    action('Checking your sign-in…',async()=>{
       await post('verify',hash?{hash}:{email:email.value.trim(),code:code.value})
+      travel.show('Loading your pilot…')
       hash=null
       code.value=''
       await account()
@@ -366,7 +364,7 @@ function lobby(){
       if(pilot)void onlineFriends()
     })
   }
-  $('signout').onclick=()=>action(async()=>{
+  $('signout').onclick=()=>action('Signing out…',async()=>{
     if(mode==='supabase')await post('logout')
     signedOut()
     message(mode==='local'?'':'Signed out.')
@@ -379,8 +377,7 @@ function lobby(){
       name.setCustomValidity('Use 2–20 letters (A–Z), numbers, spaces, dots, dashes or underscores.')
       return name.reportValidity()
     }
-    action(async()=>{
-      message('Checking pilot name…')
+    action('Checking pilot name…',async()=>{
       if(mode==='local'){
         localToken=value
         const current=await request('pilot',{headers:demoHeaders(value)})
@@ -397,7 +394,7 @@ function lobby(){
         void onlineFriends()
       }catch(error){
         if(error.status===401)signedOut()
-        if(error.status===409)name.focus()
+        if(error.status===409&&!touch.matches)name.focus()
         throw error
       }
     })
@@ -405,6 +402,8 @@ function lobby(){
   async function refresh(checkAccount=false){
     if(updates.held||refreshing||busy||pairing.active)return
     refreshing=true
+    const initial=!stage
+    if(initial)travel.show('Checking your account…')
     $('refresh').setAttribute('aria-busy','true')
     try{
       // A local demo is always HTTP loopback. On HTTPS the session and
@@ -423,6 +422,7 @@ function lobby(){
       if(!stage||checkAccount)await account(session)
       if(stage==='directory'){
         drawDirectory()
+        if(initial)travel.hide()
         await onlineFriends()
       }
       if(!$('retry').hidden){
@@ -436,6 +436,7 @@ function lobby(){
       $('retry').hidden=false
     }finally{
       refreshing=false
+      if(initial&&!busy)travel.hide()
       $('refresh').removeAttribute('aria-busy')
     }
   }

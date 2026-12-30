@@ -1,0 +1,33 @@
+/* The same scene spans the outgoing page, initial HTML and socket handoff. */
+.travelLoader{
+  position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;
+  gap:14px;overflow:hidden;isolation:isolate;touch-action:none;cursor:progress;
+  background:radial-gradient(ellipse at 50% 46%,#492567,#20102f 58%,#130e24);
+  font:clamp(24px,5vmin,36px)/1.1 Jersey,monospace;text-align:center;
+  text-shadow:0 3px #160c27;color:#ffe694;
+}
+.travelLoader::before,.travelLoader::after{content:"";display:block}
+.travelLoader::before{
+  width:min(360px,75vw);height:clamp(52px,16vmin,96px);image-rendering:pixelated;
+  background:
+    url(./shuttle.svg) 50% 50% / auto 88% no-repeat,
+    url(./mark.svg) 0 23% / 12px 12px no-repeat,
+    url(./mark.svg) 100% 72% / 8px 8px no-repeat,
+    radial-gradient(ellipse,#db8cdf44,transparent 67%);
+  animation:shuttleFlight 1.2s steps(5) infinite alternate;
+}
+@keyframes shuttleFlight{
+  from{background-position:50% 10%,3% 24%,97% 74%,center}
+  to{background-position:50% 90%,0 24%,94% 74%,center}
+}
+.travelLoader::after{
+  width:min(232px,60vw);height:10px;border:3px solid #170d29;box-shadow:0 0 0 2px #876189,0 4px #130924;
+  background:repeating-linear-gradient(90deg,transparent 0 14px,#261536 14px 17px),
+    linear-gradient(90deg,#593a6a 20%,#bb6882 38%,#ffbd59 47%,#fff4a3 54%,#593a6a 55%) 0 0 / 200% 100%;
+  animation:shuttleTrail 1.45s steps(28) infinite;
+}
+@keyframes shuttleTrail{to{background-position:0 0,-200% 0}}
+@media(prefers-reduced-motion:reduce){
+  .travelLoader::before,.travelLoader::after{animation:none}
+}
+@media(scripting:none){.travelLoader{display:none}}

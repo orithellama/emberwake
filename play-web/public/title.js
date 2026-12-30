@@ -1,4 +1,5 @@
 import {icon} from './art/icons.js'
+import {travelLoader} from './travel-loader.js'
 import {logo} from './art/logo.js'
 import {titleScene} from './art/title-scene.js'
 import {installHudLayout} from './hud-layout.js'
@@ -175,7 +176,8 @@ $('downloadApps')?.addEventListener('click',()=>{
   openPanel(false,true)
   $('downloads').scrollTop=0
 })
-$('titlePlay').onclick=()=>location.assign('/worlds')
+const travel=travelLoader()
+$('titlePlay').onclick=()=>travel.go('/worlds','Opening online play…')
 $('titleSettings').onclick=()=>openPanel(false)
 $('titleGuide').onclick=()=>openPanel(true)
 $('titleEditHud').onclick=()=>{
@@ -198,7 +200,7 @@ panel.onclick=e=>{
   if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)panel.close()
 }
 window.addEventListener('keydown',e=>{
-  if(panel.open||$('world').classList.contains('editingHud')||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+  if(!$('travelLoader').hidden||panel.open||$('world').classList.contains('editingHud')||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Escape'){e.preventDefault();openPanel(false)}
   if(e.key==='Enter'&&!e.target.closest('button,a'))$('titlePlay').click()
 })

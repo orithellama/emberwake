@@ -33,6 +33,7 @@
     "test:online:lag": "node test/online-lag-browser.js",
     "test:online:duel": "node test/duel-browser.js",
     "test:pair": "node test/pair-browser.js",
+    "test:online:login": "node test/login-browser.js",
     "test:online:browser": "node test/official-browser.js",
     "dev": "node server.js",
     "build": "node scripts/build.js",
