@@ -45,6 +45,9 @@ test('hosted wiki links go directly to the guide and preserve filters and entry 
 })
 
 test('public menus load without depending on inventory, landscape or character art',async()=>{
+  // A fresh checkout runs this test before the first game build. Stage
+  // the same lazily imported QR modules used by the production bundler.
+  await import('../scripts/vendor.js')
   const {metafile:{outputs}}=await build({
     absWorkingDir:fileURLToPath(new URL('../',import.meta.url)),
     entryPoints:['highscores','online-lobby','my-servers','title'].map(page=>'public/'+page+'.js'),
@@ -58,7 +61,7 @@ test('public menus load without depending on inventory, landscape or character a
     const output=outputs[path]
     for(const {path,kind} of output.imports)if(kind==='import-statement')visit(path)
     for(const file of Object.keys(output.inputs)){
-      assert.doesNotMatch(file,/\/(pack-art|wiki-art|actors|scenery|royal|planet|score-banner|main)\.js$/)
+      assert.doesNotMatch(file,/\/(pack-art|wiki-art|actors|scenery|royal|planet|score-banner|main|jsqr|qrcode|pair-scanner)\.js$/)
     }
   }
   for(const page of ['highscores','online-lobby','my-servers','title'])visit('dist/'+page+'.js')
