@@ -24,3 +24,20 @@ export async function checkPublicFrame(page){
   })
   assert.deepEqual(issues,[],new URL(page.url()).pathname+' should align with navigation')
 }
+
+export async function checkTitleFooter(page){
+  await page.locator('#titleContent > #choices + #version #titleOnline').waitFor()
+  const {gap,start,end,overflow}=await page.evaluate(async()=>{
+    await document.fonts.ready
+    const settings=document.querySelector('#titleSettings').getBoundingClientRect()
+    const el=document.querySelector('#version'),footer=el.getBoundingClientRect()
+    const rotated=matchMedia('(pointer:coarse) and (orientation:portrait)').matches
+    return {gap:rotated?settings.left-footer.right:footer.top-settings.bottom,
+      start:rotated?settings.top-footer.top:settings.left-footer.left,
+      end:rotated?settings.bottom-footer.bottom:settings.right-footer.right,
+      overflow:el.scrollWidth-el.clientWidth}
+  })
+  assert.ok(Math.abs(start)<1&&Math.abs(end)<1,'Footer follows the width and alignment of Settings')
+  assert.ok(gap>0&&gap<=25,'Version and population sit directly below Settings')
+  assert.ok(overflow<=1,'Footer text fits inside the menu')
+}

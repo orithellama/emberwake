@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {fork} from 'node:child_process'
 import {once} from 'node:events'
 import {chromium,webkit} from 'playwright'
+import {checkTitleFooter} from './public-frame.js'
 
 const safari=process.argv.includes('--webkit')
 const port='4378',origin='http://127.0.0.1:'+port
@@ -118,15 +119,17 @@ async function phone(browser,viewport,insets){
       const box=art.getBoundingClientRect()
       const cloth=landing.querySelector('.titleWind canvas.titleScarf').getBoundingClientRect()
       art.remove()
-      return {tail:box.y+box.height*.50,right:box.right,size,
+      return {tail:box.y+box.height*.50,right:box.right,size,dimensions:[art.naturalWidth,art.naturalHeight],
         dx:cloth.x-(box.x+box.width*1170/1672),dy:cloth.y-(box.y+box.height*320/941)}
     })
+    assert.deepEqual(framing.dimensions,[1672,941],'Keep the backdrop aligned with the animated layers')
     assert.ok(Math.abs(framing.dx)<1&&Math.abs(framing.dy)<1,'Anchor scarf to the collar')
     assert.ok(framing.tail>264 && framing.tail<280,'Keep the ship below the cutout')
     assert.ok(Math.abs(framing.right-viewport.width)<1)
     assert.notEqual(framing.size,'cover')
   }
   await page.getByText(/^Players online · 0$/).waitFor()
+  await checkTitleFooter(page)
   assert.equal(await page.locator('#links,#titleCreate,#titleServers').count(),0)
   const rows=await page.locator('#choices > *').evaluateAll(nodes=>nodes.map(n=>[n.id,n.offsetLeft,n.offsetWidth,n.offsetTop,n.offsetHeight]))
   assert.deepEqual(rows.map(r=>r[0]),['titlePlay','titleScores','titleGuide','titleWiki','titleSettings'])

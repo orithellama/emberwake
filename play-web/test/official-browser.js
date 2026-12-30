@@ -4,7 +4,7 @@ import {fork} from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
-import {checkPublicFrame} from './public-frame.js'
+import {checkPublicFrame,checkTitleFooter} from './public-frame.js'
 import {newGame} from '../public/game.js'
 
 const port='4362',origin='http://127.0.0.1:'+port
@@ -273,6 +273,7 @@ async function pilot(browser,name,touch=false){
     else await board.click({position})
   }
   await page.goto(origin)
+  await checkTitleFooter(page)
   await act('Play online')
   await page.waitForURL(origin+'/worlds')
   await checkPublicFrame(page)

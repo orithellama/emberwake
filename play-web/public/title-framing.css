@@ -15,8 +15,6 @@
     inset:var(--art-top) 0 auto auto;
     width:var(--art-width);height:auto;transform:none
   }
-  /* Five rows leave the sky above the logo too short for a sound control.
-     Keep the online menu's audio button and count together below it. */
+  /* Leave the ship clear and keep audio inside the safe left edge. */
   #titleSound{inset:auto auto 1cqh 1cqw}
-  #version{left:calc(40px + 3cqw)}
 }
