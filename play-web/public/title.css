@@ -5,6 +5,7 @@
 @media (orientation:portrait) and (pointer:fine){
   #titleArt{object-position:72% 50%}
   #landing{background-position:72% 50%}
+  .titleWind{left:72%;transform:translate(-72%,-50%)}
   #titleContent{left:50%;top:max(13cqh,calc(104px + env(safe-area-inset-top)));bottom:max(6cqh,env(safe-area-inset-bottom));width:min(94cqw,65cqh);transform:translateX(-50%)}
   #subtitle{font-size:min(5.2cqw,3.8cqh);letter-spacing:.08em}
   #choices{margin-top:auto;width:76%;gap:.9cqh}

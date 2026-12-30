@@ -1,17 +1,18 @@
 import {icon} from './art/icons.js'
 import {logo} from './art/logo.js'
+import {titleScarf} from './art/scarf.js'
 
 const $=id=>document.getElementById(id)
 // Removing a failed or stalled edge image restores the local CSS backdrop.
 const artwork=$('titleArt')
-if(artwork){
-  const fallback=()=>{if(!artwork.naturalWidth)artwork.remove()}
-  if(artwork.complete)fallback()
-  else{
-    const timer=setTimeout(fallback,3000)
-    artwork.onload=()=>clearTimeout(timer)
-    artwork.onerror=fallback
-  }
+function showArtwork(){
+  if(artwork&&!artwork.naturalWidth)artwork.remove()
+  titleScarf($('landing'))
+}
+if(!artwork||artwork.complete)showArtwork()
+else{
+  const timer=setTimeout(showArtwork,3000)
+  artwork.onload=artwork.onerror=()=>{clearTimeout(timer);showArtwork()}
 }
 logo($('logo'))
 for(const node of document.querySelectorAll('[data-icon]'))node.prepend(icon(node.dataset.icon))

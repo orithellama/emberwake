@@ -8,9 +8,9 @@
     background-size:cover,var(--art-width) auto;
     background-position:center,right var(--art-top)
   }
-  #titleArt{
+  #titleArt,.titleWind{
     inset:var(--art-top) 0 auto auto;
-    width:var(--art-width);height:auto
+    width:var(--art-width);height:auto;transform:none
   }
   #titleSound{inset:3cqh auto auto 2cqw}
 }

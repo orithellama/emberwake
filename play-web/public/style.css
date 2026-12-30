@@ -254,6 +254,9 @@ kbd{font:inherit;line-height:1;background:#3c2c46;border:2px solid #20152a;borde
 #choices .play{background:#55253b;width:5.5%;aspect-ratio:1/1.26;left:11%;clip-path:polygon(0 0,25% 0,25% 12%,50% 12%,50% 25%,75% 25%,75% 38%,100% 38%,100% 62%,75% 62%,75% 75%,50% 75%,50% 88%,25% 88%,25% 100%,0 100%)}
 #titleSound{position:absolute;bottom:4cqh;right:3cqw;width:clamp(40px,3.8cqw,68px);height:auto;aspect-ratio:1}
 #version{position:absolute;bottom:4cqh;left:3cqw;font-size:clamp(16px,1.45cqw,29px);color:#e2c2e0;text-shadow:var(--shadow)}
+/* Follow the full-bleed illustration independently of the safe-area UI. */
+.titleWind{position:absolute;pointer-events:none;left:61%;top:50%;transform:translate(-61%,-50%);width:max(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941}
+.titleWind canvas{position:absolute;left:calc(100% * 1170 / 1672);top:calc(100% * 320 / 941);width:calc(100% * 490 / 1672);height:calc(100% * 230 / 941)}
 #embers{position:absolute;inset:0;pointer-events:none}
 #embers i{position:absolute;bottom:0;background:#ffe497;width:3px;height:3px;box-shadow:0 0 6px #ff8e47;animation:drift 9s linear infinite;opacity:0}
 @keyframes drift{0%{transform:translate(0,0);opacity:0}20%,70%{opacity:.9}100%{transform:translate(9cqw,-47cqh);opacity:0}}
