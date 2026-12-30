@@ -73,7 +73,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         if(reply.seq%checkInterval===0)recheck=true
         return
       }
-      correct(reply.state)
+      correct(reply.state,undefined,reply.hurt)
       surface?.attach(current(),reply.area)
     }).catch(error=>lobby(error.message))
   }

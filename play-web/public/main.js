@@ -1,7 +1,7 @@
 import {guideURL} from './guide-links.js'
 import {useStreetTerrain} from './town.js'
 import {useTradeRoutes} from './caravan.js'
-import {installTouchControls,byStick} from './touch-controls.js'
+import {installTouchControls,installWalkingStick,byStick} from './touch-controls.js'
 import {updateTouchAction} from './touch-action.js'
 import {validate,readVoyage,writeVoyage,checkpointKey} from './voyage.js'
 import {available as countSupplies} from './harvests.js'
@@ -87,7 +87,7 @@ const btn=(label,fn,cls='action')=>{
 }
 const describe=(b,text)=>{b.title=text;b.setAttribute('aria-label',text);return b}
 const keys=new Set()
-let axis=[0,0],stickId=null,attackId=null,attacking=false,timer,arrivalTimer,panelName='',game,view
+let axis=[0,0],attackId=null,attacking=false,timer,arrivalTimer,panelName='',game,view
 const modal=$('#modal'),panel=$('#panel'),landing=$('#landing')
 let hasSave=false,inFlight=false,cutting=null
 let hudLayout
@@ -156,9 +156,8 @@ function toast(msg){
 function release(){
   if(game)cancelPath(game)
   cutting=null
-  clearTouches?.();releaseDrop()
-  keys.clear();attacking=false;axis=[0,0];stickId=attackId=null
-  $('#joystick span').style.transform=''
+  clearTouches?.();walkingStick?.reset();releaseDrop()
+  keys.clear();attacking=false;axis=[0,0];attackId=null
 }
 function focusScene(){
   if(!headless&&landing.hidden&&modal.hidden&&!inFlight&&!online?.updating){
@@ -766,7 +765,7 @@ function openPanel(id,realmPage=0){
     panel.querySelector('header .close').before(button)
   }
 }
-function reconcile(s,reason){
+function reconcile(s,reason,hurt){
   if(reason==='reconnect'&&inFlight){
     location.reload()
     return
@@ -792,6 +791,7 @@ function reconcile(s,reason){
   const muted=game.s.muted
   const previous=game
   game=new Game(s,event)
+  if(Number.isFinite(hurt))game.hurt=hurt
   game.s.muted=muted
   game.peers=reason==='reconnect'?new Map():previous.peers
   buildBar()
@@ -1027,7 +1027,7 @@ function releaseDrop(){
 }
 scene.onpointerdown=e=>{
   if(!canTarget()||e.button!==0||!e.isPrimary)return
-  if(e.pointerType==='touch'&&(stickId!==null||byStick(stick,e)))return
+  if(e.pointerType==='touch'&&(walkingStick?.active||byStick(stick,e)))return
   cutting=null
   const pick=view.pick(game,e)
   const pilot=online&&e.pointerType==='touch'&&view.pickPilot(e)
@@ -1049,7 +1049,7 @@ scene.addEventListener('pointerup',e=>{
   if(heldDrop?.id!==e.pointerId)return
   const {pick}=heldDrop
   releaseDrop()
-  if(stickId===null&&canTarget())pointTo(game,...pick)
+  if(!walkingStick?.active&&canTarget())pointTo(game,...pick)
 })
 scene.addEventListener('pointermove',e=>{
   if(heldDrop?.id===e.pointerId&&Math.hypot(e.clientX-heldDrop.x,e.clientY-heldDrop.y)>12)releaseDrop()
@@ -1072,30 +1072,12 @@ attackButton.onlostpointercapture=attackButton.onpointerup=attackButton.onpointe
   if(attackId===e.pointerId){attackId=null;attacking=false}
 }
 const stick=$('#joystick')
-stick.onpointerdown=e=>{
-  e.preventDefault()
-  if(stickId!==null||e.button!==0)return
+const walkingStick=headless?null:installWalkingStick(stick,()=>{
   releaseDrop()
-  cancelPath(game)
-  stick.setPointerCapture(e.pointerId)
-  stickId=e.pointerId
-  stick.onpointermove(e)
-}
-stick.onpointermove=e=>{
-  if(e.pointerId!==stickId)return
-  const b=stick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2
-  const rotated=matchMedia('(orientation:portrait) and (pointer:coarse)').matches
-  const x=rotated?dy:dx,y=rotated?-dx:dy
-  const len=Math.max(1,Math.hypot(x,y))
-  axis=len<7?[0,0]:[x/len,y/len]
-  stick.firstChild.style.transform='translate('+axis[0]*Math.min(25,len)+'px,'+axis[1]*Math.min(25,len)+'px)'
-}
-stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=e=>{
-  if(e.pointerId!==stickId)return
-  stickId=null
-  axis=[0,0]
-  stick.firstChild.style.transform=''
-}
+  // A centered tap or a release between ticks produces no directional
+  // step for the host to use to interrupt its own tap-to-walk route.
+  if(cancelPath(game))online?.input(['cancelPath'])
+},(x,y)=>{axis=[x,y]})
 window.addEventListener('resize',()=>{view?.updateSize();if(view&&landing.hidden&&!modal.hidden)view.render(game,panelName==='speech')})
 $('#region').append(el('span','blessing'))
 $('#region .blessing').id='buff'
@@ -1138,6 +1120,7 @@ function simulate(dt){
 let accumulated=0
 function animate(now){
   requestAnimationFrame(animate)
+  walkingStick?.check()
   if(online?.recovering||online?.updating){meter.reset();prev=now;return}
   // Keep the predicted game at most one second ahead of the host. Resume
   // on the next acknowledgement without simulating the network outage.
@@ -1208,6 +1191,7 @@ if(headless){
     return {
       get game(){return game},
       release,
+      cancelPath:()=>cancelPath(game),
       viewport(w,h){view.w=w;view.h=h},
       dismiss(){if(!modal.hidden)directory?dismissMenus():close()},
       atlas(command){

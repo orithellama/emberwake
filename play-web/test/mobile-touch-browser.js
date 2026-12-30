@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import {fork} from 'node:child_process'
 import {once} from 'node:events'
 import {createServer} from 'node:net'
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 import {newGame} from '../public/game.js'
 
+const safari=process.argv.includes('--webkit')
 async function phone(browser,origin,width,height){
   const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,serviceWorkers:'block'})
   page.setDefaultTimeout(10000)
@@ -15,6 +16,13 @@ async function phone(browser,origin,width,height){
   await page.addInitScript(s=>{
     localStorage.setItem('emberwake:slot:1',JSON.stringify(s))
     localStorage.setItem('ember:muted','true')
+    // Simulate an interrupted gesture where the game misses the pointer
+    // release, then an interruption that also swallows the native lift.
+    for(const name of ['pointerup','pointercancel','lostpointercapture','touchend']){
+      window.addEventListener(name,e=>{
+        if(window.dropLift&&(name!=='touchend'||window.dropLift==='all'))e.stopImmediatePropagation()
+      },true)
+    }
   },state)
   await page.goto(origin)
   // Observe the live hero and route without waiting for the autosave interval.
@@ -31,8 +39,6 @@ async function phone(browser,origin,width,height){
   })
   await page.getByRole('button',{name:'Continue',exact:true}).tap()
   await page.waitForFunction(()=>window.hero)
-  const cdp=await page.context().newCDPSession(page)
-  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
   const center=b=>({x:b.x+b.width/2,y:b.y+b.height/2})
   const stick=page.locator('#joystick')
   const box=await stick.boundingBox(),middle=center(box)
@@ -50,6 +56,38 @@ async function phone(browser,origin,width,height){
     await page.waitForFunction(before=>hero.x>before,x)
   }
 
+  if(safari){
+    // Playwright WebKit has no multi-finger driver. Exercise native taps,
+    // then supply separate touch/pointer IDs without pointer capture.
+    await page.touchscreen.tap(thumb.x,thumb.y)
+    await stopped()
+    await stick.evaluate((el,{x,y})=>{
+      el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',pointerId:51,clientX:x,clientY:y}))
+      const finger={target:el,identifier:7}
+      el.dispatchEvent(Object.assign(new Event('touchstart',{bubbles:true}),{changedTouches:[finger],touches:[finger]}))
+      window.dispatchEvent(Object.assign(new Event('touchend'),{touches:[finger]}))
+    },thumb)
+    await stillMoving()
+    await page.evaluate(({x,y})=>{
+      const finger={identifier:7,clientX:x,clientY:y}
+      window.dispatchEvent(Object.assign(new Event('touchmove'),{touches:[finger]}))
+    },offset(-30))
+    await page.waitForFunction(x=>hero.x<x,await page.evaluate(()=>hero.x))
+    await page.evaluate(()=>window.dispatchEvent(Object.assign(new Event('touchcancel'),{touches:[{identifier:33}]})))
+    await stopped()
+    await stick.evaluate((el,{x,y})=>{
+      el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',pointerId:59,clientX:x,clientY:y}))
+    },thumb)
+    await stillMoving()
+    await page.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup',{pointerId:59,pointerType:'touch'})))
+    await stopped()
+    assert.deepEqual(errors,[])
+    await page.close()
+    console.log('WebKit stick recovery passed',width,height)
+    return
+  }
+  const cdp=await page.context().newCDPSession(page)
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
   await touch('touchStart',thumb)
   await stillMoving()
   await secondTap(center(await slot('potion').boundingBox()))
@@ -68,6 +106,32 @@ async function phone(browser,origin,width,height){
   await stillMoving()
   await touch('touchEnd',thumb)
   assert.equal(await stick.locator('span').evaluate(n=>n.style.transform),'')
+
+  async function stopped(){
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    assert.equal(await stick.locator('span').evaluate(n=>n.style.transform),'','Stick stayed engaged after interruption')
+    const x=await page.evaluate(()=>hero.x)
+    await page.waitForTimeout(130)
+    assert.equal(await page.evaluate(()=>hero.x),x,'Hero continued walking after release')
+  }
+  const other={id:2,...center(await slot('weapon').boundingBox())}
+  for(const mode of ['pointer','all']){
+    await touch('touchStart',thumb)
+    await stillMoving()
+    await touch('touchStart',thumb,other)
+    await page.evaluate(m=>window.dropLift=m,mode)
+    await touch('touchEnd',thumb)
+    await stopped()
+    await page.evaluate(()=>window.dropLift=null)
+    await touch('touchEnd',other)
+  }
+  // Taking the thumb outside the original circle must keep steering until
+  // the gesture is cancelled, and a fresh press must work immediately.
+  await touch('touchStart',thumb)
+  await touch('touchMove',{id:1,...offset(-box.width*.85)})
+  await page.waitForFunction(x=>hero.x<x,await page.evaluate(()=>hero.x))
+  await touch('touchCancel')
+  await stopped()
 
   // The playfield rotates clockwise in portrait. Misses near the top edge
   // and rounded corner of the stick must not make the hero walk away.
@@ -94,7 +158,8 @@ host.stderr.pipe(process.stderr)
 let browser
 try{
   await Promise.race([once(host.stdout,'data'),once(host,'exit').then(()=>{throw Error('Host ended')})])
-  browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
+  browser=safari?await webkit.launch({executablePath:process.env.WEBKIT||undefined}):
+    await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
   await phone(browser,origin,844,390)
   await phone(browser,origin,390,844)
 }finally{

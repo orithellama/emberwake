@@ -94,6 +94,20 @@ try{
       if(selector!=='#switch')assert.ok(await page.locator(selector).evaluate(el=>el.classList.contains('active')))
     }
     await send('touchEnd',thumb)
+    // A press at rest cancels tap-to-walk without ever sending a nonzero
+    // movement step. Both simulations must discard the destination.
+    const tree=await page.evaluate(()=>window.tree())
+    const from=(await game()).steps
+    await page.touchscreen.tap(tree.x,tree.y)
+    await page.waitForFunction(from=>currentState().steps>from,from)
+    const center=await finger('#joystick',1)
+    await page.touchscreen.tap(center.x,center.y)
+    const stopped=(await game()).steps
+    const before=checks.length
+    for(let i=0;checks.length===before&&i<45;i++)await page.waitForTimeout(100)
+    assert.ok(checks.length>before)
+    assert.equal(checks.at(-1)[0],checks.at(-1)[1],'Server kept following the cancelled route')
+    assert.equal((await game()).steps,stopped)
   }else{
     assert.equal(await page.evaluate(()=>document.activeElement.id),'scene')
     await page.keyboard.down('d')

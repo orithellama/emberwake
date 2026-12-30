@@ -18,7 +18,7 @@ function validateAction(a){
   if(!Array.isArray(a))return false
   switch(a[0]){
     case 'atlas':return validAtlasCommand(a)
-    case 'release': case 'dismiss':return a.length===1
+    case 'release': case 'dismiss': case 'cancelPath':return a.length===1
     case 'viewport':return a.length===3&&between(a[1],32,2048)&&between(a[2],32,2048)
     case 'step':return a.length===4&&unit(a[1])&&unit(a[2])&&bool(a[3])
     case 'key':return a.length===4&&bool(a[1])&&typeof a[2]==='string'&&allowedKey.test(a[2])&&bool(a[3])
@@ -204,6 +204,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
           case 'key':ui.key(...a);break
           case 'control':ui.control(...a);break
           case 'point':sim.point(...a);break
+          case 'cancelPath':sim.cancelPath();break
           case 'step':ui.tick();sim.step(...a);break
           case 'release':sim.release();break
           case 'dismiss':sim.dismiss();break
@@ -225,6 +226,8 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
           metrics?.record('predictionCheck',replayStart)
           if(body.check!==reply.check){
             reply.state=sim.game.s
+            // Keep the remaining hit protection across a mid-fight correction.
+            reply.hurt=sim.game.hurt
             const area=surface?.sync(true)
             if(area)reply.area=area
             metrics?.record('predictionMismatch',replayStart)

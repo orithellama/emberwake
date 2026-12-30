@@ -78,6 +78,91 @@ export function installTouchControls(hud){
   return clear
 }
 
+// The stick owns one pointer. Keep its lifetime independent of hotbar taps
+// and held attacks, even when the thumb leaves the circle.
+export function installWalkingStick(stick,start,setAxis){
+  const knob=stick.querySelector('span')
+  const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)')
+  let owner=null
+  function reset(){
+    if(!owner)return
+    owner=null
+    setAxis(0,0)
+    knob.style.transform=''
+  }
+  function move(point){
+    // Safari can deliver both streams for a drag. Apply each position once.
+    if(owner.x===point.clientX&&owner.y===point.clientY)return
+    owner.x=point.clientX
+    owner.y=point.clientY
+    const dx=point.clientX-owner.cx,dy=point.clientY-owner.cy
+    const x=owner.rotated?dy:dx,y=owner.rotated?-dx:dy
+    const len=Math.hypot(x,y)
+    const ax=len<7?0:x/len,ay=len<7?0:y/len
+    setAxis(ax,ay)
+    const radius=Math.min(25,len)
+    knob.style.transform='translate('+ax*radius+'px,'+ay*radius+'px)'
+  }
+  // An OS interruption can swallow both the final pointer and touch
+  // events. Capture is still cleared by the browser in that case.
+  function check(){
+    if(owner?.captured&&!stick.hasPointerCapture(owner.id))reset()
+  }
+  stick.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return
+    e.preventDefault()
+    check()
+    if(owner){
+      if(!e.isPrimary||e.pointerType!==owner.type)return
+      reset()
+    }
+    const box=stick.getBoundingClientRect()
+    start()
+    owner={id:e.pointerId,type:e.pointerType,touchId:null,rotated:portrait.matches,
+      cx:box.left+box.width/2,cy:box.top+box.height/2,captured:false}
+    try{
+      stick.setPointerCapture(e.pointerId)
+      owner.captured=stick.hasPointerCapture(e.pointerId)
+    }catch{
+      // Fast lifts can invalidate the ID before capture. Window listeners
+      // still see the release when it lands outside the stick.
+    }
+    move(e)
+  })
+  window.addEventListener('pointermove',e=>{
+    if(owner?.id!==e.pointerId)return
+    if(e.pointerType==='mouse'&&!(e.buttons&1))reset()
+    else move(e)
+  },true)
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    window.addEventListener(type,e=>{if(owner?.id===e.pointerId)reset()},true)
+  }
+  // Touch identifiers and pointer IDs are unrelated. Remember the native
+  // touch that began on the stick, then check the *remaining* contacts
+  // even when the event was delivered to another control.
+  stick.addEventListener('touchstart',e=>{
+    if(e.cancelable)e.preventDefault()
+    if(owner?.type==='touch'&&owner.touchId===null)owner.touchId=e.changedTouches[0].identifier
+  },{passive:false})
+  for(const type of ['touchmove','touchend','touchcancel']){
+    window.addEventListener(type,e=>{
+      if(owner?.type!=='touch')return
+      if(!e.touches.length){reset();return}
+      if(owner.touchId===null)return
+      for(let i=0;i<e.touches.length;i++){
+        const touch=e.touches[i]
+        if(touch.identifier!==owner.touchId)continue
+        if(type==='touchmove')move(touch)
+        return
+      }
+      reset()
+    },{capture:true,passive:true})
+  }
+  window.addEventListener('pagehide',reset)
+  window.addEventListener('resize',reset)
+  return {get active(){return !!owner},reset,check}
+}
+
 // Guard the space just outside the visible stick, including the corners
 // of the player's thumb area. Use viewport coordinates in both rotations.
 export function byStick(stick,e){

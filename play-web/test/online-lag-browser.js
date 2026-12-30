@@ -12,7 +12,9 @@ let browser
 try{
   await once(host.stdout,'data',{signal:AbortSignal.timeout(15000)})
   browser=await chromium.launch({executablePath:process.env.CHROMIUM})
-  const page=await browser.newPage({viewport:{width:1024,height:620}})
+  const touch=process.argv.includes('--touch')
+  const page=await browser.newPage(touch?{viewport:{width:874,height:402},hasTouch:true,isMobile:true}:{viewport:{width:1024,height:620}})
+  const cdp=touch?await page.context().newCDPSession(page):null
   page.setDefaultTimeout(12000)
   const errors=[],checks=[],requests=new Map()
   let joins=0,saves=0
@@ -89,16 +91,26 @@ try{
     return page.evaluate(()=>window.position())
   }
   const initial=await enter()
+  let released
   for(const ms of [600,1500,4000]){
     await page.evaluate(()=>window.transport.hold=true)
     await page.waitForFunction(()=>window.transport.frames.length)
     if(ms===1500){
       // The client must still predict movement before any new reply arrives.
-      await page.keyboard.down('d')
+      if(touch){
+        const b=await page.locator('#joystick').boundingBox()
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:b.x+b.width/2+30,y:b.y+b.height/2}]})
+      }else await page.keyboard.down('d')
       await page.waitForFunction(old=>window.position().steps>old+4,initial.steps)
-      await page.keyboard.up('d')
+      if(!touch)await page.keyboard.up('d')
     }
     await page.waitForTimeout(ms)
+    if(touch&&ms===1500){
+      assert.equal(await page.evaluate(()=>window.waitingForHost()),true)
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      released=await page.evaluate(()=>window.position().steps)
+      assert.equal(await page.locator('#joystick span').evaluate(n=>n.style.transform),'')
+    }
     if(ms===4000){
       // Prediction has stopped. A click behind the full send window must
       // still reach the host exactly once, in order, before the next save.
@@ -119,6 +131,7 @@ try{
   // Wait for a state digest after the last delayed command.
   const seq=await page.evaluate(()=>window.transport.ack)
   await page.waitForFunction(n=>!window.waitingForHost()&&window.transport.ack>=Math.max(60,n+20),seq)
+  if(touch)assert.equal(await page.evaluate(()=>window.position().steps),released,'Walking restarted after the network recovered')
   await page.keyboard.press('p')
   const predicted=await page.evaluate(()=>window.position())
   assert.notEqual(predicted.style,initial.style)
@@ -156,6 +169,10 @@ try{
   assert.equal(server,client)
   assert.deepEqual(errors,[])
   console.log('A rejected play batch restored the checkpoint without replaying the pending weapon change.')
+
+  // The longer thumb hold ends in contact with a slime. Heal before the
+  // delayed correction so the pilot survives to complete the fight.
+  if(touch)await page.locator('#hotbar [data-action="potion"]').tap()
 
   // One discrepancy followed by delayed replies must not cause another
   // rollback every 20 packets. The client should request one fresh snapshot.
