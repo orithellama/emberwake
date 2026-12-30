@@ -5,8 +5,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
-const output=new URL('../release/engine.mjs',import.meta.url)
-export async function buildAuthority(){
+export async function buildAuthority(output=new URL('../release/engine.mjs',import.meta.url)){
   const adapters={
     'view':`export class View {
       w=640; h=360; quality=2; stage={}; budget={reset(){},detail:2}; list=[]

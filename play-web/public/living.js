@@ -4,9 +4,11 @@ import {monsters,resources} from './world.js'
 import {CLEARED} from './build.js'
 import {harvestBlocked} from './respawn.js'
 import {invalidateStreets} from './town.js'
+import {peerPosition} from './peer-motion.js'
 
 export const areaKey=(g,z=g.zone)=>[g.s.seed,g.s.frontier??'home',z.key].join(':')
 const indexed=new WeakMap()
+const sightings=new WeakMap()
 export function population(g,z=g.zone){
   const known=indexed.get(z)
   if(known)return known
@@ -41,6 +43,7 @@ export function setAbsent(g,z,spawn,down){
   if(!mob&&(g.s.changes[o.id]===CLEARED||!down&&harvestBlocked(g,z,o)))return
   spawn.down=down
   if(mob){
+    sightings.delete(o)
     if(down)o.gone=true
     else{
       // Preserve object identity and ordering for server-replayed pointer targets.
@@ -63,6 +66,7 @@ export function setAbsent(g,z,spawn,down){
 export function observe(o,t,action){
   if(!action){
     if(o.observing){
+      sightings.delete(o)
       o.observing=false
       o.aim=null
       o.state=o.pose=''
@@ -85,9 +89,33 @@ export function observe(o,t,action){
   if(o.state==='windup')o.windup=o.until-duration
 }
 
+// Only the renderer reads the delayed position. Keep the real object at
+// the latest simulation coordinates for attacks, targeting and checkpoints.
+export function observedPosition(o,now){
+  const sample=sightings.get(o)
+  if(!sample?.move||now>=sample.move.end||o.x!==sample.x||o.y!==sample.y)return o
+  return peerPosition(sample,now)
+}
+function trackObserver(o,now){
+  const prev=sightings.get(o)
+  const sample={x:o.x,y:o.y,at:now}
+  sightings.set(o,sample)
+  // Never drag a warning across the ground or glide through a teleport.
+  if(!prev||now-prev.at>=500||o.state==='windup')return
+  if(prev.x===o.x&&prev.y===o.y){
+    sample.move=prev.move
+    return
+  }
+  const from=peerPosition(prev,now)
+  const dx=from.x-o.x,dy=from.y-o.y
+  if(Math.hypot(dx,dy)>=64||Math.hypot(prev.x-o.x,prev.y-o.y)>=64)return
+  const ms=Math.max(50,Math.min(180,now-prev.at))
+  sample.move={dx,dy,end:now+ms,ms}
+}
+
 // Public state never enters a campaign upload. Predict a local depletion,
 // then use a complete set of depleted IDs when the server revision changes.
-export function surfaceReplica(){
+export function surfaceReplica(clock=()=>performance.now()){
   let last,active
   // A sync follows the last submitted input batch on the ordered socket.
   // Compare it to that point in the simulation, not to the later frame
@@ -108,7 +136,7 @@ export function surfaceReplica(){
     if(!packet||packet.area!==areaKey(g,z))return
     const sent=baseline?.zone===z?baseline.sent:null
     const spawns=population(g,z)
-    const down=new Set(packet.down)
+    const down=new Set(packet.down),now=clock()
     for(const [id,s] of spawns){
       // Only a snapshot covering a local kill/harvest can overturn it.
       if(sent&&s.down&&!sent.get(s)?.down)continue
@@ -127,11 +155,16 @@ export function surfaceReplica(){
       const predicted=!action&&!o.observing&&prior&&!prior.down&&Math.hypot(prior.x-x,prior.y-y)<=1.5
       observe(o,g.time,action)
       if(!predicted&&Math.hypot(o.x-x,o.y-y)>1.5){o.x=x;o.y=y}
+      if(action)trackObserver(o,now)
     }
     g.starfall=packet.starfall
   }
   const hooks={
-    enter(g){population(g);g.starfall=false;apply(g,g.zone,last)},
+    enter(g){
+      for(const {mob,o} of population(g).values())if(mob)sightings.delete(o)
+      g.starfall=false
+      apply(g,g.zone,last)
+    },
     retire(g,o){
       const spawn=population(g).get(o.id)
       if(spawn?.o!==o)return false

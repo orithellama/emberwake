@@ -10,6 +10,13 @@ const reinforcements={
   demon:{...moves.demon,wild:true,shape:'goblin',name:'Powder runner',id:'powder-runner',color:'#ffbb55',shade:'#7d4240'},
   reedstalker:{...moves.reedstalker,wild:true,shape:'spider',name:'Hatchling',id:'hatchling',color:'#dbf29a',shade:'#81428a'}
 }
+// Recreate the same two summon slots on a checkpoint without running the
+// attack, awarding anything or looking for another spawn location.
+export function reinforcement(boss,kind,id,x,y){
+  if(!Object.hasOwn(reinforcements,kind)||![boss.id+'#cohort-1',boss.id+'#cohort1'].includes(id))return
+  const hp=Math.ceil(Math.sqrt(boss.max)*2)
+  return {id,kind,hp,max:hp,x,y,homeX:x,homeY:y,v:0,phase:0,retinue:boss.id,native:reinforcements[kind]}
+}
 function canMove(z,e,x,y){
   return Math.abs(x)<W/2-10&&Math.abs(y)<H/2-10&&walkable(x,y,z.seed,z.inside,z)&&
     !hitsBase(z,e.x,e.y,x,y,false,2)
@@ -25,9 +32,8 @@ export function summon(game,e,kind){
     for(let i=0;i<8;i++){
       const x=e.x+dir*48*Math.cos(i*.78),y=e.y+dir*48*Math.sin(i*.78)
       if(!canMove(z,e,x,y)||Math.hypot(x-game.s.x,y-game.s.y)<30)continue
-      const hp=Math.ceil(Math.sqrt(e.max)*2)
-      const minion={id,kind,hp,max:hp,x,y,homeX:x,homeY:y,v:0,phase:0,retinue:e.id,
-        native:reinforcements[kind],alert:game.time+4,ready:game.time+.7}
+      const minion=reinforcement(e,kind,id,x,y)
+      minion.alert=game.time+4;minion.ready=game.time+.7
       if(slot)z.objects[z.objects.indexOf(slot)]=minion
       else z.objects.push(minion)
       game.fx.push({x,y,nova:22,color:e.profile.color,life:.5,ttl:.5})

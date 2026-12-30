@@ -14,6 +14,15 @@ import { canSail } from './ocean.js'
 const paths=new WeakMap()
 export const hasPath=game=>paths.has(game)
 export const cancelPath=game=>paths.delete(game)
+// A correction replaces the Game and every actor in it. Keep a deliberate
+// attack on the same living spawn, never a target from a different room.
+export function resumeFight(previous,game){
+  const path=paths.get(previous)
+  if(path?.mode!=='fight'||!path.o.id||path.o.gone||game.fallen||game.victory||
+     path.cell.key!==game.zone.key||previous.s.seed!==game.s.seed||previous.s.frontier!==game.s.frontier)return
+  const target=game.zone.objects.find(o=>o.id===path.o.id&&o.kind===path.o.kind&&!o.gone)
+  if(target)pointTo(game,target,target)
+}
 const {abs,floor,round,hypot,min,max}=Math
 const stop=[0,0]
 const dirs=[[1,0,1],[0,1,1],[-1,0,1],[0,-1,1],[1,1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2],[1,-1,Math.SQRT2]]

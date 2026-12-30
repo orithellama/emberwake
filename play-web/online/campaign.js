@@ -2,7 +2,8 @@
 // The browser runs the same controls speculatively to keep input responsive.
 import {parseHTML} from 'linkedom'
 import {setTimeout as sleep} from 'node:timers/promises'
-import {stepMs,stepsPerSecond,checkInterval,controlGroups,controlTypes,allowedKey,fingerprint} from '../public/campaign-input.js'
+import {stepMs,stepsPerSecond,checkInterval,controlGroups,controlTypes,allowedKey} from '../public/campaign-input.js'
+import {campaignCheckpoint,predictionCheck} from '../public/encounter.js'
 import {fail} from './auth.js'
 import {nextXP} from '../public/progression.js'
 import {validAtlasCommand} from '../public/atlas-input.js'
@@ -158,6 +159,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
   return {
     get game(){return sim.game},
     get state(){return sim.game.s},
+    checkpoint(correction=false){return campaignCheckpoint(sim.game,correction)},
     reward(n){sim.game.xp(n)},
     get position(){
       const g=sim.game,{x,y,i,j,r,frontier,inside,dir,slot,style}=g.s
@@ -221,11 +223,11 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       // already be behind the client by the time it reaches the browser.
       const regular=seq%checkInterval===0
       if(regular || (recheck && Number.isInteger(body.check))){
-        reply.check=fingerprint(sim.game.s)
+        reply.check=predictionCheck(sim.game)
         if(Number.isInteger(body.check)){
           metrics?.record('predictionCheck',replayStart)
           if(body.check!==reply.check){
-            reply.state=sim.game.s
+            reply.state=campaignCheckpoint(sim.game,true)
             // Keep the remaining hit protection across a mid-fight correction.
             reply.hurt=sim.game.hurt
             const area=surface?.sync(true)

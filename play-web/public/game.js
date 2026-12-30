@@ -1,4 +1,5 @@
 import {initNurseries,populateNursery,inspectBed,treeHabitat} from './nursery.js'
+import {restoreEncounter} from './encounter.js'
 import {guildGrounds,harvestSeam,harvestCow} from './guild-grounds.js'
 import {initGuild} from './guild.js'
 import {allowStrike,applyDamage,courtEvent,initDelves,enterDelve,finishDelve,runOf,throneKill,takeScroll} from './delves.js'
@@ -185,7 +186,13 @@ function recoverGround(s,z){
 }
 
 export class Game{
-  constructor(state,emit=()=>{}){
+  static resume(state,emit){
+    const {encounter,...save}=state
+    const game=new Game(save,emit,encounter?.player?.time)
+    restoreEncounter(game,encounter)
+    return game
+  }
+  constructor(state,emit=()=>{},time=0){
     if(state.journey===undefined)startAtWreck(state)
     delete state.saga
     if(onFrontier(state))state.fieldRecord??={}
@@ -217,7 +224,7 @@ export class Game{
     initHotbar(state)
     this.specialCD=0;this.blinkCD=0
     initPack(state,gearCount);mates.initCompanions(state)
-    this.s=state;this.zones=new Map();this.fx=[];this.time=0
+    this.s=state;this.zones=new Map();this.fx=[];this.time=time
     this.emit=(type,value)=>{
       // Resolve multi-part rewards only after all drop rolls are complete.
       const moved=(type==='save'||value?.treasure)&&settlePack(this.s,this)

@@ -51,6 +51,7 @@ import {guardianSprite} from './art/guardians.js'
 import {vessel} from './flight.js'
 import {W,H,monsters,random,region,zoneKey} from './world.js'
 import {peerPosition} from './peer-motion.js'
+import {observedPosition} from './living.js'
 import {royal,lunarGround} from './art/royal.js'
 import {cabin} from './art/cabin.js'
 import {heroMotion,monsterMotion,paintDefeat} from './art/motion.js'
@@ -136,9 +137,9 @@ function art(kind,v,frame,dir,r,pose=''){
   if(!cache.has(key))cache.set(key,kind==='ship'?vessel(v,frame):tree?scenery(kind,v,r,frame):actor(kind,v,frame,dir,pose))
   return cache.get(key)
 }
-function nearbyPilots(game,list,ox,oy,w,h){
+function nearbyPilots(game,list,ox,oy,w,h,now){
   if(!game.peers?.size)return
-  const {s}=game,now=performance.now()
+  const {s}=game
   for(const [id,pilot] of game.peers){
     const {r,i,j,inside,dir,walking,swing,friend,name}=pilot
     if(s.r!==r||s.inside!==inside||(inside&&(s.i!==i||s.j!==j)))continue
@@ -512,7 +513,7 @@ export class View{
       this.sky=sky(w+10,h+10,skyR);this.skyRealm=skyR
     }
     stage.n=0
-    const list=[]
+    const list=[],now=performance.now()
     if(roomView){
       const f=Math.floor(t*4)%4
       const key=z.cabin?['cabin',s.shipIndex,f,cabinStyle(s)].join('/'):['interior',z.crypt?'cistern':z.shop,s.r,s.frontier,f].join('/')
@@ -595,7 +596,8 @@ export class View{
       for(const o of cell.objects){
         if(aerial&&o.kind==='ship'&&!o.encounter)continue
         if(o.gone||o.kind==='console'||o.kind==='door'||o.kind==='display')continue
-        const x=a+o.x,y=b+o.y
+        const pos=o.observing?observedPosition(o,now):o
+        const x=a+pos.x,y=b+pos.y
         if(x< -73||x>=w+73||y< -5||y>=h+128)continue
         // Short plants and stones have no tall canopy. Keep a margin for
         // directional shadows, reflections and animated harvest effects.
@@ -605,7 +607,7 @@ export class View{
       }
     }
     this.list=list
-    nearbyPilots(game,list,ox,oy,w,h)
+    nearbyPilots(game,list,ox,oy,w,h,now)
     const skull=marked(s)
     const watch=skull&&!aerial&&game.cityWatch
     if(watch)for(const o of watch.guards)list.push({o,x:round(ox+o.x),y:round(oy+o.y)})

@@ -1,4 +1,5 @@
-import {fingerprint,stepsPerSecond,checkInterval} from './campaign-input.js'
+import {stepsPerSecond,checkInterval} from './campaign-input.js'
+import {predictionCheck} from './encounter.js'
 import {surfaceReplica} from './living.js'
 import {applyExchange} from './exchange-goods.js'
 import {socketWindow} from './socket-window.js'
@@ -63,7 +64,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     seq++
     lastSent=surface?.checkpoint(current())
     if(recheck){confirming=seq;recheck=false}
-    const check=seq%checkInterval===0||confirming===seq?fingerprint(current().s):undefined
+    const check=seq%checkInterval===0||confirming===seq?predictionCheck(current()):undefined
     void rpc({op:'play',seq,inputs:batch,check}).then(reply=>{
       if(reply.seq===confirming)confirming=0
       if(closed||leaving||!reply.state)return

@@ -191,7 +191,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
         if(failed)return
         if(saving)await saving
         if(!dirty)return
-        const data=simulation.state
+        const data=simulation.checkpoint()
         if(!campaignValid(data,seed))fail(409,'Unable to checkpoint. Previous save kept.')
         const snapshot=structuredClone(data)
         dirty=false
@@ -257,7 +257,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
             const area=terrain?.sync()
             if(area)reply.area=area
             if(assisted){
-              reply.assist=simulation.state
+              reply.assist=simulation.checkpoint(true)
               assisted=false
             }
             if(damaged){
@@ -285,7 +285,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
             const earned=credit()
             if(earned)result.earned=earned
             if(result.exchangeDelta){
-              const data=structuredClone(pack)
+              const data=structuredClone(simulation.checkpoint())
               dirty=false
               transferring=(async()=>{
                 await checkpoint([[key,data]])

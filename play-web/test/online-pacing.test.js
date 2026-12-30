@@ -54,7 +54,7 @@ test('invalid, oversized and repeated inputs are rejected without advancing the 
 })
 
 test('only a genuine mismatch allows one extra state comparison between scheduled checks',async()=>{
-  const {host,metrics}=pilot()
+  const {host,metrics,advance}=pilot()
   for(let seq=1;seq<=40;seq++){
     const reply=await host.play({...steps(seq,1),check:123},undefined,undefined,metrics)
     assert.equal('state' in reply,[20,21,40].includes(seq))
@@ -63,6 +63,10 @@ test('only a genuine mismatch allows one extra state comparison between schedule
   assert.equal(simulation.count,40)
   assert.equal(predictionCheck.count,3)
   assert.equal(predictionMismatch.count,3)
+  advance(60000)
+  const [minute]=metrics.history().minutes
+  assert.equal(minute.milliseconds.predictionCheck.count,3)
+  assert.equal(minute.milliseconds.predictionMismatch.count,3)
 })
 
 test('waiting on one player never delays another or applies inputs after a disconnect',async()=>{

@@ -27,7 +27,7 @@ import {launchIssue,ready,besideShip,reachable} from './airfield.js'
 import {recordControls,stepMs} from './campaign-input.js'
 import {gameKey,installHudKeyboard} from './game-keys.js'
 import {applyAtlasCommand} from './atlas-input.js'
-import {pointTo as routeTo,overlayTarget,follow,cancelPath} from './path.js'
+import {pointTo as routeTo,overlayTarget,follow,cancelPath,resumeFight} from './path.js'
 import {mobileTitle,handheld,installed,prepareApp,homePanel,deferClaim} from './app.js'
 import {phonePanel,receiveCopy,takeLink} from './mobile.js'
 import {nightState,nightRules} from './night.js'
@@ -790,7 +790,8 @@ function reconcile(s,reason,hurt){
   }
   const muted=game.s.muted
   const previous=game
-  game=new Game(s,event)
+  game=Game.resume(s,event)
+  if(!reason)resumeFight(previous,game)
   if(Number.isFinite(hurt))game.hurt=hurt
   game.s.muted=muted
   game.peers=reason==='reconnect'?new Map():previous.peers
@@ -1185,7 +1186,7 @@ if(headless){
     useTradeRoutes(boot.tradeRoutes)
     view=new View()
     view.g=document.createElement('canvas').getContext('2d')
-    game=new Game(campaign,event)
+    game=Game.resume(campaign,event)
     setupHUD()
     start()
     return {
@@ -1225,7 +1226,7 @@ if(headless){
     // Only the server creates a pilot. Never start over on a missing save.
     validate(campaign)
     if(!campaign.journey||(campaign.campaign?.seed??campaign.seed)!==seed)throw Error('Invalid online campaign')
-    game=new Game(campaign,event)
+    game=Game.resume(campaign,event)
     run()
     recordControls(online.input,view)
   })

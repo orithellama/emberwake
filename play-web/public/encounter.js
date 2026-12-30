@@ -1,0 +1,97 @@
+import {monsters} from './world.js'
+import {areaKey,population} from './living.js'
+import {reinforcement} from './guardian-ai.js'
+import {fingerprint} from './campaign-input.js'
+
+// Enemy definitions and terrain come from the seed. Keep only changing
+// combat data and refer to actors by spawn ID, never by array position.
+const actorFields=[
+  'id','kind','max','hp','x','y','homeX','homeY','retinue','phase','stage','cycle','history','called',
+  'nextWave','exposed','recovery','charge','seals','sealed','plating','maxPlate','lastTool','frostUntil',
+  'alert','facing','lookX','lookY','pose','state','lift','aim','ready','windup','duration','until','traveled',
+  'swings','idleTime','stunned','chilledUntil','infusion','burn','bleed','venom','hit','fled','retreatUntil','flankUntil','flankSide'
+]
+const playerFields=[
+  'time','hurt','cd','dash','dashCD','specialCD','blinkCD','counterUntil','counterReadyAt',
+  'counterFactor','guardUntil','guardReady','parryUntil','riposteUntil','cycle','combatAt','tiredUntil',
+  'castElement','relicBeats','swing','motion','face','stride','foot','lastStep','walking'
+]
+function fields(obj,keys){
+  const result={}
+  for(const key of keys)if(obj[key]!==undefined)result[key]=obj[key]
+  return result
+}
+const majorEnemy=o=>!!(o.boss||o.champion||o.profile||o.native?.lair)
+
+// A boss can drift even when player HP, loot and XP still match. Include
+// that fight on the existing check cadence, without an extra socket poll.
+export function predictionCheck(g){
+  const bosses=g.zone?.objects.filter(o=>!o.gone&&majorEnemy(o))
+  if(!bosses?.length)return fingerprint(g.s)
+  return fingerprint([g.s,bosses.map(o=>[o.id,o.hp,o.plating,o.seals,o.stage,o.cycle])])
+}
+
+// Called only on the world host. Corrections also carry local AI for the
+// active map. Persistent saves leave shared enemies to the world authority.
+export function campaignCheckpoint(g,correction=false){
+  const {zone:z,s}=g
+  if(!z||s.hp<=0||s.inOrbit)return s
+  const actors=[],ids=new Set()
+  for(const o of z.objects){
+    if(!o.id||o.gone||!(o.hp>0)||!monsters.includes(o.kind)||o.kind==='cow')continue
+    if(!correction&&!majorEnemy(o)&&!o.retinue&&!o.guardPost&&!z.depth&&z.inside!=='dungeon')continue
+    const actor=fields(o,actorFields)
+    if(o.warning?.life>0)actor.warning=o.warning
+    if(o.pool?.life>0)actor.pool=o.pool
+    actors.push(actor)
+    ids.add(o.id)
+  }
+  if(!actors.length)return s
+  const shots=[]
+  for(const fx of g.fx){
+    if(!(fx.life>0))continue
+    if(fx.bolt&&ids.has(fx.caster?.id))shots.push({...fx,caster:fx.caster.id})
+    else if((fx.shot||fx.echo)&&ids.has(fx.to?.id)){
+      const shot={...fx,to:fx.to.id}
+      if(fx.shot?.chain)shot.shot={...fx.shot,chain:fx.shot.chain.map(o=>o.id).filter(id=>ids.has(id))}
+      shots.push(shot)
+    }
+  }
+  return {...s,encounter:{area:areaKey(g),shared:correction&&!!g.living,player:fields(g,playerFields),actors,shots}}
+}
+
+export function restoreEncounter(g,frame){
+  if(!frame||frame.area!==areaKey(g)||!Array.isArray(frame.actors))return
+  // Capture clean shared spawns before overlaying mid-fight positions and effects.
+  if(frame.shared)population(g)
+  const byId=new Map(g.zone.objects.map(o=>[o.id,o]))
+  const restored=new Map()
+  for(const row of frame.actors){
+    let o=byId.get(row.id)
+    if(!o&&row.retinue){
+      const parent=byId.get(row.retinue)
+      if(!parent?.profile||parent.gone)continue
+      o=reinforcement(parent,row.kind,row.id,row.homeX,row.homeY)
+      if(o){g.zone.objects.push(o);byId.set(o.id,o)}
+    }
+    // Never revive a defeated boss or transfer damage to a different spawn.
+    if(!o||o.gone||row.kind!==o.kind||row.max!==o.max||!(row.hp>0&&row.hp<=o.max))continue
+    Object.assign(o,fields(row,actorFields))
+    restored.set(o.id,o)
+    // The guardian and the effects list must reference the same countdown.
+    for(const key of ['warning','pool'])if(row[key]?.life>0){
+      o[key]=row[key]
+      g.fx.push(o[key])
+    }
+  }
+  if(!restored.size)return
+  Object.assign(g,fields(frame.player,playerFields))
+  for(const fx of frame.shots){
+    if(fx.bolt&&restored.has(fx.caster))g.fx.push({...fx,caster:restored.get(fx.caster)})
+    else if((fx.shot||fx.echo)&&restored.has(fx.to)){
+      const shot={...fx,to:restored.get(fx.to)}
+      if(fx.shot?.chain)shot.shot={...fx.shot,chain:fx.shot.chain.map(id=>restored.get(id)).filter(Boolean)}
+      g.fx.push(shot)
+    }
+  }
+}
