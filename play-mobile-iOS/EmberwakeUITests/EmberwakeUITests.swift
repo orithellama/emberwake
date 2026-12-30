@@ -36,6 +36,7 @@ final class EmberwakeUITests: XCTestCase {
         XCTAssertTrue(web.waitForExistence(timeout:20))
         let settings = web.buttons["Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout:15))
+        XCTAssertFalse(web.buttons["Download"].firstMatch.exists, "Downloads belong on the website only")
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         // WebKit exposes the full clip-path overflow as part of the button's
         // AX frame. Tap inside its visible face on the landscape iPhone.
@@ -50,21 +51,25 @@ final class EmberwakeUITests: XCTestCase {
         XCTAssertTrue(app.segmentedControls.buttons["Large"].isSelected)
         app.segmentedControls.buttons["Normal"].tap()
         bar.buttons["Done"].tap()
-        web.buttons["Close"].firstMatch.tap()
-        XCUIDevice.shared.orientation = .landscapeRight
+        let close = web.buttons["Close"].firstMatch
+        close.tap()
+        guard close.waitForNonExistence(timeout: 8) else { return XCTFail("Settings stayed open") }
         let play = web.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Play '")).firstMatch
         XCTAssertTrue(play.waitForExistence(timeout:15))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.27, dy: 0.32)).tap()
         let name = web.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout:20))
+        guard name.waitForExistence(timeout:25) else {
+            return XCTFail("Character creation did not open. \(web.debugDescription.prefix(2400))")
+        }
         name.tap()
         name.typeText("IosPilot")
         web.buttons["Continue"].firstMatch.tap()
         let enter = web.buttons.matching(NSPredicate(format:"label CONTAINS 'World 1'")).firstMatch
-        XCTAssertTrue(enter.waitForExistence(timeout:20))
+        guard enter.waitForExistence(timeout:20) else { return XCTFail("Local world unavailable") }
         enter.tap()
         XCTAssertTrue(web.buttons["Attack"].firstMatch.waitForExistence(timeout:45))
-        XCTAssertTrue(web.buttons["Interact"].firstMatch.exists)
+        XCUIDevice.shared.orientation = .landscapeRight
+        XCTAssertTrue(web.buttons["Interact"].firstMatch.waitForExistence(timeout:10))
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
     }
 }

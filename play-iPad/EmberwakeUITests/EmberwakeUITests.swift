@@ -34,6 +34,7 @@ final class EmberwakeUITests: XCTestCase {
         let web = app.webViews.firstMatch
         let settings = web.buttons["Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 18))
+        XCTAssertFalse(web.buttons["Download"].firstMatch.exists, "Downloads belong on the website only")
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         // WebKit's clip-path buttons include the transparent overflow in their AX
         // frames. Tap the painted area of each button on the tablet title screen.

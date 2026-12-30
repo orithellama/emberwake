@@ -32,6 +32,7 @@ final class EmberwakeUITests: XCTestCase {
         let app = launch(port)
         let primary = app.windows["Emberwake"].firstMatch
         XCTAssertTrue(primary.webViews.buttons["Settings"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(primary.webViews.buttons["Download"].firstMatch.exists, "Downloads belong on the website only")
         app.typeKey("2", modifierFlags: .command)
         let field = primary.webViews.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15))

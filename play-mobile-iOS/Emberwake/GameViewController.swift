@@ -37,7 +37,9 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         super.viewDidLoad()
         view.backgroundColor = ConnectionView.night
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
+        // Disposable test worlds can reuse a port across different local builds.
+        // Keep their caches and sessions separate from the live game.
+        config.websiteDataStore = GameSite.root.scheme == "http" ? .nonPersistent() : .default()
         config.allowsInlineMediaPlayback = true
         config.preferences.isTextInteractionEnabled = true
         config.defaultWebpagePreferences.preferredContentMode = .mobile
