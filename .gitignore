@@ -44,3 +44,5 @@ xcuserdata/
 *.provisionprofile
 *.xcresult/
 play-mobile-iOS/build/
+play-macOS/build/
+play-iPad/build/

@@ -1,30 +1,69 @@
-name: Build iPhone
+name: Build Apple apps
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-    paths: ['play-mobile-iOS/**', '.github/workflows/iphone.yml']
+    paths: ['play-apple/**', 'play-mobile-iOS/**', 'play-iPad/**', 'play-macOS/**', '.github/workflows/iphone.yml']
   pull_request:
-    paths: ['play-mobile-iOS/**', '.github/workflows/iphone.yml']
+    paths: ['play-apple/**', 'play-mobile-iOS/**', 'play-iPad/**', 'play-macOS/**', '.github/workflows/iphone.yml']
 permissions:
   contents: read
 
 jobs:
-  iphone:
-    runs-on: macos-latest
-    timeout-minutes: 15
+  mobile:
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { folder: play-mobile-iOS, platform: iOS }
+          - { folder: play-iPad, platform: iPadOS }
     defaults:
       run:
-        working-directory: play-mobile-iOS
+        working-directory: ${{ matrix.folder }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build unsigned iPhone app including icons
+      - name: Compile device app including icons and simulator UI tests
         run: |
           xcodebuild -project Emberwake.xcodeproj -scheme Emberwake \
             -configuration Release -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO build
-      - name: Compile simulator UI tests
-        run: |
           xcodebuild -project Emberwake.xcodeproj -scheme Emberwake \
             -destination 'generic/platform=iOS Simulator' build-for-testing
+      - name: Package simulator app
+        run: |
+          xcodebuild -project Emberwake.xcodeproj -scheme Emberwake \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" ONLY_ACTIVE_ARCH=NO build
+          ditto -c -k --keepParent --norsrc \
+            "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/Emberwake.app" \
+            "$RUNNER_TEMP/Emberwake-${{ matrix.platform }}-Simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}-simulator
+          path: ${{ runner.temp }}/Emberwake-${{ matrix.platform }}-Simulator.zip
+          if-no-files-found: error
+
+  desktop:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the shared controller and game URLs
+        run: |
+          xcrun swiftc play-apple/ControllerInput.swift play-apple/Tests/ControllerInputTests.swift -o "$RUNNER_TEMP/input"
+          "$RUNNER_TEMP/input"
+          xcrun swiftc play-apple/GameSite.swift play-apple/Tests/GameSiteTests.swift -o "$RUNNER_TEMP/site"
+          "$RUNNER_TEMP/site"
+          ./play-apple/package-source.sh
+      - name: Build universal Mac app and compile tests
+        run: |
+          xcodebuild -project play-macOS/Emberwake.xcodeproj -scheme Emberwake \
+            -destination 'generic/platform=macOS' -configuration Release CODE_SIGN_IDENTITY=- build
+          xcodebuild -project play-macOS/Emberwake.xcodeproj -scheme Emberwake \
+            -destination 'platform=macOS' CODE_SIGN_IDENTITY=- build-for-testing

@@ -11,7 +11,14 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     private var awaitingNetwork = false
     private var hasNetwork = true
     private var inGame = false
-    private var haptics = UserDefaults.standard.object(forKey: "touchFeedback") as? Bool ?? true
+    private var lastRecovery: Date?
+    private var pendingRecovery = false
+    private var stickThreshold: Float {
+        UserDefaults.standard.object(forKey: "stickThreshold") as? Float ?? 0.25
+    }
+    private var haptics: Bool {
+        UserDefaults.standard.object(forKey: "touchFeedback") as? Bool ?? true
+    }
     private let feedback = UIImpactFeedbackGenerator(style: .light)
     private var web: WKWebView!
     private lazy var controller = ControllerInput { [weak self] key, down in
@@ -53,6 +60,10 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         web.navigationDelegate = self
         web.uiDelegate = self
         view.addSubview(web)
+        controller.deadZone = stickThreshold
+        #if TABLET
+        installTabletControls(web: web)
+        #endif
         connection.frame = view.bounds
         connection.autoresizingMask = [.flexibleWidth,.flexibleHeight]
         connection.retry.addTarget(self, action: #selector(retry), for: .touchUpInside)
@@ -75,7 +86,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         guard GameSite.owns(url) else { return }
         awaitingNetwork = false
         connection.connecting()
-        retryURL = url
+        retryURL = GameSite.safeRetry(url)
         web.load(URLRequest(url: url, timeoutInterval: 30))
     }
 
@@ -97,6 +108,12 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func resumeInput() {
+        guard isViewLoaded, view.window?.windowScene?.activationState == .foregroundActive else { return }
+        if pendingRecovery {
+            pendingRecovery = false
+            retry()
+            return
+        }
         let playing = inGame && connection.isHidden && presentedViewController == nil
         controller.setEnabled(playing)
         UIApplication.shared.isIdleTimerDisabled = playing
@@ -116,9 +133,10 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let url = web.url, GameSite.owns(url) else { return }
+        pendingRecovery = false
         inGame = GameSite.playing(url)
         connection.isHidden = true
-        retryURL = url
+        retryURL = GameSite.safeRetry(url)
         resumeInput()
     }
 
@@ -139,37 +157,38 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        failure("The game stopped. Reconnect to your last server save.")
+        // iOS can reclaim a background WebKit process under memory pressure.
+        // Retry once in the foreground, without spinning on repeated failures.
+        pauseInput()
+        guard lastRecovery.map({ Date().timeIntervalSince($0) > 60 }) ?? true else {
+            failure("The game stopped. Reconnect to your last server save.")
+            return
+        }
+        lastRecovery = Date()
+        pendingRecovery = true
+        resumeInput()
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
-        let guide = GameSite.owns(url) && ["/wiki", "/wiki.html"].contains(url.path) && action.navigationType == .linkActivated
+        let guide = GameSite.owns(url) && ["/wiki", "/wiki/", "/wiki.html"].contains(url.path) && action.navigationType == .linkActivated
         if GameSite.owns(url) && action.targetFrame != nil && !guide {
             if action.targetFrame?.isMainFrame == true {
                 // A confirmation link must never be replayed as a retry URL.
-                var destination = URLComponents(url: url, resolvingAgainstBaseURL: false)
-                destination?.fragment = nil
-                retryURL = destination?.url ?? GameSite.root
+                retryURL = GameSite.safeRetry(url)
             }
             return decisionHandler(.allow)
         }
         decisionHandler(.cancel)
         guard action.navigationType == .linkActivated, presentedViewController == nil else { return }
-        var target = url
-        if guide {
-            // Keep the selected guide and its anchor, without leaving the world.
-            guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
-            components.scheme = "https"
-            components.host = "wiki.emberwake.world"
-            components.port = nil
-            components.path = "/"
-            guard let guideURL = components.url else { return }
-            target = guideURL
+        guard let target = GameSite.external(url) else { return }
+        #if TABLET
+        if target.host == "wiki.emberwake.world" {
+            openTabletGuide(target)
+            return
         }
-        guard target.scheme == "https", target.user == nil, target.password == nil,
-              target.host == "github.com" || target.host == "wiki.emberwake.world" else { return }
+        #endif
         let sheet = SFSafariViewController(url: target)
         sheet.preferredControlTintColor = .systemIndigo
         present(sheet, animated:true)
@@ -190,19 +209,28 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         case "tap":
             if haptics && inGame { feedback.impactOccurred(intensity: 0.55) }
         case "controls":
-            let help = UIAlertController(title: "iPhone controls", message:
-                "Move with your left thumb and tap an action with your right. Hold a hotbar slot to edit it.\n\nController\nMove · Left stick or D-pad\nInteract · A     Dodge · B\nAttack · X or RT     Special · Y\nGuard · LT     Switch · LB     Mobility · RB\nMap · Options     Menu · Menu", preferredStyle: .alert)
-            help.addAction(UIAlertAction(title: haptics ? "Turn haptics off" : "Turn haptics on",
-                                         style: .default) { [weak self] _ in
+            let controls = NativeControls()
+            controls.changed = { [weak self] in
                 guard let self else { return }
-                self.haptics.toggle()
-                UserDefaults.standard.set(self.haptics, forKey:"touchFeedback")
-            })
-            help.addAction(UIAlertAction(title:"Done", style:.cancel))
-            present(help, animated:true)
+                self.controller.deadZone = self.stickThreshold
+                if self.haptics { self.feedback.impactOccurred() }
+            }
+            let sheet = UINavigationController(rootViewController: controls)
+            sheet.overrideUserInterfaceStyle = .dark
+            sheet.view.tintColor = .systemYellow
+            sheet.modalPresentationStyle = .formSheet
+            sheet.preferredContentSize = CGSize(width: 520, height: 610)
+            present(sheet, animated: true)
+        #if TABLET
+        case "guide":
+            openTabletGuide(URL(string: "https://wiki.emberwake.world/")!)
+        #endif
         case "share":
             let share = UIActivityViewController(activityItems:[GameSite.root], applicationActivities:nil)
             share.popoverPresentationController?.sourceView = view
+            share.popoverPresentationController?.sourceRect = CGRect(
+                x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            share.popoverPresentationController?.permittedArrowDirections = []
             present(share, animated:true)
         default: break
         }
@@ -240,5 +268,91 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
             completionHandler(alert?.textFields?.first?.text)
         })
         present(alert, animated:true)
+    }
+}
+
+/// A scrollable native sheet remains usable in compact landscape and with
+/// larger accessibility text. These preferences belong to this device only.
+private final class NativeControls: UITableViewController {
+    var changed: (() -> Void)?
+    private let prefs = UserDefaults.standard
+    private let thresholds: [Float] = [0.12, 0.25, 0.4]
+    private var groups: [(String, [(String, String)])] = [
+        ("Preferences", [("Touch feedback", ""), ("Stick dead zone", "")]),
+        ("Touch", [("Move", "Left thumb"), ("Use an item", "Tap a hotbar slot"),
+                  ("Change a slot", "Touch and hold")]),
+        ("Controller", [("Move", "Left stick or D-pad"), ("Interact", "A"), ("Dodge", "B"),
+                        ("Attack", "X or RT"), ("Special", "Y"), ("Guard", "LT"),
+                        ("Switch weapon", "LB"), ("Mobility", "RB"), ("Sneak", "L3"),
+                        ("Backpack", "R3"), ("Map", "Options"), ("Game menu", "Menu")])
+    ]
+
+    init() {
+        super.init(style: .insetGrouped)
+        #if TABLET
+        groups.insert(("Keyboard", [("Play", "⌘1"), ("My servers", "⌘2"), ("Highscores", "⌘3"),
+                                     ("Floating guide", "⌘G"), ("Controls", "⌘/"), ("Share", "⇧⌘S")]), at: 1)
+        #endif
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = GameBridge.deviceName + " controls"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .done, target: self, action: #selector(done))
+        tableView.backgroundColor = ConnectionView.night
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 54
+        tableView.allowsSelection = false
+    }
+
+    @objc private func done() { dismiss(animated: true) }
+    @objc private func feedback(_ control: UISwitch) {
+        prefs.set(control.isOn, forKey: "touchFeedback")
+        changed?()
+    }
+    @objc private func sensitivity(_ control: UISegmentedControl) {
+        guard thresholds.indices.contains(control.selectedSegmentIndex) else { return }
+        prefs.set(thresholds[control.selectedSegmentIndex], forKey: "stickThreshold")
+        changed?()
+    }
+
+    override func numberOfSections(in tableView: UITableView) -> Int { groups.count }
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        groups[section].1.count
+    }
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        groups[section].0
+    }
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        section == 0 ? "A larger dead zone ignores more stick drift. These settings apply on this device." : nil
+    }
+    override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
+        let (label, hint) = groups[path.section].1[path.row]
+        var content = cell.defaultContentConfiguration()
+        content.text = label
+        content.secondaryText = hint.isEmpty ? nil : hint
+        content.secondaryTextProperties.color = .systemMint
+        cell.contentConfiguration = content
+        cell.backgroundColor = UIColor(red: 0.23, green: 0.16, blue: 0.29, alpha: 1)
+        if path.section == 0 {
+            if path.row == 0 {
+                let toggle = UISwitch()
+                toggle.isOn = prefs.object(forKey: "touchFeedback") as? Bool ?? true
+                toggle.accessibilityLabel = label
+                toggle.addTarget(self, action: #selector(feedback(_:)), for: .valueChanged)
+                cell.accessoryView = toggle
+            } else {
+                let choice = UISegmentedControl(items: ["Small", "Normal", "Large"])
+                choice.selectedSegmentIndex = thresholds.firstIndex(of: prefs.float(forKey: "stickThreshold")) ?? 1
+                choice.accessibilityLabel = label
+                choice.addTarget(self, action: #selector(sensitivity(_:)), for: .valueChanged)
+                cell.accessoryView = choice
+            }
+        }
+        return cell
     }
 }

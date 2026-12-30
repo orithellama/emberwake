@@ -122,12 +122,35 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('storage',refresh)
 
 const panel=$('panel')
-function openPanel(guide){
+function openPanel(guide,download=false){
+  $('downloads').hidden=!download
   $('guide').hidden=!guide
-  $('settings').hidden=guide
-  $('heading').textContent=guide?'Field Guide':'Settings'
+  $('settings').hidden=guide||download
+  $('heading').textContent=download?'Download Emberwake':guide?'Field Guide':'Settings'
   panel.showModal()
 }
+
+const devices=document.querySelectorAll('#downloads [data-device]')
+function selectDevice(platform){
+  for(const button of devices)button.setAttribute('aria-pressed',String(button.dataset.device===platform))
+  const mac=platform==='macOS'
+  $('installTitle').textContent=mac?'macOS 13+ · Intel and Apple silicon':platform+' · Play from your Home Screen'
+  $('installHelp').textContent=mac
+    ?'You can also open emberwake.world in Safari and choose File → Add to Dock on macOS 14 or later.'
+    :'Open emberwake.world in Safari. Tap Share → Add to Home Screen → Add to install the web app.'
+  $('appleBuild').href=$('downloads').querySelector('.appleSource').href.replace('Xcode.zip',mac?'macOS-universal.zip':platform+'-Simulator.zip')
+  $('appleBuild').textContent=mac?'Download for Mac ↓':'Download '+platform+' Simulator build ↓'
+  $('installNote').textContent=mac
+    ?'Developer preview. This app is not notarized and macOS may block it.'
+    :'Developer preview for Xcode on Mac only. The native app isn’t on the App Store yet.'
+}
+for(const button of devices)button.onclick=()=>selectDevice(button.dataset.device)
+$('downloadApps')?.addEventListener('click',()=>{
+  const ipad=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+  selectDevice(ipad?'iPadOS':/^Mac/.test(navigator.platform)?'macOS':'iOS')
+  openPanel(false,true)
+  $('downloads').scrollTop=0
+})
 $('titlePlay').onclick=()=>location.assign('/worlds')
 $('titleSettings').onclick=()=>openPanel(false)
 $('titleGuide').onclick=()=>openPanel(true)

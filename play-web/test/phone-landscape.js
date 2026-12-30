@@ -144,6 +144,18 @@ async function phone(browser,viewport,insets){
     const a=await find(first).boundingBox(),b=await find(second).boundingBox()
     assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,first+' overlaps '+second)
   }
+  await check('#downloadApps')
+  await tap('#downloadApps')
+  await check('#panel',{wide:true})
+  for(const [device,file] of [['iOS','iOS-Simulator'],['iPadOS','iPadOS-Simulator'],['macOS','macOS-universal']]){
+    const selector='[data-device="'+device+'"]'
+    await tap(selector)
+    assert.equal(await find(selector).getAttribute('aria-pressed'),'true')
+    assert.equal(await find('#appleBuild').getAttribute('href'),'https://github.com/orithellama/emberwake/releases/download/apple-v1.0.0/Emberwake-'+file+'.zip')
+  }
+  await check('#appleBuild',{scroll:true})
+  await check('.appleSource',{scroll:true})
+  await tap('#panel .close')
   for(const [toggle,last] of [['#titleSettings','#zoom'],['#titleGuide','#guide a']]){
     await tap(toggle)
     await check('#panel',{wide:true})

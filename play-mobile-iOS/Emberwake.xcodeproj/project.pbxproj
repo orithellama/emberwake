@@ -14,6 +14,7 @@
 		444641A8804B1EADE5FF3E35 /* ConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87309363DE0EF212AB39FAAF /* ConnectionView.swift */; };
 		6B2819064C6609008359F918 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FBF9118C910EC0FEE5179B02 /* Assets.xcassets */; };
 		9686E634D88285F0B31F875D /* GameBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC0C30844161B2FDFAE8992 /* GameBridge.swift */; };
+		1F8E96954E874644A31600AC /* GameSite.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF742CD7C3F64467AD30E403 /* GameSite.swift */; };
 		C87AAE6A61548AEE4A175AD2 /* ControllerInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B758A9F75AAF41602929F7F /* ControllerInput.swift */; };
 		CD30FB53A01AB0772D97E639 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF8813A7635F05E848A4CF4 /* GameViewController.swift */; };
 		EA42B1892159C40C7FF59BC8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 243C0EA3E61BF094129A7641 /* PrivacyInfo.xcprivacy */; };
@@ -37,7 +38,8 @@
 		6D941DAB9EDA21F4063B73E8 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		82D6278A577E63AD33840249 /* Emberwake.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Emberwake.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		87309363DE0EF212AB39FAAF /* ConnectionView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConnectionView.swift; sourceTree = "<group>"; };
-		8B758A9F75AAF41602929F7F /* ControllerInput.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ControllerInput.swift; sourceTree = "<group>"; };
+		FF742CD7C3F64467AD30E403 /* GameSite.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GameSite.swift; path = "../../play-apple/GameSite.swift"; sourceTree = "<group>"; };
+		8B758A9F75AAF41602929F7F /* ControllerInput.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ControllerInput.swift; path = "../../play-apple/ControllerInput.swift"; sourceTree = "<group>"; };
 		9854AA74C8FB4CC77CC23BDC /* EmberwakeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberwakeUITests.swift; sourceTree = "<group>"; };
 		9BC0C30844161B2FDFAE8992 /* GameBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameBridge.swift; sourceTree = "<group>"; };
 		ACAF17998B24577D39A2AA84 /* Title.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; path = Title.png; sourceTree = "<group>"; };
@@ -97,6 +99,7 @@
 				3B96E8504C0757B41AEEC18A /* AppDelegate.swift */,
 				FBF9118C910EC0FEE5179B02 /* Assets.xcassets */,
 				87309363DE0EF212AB39FAAF /* ConnectionView.swift */,
+				FF742CD7C3F64467AD30E403 /* GameSite.swift */,
 				8B758A9F75AAF41602929F7F /* ControllerInput.swift */,
 				9BC0C30844161B2FDFAE8992 /* GameBridge.swift */,
 				ACF8813A7635F05E848A4CF4 /* GameViewController.swift */,
@@ -220,6 +223,7 @@
 			files = (
 				2AB88FA0AE97B311F38EEA61 /* AppDelegate.swift in Sources */,
 				444641A8804B1EADE5FF3E35 /* ConnectionView.swift in Sources */,
+				1F8E96954E874644A31600AC /* GameSite.swift in Sources */,
 				C87AAE6A61548AEE4A175AD2 /* ControllerInput.swift in Sources */,
 				9686E634D88285F0B31F875D /* GameBridge.swift in Sources */,
 				CD30FB53A01AB0772D97E639 /* GameViewController.swift in Sources */,

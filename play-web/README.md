@@ -78,7 +78,7 @@ See the [nature guide](docs/nature.md) for habitats, growth times and recipes.
 
 [Download Emberwake v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) and extract the entire ZIP. With Node.js 22 or newer installed, run `node server.js` inside the extracted `Emberwake` folder. The portable version includes its dependencies.
 
-In a source checkout, open the `play-web` directory and use Node.js 22 or newer and npm. The [iPhone app](../play-mobile-iOS/) has its own Xcode setup.
+In a source checkout, open the `play-web` directory and use Node.js 22 or newer and npm. See the Xcode setup for [iPhone](../play-mobile-iOS/), [iPad](../play-iPad/) or [Mac](../play-macOS/).
 
 ```sh
 npm ci

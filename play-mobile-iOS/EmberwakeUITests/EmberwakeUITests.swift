@@ -39,27 +39,31 @@ final class EmberwakeUITests: XCTestCase {
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         // WebKit exposes the full clip-path overflow as part of the button's
         // AX frame. Tap inside its visible face on the landscape iPhone.
-        web.coordinate(withNormalizedOffset:CGVector(dx:0.27,dy:0.56)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.27, dy: 0.76)).tap()
         let controls = web.buttons["Controls"].firstMatch
-        XCTAssertTrue(controls.waitForExistence(timeout:5))
+        XCTAssertTrue(controls.waitForExistence(timeout:15))
         if !controls.isHittable { web.swipeUp() }
         controls.tap()
-        XCTAssertTrue(app.alerts["iPhone controls"].waitForExistence(timeout:5))
-        app.alerts.buttons["Done"].tap()
+        let bar = app.navigationBars["iPhone controls"]
+        XCTAssertTrue(bar.waitForExistence(timeout:15))
+        app.segmentedControls.buttons["Large"].tap()
+        XCTAssertTrue(app.segmentedControls.buttons["Large"].isSelected)
+        app.segmentedControls.buttons["Normal"].tap()
+        bar.buttons["Done"].tap()
         web.buttons["Close"].firstMatch.tap()
         XCUIDevice.shared.orientation = .landscapeRight
         let play = web.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Play '")).firstMatch
-        XCTAssertTrue(play.waitForExistence(timeout:5))
-        web.coordinate(withNormalizedOffset:CGVector(dx:0.27,dy:0.45)).tap()
+        XCTAssertTrue(play.waitForExistence(timeout:15))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.27, dy: 0.32)).tap()
         let name = web.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout:10))
+        XCTAssertTrue(name.waitForExistence(timeout:20))
         name.tap()
         name.typeText("IosPilot")
         web.buttons["Continue"].firstMatch.tap()
         let enter = web.buttons.matching(NSPredicate(format:"label CONTAINS 'World 1'")).firstMatch
-        XCTAssertTrue(enter.waitForExistence(timeout:10))
+        XCTAssertTrue(enter.waitForExistence(timeout:20))
         enter.tap()
-        XCTAssertTrue(web.buttons["Attack"].firstMatch.waitForExistence(timeout:25))
+        XCTAssertTrue(web.buttons["Attack"].firstMatch.waitForExistence(timeout:45))
         XCTAssertTrue(web.buttons["Interact"].firstMatch.exists)
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
     }

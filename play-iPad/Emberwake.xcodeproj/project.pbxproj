@@ -1,0 +1,497 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F499C886D84BAD467C7065FD /* Title.png in Resources */ = {isa = PBXBuildFile; fileRef = F18BE9602CCD40FBB7FD9F83 /* Title.png */; };
+		73A49E6F30E28FE16D0070B9 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 6F980C389AFD6BEF6556CB74 /* LaunchScreen.storyboard */; };
+		25DBAEB95FFC8B33D35E79A0 /* EmberwakeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2018EAE1C44B20F114446E /* EmberwakeUITests.swift */; };
+		81A3DC84B07C71FA3643C6FF /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28A0B7111E079A970F618300 /* AppDelegate.swift */; };
+		4DE020D26C74D906D5A0CC84 /* ConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1EBD371422D3130D35D890 /* ConnectionView.swift */; };
+		C769502CF68EC0EA97171338 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 58520931D8805C28F4F2E608 /* Assets.xcassets */; };
+		8A1DBF0000693D8F3E151687 /* GameBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72662805751B3E3A436BD2C5 /* GameBridge.swift */; };
+		F381F763135C5385999792A6 /* ControllerInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBF6B3956A40EE77571EAB5 /* ControllerInput.swift */; };
+		25B7B1126B1F7EDCE3A0CE03 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64D821175A4668048DAF8ED3 /* GameViewController.swift */; };
+		376039C0EC35D41ED5463DFC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BFDC9F2AB1E8B6382F96D367 /* PrivacyInfo.xcprivacy */; };
+		54109A35760D9EA4F084732D /* TabletControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCA315A79D92C114C0B26474 /* TabletControls.swift */; };
+		4D4337D3B212CF6B9D44C0F8 /* TabletGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1CFEFE984B9DDA37CBF8D59 /* TabletGuide.swift */; };
+		88621B7135528D873E0CE150 /* GameSite.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20C887EA642FE966A2BA506 /* GameSite.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BD01C1D5800D1CC1CD112FEC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1C977EEFC93959F765543FF2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C26E10907D39BAE3937CDD9D;
+			remoteInfo = Emberwake;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		4F39B7883600DACEC045D60E /* EmberwakeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EmberwakeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BFDC9F2AB1E8B6382F96D367 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = "../play-mobile-iOS/Emberwake/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; };
+		28A0B7111E079A970F618300 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "../play-mobile-iOS/Emberwake/AppDelegate.swift"; sourceTree = SOURCE_ROOT; };
+		6F980C389AFD6BEF6556CB74 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; path = "../play-mobile-iOS/Emberwake/LaunchScreen.storyboard"; sourceTree = SOURCE_ROOT; };
+		B2166C5841315BF9FE6EE772 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		88EEE1745346C5C4BDC7FFD1 /* Emberwake.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Emberwake.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA1EBD371422D3130D35D890 /* ConnectionView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "../play-mobile-iOS/Emberwake/ConnectionView.swift"; sourceTree = SOURCE_ROOT; };
+		7DBF6B3956A40EE77571EAB5 /* ControllerInput.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "../play-apple/ControllerInput.swift"; sourceTree = SOURCE_ROOT; };
+		FA2018EAE1C44B20F114446E /* EmberwakeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberwakeUITests.swift; sourceTree = "<group>"; };
+		72662805751B3E3A436BD2C5 /* GameBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "../play-mobile-iOS/Emberwake/GameBridge.swift"; sourceTree = SOURCE_ROOT; };
+		F18BE9602CCD40FBB7FD9F83 /* Title.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; path = "../play-mobile-iOS/Emberwake/Title.png"; sourceTree = SOURCE_ROOT; };
+		64D821175A4668048DAF8ED3 /* GameViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "../play-mobile-iOS/Emberwake/GameViewController.swift"; sourceTree = SOURCE_ROOT; };
+		58520931D8805C28F4F2E608 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = "../play-mobile-iOS/Emberwake/Assets.xcassets"; sourceTree = SOURCE_ROOT; };
+		FCA315A79D92C114C0B26474 /* TabletControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "TabletControls.swift"; sourceTree = "<group>"; };
+		B1CFEFE984B9DDA37CBF8D59 /* TabletGuide.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "TabletGuide.swift"; sourceTree = "<group>"; };
+		D20C887EA642FE966A2BA506 /* GameSite.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "../play-apple/GameSite.swift"; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6ADC9877072910D0FA334F64 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BDB60846E4B6E550CDD506CC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		03B3361C5321D3B9CBB19383 /* EmberwakeUITests */ = {
+			isa = PBXGroup;
+			children = (
+				FA2018EAE1C44B20F114446E /* EmberwakeUITests.swift */,
+			);
+			name = EmberwakeUITests;
+			path = EmberwakeUITests;
+			sourceTree = "<group>";
+		};
+		48289E3E7FC3EE4A50936573 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				88EEE1745346C5C4BDC7FFD1 /* Emberwake.app */,
+				4F39B7883600DACEC045D60E /* EmberwakeUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9D79119CD7FC3EE631AB1912 = {
+			isa = PBXGroup;
+			children = (
+				48289E3E7FC3EE4A50936573 /* Products */,
+				B29D64D13AF41942A7B7536B /* Frameworks */,
+				128F9935A0EE6D7168A1EE5F /* Emberwake */,
+				03B3361C5321D3B9CBB19383 /* EmberwakeUITests */,
+			);
+			sourceTree = "<group>";
+		};
+		128F9935A0EE6D7168A1EE5F /* Emberwake */ = {
+			isa = PBXGroup;
+			children = (
+				28A0B7111E079A970F618300 /* AppDelegate.swift */,
+				D20C887EA642FE966A2BA506 /* GameSite.swift */,
+				B1CFEFE984B9DDA37CBF8D59 /* TabletGuide.swift */,
+				FCA315A79D92C114C0B26474 /* TabletControls.swift */,
+				58520931D8805C28F4F2E608 /* Assets.xcassets */,
+				FA1EBD371422D3130D35D890 /* ConnectionView.swift */,
+				7DBF6B3956A40EE77571EAB5 /* ControllerInput.swift */,
+				72662805751B3E3A436BD2C5 /* GameBridge.swift */,
+				64D821175A4668048DAF8ED3 /* GameViewController.swift */,
+				B2166C5841315BF9FE6EE772 /* Info.plist */,
+				6F980C389AFD6BEF6556CB74 /* LaunchScreen.storyboard */,
+				BFDC9F2AB1E8B6382F96D367 /* PrivacyInfo.xcprivacy */,
+				F18BE9602CCD40FBB7FD9F83 /* Title.png */,
+			);
+			name = Emberwake;
+			path = Emberwake;
+			sourceTree = "<group>";
+		};
+		B29D64D13AF41942A7B7536B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A653E073E85A59B8AD6C6404 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		A653E073E85A59B8AD6C6404 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B105EB67ECD15208B3912C77 /* EmberwakeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E1739BE597C33C7B16413861 /* Build configuration list for PBXNativeTarget "EmberwakeUITests" */;
+			buildPhases = (
+				1B000C8CFDEC448CF0963A88 /* Sources */,
+				6ADC9877072910D0FA334F64 /* Frameworks */,
+				452E5007B7126F44D103184D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4029875DB3E392F07AFEA4D5 /* PBXTargetDependency */,
+			);
+			name = EmberwakeUITests;
+			productName = EmberwakeUITests;
+			productReference = 4F39B7883600DACEC045D60E /* EmberwakeUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		C26E10907D39BAE3937CDD9D /* Emberwake */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FAA680D7F5AB3FCF876BBC48 /* Build configuration list for PBXNativeTarget "Emberwake" */;
+			buildPhases = (
+				16A33230611DD097B5EE69BE /* Sources */,
+				BDB60846E4B6E550CDD506CC /* Frameworks */,
+				7572408B9386154F65DA52DE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Emberwake;
+			productName = Emberwake;
+			productReference = 88EEE1745346C5C4BDC7FFD1 /* Emberwake.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1C977EEFC93959F765543FF2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 0054BCEA018C09C99F9B80F2 /* Build configuration list for PBXProject "Emberwake" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 9D79119CD7FC3EE631AB1912;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 48289E3E7FC3EE4A50936573 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C26E10907D39BAE3937CDD9D /* Emberwake */,
+				B105EB67ECD15208B3912C77 /* EmberwakeUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7572408B9386154F65DA52DE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C769502CF68EC0EA97171338 /* Assets.xcassets in Resources */,
+				73A49E6F30E28FE16D0070B9 /* LaunchScreen.storyboard in Resources */,
+				376039C0EC35D41ED5463DFC /* PrivacyInfo.xcprivacy in Resources */,
+				F499C886D84BAD467C7065FD /* Title.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		452E5007B7126F44D103184D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		16A33230611DD097B5EE69BE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				81A3DC84B07C71FA3643C6FF /* AppDelegate.swift in Sources */,
+				88621B7135528D873E0CE150 /* GameSite.swift in Sources */,
+				4D4337D3B212CF6B9D44C0F8 /* TabletGuide.swift in Sources */,
+				54109A35760D9EA4F084732D /* TabletControls.swift in Sources */,
+				4DE020D26C74D906D5A0CC84 /* ConnectionView.swift in Sources */,
+				F381F763135C5385999792A6 /* ControllerInput.swift in Sources */,
+				8A1DBF0000693D8F3E151687 /* GameBridge.swift in Sources */,
+				25B7B1126B1F7EDCE3A0CE03 /* GameViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1B000C8CFDEC448CF0963A88 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				25DBAEB95FFC8B33D35E79A0 /* EmberwakeUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4029875DB3E392F07AFEA4D5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = Emberwake;
+			target = C26E10907D39BAE3937CDD9D /* Emberwake */;
+			targetProxy = BD01C1D5800D1CC1CD112FEC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		B4CD94DD1382FBF2AE48A3FB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Emberwake/Info.plist;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TABLET";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = world.emberwake.play.ipad;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		15BA74C4F324C3757180D9FB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = world.emberwake.play.ipad.uitests;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+				TEST_TARGET_NAME = Emberwake;
+			};
+			name = Debug;
+		};
+		D3738C27B86035A9A38470E9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Emberwake/Info.plist;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TABLET";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = world.emberwake.play.ipad;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D2BA494BB2E494D4AF2E7E72 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		B8E17FF725069C93D4B1C404 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		65CC741F5B0782F4805B303A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = world.emberwake.play.ipad.uitests;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+				TEST_TARGET_NAME = Emberwake;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0054BCEA018C09C99F9B80F2 /* Build configuration list for PBXProject "Emberwake" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B8E17FF725069C93D4B1C404 /* Debug */,
+				D2BA494BB2E494D4AF2E7E72 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E1739BE597C33C7B16413861 /* Build configuration list for PBXNativeTarget "EmberwakeUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				65CC741F5B0782F4805B303A /* Release */,
+				15BA74C4F324C3757180D9FB /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FAA680D7F5AB3FCF876BBC48 /* Build configuration list for PBXNativeTarget "Emberwake" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D3738C27B86035A9A38470E9 /* Release */,
+				B4CD94DD1382FBF2AE48A3FB /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 1C977EEFC93959F765543FF2 /* Project object */;
+}
