@@ -192,6 +192,90 @@ test('infiltrations lock again when the power returns, and the patrol cannot be 
   assert.equal(g.target(),fuse)
 })
 
+function searchlights(game){
+  const arcs=[]
+  game.paintMission({
+    save(){},restore(){},translate(){},beginPath(){},moveTo(){},closePath(){},stroke(){},fill(){},fillRect(){},strokeText(){},fillText(){},
+    arc(x,y,r,from,to){arcs.push({x,y,r,from,to})}
+  },0,0)
+  return arcs
+}
+
+test('patrol detection matches the visible searchlights through a complete sweep',()=>{
+  const s=start()
+  s.journey.step=campaign.findIndex(e=>e.stealth)
+  const g=new Game(s)
+  g.jump(...chapter(g).pos)
+  g.takeHit=()=>{}
+  for(let t=0;t<8;t+=.25){
+    g.time=s.huntTime=t
+    const arcs=searchlights(g)
+    assert.equal(arcs.length,2)
+    for(const b of arcs){
+      const mid=(b.from+b.to)/2
+      for(const [angle,d] of [[mid,80],[b.from-.04,80],[b.to+.04,80],[mid,b.r+2]]){
+        s.x=b.x+Math.cos(angle)*d
+        s.y=b.y+Math.sin(angle)*d
+        const visible=arcs.some(a=>Math.hypot(s.x-a.x,s.y-a.y)<a.r&&
+          Math.cos(Math.atan2(s.y-a.y,s.x-a.x)-(a.from+a.to)/2)>Math.cos((a.to-a.from)/2))
+        g.zone.patrolUntil=0
+        tickChapter(g,.2)
+        assert.equal(g.zone.patrolUntil>t,visible,'Beam at '+t+'s, '+Math.round(s.x)+','+Math.round(s.y))
+      }
+    }
+  }
+})
+
+test('a correction keeps the patrol phase and only the remaining blackout time',()=>{
+  const s=start()
+  s.journey.step=campaign.findIndex(e=>e.stealth)
+  const g=new Game(s)
+  g.jump(...chapter(g).pos)
+  g.time=s.huntTime=7
+  const copy=()=>new Game(structuredClone(s))
+  assert.deepEqual(searchlights(copy()),searchlights(g))
+  visit(g,g.target())
+  g.time=s.huntTime=15
+  const restored=copy()
+  assert.equal(restored.zone.blackout-restored.time,4)
+  assert.deepEqual(searchlights(restored),[])
+  assert.ok(!restored.target().fuse)
+  restored.time+=4
+  restored.s.huntTime+=4
+  assert.equal(searchlights(restored).length,2)
+  assert.ok(restored.target().fuse)
+})
+
+test('the alarm clears in shade and cannot retrigger while the lights are off',()=>{
+  const s=start()
+  s.journey.step=campaign.findIndex(e=>e.stealth)
+  const g=new Game(s)
+  g.jump(...chapter(g).pos)
+  const beam=searchlights(g)[0],angle=(beam.from+beam.to)/2
+  s.x=beam.x+Math.cos(angle)*30
+  s.y=beam.y+Math.sin(angle)*30
+  tickChapter(g,1/30)
+  assert.equal(g.zone.patrolUntil,3)
+  g.time=s.huntTime=2
+  const resumed=new Game(structuredClone(s))
+  assert.equal(resumed.zone.patrolUntil,1)
+  visit(resumed,resumed.target())
+  assert.equal(resumed.zone.blackout,0)
+  resumed.s.x=-200;resumed.s.y=130
+  resumed.time++;resumed.s.huntTime++
+  tickChapter(resumed,1/30)
+  visit(resumed,resumed.target())
+  assert.equal(resumed.zone.blackout,13)
+  for(let i=1;i<360;i++){
+    resumed.time=1+i/30
+    resumed.s.huntTime=3+i/30
+    resumed.s.x=beam.x+1;resumed.s.y=beam.y
+    tickChapter(resumed,1/30)
+    assert.ok(resumed.zone.patrolUntil<=resumed.time)
+    assert.deepEqual(searchlights(resumed),[])
+  }
+})
+
 test('the first raid remembers a risky decision, and standing outside the post cannot finish a wave',()=>{
   const s=start()
   s.journey.step=1

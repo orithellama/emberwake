@@ -81,31 +81,60 @@ test('a fox can be befriended through ordinary interaction, costs bait and colle
   assert.equal(g.s.bag.flower,1)
   assert.deepEqual(reload(g).s.companions,g.s.companions)
 })
-test('companions keep clear of the courier at rest, through reversals and when crossing regions',()=>{
+test('turning in place leaves a companion still and crossing regions brings it along',()=>{
+  const g=play()
+  stock(g)
+  assert.ok(createCompanion(g,'beetle'))
+  g.face=[1,0]
+  tickCompanions(g,1/60)
+  const {x,y}=g.trailPet
+  assert.ok(x<g.s.x&&gap(g)>29)
+  for(let f=0;f<60;f++){
+    g.face=[Math.cos(f/8),Math.sin(f/8)]
+    tickCompanions(g,1/60)
+    assert.equal(g.trailPet.x,x)
+    assert.equal(g.trailPet.y,y)
+    assert.equal(g.trailPet.moving,false)
+  }
+  g.jump(1,0,-260,-60)
+  tickCompanions(g,1/60)
+  assert.equal(g.trailPet.key,g.zone.key)
+  assert.ok(gap(g)>29&&gap(g)<31)
+})
+test('small stick corrections while walking right do not swing the dog side to side',()=>{
   for(const fps of [30,60]){
+    const g=play()
+    assert.ok(adopt(g,'dog'))
+    g.s.companions.roster[0].order='follow'
+    g.face=[1,0]
+    for(let f=0;f<fps;f++)g.tick(1/fps,1,0)
+    for(let f=0;f<fps;f++){
+      const {x,y}=g.trailPet
+      g.tick(1/fps,1,f%2?.2:-.2)
+      assert.ok(g.trailPet.x>x&&g.trailPet.x<g.s.x)
+      assert.ok(Math.abs(g.trailPet.y-y)<6/fps)
+      assert.equal(g.trailPet.left,false)
+    }
+  }
+})
+test('keyboard and stick reversals let the courier pass before the companion follows back',()=>{
+  for(const fps of [30,60])for(const wobble of [0,.2]){
     const g=play()
     stock(g)
     assert.ok(createCompanion(g,'beetle'))
     g.face=[1,0]
-    tickCompanions(g,1/fps)
-    assert.ok(g.trailPet.x<g.s.x)
-    assert.ok(gap(g)>29)
-    for(const dir of [[-1,0],[0,1],[0,-1],[Math.SQRT1_2,Math.SQRT1_2]]){
-      g.face=dir
-      for(let f=0;f<fps;f++){
-        const {x,y}=g.trailPet
-        tickCompanions(g,1/fps)
-        assert.ok(gap(g)>29)
-        assert.ok(Math.hypot(g.trailPet.x-x,g.trailPet.y-y)<250/fps)
-      }
-      assert.ok(gap(g)<31)
-      assert.ok((g.trailPet.x-g.s.x)*dir[0]+(g.trailPet.y-g.s.y)*dir[1]<-26)
-      assert.equal(g.trailPet.moving,false)
+    for(let f=0;f<fps;f++)g.tick(1/fps,1,0)
+    for(let f=0;f<fps;f++){
+      const {x,y}=g.trailPet
+      g.tick(1/fps,-1,f%2?wobble:-wobble)
+      assert.ok(gap(g)>18)
+      assert.ok(Math.hypot(g.trailPet.x-x,g.trailPet.y-y)<100/fps)
     }
-    g.jump(1,0,-260,-60)
-    tickCompanions(g,1/fps)
-    assert.equal(g.trailPet.key,g.zone.key)
+    assert.ok(g.trailPet.x>g.s.x+26)
+    assert.equal(g.trailPet.left,true)
+    for(let f=0;f<fps;f++)g.tick(1/fps)
     assert.ok(gap(g)>29&&gap(g)<31)
+    assert.equal(g.trailPet.moving,false)
   }
 })
 test('sky eggs incubate in the save, hatch once, fly over obstacles and can only land in clear terrain',()=>{

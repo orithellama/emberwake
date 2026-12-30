@@ -376,28 +376,40 @@ function help(g,o){
   return true
 }
 
-// Keep a little space off the courier's shoulder. The larger mounts
-// need more room for their wings and antlers when walking alongside.
 function follow(g,o,dt){
   const {s,zone,time}=g
   const gap=kinds[o.kind].speed?37:30
-  const heading=Math.atan2(g.face[1],g.face[0])+Math.PI-.38
-  const tx=s.x+Math.cos(heading)*gap,ty=s.y+Math.sin(heading)*gap
-  if(g.trailPet?.id!==o.id||g.trailPet.key!==zone.key)
-    g.trailPet={id:o.id,key:zone.key,x:tx,y:ty,left:tx>s.x}
+  // Facing sets the initial side only. Steering or aiming in place
+  // should never send the companion around the courier.
+  if(g.trailPet?.id!==o.id||g.trailPet.key!==zone.key){
+    const heading=Math.atan2(g.face[1],g.face[0])+Math.PI-.38
+    const x=s.x+Math.cos(heading)*gap,y=s.y+Math.sin(heading)*gap
+    g.trailPet={id:o.id,key:zone.key,x,y,left:x>s.x,lastX:s.x,lastY:s.y}
+  }
   const p=g.trailPet
-  // Ease around a turn in an arc so reversing never pulls a pet through
-  // the player. Keep the normal trailing lag as the courier moves away.
-  const x=p.x-s.x,y=p.y-s.y,angle=Math.atan2(y,x)
-  const delta=Math.atan2(Math.sin(heading-angle),Math.cos(heading-angle))
-  const ease=1-Math.exp(-9*dt)
-  const direction=angle+Math.max(-8*dt,Math.min(8*dt,delta*ease))
-  const radius=gap+Math.max(0,Math.hypot(x,y)-gap)*(1-ease)
-  const nextX=s.x+Math.cos(direction)*radius
-  p.moving=Math.hypot(tx-p.x,ty-p.y)>3
-  if(Math.abs(nextX-p.x)>.15)p.left=nextX<p.x
-  p.x=nextX
-  p.y=s.y+Math.sin(direction)*radius
+  const x=p.x-s.x,y=p.y-s.y,d=Math.hypot(x,y)
+  const vx=s.x-p.lastX,vy=s.y-p.lastY
+  p.lastX=s.x;p.lastY=s.y
+  let dx=0,dy=0
+  if(d>gap){
+    const pull=(1-gap/d)*(1-Math.exp(-9*dt))
+    dx=-x*pull;dy=-y*pull
+    p.aside=null
+  }else if(x*vx+y*vy>0){
+    // Step to the nearer side when the courier doubles back. Keep
+    // that choice through the pass, even if the thumbstick wobbles.
+    const step=Math.hypot(vx,vy)
+    if(!p.aside){
+      const sign=y*vx<x*vy?-1:1
+      p.aside={x:-vy/step*sign,y:vx/step*sign}
+    }
+    const room=gap*.8-(x*p.aside.x+y*p.aside.y)
+    const slide=Math.min(step,Math.max(0,room))
+    dx=p.aside.x*slide;dy=p.aside.y*slide
+  }else p.aside=null
+  p.moving=Math.hypot(dx,dy)>8*dt
+  if(Math.abs(dx)>8*dt)p.left=dx<0
+  p.x+=dx;p.y+=dy
   if(p.leap?.until<=time)p.leap=null
 }
 

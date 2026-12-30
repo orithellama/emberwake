@@ -141,6 +141,15 @@ function locate(z,x,y){
   }
   return {x:0,y:26}
 }
+const patrolSeconds={alarm:3,blackout:12}
+function startPatrolTimer(game,mode){
+  const {s,zone:z}=game,seconds=patrolSeconds[mode]
+  // The region and game.time are rebuilt during online corrections. Save
+  // the deadline against the pilot's persistent simulation clock.
+  s.journey.patrol={step:s.journey.step,mode,until:s.huntTime+seconds}
+  z.patrolUntil=mode==='alarm'?game.time+seconds:0
+  z.blackout=mode==='blackout'?game.time+seconds:0
+}
 export function stageChapter(game){
   const {s,zone:z}=game
   const m=chapter(game)
@@ -149,6 +158,11 @@ export function stageChapter(game){
   if(z.missionId!==post){
     z.missionId=post
     z.hold=z.patrolUntil=z.blackout=0
+    const p=s.journey.patrol
+    if(local&&m.entry.stealth&&p?.step===m.step&&Object.hasOwn(patrolSeconds,p.mode)&&Number.isFinite(p.until)){
+      const left=Math.min(patrolSeconds[p.mode],p.until-s.huntTime)
+      if(left>0)z[p.mode==='alarm'?'patrolUntil':'blackout']=game.time+left
+    }
   }
   // Reading unrelated mail or tracking treasure must not heal a live boss.
   z.objects=z.objects.filter(o=>!o.saga&&!o.cacheId&&(!o.guardPost||o.guardPost===post&&!o.gone))
@@ -227,6 +241,7 @@ function finish(game,m,value){
     a.ending=value
     s.ended=true
   }
+  delete a.patrol
   a.step++
   a.count=0
   s.pin=null
@@ -295,9 +310,9 @@ export function readChapter(game,o){
     e.kit&&!s.space?.kit?.[e.kit]?e.task:e.water&&!Object.values(s.ocean||{}).some(flags=>flags&e.water)?e.task:''
   if(issue)return game.dialog(e.name,issue)
   if(e.stealth){
-    if(z.patrolUntil>game.time)return warn('Wait for the alarm to die down')
+    if(z.patrolUntil>game.time)return warn('Alarm · Wait '+Math.ceil(z.patrolUntil-game.time)+'s out of the light')
     if(o.fuse){
-      z.blackout=game.time+12
+      startPatrolTimer(game,'blackout')
       game.sound('warp')
       return warn('Lights out · Reach the entrance within 12s')
     }
@@ -317,7 +332,19 @@ export function readChapter(game,o){
     {scene:{kind:sceneOf(e),label:acts[e.act][0],phase:'Chapter '+(a.step+1)}})
 }
 
-const beams=(o,t)=>[[-114,-32,1],[110,67,-1]].map(([x,y,d])=>({x,y,a:Math.atan2(o.y-y,o.x-x)+Math.sin(t*.86*d+x)*1.37}))
+const lamps=[[-114,-32,1],[110,67,-1]]
+// Both the overlay and detection sweep around the entrance. The fuse box
+// is usually the first mission object in the region.
+function beams(game){
+  const {zone:z,s}=game
+  if(z.blackout>game.time)return []
+  const door=z.objects.find(o=>o.saga&&!o.fuse&&!o.gone)
+  if(!door)return []
+  return lamps.map(([x,y,d])=>({
+    x,y,radius:179,halfAngle:.21,
+    a:Math.atan2(door.y-y,door.x-x)+Math.sin(s.huntTime*.86*d+x)*1.37
+  }))
+}
 export function tickChapter(game,dt){
   const {s,zone:z}=game,e=currentChapter(s)
   if(!e||(!e.waves&&!e.stealth)||s.inside||e.world!==address(s))return
@@ -326,10 +353,10 @@ export function tickChapter(game,dt){
   const a=s.journey
   if(e.stealth){
     if(z.patrolUntil>game.time||z.blackout>game.time||game.dash>0)return
-    for(const b of beams(o,game.time)){
+    for(const b of beams(game)){
       const dx=s.x-b.x,dy=s.y-b.y
-      if(Math.hypot(dx,dy)<179&&Math.cos(Math.atan2(dy,dx)-b.a)>Math.cos(.21)){
-        z.patrolUntil=game.time+3
+      if(Math.hypot(dx,dy)<b.radius&&Math.cos(Math.atan2(dy,dx)-b.a)>Math.cos(b.halfAngle)){
+        startPatrolTimer(game,'alarm')
         game.emit('toast','Spotted! Move out of the light · 3s')
         game.takeHit(5+e.act*5,'bolt')
         break
@@ -350,15 +377,20 @@ export function paintChapter(game,g,ox,oy){
   if(!objectives.length)return
   g.save()
   g.translate(ox,oy)
+  if(e?.stealth)for(const b of beams(game)){
+    const alarm=z.patrolUntil>game.time
+    g.fillStyle=alarm?'#ff37435e':'#ffcf4660'
+    g.beginPath();g.moveTo(b.x,b.y);g.arc(b.x,b.y,b.radius,b.a-b.halfAngle,b.a+b.halfAngle);g.closePath();g.fill()
+    // Keep the actual edge readable over both snow and dark paving.
+    g.lineWidth=2.5;g.strokeStyle='#381b4280';g.stroke()
+    g.lineWidth=1;g.strokeStyle=alarm?'#ff837b':'#fff493';g.stroke()
+    g.fillStyle='#fff7b1';g.fillRect(b.x-3,b.y-3,7,7)
+  }
   for(const o of objectives){
     let text=o.cacheId?'Buried cache':e.sequence?o.prompt:e.options?'Decision':e.treasure?'Treasury':'◆'
     if(!o.cacheId&&e.stealth){
-      if(!o.fuse&&!(z.blackout>game.time))for(const b of beams(o,game.time)){
-        g.fillStyle=z.patrolUntil>game.time?'#ff374352':'#ffdc7448'
-        g.beginPath();g.moveTo(b.x,b.y);g.arc(b.x,b.y,179,b.a-.21,b.a+.21);g.fill()
-        g.fillStyle='#fff7b1';g.fillRect(b.x-3,b.y-3,7,7)
-      }
-      text=z.patrolUntil>game.time?'Alarm':o.fuse?(z.blackout>game.time?'Off':'Fuse box'):
+      text=z.patrolUntil>game.time?'Alarm · '+Math.ceil(z.patrolUntil-game.time)+'s':
+        o.fuse?(z.blackout>game.time?'Off · '+Math.ceil(z.blackout-game.time)+'s':'Fuse box'):
         z.blackout>game.time?'Enter · '+Math.ceil(z.blackout-game.time)+'s':'Locked'
     }else if(!o.cacheId&&e.waves&&s.journey.count<e.waves){
       g.strokeStyle='#ffe281';g.lineWidth=2;g.fillStyle='#ffd58b30'
