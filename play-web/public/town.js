@@ -73,6 +73,8 @@ const greetings = {
 // Navigation grids and dialogue are transient. The campaign keeps just the
 // current stride, goal and errand for each resident that actually moved.
 const neighborhoods = new WeakMap()
+let streetTerrain
+export function useStreetTerrain(read){streetTerrain=read}
 const residents = new WeakMap()
 export function invalidateStreets(zone) {
   if (!neighborhoods.delete(zone)) return
@@ -126,6 +128,7 @@ function streets(zone) {
   }
   const population = places.villager?.filter(o => o.resident).length ?? 0
   const map = { zone, walls, places, population, queue: new Int16Array(walls.length), parent: new Int16Array(walls.length), nextCall: 0 }
+  map.terrain=streetTerrain?.(zone,walls.length)
   neighborhoods.set(zone, map)
   return map
 }
@@ -134,7 +137,7 @@ function openCell(map,n) {
   const {walls,zone}=map
   if (!Number.isInteger(n) || n<0 || n>=walls.length) return false
   // Cache river and ledge collisions only for squares visited.
-  if (!walls[n] && zone.worldSeed != null) walls[n] = terrainBlock(zone,cellX(n),cellY(n)) ? 1 : 2
+  if (!walls[n] && zone.worldSeed != null) walls[n] = terrainBlock(zone,cellX(n),cellY(n),map.terrain,n) ? 1 : 2
   return walls[n] !== 1
 }
 

@@ -1,4 +1,5 @@
 import {guideURL} from './guide-links.js'
+import {useStreetTerrain} from './town.js'
 import {installTouchControls,byStick} from './touch-controls.js'
 import {updateTouchAction} from './touch-action.js'
 import {validate,readVoyage,writeVoyage,checkpointKey} from './voyage.js'
@@ -1180,6 +1181,7 @@ function run(){
 }
 if(headless){
   boot.mount=campaign=>{
+    useStreetTerrain(boot.streetTerrain)
     view=new View()
     view.g=document.createElement('canvas').getContext('2d')
     game=new Game(campaign,event)

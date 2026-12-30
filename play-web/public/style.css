@@ -456,6 +456,20 @@ a.action.sourceLink{white-space:nowrap;min-height:42px;color:var(--mint)}
 .skyReport canvas{width:1.1em}
 #statsDetails{min-width:7em}
 #statsDetails span{white-space:nowrap}
+.statsSummary{display:flex;align-items:center;justify-content:center;gap:12px}
+#worldOnline:not([hidden])+.fps{margin-left:auto}
+.syncTimings{
+  display:grid;grid-template-columns:1fr auto;gap:3px 12px;width:11em;margin:0;
+  padding-top:6px;border-top:1px solid #745271;text-align:left;font-size:.92em
+}
+.syncTimings dd{margin:0;text-align:right}
+.syncTimings .queueLabel,.syncTimings .queueTime{font-size:.9em;color:#d0b9d6}
+.syncTimings .queueLabel{margin-left:.35em;padding-left:.55em;border-left:2px solid #916b87}
+.syncTimings .syncTime{color:var(--gold)}
+@media(pointer:coarse){
+  #statsDetails{font-size:clamp(18px,2.2cqw,22px);line-height:1;padding:6px 10px;gap:3px}
+  .syncTimings{font-size:1em;row-gap:1px;padding-top:4px}
+}
 @media(max-width:800px),(max-height:520px){
   #worldStats{top:calc(68px + clamp(75px,21dvh,113px))}
 }

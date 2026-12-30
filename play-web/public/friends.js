@@ -1,5 +1,7 @@
 import {enterFrontier} from './shared.js'
 import {portrait} from './art/portraits.js'
+import {updatePeers} from './peer-motion.js'
+export {updatePeers}
 export {sharedPages} from './shared.js'
 
 // Private keys live in this browser profile, separately from exportable saves.
@@ -67,20 +69,6 @@ export function locationOf(g){
   const {x,y,i,j,r,frontier,inside,dir,slot,style}=g.s
   const tool=slot===1?'axe':slot===2?'pick':slot===6?'bow':style
   return {x,y,i,j,r,frontier,inside,dir,style:tool,walking:g.walking,swing:!!g.swing&&g.time-g.swing.start<g.swing.ttl}
-}
-// The two server modes use the same interpolation data. Remote pilots live
-// on the view model and must never enter a campaign checkpoint.
-export function updatePeers(g,players){
-  const updated=new Map()
-  for(const p of players){
-    const prev=g.peers?.get(p.id)
-    if(!p.pos||p.pos.frontier!==g.s.frontier)continue
-    const {i,j,r,inside,x,y}=p.pos
-    const same=prev&&prev.i===i&&prev.j===j&&prev.r===r&&prev.inside===inside
-    updated.set(p.id,{...p.pos,name:p.name,friend:p.friend,at:performance.now(),
-      fromX:same?prev.x:x,fromY:same?prev.y:y})
-  }
-  g.peers=updated
 }
 function conversation(body,session,id,history,note,back,send){
   const modal=body.closest('#modal')

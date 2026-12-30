@@ -131,7 +131,7 @@ export function privateServers({store,engine}){
       const {name,serverName,mode}=player.profile
       seat=await host.worlds.get(1).join(user,name,disconnect,delta)
       if(player.closing)denied()
-      return {welcome:{...seat.welcome,serverName,mode},pilotId:seat.pilotId,leave,rpc:(body,transport)=>{
+      return {welcome:{...seat.welcome,serverName,mode},pilotId:seat.pilotId,prepare:seat.prepare,leave,rpc:(body,transport)=>{
         if(player.closing||room.failed||left)denied()
         return seat.rpc(body,transport)
       }}

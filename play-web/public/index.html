@@ -80,8 +80,16 @@
       <span class="skyReport"><i id="weatherIcon" data-icon="sun"></i><span id="forecast"></span></span>
     </div>
     <div id="statsDetails" class="hudDetails" data-local-control hidden>
-      <span id="worldOnline" class="playerCount" hidden></span>
-      <span class="ping">Ping —</span><span class="fps">— FPS</span>
+      <div class="statsSummary">
+        <span id="worldOnline" class="playerCount" hidden></span>
+        <span class="fps">— FPS</span>
+      </div>
+      <dl class="syncTimings" hidden>
+        <dt>Network ping (est.)</dt><dd class="ping">—</dd>
+        <dt>Server time</dt><dd class="serverTime">—</dd>
+        <dt class="queueLabel">Includes queue</dt><dd class="queueTime">—</dd>
+        <dt>Round trip</dt><dd class="syncTime">—</dd>
+      </dl>
     </div>
     <nav id="nav" aria-label="Game menu"></nav>
     <button id="minimap" data-panel="map" aria-label="Explore the map"></button>

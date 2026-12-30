@@ -28,7 +28,8 @@ Send same-origin JSON POSTs with `Content-Type: application/json` and the matchi
 | POST /api/auth/pair | Pair a signed-out device with a verified browser login. See below. |
 | GET /api/auth/session | Returns `{"authenticated":false}` or `authenticated: true` with `name: null` for a new account or the saved name and appearance. |
 | GET /api/auth/status | Checks the title button state without loading a character. |
-| GET /api/performance | Recent server durations in milliseconds for API, join, campaign and activity operations. Aggregates up to 4,096 samples per category over five minutes. |
+| GET /api/performance | Recent server durations and WebSocket heartbeat round trips in milliseconds. Aggregates up to 4,096 samples per category over five minutes. |
+| GET /api/performance/history | Completed active UTC minutes for the last hour of this server process. The `minutes` array contains `startMs` and a `milliseconds` map with count, p50, p95 and p99 per category. |
 | POST /api/auth/logout | Send `{}`. Ends that browser session, expires its cookie and closes its live sockets. |
 | GET /api/pilot | Authenticated. Returns `{"name":null}` when uncreated or `{name,hero}`. |
 | POST /api/pilot | Authenticated. Send `{"name":"Piper","hero":{"mask":2,"dye":4,"eyes":1}}`. Use integers 0–4 for mask and 0–5 for dye and eyes. Creates a pilot and campaign together, without occupying a seat. Returns the profile. A taken name or a second creation returns 409. |
@@ -92,9 +93,15 @@ The following example performs one step and requests a checkpoint. Each line is 
 | `save` | Request a checkpoint of dirty server state. Send only `op` and `requestId`. Supplying a `campaign` is rejected. |
 | `leave` | Finish pending writes and release the seat. The client should wait for acknowledgement before navigating away. |
 
+### Roster and timing
+
+With `delta:true` at join, the client can send `motion:true` on each `sync`. After processing `gone` and `updates`, apply each optional `motion` tuple `[id,x,y,dir,flags]` to an existing pilot. The low bit means walking and the next bit means swinging. A new pilot, room change, appearance change or friendship change sends a complete record. Discard both roster maps on reconnect.
+
+Successful `sync` replies include a top-level `timing` pair in milliseconds. The first value is time waiting in the connection queue. The second is handler time before serialization. The browser subtracts their sum from its measured round trip to estimate network and client overhead. Keep one sync in flight. Target start intervals are 140 ms during movement and combat and 180 ms while idle. Slow connections never trigger catch-up polls.
+
 ### Campaign replay
 
-The browser predicts locally and sends ordered batches roughly every 100 ms. Start `seq` at 1 on each join and increment once per `play` batch. A batch holds 1–60 inputs with at most 30 simulation steps. The server validates each input. The game advances in fixed 1/30-second steps regardless of display refresh. Idle wall time cannot accumulate more than a second of simulation credit.
+The browser predicts locally and sends ordered batches roughly every 80–100 ms. Fresh attacks and changes of direction can advance the deadline within a bounded burst budget. Under pressure the client coalesces inputs for longer. Start `seq` at 1 on each join and increment once per `play` batch. A batch holds 1–60 inputs with at most 30 simulation steps. The server validates each input. The game advances in fixed 1/30-second steps regardless of display refresh. Idle wall time cannot accumulate more than a second of simulation credit.
 
 The server gives each player 350 ms of initial simulation credit and 60 other actions. The action budget refills at 55 per second up to 90. When delayed packets arrive together, that player's queue waits for sufficient real time before executing them in order. Other players continue immediately. The performance report tracks waits as `inputWait` and rejected gameplay rate limits as `inputRejected`.
 

@@ -136,8 +136,21 @@ function controls(template){
   }
 }
 
+// Only immutable terrain samples are shared between isolated pilot engines.
+// Keys contain every input to the terrain generator, never player data.
+const streetTiles=new Map()
+function streetTerrain(z,size){
+  if(!z.continent||z.inside||z.worldSeed==null)return
+  const key=[z.worldSeed,z.r,z.frontier,z.i,z.j].join('/')
+  if(!streetTiles.has(key)){
+    if(streetTiles.size>=128)streetTiles.delete(streetTiles.keys().next().value)
+    streetTiles.set(key,new Int32Array(size))
+  }
+  return streetTiles.get(key)
+}
+
 export function campaignHost({template,engine},state,clock=()=>performance.now(),wait=sleep){
-  const ui=controls(template),sim=engine(ui.env,{state})
+  const ui=controls(template),sim=engine(ui.env,{state,streetTerrain})
   let last=clock(),credit=350,actions=60,sequence=0,recheck=false
   return {
     get game(){return sim.game},

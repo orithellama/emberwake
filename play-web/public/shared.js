@@ -1,4 +1,5 @@
 import { actor } from './art/actors.js'
+import {syncDelay} from './game-traffic.js'
 import { townscape } from './art/townscape.js'
 import { scenery } from './art/scenery.js'
 import { icon } from './art/icons.js'
@@ -536,6 +537,14 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
   const abort=new AbortController(), options={signal:abort.signal}
   const keys=new Set()
   let s,received,stopped=false,pending,frame,timer,failed=0,aim=null,auto=false,stop=false,sweep=null,targetId=null
+  let inFlight=false,urgent=false,started=0
+  function expedite(){
+    if(stopped||failed||document.hidden)return
+    urgent=true
+    if(inFlight)return
+    clearTimeout(timer)
+    timer=setTimeout(poll,Math.max(4,started+100-performance.now()))
+  }
   let view='',renderKey='',tickShop,serial=0,noticeUntil=0,shopData=''
   const returnBtn=button(social?'‹ Teleports':'‹ Friends',leave)
   const village=button('Village',()=>go('village'))
@@ -578,6 +587,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
   function order(kind,extra={}) {
     if(!s||pending||stopped)return
     pending={kind,...extra,sequence:s.me.sequence+1}
+    expedite()
   }
   function go(zone) {
     if(!s||pending)return
@@ -681,6 +691,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
   }
   function interact() {
     if(!s||view)return
+    expedite()
     const me=s.players.find(o=>o.id===s.id)
     if(s.mode==='pvp'&&targetId){auto=!auto;return}
     if(me.atBank||me.safe)return sheet('bank')
@@ -810,11 +821,12 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
     }
     sweep=s.zone==='village' && s.resources.find(o=>distance(target,{x:o.x,y:o.y-11})<=35)
     aim=sweep || target
+    expedite()
   }
   const keyboard=e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||!root.isConnected)return
     e.stopPropagation()
-    if(e.type==='keyup'){keys.delete(e.key.toLowerCase());return}
+    if(e.type==='keyup'){if(keys.delete(e.key.toLowerCase()))expedite();return}
     if(e.key==='Escape'){e.preventDefault();if(!e.repeat)view?sheet(''):leave();return}
     if(view||e.target.matches('input,select'))return
     if(social&&e.key==='Enter'){e.preventDefault();if(!e.repeat)openSocial();return}
@@ -824,10 +836,11 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
     if(e.repeat)return
     if(k===' '||k==='e')interact()
     else if(k==='q')order('tonic')
-    else {keys.add(k);aim=null;sweep=null}
+    else {keys.add(k);aim=null;sweep=null;expedite()}
   }
   window.addEventListener('keydown',keyboard,{capture:true,...options})
   window.addEventListener('keyup',keyboard,{capture:true,...options})
+  document.addEventListener('visibilitychange',expedite,options)
   window.addEventListener('blur',()=>{keys.clear();aim=null;sweep=null;auto=false;stop=true},options)
   function draw() {
     if(!root.isConnected){dispose();return}
@@ -836,6 +849,9 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
   }
   async function poll() {
     if(stopped||!root.isConnected)return dispose()
+    inFlight=true
+    urgent=false
+    started=performance.now()
     let move=aim
     if(s && keys.size) {
       const me=s.players.find(o=>o.id===s.id)
@@ -856,7 +872,11 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false}={}) 
       message(err.message)
       if(++failed>=4){dispose();message('Connection interrupted. Return to the menu and enter Lantern Quay again.');return}
     }
-    timer=setTimeout(poll,document.hidden?2500:failed?900:145)
+    inFlight=false
+    if(stopped)return
+    if(urgent&&!failed&&!document.hidden)return expedite()
+    const active=!!(auto||move||pending||targetId)
+    timer=setTimeout(poll,failed?900:syncDelay(performance.now()-started,active,document.hidden))
   }
   draw()
   void poll()

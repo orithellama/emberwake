@@ -237,8 +237,11 @@ async function phone(browser,viewport,insets){
   await check('#statsDetails')
   await check('#worldOnline')
   assert.equal(await find('#worldOnline').textContent(),'1 online')
-  await find('#statsDetails .ping').filter({hasText:/^Ping \d+ ms$/}).waitFor()
+  for(const label of ['ping','serverTime','queueTime','syncTime']){
+    await find('#statsDetails .'+label).filter({hasText:/^<?\d+ ms$/}).waitFor()
+  }
   await find('#statsDetails .fps').filter({hasText:/^\d+ FPS$/}).waitFor()
+  for(const id of ['#attack','#use','#guard','#switch','#special','#blink'])await check(id)
   await tap('#worldStats')
   assert.equal(await find('#statsDetails').isVisible(),false)
   await tap(button('Settings (Esc)'))

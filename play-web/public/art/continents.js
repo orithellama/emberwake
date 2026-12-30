@@ -581,11 +581,12 @@ export function riverDepth(z,x,y){
 
 // Query the same projected face used by the painter, even before a tile
 // has been rendered. Town paving covers the old slope but never a river.
-export function terrainBlock(z,x,y){
+export function terrainBlock(z,x,y,streetGrid,index){
   if(!z?.continent||z.inside)return ''
-  const f=field(z)
   x=Math.floor(x);y=Math.floor(y)
-  const code=probe(f,x,y,true)
+  // NPC routes sample fixed grid points. Cache only the terrain underneath
+  // them. Whether streets cover cliffs is specific to this pilot's town.
+  const code=streetGrid?(streetGrid[index]||=probe(field(z),x,y,true)):probe(field(z),x,y,true)
   // Only interpret collision flags on their own material. Other terrain
   // data (including colour blends) must never block an open shoulder.
   const material=code>>8&15

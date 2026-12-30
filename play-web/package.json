@@ -31,6 +31,7 @@
     "test:online:party": "node test/online-party-browser.js",
     "test:online:campaign": "node test/online-campaign-browser.js",
     "test:online:lag": "node test/online-lag-browser.js",
+    "test:online:timing": "node test/online-timing-browser.js",
     "test:online:duel": "node test/duel-browser.js",
     "test:pair": "node test/pair-browser.js",
     "test:online:login": "node test/login-browser.js",

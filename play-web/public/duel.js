@@ -118,7 +118,7 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
   const content=el('div','pitContent','Entering the ring…'),warning=el('div','serverNotice')
   warning.setAttribute('role','status')
   body.replaceChildren(bar,scene,content,warning)
-  let timer,state,expires,clock,key,busy=false,queued
+  let timer,state,expires,clock,key,busy=false,queued,started=-Infinity
   function frame(t){
     if(!scene.isConnected)return
     draw(t,state)
@@ -131,11 +131,19 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
   requestAnimationFrame(frame)
   async function send(command={}){
     if(!scene.isConnected)return
-    if(busy){
-      if(command.action)queued=command
+    if(command.action)queued=command
+    if(busy)return
+    clearTimeout(timer)
+    // Keep a turn submitted during a poll ahead of the next refresh.
+    // Allow at most eight duel requests in a rolling second.
+    const now=performance.now()
+    if(now-started<140){
+      timer=setTimeout(send,Math.ceil(started+140-now))
       return
     }
-    clearTimeout(timer)
+    started=now
+    command=queued??command
+    queued=null
     busy=true
     try{
       const data=await rpc({op:'duel',...command})
@@ -148,8 +156,11 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
     }catch(error){warning.textContent=error.message}
     finally{
       busy=false
-      if(queued){const next=queued;queued=null;send(next)}
-      else if(scene.isConnected)timer=setTimeout(send,document.hidden?2500:state?.phase==='duel'?500:1200)
+      if(queued)send()
+      else if(scene.isConnected){
+        const delay=state?.phase==='duel'?Math.max(6,started+180-performance.now()):1200
+        timer=setTimeout(send,document.hidden?2500:delay)
+      }
     }
   }
   function render(s){

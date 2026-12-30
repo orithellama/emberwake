@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {createFrontier} from '../frontier.js'
 import {campaignHost} from './campaign.js'
+import {appendMotion} from '../public/peer-wire.js'
 import {fail} from './auth.js'
 import {community} from './social.js'
 import {duelArena} from './duel.js'
@@ -40,17 +41,21 @@ function campaignValid(s,seed){
 // and only send players who changed or left since the last response.
 function rosterDelta(){
   let previous=new Map()
-  return result=>{
+  return (result,compact=false)=>{
     if(!result.players)return result
-    const next=new Map(),updates=[]
+    const next=new Map(),updates=[],motion=[]
     for(const p of result.players){
       const last=previous.get(p.id)
-      if(!last||Object.keys(p).some(field=>p[field]!==last[field]))updates.push(p)
+      if(!last)updates.push(p)
+      else if(compact){
+        if(!appendMotion(motion,last,p))updates.push(p)
+      }else if(Object.keys(p).some(field=>p[field]!==last[field]))updates.push(p)
       next.set(p.id,p)
       previous.delete(p.id)
     }
     result.gone=[...previous.keys()]
     result.updates=updates
+    if(motion.length)result.motion=motion
     delete result.players
     previous=next
     return result
@@ -202,6 +207,9 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
       let left=false
       return {
         pilotId:player.id,
+        // The WebSocket host warms the real client during join. Storage
+        // tools and older clients may still construct the engine lazily.
+        prepare(){check();simulate()},
         welcome:{...pilot,world:id,seed,...(mode==='official'?{}:{mode})},
         async leave(){
           if(left)return
@@ -245,7 +253,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
                   b.i!==pos.i||b.j!==pos.j||frontier.active(p.id)||people.hidden(player,p))continue
               peers.push({id:p.id,name:p.name,pos:b,friend:people.friend(player,p)})
             }
-            const reply=surface({players:peers,world:id,online:players.size,...people.sync(player,frontier)})
+            const reply=surface({players:peers,world:id,online:players.size,...people.sync(player,frontier)},body.motion===true)
             const area=terrain?.sync()
             if(area)reply.area=area
             if(assisted){

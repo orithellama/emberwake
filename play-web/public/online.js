@@ -2,7 +2,9 @@ import {fingerprint,stepsPerSecond,checkInterval} from './campaign-input.js'
 import {surfaceReplica} from './living.js'
 import {applyExchange} from './exchange-goods.js'
 import {socketWindow} from './socket-window.js'
+import {inputPacer,syncDelay} from './game-traffic.js'
 import {updatePeers} from './friends.js'
+import {applyRoster} from './peer-wire.js'
 import {enterFrontier} from './shared.js'
 import {icon} from './art/icons.js'
 import {courierPortrait} from './art/courier.js'
@@ -27,6 +29,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   let foundPit=false,seq=0,inputTimer
   let inputs=[],ahead=0,lagNotice,recheck=false,confirming=0
   const outbound=socketWindow(payload=>socket.send(payload))
+  let pacing=inputPacer(),deadline=Infinity,activityUntil=0
   const stalled=()=>confirming!==0||ahead>=stepsPerSecond||waiting.size>=16
   // Predict locally, then send compact input batches in socket order. Never
   // send a save, rewards, or an asserted player position to the server.
@@ -40,13 +43,21 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         if(stalled()&&!closed&&!leaving&&!recovering)toast('Waiting for the world…')
       },400)
     }
+    const now=performance.now()
+    const due=pacing.deadline(command,now,outbound.congested)
     if(inputs.length>=45)sendInputs()
-    else inputTimer??=setTimeout(sendInputs,100)
+    else if(due<deadline){
+      clearTimeout(inputTimer)
+      deadline=due
+      inputTimer=setTimeout(sendInputs,due-now)
+    }
   }
   function sendInputs(){
     clearTimeout(inputTimer)
     inputTimer=null
+    deadline=Infinity
     if(closed||!inputs.length)return
+    pacing.sent(performance.now())
     const batch=inputs
     inputs=[]
     seq++
@@ -105,7 +116,10 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     location.replace(destination)
   }
   function rpc(data){
-    if(data.op==='frontier'||data.op==='duel')sendInputs()
+    if(data.op==='frontier'||data.op==='duel'){
+      activityUntil=data.exit?0:performance.now()+700
+      sendInputs()
+    }
     return new Promise((resolve,reject)=>{
       if(closed||recovering&&data.op!=='join')return reject(Error(interrupted))
       if(socket.readyState!==WebSocket.OPEN||waiting.size>=48){
@@ -139,7 +153,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     if(reply.error&&reply.status===401)return lobby(reply.error,true)
     // Sample the regular roster sync, which runs even when standing still.
     // Joining, saving and replaying inputs involve extra server work.
-    if(!outbound.acknowledge(reply.requestId,task.op==='sync'&&!reply.error&&!document.hidden))return
+    if(!outbound.acknowledge(reply.requestId,task.op==='sync'&&!reply.error&&!document.hidden,reply.timing))return
     waiting.delete(reply.requestId)
     clearTimeout(task.timer)
     ahead-=task.steps
@@ -152,12 +166,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         if(result.earned)current().xp(result.earned)
         if(result.me?.skullUntil)current().s.skullUntil=result.me.skullUntil
       }
-      if(result.updates){
-        const view=rosters[task.op]
-        for(const id of result.gone)view.delete(id)
-        for(const p of result.updates)view.set(p.id,p)
-        result.players=[...view.values()]
-      }
+      if(result.updates)result.players=applyRoster(rosters[task.op],result)
       task.resolve(result)
     }
   }
@@ -209,6 +218,9 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     recovering=true
     clearTimeout(poll);clearTimeout(autosave);clearTimeout(inputTimer)
     poll=autosave=inputTimer=null
+    pacing=inputPacer()
+    deadline=Infinity
+    activityUntil=0
     rejectWaiting()
     socket?.close()
     inputs=[]
@@ -271,6 +283,12 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       }
       // A tab restored from the back/forward cache must obtain a fresh seat.
       window.addEventListener('pageshow',e=>{if(e.persisted)location.replace(destination)})
+      document.addEventListener('visibilitychange',()=>{
+        if(!document.hidden&&!syncing&&!recovering&&!closed&&!leaving){
+          clearTimeout(poll)
+          void sync()
+        }
+      })
       window.addEventListener('pagehide',()=>{
         if(!closed&&!leaving)void flush().catch(()=>{})
         closed=true
@@ -282,12 +300,20 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       void sync()
     }catch(error){lobby(error.message)}
   }
-  async function sync(){
-    if(closed||leaving||syncing)return
+  async function sync(deferredAt){
+    if(closed||leaving||syncing||recovering)return
+    const started=performance.now()
+    // Reserve slots for ordered input under pressure, but never starve
+    // incoming damage and roster updates on a slow link.
+    deferredAt??=started
+    if(outbound.congested&&started-deferredAt<250){
+      poll=setTimeout(sync,35,deferredAt)
+      return
+    }
     syncing=true
     try{
       const baseline=lastSent
-      const {players,online,events,revision,wounded,area,assist}=await rpc({op:'sync'})
+      const {players,online,events,revision,wounded,area,assist}=await rpc({op:'sync',motion:true})
       if(closed||leaving)return
       if(assist){
         // A late sync must not rewind newer movement. The next replay
@@ -318,7 +344,8 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       }
       if(roster?.root.isConnected)roster.paint(online)
       else roster=null
-      poll=setTimeout(sync,document.hidden?2500:250)
+      const now=performance.now()
+      poll=setTimeout(sync,syncDelay(now-started,pacing.active(now)||g.cd>0||g.hurt>0,document.hidden,now<activityUntil))
     }catch(error){lobby(error.message)}
     finally{syncing=false}
   }
@@ -436,6 +463,9 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   }
   return {
     get pingMs(){return outbound.pingMs},
+    get serverMs(){return outbound.serverMs},
+    get queueMs(){return outbound.queueMs},
+    get syncMs(){return outbound.syncMs},
     get recovering(){return recovering},
     get updating(){return updates.held},
     get stalled(){return stalled()},

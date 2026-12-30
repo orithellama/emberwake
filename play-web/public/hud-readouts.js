@@ -48,8 +48,17 @@ export function installReadouts(hud,box){
     panel.hidden=false
     // box() uses landscape playfield coordinates even on rotated phones.
     const {x,y,w,h}=box(button),pad=6
-    const left=x+(w-panel.offsetWidth)/2,below=y+h+pad
-    const top=below+panel.offsetHeight+pad<=hud.clientHeight?below:y-panel.offsetHeight-pad
+    const below=y+h+pad
+    let left=x+(w-panel.offsetWidth)/2
+    let top=below+panel.offsetHeight+pad<=hud.clientHeight?below:y-panel.offsetHeight-pad
+    // Leave the thumb controls below the minimap available on phones.
+    if(button.id==='worldStats'&&matchMedia('(pointer:coarse)').matches&&x>=panel.offsetWidth+pad*2){
+      const combat=box(hud.querySelector('#combat'))
+      if(combat.h&&top+panel.offsetHeight>=combat.y){
+        left=x-panel.offsetWidth-pad
+        top=Math.min(y,hud.clientHeight-panel.offsetHeight-pad)
+      }
+    }
     panel.style.left=Math.max(pad,Math.min(left,hud.clientWidth-panel.offsetWidth-pad))+'px'
     panel.style.top=Math.max(pad,top)+'px'
   }

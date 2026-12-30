@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises'
+import {setImmediate as yieldToSockets} from 'node:timers/promises'
 import {isIP} from 'node:net'
 import {WebSocketServer,WebSocket} from 'ws'
 import {localAuth,supabaseAuth,fail,validName} from './auth.js'
@@ -118,6 +119,7 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics,update,mut
     }
     if(req.method!=='GET')fail(405,'GET required.')
     if(pathname==='/api/performance')return metrics.report()
+    if(pathname==='/api/performance/history')return metrics.history()
     if(pathname==='/api/auth/status')return {authenticated:sessions?await sessions.signedIn(req):false,...notice()}
     if(pathname==='/api/worlds'){
       const list=await publicRead('worlds',()=>store.worlds())
@@ -179,20 +181,24 @@ function api({store,auth,origin,limit,ip,sessions,privateHost,metrics,update,mut
   }
 }
 
-function connect(ws,id,world,authenticate,privateHost,metrics,store,update,clients){
+function connect(ws,id,world,authenticate,privateHost,metrics,store,update,clients,prepare){
   let seat,closed=false,queue=Promise.resolve(),queued=0,bytes=0
   const transport={metrics,check(){
     if(closed||ws.readyState!==WebSocket.OPEN)fail(409,'Connection closed.')
   }}
   const deadline=setTimeout(()=>ws.terminate(),10000)
   const limit=limiter()
-  ws.alive=true
-  ws.on('pong',()=>{ws.alive=true})
+  ws.on('pong',payload=>{
+    if(ws.probeAt===undefined||!payload.equals(ws.probe))return
+    metrics.record('heartbeat',ws.probeAt)
+    ws.probeAt=undefined
+  })
   ws.on('error',()=>ws.terminate())
 
   let strikes=0
   async function run(raw,start){
     let requestId,op
+    const dequeued=performance.now()
     try{
       const body=JSON.parse(raw)
       if(!record(body)||!Number.isSafeInteger(body.requestId)||body.requestId<1)fail(400,'Invalid request.')
@@ -207,6 +213,16 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store,update,clien
         const args=[user,name,reason=>reason?ws.close(4403,reason):ws.terminate(),body.delta===true]
         seat=body.server===undefined?await world.join(...args):await privateHost.join(body.server,...args)
         clearTimeout(deadline)
+        if(body.delta===true){
+          try{
+            await prepare(()=>{transport.check();seat.prepare()})
+          }catch(error){
+            const failed=seat
+            seat=undefined
+            await failed.leave()
+            throw error
+          }
+        }
         result=seat.welcome
         delete seat.welcome
       }else if(op==='leave'){
@@ -224,11 +240,20 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store,update,clien
         if(op==='frontier'&&body.command)limit('actions',12,1000)
         result=await seat.rpc(body,transport)
       }
-      if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({requestId,result}))
+      const packet={requestId,result}
+      if(op==='sync'||op==='play'){
+        // Measure the ordered per-player queue separately from handler
+        // time. No timestamps or client-provided timing values are needed.
+        const work=performance.now()-dequeued
+        metrics.record(op==='play'?'actionWork':'syncWork',dequeued)
+        if(op==='sync')packet.timing=[Math.round((dequeued-start)*10)/10,Math.round(work*10)/10]
+      }
+      if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(packet))
       if(op==='join'&&update.status().phase!=='online'&&ws.readyState===WebSocket.OPEN)
         ws.send(JSON.stringify({update:update.status()}))
       if(op==='leave')ws.close(1000)
-      metrics.record(op==='join'?'join':op==='play'?'play':op==='frontier'?'activity':'other',start)
+      metrics.record(op==='frontier'||op==='duel'?'activity':
+        ['join','play','sync','save'].includes(op)?op:'other',start)
     }catch(error){
       const problem=error instanceof SyntaxError?{status:400,error:'Malformed request.'}:publicError(error)
       if(op==='play'&&problem.status===429)metrics.record('inputRejected',start)
@@ -249,7 +274,10 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store,update,clien
     queued++
     bytes+=raw.length
     const start=performance.now()
-    queue=queue.then(()=>run(raw,start)).finally(()=>{queued--;bytes-=raw.length})
+    queue=queue.then(()=>{
+      metrics.record('queue',start)
+      return run(raw,start)
+    }).finally(()=>{queued--;bytes-=raw.length})
   })
   const client={settled:()=>queue,leave:async()=>{await queue;await seat?.leave()}}
   clients.add(client)
@@ -295,8 +323,19 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
   const hosted=await hostWorlds({store,ids:worlds,onFault,engine}).catch(async error=>{await store.close();throw error})
   const sockets=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload})
   const sessions=local?null:browserSessions(auth,store.logins)
-  const metrics=latencyMonitor()
+  const metrics=latencyMonitor(undefined,local?{}:{
+    emit:row=>console.log(JSON.stringify({event:'gameLatency',...row}))
+  })
   const privateHost=privateServers({store,engine})
+  // Build at most one new engine per turn. While players are on the join
+  // screen, established connections can keep processing combat between
+  // each initialization, even during a mass reconnect after maintenance.
+  let opening=Promise.resolve()
+  function prepare(start){
+    const ready=opening.then(()=>yieldToSockets()).then(start)
+    opening=ready.catch(()=>{})
+    return ready
+  }
   const clients=new Set(),mutations=new Set(),limit=limiter()
   let saved=false,retiring
   function retire(){
@@ -348,20 +387,36 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
         const pilot=await store.pilot(user)
         if(!pilot)fail(409,'Create a courier first.')
         return {user,name:pilot.name}
-      },privateHost,metrics,store,update,clients)
+      },privateHost,metrics,store,update,clients,prepare)
     })
   }
   server.on('upgrade',upgrade)
+  // Control frames bypass the action queue. Keep one outstanding probe per
+  // socket and allow the full heartbeat timeout even on a stalled radio.
   const ping=setInterval(()=>{
     for(const ws of sockets.clients){
-      if(!ws.alive||ws.readyState!==WebSocket.OPEN)ws.terminate()
-      else{ws.alive=false;ws.ping()}
+      const now=performance.now()
+      if(ws.readyState!==WebSocket.OPEN)continue
+      if(ws.probeAt!==undefined){
+        if(now-ws.probeAt>=15000)ws.terminate()
+        continue
+      }
+      ws.probeAt=now
+      ws.probe=Buffer.from(String(now))
+      ws.ping(ws.probe)
     }
-  },15000)
+  },3000)
+  let expected=performance.now()+250
+  const loop=setInterval(()=>{
+    const now=performance.now()
+    if(sockets.clients.size)metrics.record('loopDelay',Math.min(now,expected))
+    expected=now+250
+  },250)
 
   function close(){
     return stopping??=(async()=>{
       clearInterval(ping)
+      clearInterval(loop)
       server.off('upgrade',upgrade)
       await update.stop()
       sessions?.close()
@@ -373,7 +428,7 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
         try{await drainSaves([...clients].map(c=>c.leave),3)}
         finally{await retire()}
       }catch(error){console.error('Could not flush every world',error.code??error.status);process.exitCode=1}
-      finally{await store.close()}
+      finally{metrics.close();await store.close()}
     })()
   }
   return {http:api({store,auth,origin,ip,limit,sessions,privateHost,metrics,update,mutations}),close,

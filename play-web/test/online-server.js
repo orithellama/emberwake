@@ -338,16 +338,91 @@ async function measure(all,label,frames,period,send){
     if(remaining>0)await sleep(remaining)
   }
   const elapsed=(performance.now()-began)/1000
+  reportTimes(label,durations,elapsed)
+  await memory('after '+label)
+}
+
+function reportTimes(label,durations,elapsed){
   durations.sort((a,b)=>a-b)
   const percentile=p=>durations[Math.ceil(p*durations.length/100)-1].toFixed(1)
   console.log(label+' · '+durations.length+' individual replies in '+elapsed.toFixed(2)+'s · '+
     'RTT ms p50 '+percentile(50)+', p95 '+percentile(95)+', p99 '+percentile(99)+', max '+percentile(100))
-  await memory('after '+label)
+  return Number(percentile(99))
+}
+
+// Keep all 100 pilots moving and attacking in the same cell. Use a
+// separate clock for each pilot so a single slow response doesn't stall
+// everyone else or conceal time spent waiting behind other players.
+async function crowdedCombat(all,seq){
+  const play=[],sync=[],gaps=[]
+  let moves=0
+  const began=performance.now()
+  await Promise.all(all.map(async(rpc,i)=>{
+    let nextPlay=began+i*.8,nextSync=began+((i*37)%140),previous
+    let frame=0
+    while(frame<210){
+      const acting=nextPlay<=nextSync
+      const delay=(acting?nextPlay:nextSync)-performance.now()
+      if(delay>0)await sleep(delay)
+      const sent=performance.now()
+      if(acting){
+        // 30 steps/sec in 80ms batches. Move in small loops so pilots
+        // keep seeing one another while weapons and snapshots update.
+        const steps=Math.floor((frame+1)*2.4)-Math.floor(frame*2.4)
+        const dir=(Math.floor(frame/7)+i)%4
+        const inputs=Array(steps).fill(['step',[1,0,-1,0][dir],[0,1,0,-1][dir],true])
+        const result=await rpc('play',{seq:seq+(++frame),inputs})
+        play.push(performance.now()-sent)
+        assert.equal(result.seq,seq+frame)
+        nextPlay=Math.max(nextPlay+80,performance.now())
+      }else{
+        const result=await rpc('sync',{motion:true})
+        const received=performance.now()
+        sync.push(received-sent)
+        assert.equal(result.online,100)
+        moves+=result.motion?.length??0
+        if(previous)gaps.push(received-previous)
+        previous=received
+        nextSync=Math.max(nextSync+140,received)
+      }
+    }
+  }))
+  const elapsed=(performance.now()-began)/1000
+  reportTimes('Crowded combat input',play,elapsed)
+  reportTimes('Crowded combat sync',sync,elapsed)
+  const p99=reportTimes('Crowded combat delivery interval',gaps,elapsed)
+  const {milliseconds}=await get('performance')
+  assert.ok(moves>10000,'Expected moving peers in compact packets')
+  console.log('Compact peer updates',moves)
+  assert.ok(milliseconds.sync&&milliseconds.queue&&milliseconds.actionWork&&milliseconds.heartbeat)
+  console.log('Server timing',JSON.stringify(milliseconds))
+  assert.ok(sync.length>10000&&p99<200,'Crowded world missed the 200ms local delivery target')
+  assert.equal((await get('performance/history')).intervalSeconds,60)
+  await memory('after crowded combat')
 }
 
 async function capacity(){
   await memory('at startup')
-  const all=await Promise.all(Array.from({length:100},(_,i)=>join(1,'Player '+i,true)))
+  const veteran=await join(1,'Player 0',true)
+  const began=performance.now(),duringJoin=[],joins=[]
+  await Promise.all([
+    ...Array.from({length:99},async(_,i)=>{
+      joins.push(await join(1,'Player '+(i+1),true))
+    }),
+    (async()=>{
+      while(joins.length<99){
+        const sent=performance.now()
+        await veteran('sync')
+        duringJoin.push(performance.now()-sent)
+        await sleep(50)
+        assert.ok(performance.now()-began<15000,'World join deadline missed')
+      }
+    })()
+  ])
+  const seconds=(performance.now()-began)/1000
+  console.log('99 pilots joined an active world in',seconds.toFixed(2),'s')
+  reportTimes('Existing player during mass join',duringJoin,seconds)
+  const all=[veteran,...joins]
   const {worlds}=await get('worlds')
   assert.ok(worlds.every(w=>w.online===100))
   await Promise.all(worlds.map(w=>assert.rejects(join(w.id,'Extra '+w.id),{status:409})))
@@ -359,8 +434,7 @@ async function capacity(){
     console.log('100 simultaneous same-cell presence RPCs, ms:',Math.round(performance.now()-start))
     await sleep(250)
   }
-  // Isolate the cost of constructing 100 simulations from steady movement.
-  await measure(all,'Campaign cold start',1,0,async rpc=>{
+  await measure(all,'First movement after join',1,0,async rpc=>{
     assert.deepEqual(await rpc('play',{seq:1,inputs:move('d')}),{seq:1})
   })
   await measure(all,'Campaign movement',96,105,async(rpc,i,frame)=>{
@@ -370,6 +444,7 @@ async function capacity(){
     assert.equal(result.seq,seq)
     if(seq%20===0)assert.ok(Number.isInteger(result.check))
   })
+  await crowdedCombat(all,97)
   await Promise.all(all.map(rpc=>rpc('save')))
   await Promise.all(all.map(rpc=>rpc('frontier')))
   const group=await Promise.all(all.map(rpc=>rpc('frontier',{command:{sequence:1,kind:'travel',zone:'raid'}})))

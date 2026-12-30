@@ -50,6 +50,7 @@ import {paintWarning} from './bosses.js'
 import {guardianSprite} from './art/guardians.js'
 import {vessel} from './flight.js'
 import {W,H,monsters,random,region,zoneKey} from './world.js'
+import {peerPosition} from './peer-motion.js'
 import {royal,lunarGround} from './art/royal.js'
 import {cabin} from './art/cabin.js'
 import {heroMotion,monsterMotion,paintDefeat} from './art/motion.js'
@@ -135,22 +136,23 @@ function art(kind,v,frame,dir,r,pose=''){
   if(!cache.has(key))cache.set(key,kind==='ship'?vessel(v,frame):tree?scenery(kind,v,r,frame):actor(kind,v,frame,dir,pose))
   return cache.get(key)
 }
-// Network snapshots arrive approximately four times a second. Only the
-// presentation is interpolated. No other pilot is added to the save or AI.
 function nearbyPilots(game,list,ox,oy,w,h){
   if(!game.peers?.size)return
   const {s}=game,now=performance.now()
   for(const [id,pilot] of game.peers){
     const {r,i,j,inside,dir,walking,swing,friend,name}=pilot
     if(s.r!==r||s.inside!==inside||(inside&&(s.i!==i||s.j!==j)))continue
-    const f=Math.min(1,Math.max(0,(now-pilot.at)/240))
-    const x=round(ox+(i-s.i)*W+pilot.x+((pilot.fromX??pilot.x)-pilot.x)*(1-f))
-    const y=round(oy+(j-s.j)*H+pilot.y+((pilot.fromY??pilot.y)-pilot.y)*(1-f))
+    const pos=peerPosition(pilot,now)
+    const x=round(ox+(i-s.i)*W+pos.x)
+    const y=round(oy+(j-s.j)*H+pos.y)
     if(x< -25||x>w+25||y<0||y>h+44)continue
     const tool=['axe','pick','bow','staff','gun'].includes(pilot.style)?pilot.style:'sword'
+    // Consecutive strikes can span many updates. Keep their animation
+    // independent of movement cadence and stop if packets dry up.
+    const age=now-(pilot.swingAt??pilot.at)
     const attack=swing&&now-pilot.at<240
     const pose=(attack?'strike':walking?'walk':'idle')+':'+tool
-    const phase=attack?Math.min(11,Math.floor(f*12)):walking?Math.floor(game.time*27)%12:Math.floor(game.time*4)%12
+    const phase=attack?Math.floor(age/20)%12:walking?Math.floor(game.time*27)%12:Math.floor(game.time*4)%12
     list.push({x,y,o:{kind:'peer',id,v:friend?1:0,facing:dir,name,pose,phase,skulled:pilot.skulled||marked(pilot)}})
   }
 }
