@@ -23,7 +23,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   let socket,session,serial=0,closed=false,leaving=false,syncing=false
   const population=document.getElementById('worldOnline')
   const surface=server===undefined?surfaceReplica():null
-  let lastCount,starfall=false
+  let lastCount,starfall=false,lastSent
   let foundPit=false,seq=0,inputTimer
   let inputs=[],ahead=0,lagNotice,recheck=false,confirming=0
   const outbound=socketWindow(payload=>socket.send(payload))
@@ -50,6 +50,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     const batch=inputs
     inputs=[]
     seq++
+    lastSent=surface?.checkpoint(current())
     if(recheck){confirming=seq;recheck=false}
     const check=seq%checkInterval===0||confirming===seq?fingerprint(current().s):undefined
     void rpc({op:'play',seq,inputs:batch,check}).then(reply=>{
@@ -62,7 +63,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         return
       }
       correct(reply.state)
-      surface?.attach(current())
+      surface?.attach(current(),reply.area)
     }).catch(error=>lobby(error.message))
   }
   let poll,autosave,roster,exitFrontier,writing,saveHint='',social,next
@@ -224,8 +225,9 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         Object.assign(session,info)
         rosters.sync.clear();rosters.frontier.clear()
         seq=0
+        lastSent=undefined
         correct(campaign,'reconnect')
-        surface?.attach(current())
+        surface?.attach(current(),null)
         recovering=false
         loading.hidden=true
         toast('Reconnected · Last server save restored')
@@ -283,6 +285,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     if(closed||leaving||syncing)return
     syncing=true
     try{
+      const baseline=lastSent
       const {players,online,events,revision,wounded,area,assist}=await rpc({op:'sync'})
       if(closed||leaving)return
       if(assist){
@@ -291,7 +294,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         if(!ahead&&!inputs.length)correct(assist)
         toast('Assist · Hunt XP earned')
       }
-      surface?.receive(current(),area)
+      surface?.receive(current(),area,baseline)
       if(area&&starfall!==area.starfall){
         starfall=area.starfall
         population?.classList.toggle('starfall',starfall)

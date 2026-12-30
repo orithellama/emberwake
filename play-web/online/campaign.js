@@ -176,6 +176,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       if(paced)metrics?.record('inputWait',started)
       credit=Math.max(0,credit-duration)
       actions=Math.max(0,actions-actionsNeeded)
+      const replayStart=clock()
       const {level,xp}=sim.game.s
       // Re-read the shared area *after* pacing. From here to after() there
       // is no await: a second pilot cannot collect the same final hit.
@@ -192,6 +193,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
         }
       }
       surface?.after(sim.game)
+      metrics?.record('simulation',replayStart)
       let earned=sim.game.s.xp-xp
       for(let n=level;n<sim.game.s.level;n++)earned+=nextXP({level:n})
       if(Number.isSafeInteger(earned)&&earned>0)onXP(earned)
@@ -202,7 +204,15 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       const regular=seq%checkInterval===0
       if(regular || (recheck && Number.isInteger(body.check))){
         reply.check=fingerprint(sim.game.s)
-        if(Number.isInteger(body.check)&&body.check!==reply.check)reply.state=sim.game.s
+        if(Number.isInteger(body.check)){
+          metrics?.record('predictionCheck',replayStart)
+          if(body.check!==reply.check){
+            reply.state=sim.game.s
+            const area=surface?.sync(true)
+            if(area)reply.area=area
+            metrics?.record('predictionMismatch',replayStart)
+          }
+        }
         recheck=regular && !!reply.state
       }
       return reply

@@ -85,6 +85,8 @@ The [sign-in page](https://emberwake.world/worlds) accepts an eight-digit code o
 
 Check [live timing samples](https://emberwake.world/api/performance) for p50, p95 and p99. Values cover server processing and WebSocket queue time, excluding Internet latency. The window is five minutes or 4,096 samples per category. There is no client tracking.
 
+For combat lag, compare the HUD ping and FPS with `play` (total server time), `simulation` (input replay after pacing) and `inputWait` (deliberate pacing of early or bunched inputs). The counts for `predictionMismatch` and `predictionCheck` show how often the server found a difference and sent a correction. A retry can count twice. Categories with no recent samples are omitted.
+
 Review `emberwake.safety_events` in the SQL Editor for reports or repeated invalid actions. A report is an allegation. Review it before taking action. Set a mute by inserting or updating `pilot_id` and `until_at` in `emberwake.chat_mutes`. Mutes are checked within 15 seconds of the next message. Restore access by deleting the row. The game role cannot grant or remove mutes.
 
 ### Where player data lives

@@ -75,6 +75,11 @@ try{
     await route.fulfill({response,body:await response.text()+
       '\nwindow.position=()=>{const {x,y,steps,style}=game.s;return {x,y,steps,style}}\n'+
       'window.waitingForHost=()=>online.stalled\n'+
+      'window.startFight=()=>{const o=game.zone.objects.find(o=>o.kind==="slime"&&!o.gone);'+
+      'const start=game;window.fight={health:[],kills:game.s.kills};'+
+      'function watch(){fight.health.push(o.gone?0:o.hp);fight.rebuilt=game!==start;'+
+      'fight.earned=game.s.kills-fight.kills;if(!fight.done)requestAnimationFrame(watch)}'+
+      'watch();pointTo(game,{x:o.x,y:o.y},o)}\n'+
       'window.drift=()=>{game.s.testPrediction=true}\n'})
   })
   const enter=async()=>{
@@ -166,6 +171,23 @@ try{
   assert.equal(joins,3)
   assert.deepEqual(errors,[])
   console.log('Delayed correction settled on the same connection. Both subsequent checks matched.')
+
+  // Keep the 180 ms delay through a real chase, attacks and a kill.
+  // Check the visible enemy as well as the server replay after the fight.
+  const fightStart=checks.length
+  await page.evaluate(()=>window.startFight())
+  await page.waitForFunction(()=>window.fight.earned===1)
+  const killed=await page.evaluate(()=>window.transport.ack)
+  await page.waitForFunction(seq=>window.transport.ack>=seq+22,killed)
+  const fight=await page.evaluate(()=>{window.fight.done=true;return window.fight})
+  assert.equal(fight.rebuilt,false,'Unexpected campaign replacement during combat')
+  assert.equal(fight.earned,1)
+  assert.equal(fight.health.at(-1),0)
+  assert.ok(fight.health.every((hp,i,h)=>!i||hp<=h[i-1]),'Enemy healed or reappeared during delayed sync')
+  assert.ok(checks.length>fightStart)
+  for(const [client,server] of checks.slice(fightStart))assert.equal(client,server)
+  assert.deepEqual(errors,[])
+  console.log('180 ms delayed fight · one kill, no enemy rollback, campaign replay matched.')
 }finally{
   await browser?.close()
   host.kill()

@@ -76,27 +76,57 @@ export function observe(o,t,action){
   o.pose=action.pose
   o.state=action.state
   o.aim=action.aim
-  o.until=t+(action.remaining||0)
-  o.windup=o.until-(action.duration||0)
+  const remaining=Number.isFinite(action.remaining)?Math.max(0,action.remaining):0
+  o.until=t+remaining
+  // Observers skip steer(), which normally sets the rush duration. Retain
+  // a valid frame even when an older packet lacks the phase length.
+  const duration=Number.isFinite(action.duration)&&action.duration>0?action.duration:Math.max(.01,remaining)
+  if(o.state==='rush')o.duration=duration
+  if(o.state==='windup')o.windup=o.until-duration
 }
 
 // Public state never enters a campaign upload. Predict a local depletion,
 // then use a complete set of depleted IDs when the server revision changes.
 export function surfaceReplica(){
   let last,active
-  function apply(g,z,packet){
+  // A sync follows the last submitted input batch on the ordered socket.
+  // Compare it to that point in the simulation, not to the later frame
+  // being drawn when it arrives. Key by spawn so a new zone or a rebuilt
+  // Game cannot inherit the previous predictions.
+  function checkpoint(g){
+    const sent=new Map()
+    for(const s of population(g).values()){
+      if(s.down)sent.set(s,{down:true})
+      else if(s.mob){
+        const {hp,x,y}=s.o
+        sent.set(s,{hp,x,y})
+      }
+    }
+    return {zone:g.zone,sent}
+  }
+  function apply(g,z,packet,baseline){
     if(!packet||packet.area!==areaKey(g,z))return
+    const sent=baseline?.zone===z?baseline.sent:null
     const spawns=population(g,z)
     const down=new Set(packet.down)
-    for(const [id,s] of spawns)setAbsent(g,z,s,down.has(id))
+    for(const [id,s] of spawns){
+      // Only a snapshot covering a local kill/harvest can overturn it.
+      if(sent&&s.down&&!sent.get(s)?.down)continue
+      setAbsent(g,z,s,down.has(id))
+    }
     for(const [id,hp,x,y,action] of packet.foes){
       const entry=spawns.get(id)
       if(!entry?.mob||entry.down)continue
-      const o=entry.o
-      if(hp<o.hp)o.hit=.15
+      const o=entry.o,prior=sent?.get(entry)
+      if(hp!==prior?.hp){
+        if(hp<o.hp)o.hit=.15
+        o.hp=hp
+      }
+      // Observed enemies run their AI on another seat. Always take their
+      // movement, including the first frame after a change of target.
+      const predicted=!action&&!o.observing&&prior&&!prior.down&&Math.hypot(prior.x-x,prior.y-y)<=1.5
       observe(o,g.time,action)
-      o.hp=hp
-      if(Math.hypot(o.x-x,o.y-y)>1.5){o.x=x;o.y=y}
+      if(!predicted&&Math.hypot(o.x-x,o.y-y)>1.5){o.x=x;o.y=y}
     }
     g.starfall=packet.starfall
   }
@@ -109,14 +139,15 @@ export function surfaceReplica(){
       return true
     }
   }
-  function attach(g){
+  function attach(g,area=last){
     if(!g||active===g)return
     active=g
+    last=area
     g.living=hooks
     hooks.enter(g)
   }
-  return {attach,receive(g,packet){
+  return {attach,checkpoint,receive(g,packet,baseline){
     attach(g)
-    if(packet){last=packet;apply(g,g.zone,packet)}
+    if(packet){last=packet;apply(g,g.zone,packet,baseline)}
   }}
 }

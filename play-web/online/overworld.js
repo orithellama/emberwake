@@ -124,11 +124,13 @@ export function overworld(initial,clock=Date.now){
         f.seen=t;f.range=Math.hypot(g.s.x-o.x,g.s.y-o.y)
         f.x=o.x;f.y=o.y
         const warning=o.state==='windup'||o.state==='rush'
+        // A rush starts after the warning. Its animation clock runs only for the leap.
+        const duration=o.state==='rush'?o.duration:o.state==='windup'?o.until-o.windup:0
         f.action={facing:o.facing,pose:o.pose,state:o.state,aim:warning?o.aim:undefined,
-          remaining:warning?Math.max(0,o.until-g.time):0,duration:warning?o.until-o.windup:0}
+          remaining:warning?Math.max(0,o.until-g.time):0,duration}
       }
     }
-    function sync(){
+    function sync(forCorrection=false){
       if(!game||!active())return
       const area=areaKey(game),r=refresh(game,false)
       const foes=[]
@@ -140,6 +142,9 @@ export function overworld(initial,clock=Date.now){
         foes.push(row)
       }
       const packet={area,down:[...r.timers.keys()],foes,starfall:game.starfall}
+      // A late correction can be discarded by prediction. It must not
+      // suppress the next ordinary update on the roster channel.
+      if(forCorrection)return packet
       const stamp=JSON.stringify(packet)
       if(stamp===lastSent&&clock()-sentAt<2500)return
       lastSent=stamp;sentAt=clock()
