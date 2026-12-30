@@ -117,7 +117,7 @@ for(const [engine,width,height] of [[chromium,1366,768],[chromium,568,320],[chro
     await aim(32,-5)
     await button('Pay 3').waitFor()
     assert.equal((await saved()).bag.coin,8)
-    assert.equal((await saved()).changes[stump.id].returnAt,game.s.huntTime+15*60)
+    assert.equal((await saved()).changes[stump.id].returnAt,game.s.huntTime+120)
     await page.screenshot({path:'test-results/build-clear-'+width+'.png'})
     await press('Pay 3')
     await mode.locator('.campPlace:disabled').waitFor()

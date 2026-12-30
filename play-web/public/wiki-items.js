@@ -4,7 +4,7 @@ import {raw,harvestCatalogue} from './harvests.js'
 import {seams} from './frontier-ecology.js'
 import {refinement} from './refining.js'
 import {nativeCrops,growingZones,cropRecipe,waterCost} from './nursery.js'
-import {harvestMinutes} from './respawn.js'
+import {harvestMinutes} from './regrowth.js'
 import {workshopItems} from './professions.js'
 import {cargo, localCargo} from './cargo.js'
 import {fieldMaterials, mints, planetRecipes} from './regions.js'
@@ -39,8 +39,8 @@ function cropStats(id){
 
 // The Harvests collection tracks timber and ore. Wild plants scale with
 // Herbalism instead. Bed harvests have their own fixed yields and clock.
-function wildStats({node,name,index}){
-  const minutes=kind=>harvestMinutes[kind]+' min of play'
+function wildStats({id,node,name,index}){
+  const minutes=kind=>harvestMinutes(kind,id)+' min'
   if(index===20&&node==='tree')return {Harvest:'1 '+name+' per log',Return:minutes('log'),Experience:'8 Woodcutting XP'}
   if(node==='tree')return {Harvest:'1 '+name+' per tree or log',Strikes:'4–5 per tree · 1 action per log',Return:'Tree · '+minutes('tree')+' / Log · '+minutes('log'),
     Experience:'8–15 Woodcutting XP per tree · 8 per log'}
@@ -145,7 +145,7 @@ export function itemPages() {
     pages.push({id,name,category,description,stats,art,source,...(related.length?{related}:{}),...(refs?{refs}:{})})
   }
   for (const [id,[buy,description,source,details]] of Object.entries(supplies)) {
-    const node=id==='ore'?{index:0,node:'ore',name:items.ore}:crops.get(id)
+    const node=id==='ore'?{id,index:0,node:'ore',name:items.ore}:crops.get(id)
     const links=node?harvestLinks(id,node.node):id==='crystal'?['guide-refining','item-ore','recipe-manaPotion']:
       ['recipe-'+id,'guide-potions','guide-hotbar',...(id==='potion'?brews.map(recipePage):['adventure-stamina','adventure-ionFizz'])]
     add('item-'+id,items[id],'Supplies',description,{...details,...(node?wildStats(node):{}),...cropStats(id),'Base value':buy+' crowns',Market:'Varies with local stock and relations'},

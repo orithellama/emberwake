@@ -137,14 +137,15 @@ function approach(run,kind){
   run.y=site.y
   return site
 }
-test('seams refill after 12 active minutes across dives and saves without resetting the city',()=>{
+test('seams refill by ore type across dives and saves without resetting the city',()=>{
   for(const index of [0,14]){
     const g=sailor(index),d=new Dive(g,'sub'),ore=index?'raw18ore':'raw4ore'
     const before=g.s.bag[ore],coins=g.s.bag.coin
     const seam=approach(d,'seam')
     assert.equal(d.action(seam),'Drill '+g.itemName(ore))
     d.use()
-    assert.equal(d.action(seam),'Refills in 12:00')
+    const minutes=index?5:4
+    assert.equal(d.action(seam),'Refills in '+minutes+':00')
     d.use()
     assert.equal(g.s.bag[ore],before+1)
     approach(d,'archive');d.hatch();d.use()
@@ -153,7 +154,7 @@ test('seams refill after 12 active minutes across dives and saves without resett
     d.tick(15,0,0)
     g.s.minutes+=1440 // Sleeping through midnight cannot bypass the cooldown.
     const loaded=new Game(structuredClone(g.s))
-    refreshHunt(loaded,704)
+    refreshHunt(loaded,minutes*60-16)
     const re=new Dive(loaded,'sub'),mine=approach(re,'seam')
     assert.ok(re.complete(mine))
     assert.equal(re.action(mine),'Refills in 0:01')
@@ -182,8 +183,8 @@ test('legacy restored cities allow drilling again and adjacent sectors cool down
   assert.notEqual(first.key,second.key)
   assert.ok(!d.complete(second))
   d.use()
-  assert.equal(d.seamWait(first),719)
-  assert.equal(d.seamWait(second),720)
+  assert.equal(d.seamWait(first),239)
+  assert.equal(d.seamWait(second),240)
   assert.equal(d.progress(second),2)
 })
 

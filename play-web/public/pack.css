@@ -463,7 +463,7 @@
   .harvestOrigin{padding:3px 5px;font-size:19px;gap:6px}
   .harvestGlobe{width:clamp(32px,10cqh,48px)}
   #panel .harvesting .collectionDetail p{font-size:17px;margin:5px 0}
-  .collectionStats.harvestCount{margin:3px 0;padding:2px 0}
+  .collectionStats.harvestStats{margin:3px 0;padding:2px 0}
   .harvestCount strong{font-size:19px}
   .harvesting .harvestNote{font-size:15px;padding-top:5px}
 }

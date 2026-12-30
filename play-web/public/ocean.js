@@ -1,4 +1,5 @@
 import {localIngredient,recordHarvest} from './harvests.js'
+import {harvestMinutes} from './regrowth.js'
 import {W,H,hash,random} from './world.js'
 import {riverDepth} from './art/continents.js'
 import {paintSeafloor,skiffSprite,siteArt} from './art/ocean.js'
@@ -36,7 +37,6 @@ const roots=['Manta','Clamshell','Nacre','Nautilus','Arca','Pearl','Coral','Sire
 const ends=['Watch','Bay','Gardens','Reef','Gate','Haven','Sound','Reach']
 const flags={archive:1,seam:2,city:4,wreck:8,vault:16,rescue:32,home:32}
 const titles={archive:'Search archive',air:'Refill oxygen',wreck:'Enter wreck',vault:'Open vault'}
-const seamDelay=12*60
 const seamKey=site=>'ocean:'+site.key
 export function seabed(seed,i,j,night=(seed>>>24)===0xde){
   const key=i+','+j
@@ -85,6 +85,7 @@ export class Dive{
     this.job=null;this.paused=false
     this.night=this.s.frontier===14
     this.ore=localIngredient(this.s,'ore')
+    this.seamDelay=60*harvestMinutes('ore',this.ore)
     this.x=this.s.i*W+this.s.x
     this.y=this.s.j*H+this.s.y
     this.dir=1
@@ -100,7 +101,10 @@ export class Dive{
     const key=i+','+j
     if(!this.cache.has(key)){
       if(this.cache.size>30)this.cache.delete(this.cache.keys().next().value)
-      this.cache.set(key,seabed(this.s.seed,i,j,this.night))
+      const area=seabed(this.s.seed,i,j,this.night)
+      const seam=this.s.changes[seamKey(area)]
+      if(seam?.returnAt>this.s.huntTime+this.seamDelay)seam.returnAt=this.s.huntTime+this.seamDelay
+      this.cache.set(key,area)
     }
     return this.cache.get(key)
   }
@@ -300,7 +304,7 @@ export class Dive{
       g.sound('loot')
       this.note('Archive seal recovered · '+o.name)
     }else if(o.kind==='seam'){
-      this.s.changes[seamKey(o)]={returnAt:this.s.huntTime+seamDelay}
+      this.s.changes[seamKey(o)]={returnAt:this.s.huntTime+this.seamDelay}
       g.gain(this.ore,1)
       recordHarvest(this.s,this.ore)
       g.train('mining',18)

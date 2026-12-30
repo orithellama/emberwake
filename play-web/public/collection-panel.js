@@ -4,6 +4,7 @@ import {heirlooms} from './heirlooms.js'
 import {mythicGear} from './mythics.js'
 import {eliteKinds} from './bloodsteel.js'
 import {harvestCatalogue as catalogue} from './harvests.js'
+import {harvestMinutes} from './regrowth.js'
 import {itemArt} from './pack-art.js'
 import {deepSky} from './space-chart.js'
 import {drawPlanet,surveyOffset} from './art/planet.js'
@@ -23,8 +24,12 @@ function harvestShelf(s,header,shelf,detail,el,btn){
     const count=total(item),heading=el('div','collectionIdentity'),text=el('div')
     text.append(el('strong','',item.name),el('small','',count?'Discovered':'Undiscovered'))
     heading.append(itemArt(item.id),text)
-    const stats=el('div','collectionStats harvestCount')
-    stats.append(el('span','','Lifetime harvests'),el('strong','',count.toLocaleString('en-US')))
+    const stats=el('div','collectionStats harvestStats'),tally=el('div','harvestCount')
+    tally.append(el('span','','Lifetime harvests'),el('strong','',count.toLocaleString('en-US')))
+    const time=kind=>harvestMinutes(kind,item.id)+' min'
+    const refill=item.node==='ore'?'Vein '+time('ore'):
+      (item.index===20?'':'Tree '+time('tree')+' · ')+'Log '+time('log')
+    stats.append(tally,el('small','harvestReturn','Respawn · '+refill))
     const location=el('div','harvestOrigin'),name=el('div')
     location.append(sky)
     if(item.index!=null&&item.origin!=='Vesper'){

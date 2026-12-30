@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Game,newGame} from '../public/game.js'
+import {harvestMinutes} from '../public/regrowth.js'
 import {refreshHunt} from '../public/respawn.js'
 import {clearObstacle,CLEARED} from '../public/build.js'
 import {capacity,stacks} from '../public/pack.js'
@@ -21,7 +22,7 @@ function gather(g,o){
 }
 function deadline(g,id){
   const due=g.s.changes[id]?.returnAt
-  assert.ok(due>=g.s.huntTime+600&&due<=g.s.huntTime+900,id+' must regenerate in 10–15 active minutes')
+  assert.ok(due>=g.s.huntTime+60&&due<=g.s.huntTime+360,id+' must regenerate in 1–6 active minutes')
   return due
 }
 const sameSpot=(g,{id,x,y,kind})=>{
@@ -35,10 +36,22 @@ const sameSpot=(g,{id,x,y,kind})=>{
   return o
 }
 
-test('ordinary resources return in place once, after 10–15 active minutes, ready for another harvest',()=>{
+test('species and their home worlds set the delay independently of the harvester',()=>{
+  for(const [id,minutes] of Object.entries({
+    wood:2,riverbirch:2,ironbark:3,rainvine:4,gloamwood:5,raw3tree:6,
+    raw1tree:3,raw1tree1:4,raw1tree2:4,raw2tree:5,cloudfir:6
+  })){
+    assert.equal(harvestMinutes('tree',id),minutes,id)
+    assert.equal(harvestMinutes('log',id),Math.floor(minutes/2),id)
+  }
+  assert.equal(harvestMinutes('log','raw20tree'),3)
+  assert.equal(harvestMinutes('ore','raw20ore'),6)
+})
+
+test('ordinary resources return in place once at the species deadline, ready for another harvest',()=>{
   for(const [kind,staple,minutes,r] of [
-    ['tree','wood',15],['log','wood',12],['ore','ore',15],['shroom','shroom',10],['flower','flower',10],
-    ['bush','roseberry',11],['cactus','dewpear',12],['tree','raw1tree',15,1],['ore','raw1ore',15,1]
+    ['tree','wood',2],['log','wood',1],['ore','ore',2],['shroom','shroom',1],['flower','flower',1],
+    ['bush','roseberry',1],['cactus','dewpear',1],['tree','raw1tree',3,1],['ore','raw1ore',3,1]
   ]){
     const g=fresh(r),{s}=g
     if(kind==='cactus')g.jump(0,4)
@@ -68,9 +81,9 @@ test('ordinary resources return in place once, after 10–15 active minutes, rea
 })
 
 test('a labeled tree or vein pays exactly one despite tool, skill and field kit bonuses',()=>{
-  for(const [r,i,j,kind,key] of [
-    [0,1,-1,'tree','ironbark'],[0,3,0,'tree','rainvine'],[0,-2,-3,'ore','skyflint'],
-    [1,0,0,'ore','coalheart'],[0,-4,-1,'shroom','nightlace'],[0,0,0,'bush','rosehoney']
+  for(const [r,i,j,kind,key,minutes] of [
+    [0,1,-1,'tree','ironbark',3],[0,3,0,'tree','rainvine',4],[0,-2,-3,'ore','skyflint',4],
+    [1,0,0,'ore','coalheart',4],[0,-4,-1,'shroom','nightlace',3],[0,0,0,'bush','rosehoney',2]
   ]){
     const g=fresh(r),{s}=g
     g.jump(i,j)
@@ -83,7 +96,7 @@ test('a labeled tree or vein pays exactly one despite tool, skill and field kit 
     gather(g,o)
     assert.equal(s.bag[key],kind==='tree'||kind==='ore'?1:2,key)
     assert.equal(s.bag[local],before,'Unexpected '+local+' from '+key)
-    deadline(g,o.id)
+    assert.equal(deadline(g,o.id),s.huntTime+60*minutes,key)
   }
 })
 
@@ -116,16 +129,16 @@ test('partial chops survive reload, and leaving a cached or evicted zone never r
   gather(g,oak)
   const due=deadline(g,oak.id)
   g.jump(1,0)
-  refreshHunt(g,300)
+  refreshHunt(g,90)
   g.jump(1,-1,80,0)
   assert.equal(g.zone.objects.find(o=>o.id===tree.id).kind,'stump')
   g=reload(g)
   assert.equal(g.s.changes[tree.id].returnAt,due)
-  assert.equal(g.s.huntTime,300)
+  assert.equal(g.s.huntTime,90)
   const away=reload(g)
   for(const [game,x] of [[g,1],[away,6]]){
     game.jump(x,0)
-    refreshHunt(game,due-300)
+    refreshHunt(game,due-90)
     game.jump(1,-1,80,0)
     const next=sameSpot(game,spot)
     assert.equal(next.specialty,'ironbark')
@@ -171,7 +184,18 @@ test('old harvest marks start a timer once and due resources wait for their spot
   sameSpot(g,spot)
 })
 
-test('pasture cows still respawn after five minutes while logs take longer',()=>{
+test('legacy long resource timers are capped without extending shorter saved waits',()=>{
+  const g=fresh()
+  const tree=node(g,'tree'),ore=node(g,'ore')
+  g.s.huntTime=50
+  g.s.changes[tree.id]={returnAt:900}
+  g.s.changes[ore.id]={returnAt:65}
+  const next=reload(g)
+  assert.equal(next.s.changes[tree.id].returnAt,170)
+  assert.equal(next.s.changes[ore.id].returnAt,65)
+})
+
+test('pasture cows still respawn after five minutes while logs return sooner',()=>{
   const g=fresh()
   const log=node(g,'log')
   gather(g,log)
@@ -184,5 +208,5 @@ test('pasture cows still respawn after five minutes while logs take longer',()=>
   refreshHunt(g,1)
   assert.equal(sameSpot(g,spot).hp,spot.max)
   g.jump(0,0)
-  assert.ok(g.zone.objects.find(o=>o.id===log.id).gone)
+  assert.equal(g.zone.objects.find(o=>o.id===log.id).gone,false)
 })

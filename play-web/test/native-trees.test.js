@@ -182,7 +182,9 @@ test('an interrupted cut, cooldown, saved stump and regenerated purple tree keep
   g=new Game(JSON.parse(JSON.stringify(g.s)))
   assert.equal(g.zone.objects.find(o=>o.id===id).kind,'stump')
   g.s.x=x+40
-  refreshHunt(g,900)
+  refreshHunt(g,299)
+  assert.equal(g.zone.objects.find(o=>o.id===id).kind,'stump')
+  refreshHunt(g,1)
   tree=approach(g,'tree',o=>o.id===id)
   assert.deepEqual([tree.x,tree.y,tree.cuts],[x,y,0])
   harvest(g,tree,'gloamwood')

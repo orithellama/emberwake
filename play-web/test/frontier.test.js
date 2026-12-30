@@ -91,7 +91,7 @@ test('escrow prevents duplicates, keeps private trades private and refunds decli
   for(let i=0;i<2;i++){
     gather('ore',a,b,c)
     gather('wood',a,b,c)
-    if(!i)advance(24000)
+    if(!i)advance(120000)
   }
   const price={item:'ore',qty:1,want:'wood',price:2,buyer:b.id}
   const create=a.act('list',price), offer=create.orders[0].id
@@ -122,7 +122,7 @@ test('one town, offline shop and sealed orders survive a host restart for the sa
   gather('ore',a,b,c)
   // Three logs for the market bundle and one to trade.
   for(let i=0;i<3;i++){
-    advance(14000)
+    advance(120000)
     gather('wood',a,b,c)
   }
   const coins=[a,b,c].map(p=>p.send().me.bag.coin)
@@ -245,7 +245,7 @@ test('raid payouts are limited per pilot and repeated waves cannot farm crowns',
 })
 
 test('Quay oak and Tide iron give one distinct material per pilot and respawn on the host clock',()=>{
-  for(const [item,name,delay] of [['wood','Quay oak',14000],['ore','Tide iron',24000]]){
+  for(const [item,name,delay] of [['wood','Quay oak',120000],['ore','Tide iron',120000]]){
     const {a,b,step,advance}=simulation()
     const resource=a.send().resources.find(node=>node.item===item)
     assert.equal(resource.amount,1)

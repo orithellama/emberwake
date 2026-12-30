@@ -294,7 +294,7 @@ test('foraging waits out danger and its save includes care costs alongside the h
   assert.ok(saved.bag.wood>0)
   assert.equal(saved.companions.roster[0].cooldown,8)
   assert.equal(saved.companions.roster[0].energy,98.5)
-  assert.equal(saved.changes.fallen.returnAt,saved.huntTime+12*60)
+  assert.equal(saved.changes.fallen.returnAt,saved.huntTime+60)
 })
 test('saddlebags preserve stack identity, protect worn gear and belong to the accompanying mount',()=>{
   const g=play(),s=g.s

@@ -108,16 +108,19 @@ Read the action prompt before swinging. A tree, fallen log or ore deposit gives 
 
 On Bloomreach, look for Heartwood, River birch, Honey oak and Copper beech in the Petal meadows. Head into the Deep forest for Ironbark, follow the water’s edge for Marsh willow, or go east to the Orchid jungle for Rainvine. The snowy pines of Whitepine Reach give Frostpine. Trees and fallen logs share the local habitat.
 
-**My courier → Collection → Harvests** lists 69 kinds of timber and 29 ores. Select **Wood** or **Ore** and tap a species to see where to find it. Your count goes up once per completed harvest, including timber from a bed. Buying, selling, refining and switching planets leave that record intact.
+**My courier → Collection → Harvests** lists 69 kinds of timber and 29 ores. Select **Wood** or **Ore** and tap a species to see its location and return time. Your count goes up once per completed harvest, including timber from a bed. Buying, selling, refining and switching planets leave that record intact.
 
-| Resource | Minutes of active play to return |
+| Resource | Minutes to return |
 | --- | ---: |
-| Sunleaf, other flowers and mushrooms | 10 |
-| Berry bushes | 11 |
-| Cacti, fallen logs and submarine seams | 12 |
-| Trees and land ore deposits, including guild copper and iron | 15 |
+| Sunleaf, mushrooms, bushes, cacti and loose logs | 1–3 |
+| Heartwood, Star ore and guild copper | 2 |
+| Ironbark and guild iron | 3 |
+| Rainvine | 4 |
+| All trees and land ore deposits | 2–6 |
+| Submarine seams in Coral Sea and Night Reef | 4 and 5 |
+| Iron, aether and glass asteroids | 2, 4 and 6 in flight |
 
-Come back to the same spot. Step aside if you are standing on it. Each timer survives travel and saving. Paying to clear an obstacle in **Build → Clear land** permanently frees the ground.
+The last swing starts the timer. Shared resources keep growing while you’re offline. Personal timers count active play. Come back to the same spot. Step aside if you are standing on it. Each timer survives travel and saving. Paying to clear an obstacle in **Build → Clear land** permanently frees the ground.
 
 ### Keep, process or refine
 
@@ -456,11 +459,11 @@ Use **B** for the backpack, **U** for town building and the campfire shortcut (d
 
 Open **Journal → Wiki** for equipment, potions, special powers, monster tactics and planets. Use **Menus → Friends** on a private host to join a shared seed. To host one on this computer, run `node server.js --friends` and open the printed address. Read [the setup guide](DEPLOYMENT.md) for HTTPS on other devices.
 
-On **World 1**, open **P → Messages** to whisper to an online friend. If someone cuts a tree or mines a vein, it returns to that spot in 15 real minutes. Both players can help kill a roaming monster. Do damage in the last 20 seconds and stay within 300 pixels to earn a personal reward roll. Roaming monsters return in five minutes. Your story, dungeon saves, farms and ground loot remain personal.
+On **World 1**, open **P → Messages** to whisper to an online friend. Trees and veins return to the same spot in 2–6 real minutes. Loose logs and wild plants take 1–3 minutes. Everyone shares the same timer, even if the player who harvested the resource disconnects. Both players can help kill a roaming monster. Do damage in the last 20 seconds and stay within 300 pixels to earn a personal reward roll. Roaming monsters return in five minutes. Your story, dungeon saves, farms and ground loot remain personal.
 
 Visit **M → Teleports → Trade & raids → Trade** to move spare goods between your backpack and the Quay Exchange. Select a trade partner for barter. After building the market you can sell for crowns, post a buy order or hold a ten-minute auction. Bring purchases back with **To pack**. Choose **Guild** for the guild bank, member grants and shared achievements.
 
-On a local co-op host, choose **Friends → Enter Lantern Quay** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. At Lantern Quay, gather one Quay oak per tree or one Tide iron per vein. They return after 14 and 24 seconds respectively. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
+On a local co-op host, choose **Friends → Enter Lantern Quay** for a host-saved pilot, shared building, raids, shops, trading, guilds and optional PvP. At Lantern Quay, gather one Quay oak per tree or one Tide iron per vein. Both return after two minutes. Tonics return after one. Each pilot has a separate timer on a Friends host. That pilot stays on the host. Return with the same browser identity on the same origin and seed.
 
 Local co-op campaign progress stays in that browser at that address. Use **Settings → Export** before clearing browser data or changing devices. Import your JSON save from Settings. Nothing syncs automatically.
 

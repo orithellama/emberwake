@@ -178,7 +178,7 @@ Open **Menus** with **N** or tap the grid. Press **L** for **Realm**. Build a te
 - **My settlement** opens with **U**. Name a settlement and build up to 11 plots per world. Add a market and a branch of Crown Bank. Hire villagers, assign jobs and feed them in **People**. Collect local deliveries and treasury income in **Ledger**. Walls and sentries defend against raids.
 - **Growth** shows the requirements for each stage from homestead to civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the skyline and ledger.
 - **Professions** tracks 24 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
-- **Gathering** gives one piece per tree, log or vein. Higher Herbalism levels increase wild plant yields. Wild resources refill in place after 10–15 minutes of play. Paid land clearance is permanent.
+- **Gathering** gives one piece per tree, log or vein. Higher Herbalism levels increase wild plant yields. Trees and ore return in 2–6 minutes, logs and wild plants in 1–3. Look up [times by material](docs/wiki/Harvesting.md). Paid land clearance is permanent.
 - **Fish → Journal** lists 120 species across 30 fishing grounds. At a fire, cook a meal, prepare rations or cut bait from the catch.
 - **Fish → Lines** manages three rods across all planets. Ditching a rod loses its catch. Craft a replacement in the same panel for 2 wood and 1 ordinary ore.
 - **Journal → Field jobs** tracks a fish delivery and a local hunt on each of 20 worlds. Return to the village with your catch or report the hunt in the capital to collect crowns and XP.
@@ -338,7 +338,7 @@ Press **P** to form a four-player party, use party chat or report a player. At L
 
 Use **Enter** for nearby chat and **P** for friends and social actions. Right-click or long-press a player to inspect their gear, see skill levels and rankings, invite them to trade, add a friend or block them. Your story choices, backpack and settlements stay personal.
 
-In World 1 a felled tree leaves a stump for everyone. Wild resources return to the same spot in 10–15 minutes. Roaming enemies share HP, respawn after five minutes and award nearby contributors their own loot rolls. Hit within the last 20 seconds and stay within 300 pixels. **Starfall** runs outdoors for the first five minutes of each quarter hour, adding 4 XP for trees and ore and 10 XP for ordinary monster kills.
+In World 1 a felled tree leaves a stump for everyone. Heartwood regrows in two minutes at the same spot. The shared timer keeps running while you’re offline. Roaming enemies share HP, respawn after five minutes and award nearby contributors their own loot rolls. Hit within the last 20 seconds and stay within 300 pixels. **Starfall** runs outdoors for the first five minutes of each quarter hour, adding 4 XP for trees and ore and 10 XP for ordinary monster kills.
 
 Open **J → Guild quests → Hunter lodge** to take one of nine repeatable warrants from Master Fen. Solve four stories for permanent recipes, fill 20 planetary diaries, follow three clues to buried treasure and hatch four guardian pets. Woodcutting, Mining, Fishing and Herbalism unlock specimen studies from level 12 to 99. The lodge has 24 patterns.
 

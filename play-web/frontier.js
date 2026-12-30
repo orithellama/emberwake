@@ -6,8 +6,8 @@ import { worldStore } from './world-store.js'
 const resources = [
   // Official worlds share these timers. Friends hosts keep their original
   // per-player cooldowns so existing local co-op saves remain compatible.
-  {kind:'tree',x:65,y:159,item:'wood',amount:1,delay:14000},
-  {kind:'ore',x:448,y:157,item:'ore',amount:1,delay:24000},
+  {kind:'tree',x:65,y:159,item:'wood',amount:1,delay:120000},
+  {kind:'ore',x:448,y:157,item:'ore',amount:1,delay:120000},
   {kind:'shroom',x:142,y:238,item:'tonic',amount:1,delay:60000},
 ]
 const projects = [

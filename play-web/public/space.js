@@ -76,6 +76,9 @@ function random(seed){
   return ()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296)
 }
 
+// Orbital saves count two game minutes per second of active flight.
+const rockDelay=rock=>2*60*(rock.index%9===0?6:rock.index%5===0?4:2)
+
 export function outerSystem(seed){
   const rng=random(seed^966381)
   const bodies=[]
@@ -171,7 +174,7 @@ function progress(s,bodies,maxHull){
   })
   const rocks={}
   for(const rock of bodies.filter(o=>o.kind==='rock')){
-    const end=number(a.rocks?.[rock.id],0,now+1440)
+    const end=number(a.rocks?.[rock.id],0,now+rockDelay(rock))
     if(end>now)rocks[rock.id]=end
   }
   const fleet=Array.from({length:int(a.fleet?.length,0,4)},(_,i)=>{
@@ -729,7 +732,7 @@ export class Expedition{
         this.dig=null;this.mining=0
         p.fuel--
         p.engine=max(0,p.engine-.6)
-        p.rocks[rock.id]=p.clock*2+1440
+        p.rocks[rock.id]=p.clock*2+rockDelay(rock)
         const loot={ore:(p.crew&2?2:1)}
         if(rock.index%9===0)loot.glass=1
         else if(rock.index%5===0)loot.crystal=1
@@ -1013,7 +1016,7 @@ export function spacePages(){
     'Boost consumes extra fuel and wears down your engine. Reserve power lets you limp home with an empty tank. A tug returns you to Copper Ring and surrenders contraband. Pilots in distress can pay what they have.',
     {Hull:'12 base, 18 with full plating','Field repair':'2 ore for 30% condition and 4 hull',Refining:'1 aether for 35 fuel',Service:'14 crowns',Tug:'12 crowns'})
   add('rock','Asteroid mining','Gathering',['entity','comet',0,1],
-    'Approach an asteroid and hold the beam until the rock bursts. Aether seams and glass seams yield a second, rarer material. Each depleted rock takes twelve active minutes to reform.',
+    'Approach an asteroid and hold the beam until the rock bursts. Aether seams and glass seams yield a second, rarer material. Iron drifts return after 2 minutes in flight, aether seams after 4 and glass seams after 6.',
     {Yield:'1 star ore',Prospector:'+1 ore',Tool:'Mine or hold Fire','Mining laser':'Up to 75% faster drilling',Cost:'1 fuel and 0.6% engine wear'})
   add('glass','Star glass','Materials',['icon','gem'],
     'Pressure inside a dark asteroid turns its veins to violet glass. Collect it for orbital construction, shipbuilding and colony upgrades. Stores appear in the ship ledger.',

@@ -1,5 +1,6 @@
 import {areaKey,population,setAbsent,observe} from '../public/living.js'
-import {harvestMinutes,huntDelay} from '../public/respawn.js'
+import {huntDelay} from '../public/respawn.js'
+import {harvestSeconds} from '../public/regrowth.js'
 
 // One authority per leased world, shared by all of its campaign simulations.
 // Never accept an object ID, damage claim or resource timer from the socket.
@@ -48,7 +49,14 @@ export function overworld(initial,clock=Date.now){
       g.starfall=!g.s.inside&&t%900000<300000
       for(const [id,spawn] of population(g)){
         const {o}=spawn
-        setAbsent(g,g.zone,spawn,r.timers.has(id))
+        const until=r.timers.get(id)
+        // Restored worlds can contain older, longer resource timers. Only
+        // shorten them on first sight, while the node is still intact.
+        if(until!==undefined&&!spawn.mob&&!spawn.down){
+          const limit=t+harvestSeconds(g.s,o)*1000
+          if(until>limit){r.timers.set(id,limit);dirty=true}
+        }
+        setAbsent(g,g.zone,spawn,until!==undefined)
         if(spawn.down||!spawn.mob)continue
         let foe=r.foes.get(id)
         if(!foe){
@@ -92,7 +100,7 @@ export function overworld(initial,clock=Date.now){
         if(spawn?.o!==o)return false
         const area=areaKey(g),r=room(area),t=clock()
         if(r.timers.has(o.id))return true
-        const seconds=spawn.mob?huntDelay:harvestMinutes[spawn.kind]*60
+        const seconds=spawn.mob?huntDelay:harvestSeconds(g.s,o)
         r.timers.set(o.id,t+seconds*1000)
         dirty=true
         const foe=r.foes.get(o.id)

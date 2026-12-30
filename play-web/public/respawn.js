@@ -2,9 +2,9 @@ import {monsters,resources,distance} from './world.js'
 import {occupiedBase} from './obstacles.js'
 import {onStreet,footprint} from './art/footprints.js'
 import {invalidateStreets} from './town.js'
+import {harvestSeconds} from './regrowth.js'
 
 export const huntDelay=300
-export const harvestMinutes={flower:10,shroom:10,bush:11,cactus:12,log:12,tree:15,ore:15}
 const cohorts=new WeakMap()
 const respawns=o=>monsters.includes(o.kind)&&!o.boss&&!o.champion&&!o.incident&&!o.nightborn&&
   o.ambush==null&&!o.guardPost&&!o.story&&!o.native?.lair
@@ -14,8 +14,11 @@ const respawns=o=>monsters.includes(o.kind)&&!o.boss&&!o.champion&&!o.incident&&
 export function trackHarvest(s,z,o){
   const past=s.changes[o.id]
   // Old saves stored a permanent harvest as 1. Start a timer on first visit.
-  if(!past||past===1)s.changes[o.id]={returnAt:s.huntTime+60*harvestMinutes[o.kind]}
-  else if(!Number.isFinite(past?.returnAt))return
+  const deadline=s.huntTime+harvestSeconds(s,o)
+  if(!past||past===1)s.changes[o.id]={returnAt:deadline}
+  else if(!Number.isFinite(past.returnAt))return
+  // Cap old long waits once without restarting a partially elapsed timer.
+  else if(past.returnAt>deadline)past.returnAt=deadline
   z.regrowing??=new Set()
   z.regrowing.add(o)
 }

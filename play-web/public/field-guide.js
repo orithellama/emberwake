@@ -1,6 +1,7 @@
 import {fieldbookData} from './wilds.js'
 import {areaAt,zoneKey} from './world.js'
 import {skillLevel,skillThreshold} from './progression.js'
+import {harvestMinutes,harvestRange} from './regrowth.js'
 
 const illustrations=['bag','compass','warp','fire','flower','fish','sword','crown']
 
@@ -58,10 +59,10 @@ const guides=[
     ['Mana potion','Brew 1 aether and 2 flowers in Craft → Camp or buy a potion at a general store. Drink from your backpack or put it on the hotbar to restore 40% of maximum mana.'],
     ['Harvest','Hold E or the action button for four or five chops to fell a tree. Each tree, log or vein gives one piece of the named material. Skill levels, tools and kits add XP when you finish a tree or vein.'],
     ['Refine','Select timber or ordinary ore in Backpack → Refine → Refine one. You spend one piece to make forge stock. Refined ore has a 25% chance to give aether.'],
-    ['Harvest log','Open My courier → Collection → Harvests for wood and ore counts and where to find each material.'],
+    ['Harvest log','Open My courier → Collection → Harvests for wood and ore locations, return times and lifetime counts.'],
     ['Grow','Stand on open ground off the road. Choose a native specimen in Craft → Nature → Plant here. Use Pin bed to find it again. Water after harvesting. Plants take 6–8 game hours and trees take 12.'],
     ['Process','In Craft → Nature, use the exact species to make workshop supplies for 12 Crafting XP. Check the recipe before using your last cutting.'],
-    ['Regrowth','Wild resources return to the same spot after 10–15 minutes of play. Step aside to let them grow. Paying to clear the land removes them permanently.'],
+    ['Regrowth','Heartwood returns in '+harvestMinutes('tree','wood')+' minutes. Trees and veins take '+harvestRange('tree')+' minutes, loose logs and wild plants '+harvestRange('log')+'. Step off the spot to let them return. Paid land clearance is permanent.'],
     ['Fish','Tap water or press E repeatedly by the shore to set up to three lines. You can walk away while they fish.'],
     ['Collect','Tap a rod or float to reel in early. Backpack → Fish → Lines shows ready catches. Ditch rod sacrifices the rod and its catch. Rebuild it for 2 wood and 1 ore. After a bite, press E nearby and cook the catch by a campfire.']
   ]],

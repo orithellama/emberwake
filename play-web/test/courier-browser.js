@@ -45,6 +45,8 @@ for(const [engine,width,height] of [[chromium,1366,768],[chromium,568,320],[webk
       assert.ok(await entries.count()>8)
       assert.equal(await harvests.locator('.harvestCount strong').innerText(),'0')
       assert.equal(await harvests.locator('.collectionIdentity small').innerText(),'Undiscovered')
+      assert.equal(await harvests.locator('.harvestReturn').innerText(),
+        filter==='Wood'?'Respawn · Tree 2 min · Log 1 min':'Respawn · Vein 2 min')
       await entries.last().click()
       assert.equal(await harvests.locator('.collectionIdentity strong').innerText(),await entries.last().locator('span').innerText())
       assert.ok(await harvests.locator('.collectionDetail p').innerText())

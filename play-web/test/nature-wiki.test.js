@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {byId} from '../public/catalogue.js'
 import {harvestCatalogue} from '../public/harvests.js'
 import {refinement} from '../public/refining.js'
-import {harvestMinutes} from '../public/respawn.js'
+import {harvestMinutes} from '../public/regrowth.js'
 import {cropRecipe, growingZones, nativeCrops, waterCost} from '../public/nursery.js'
 import {itemPages} from '../public/wiki-items.js'
 import {recipes} from '../public/game.js'
@@ -16,7 +16,8 @@ test('wild return times, dry watering costs and workshop links match each specie
     const water = waterCost({...world,inside:'cabin'})
     for (const crop of nativeCrops(world).values()) {
       const p = items.get(crop.name)
-      assert.ok(p.stats.Return.includes(harvestMinutes[crop.node]+' min'),crop.name)
+      const time=harvestMinutes(crop.node,crop.id)+' min'
+      assert.equal(p.stats.Return,crop.node==='tree'?'Tree · '+time+' / Log · '+harvestMinutes('log',crop.id)+' min':time,crop.name)
       assert.ok(p.stats['Plant here'].includes(water+' flask'),crop.name)
       assert.ok(p.related.includes('workshop-'+cropRecipe(crop).output),crop.name)
       assert.ok(p.related.includes(index<4?'planet-'+index:'space-survey-'+(index-4)),crop.name)
@@ -25,8 +26,21 @@ test('wild return times, dry watering costs and workshop links match each specie
     }
   }
   assert.equal(byId.get('native-raw20tree').stats.Harvest,'1 Vesper lattice per log')
+  assert.equal(byId.get('native-raw20tree').stats.Return,harvestMinutes('log','raw20tree')+' min')
   assert.equal(byId.get('native-raw20flower').stats.Return,undefined)
   assert.ok(!byId.get('field-nightlace').related.includes('recipe-potion'))
+})
+
+test('ore pages show the return time for each deposit, including guild and dive sites', () => {
+  for (const h of harvestCatalogue.filter(m=>m.node==='ore')) {
+    const p=items.get(h.name)??byId.get('workshop-'+h.id)
+    assert.equal(p.stats.Return,harvestMinutes('ore',h.id)+' min',h.name)
+    const seam=byId.get('node-seam-'+(h.index-4))
+    if(seam)assert.equal(seam.stats.Refill,p.stats.Return,h.name)
+  }
+  const dive=byId.get('place-dive').stats.Seam
+  assert.ok(dive.includes(harvestMinutes('ore','raw4ore')+' minutes of play in Coral Sea'))
+  assert.ok(dive.includes(harvestMinutes('ore','raw18ore')+' in Night Reef'))
 })
 
 test('refinable stock links both ways between raw species and forge materials', () => {

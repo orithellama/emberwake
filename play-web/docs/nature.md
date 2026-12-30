@@ -8,7 +8,7 @@ Browse the [species and processing tables](wiki/Harvesting.md) or check the [loc
 
 Look for Gloamwood in the purple woods of the Court of Thorns. Its living sap is useful for making essence. In the Deep forest, the green Ironbark trees give structural wood for planks. Follow the forest riverbanks to find Marsh willow. Its flexible grain makes good arrows.
 
-Open **My courier → Collection → Harvests** to look up a source or check your lifetime harvests. The collection covers 68 standing tree species, Vesper lattice logs and 29 ores. A purchase leaves the harvest count unchanged. Older Heartwood stacks remain Heartwood because old saves did not record the species.
+Open **My courier → Collection → Harvests** to check a material’s location, return time and lifetime harvest count. The collection covers 68 standing tree species, Vesper lattice logs and 29 ores. A purchase leaves the harvest count unchanged. Older Heartwood stacks remain Heartwood because old saves did not record the species.
 
 | Bloomreach tree | Habitat | Crafting level | Native recipe |
 | --- | --- | ---: | --- |
@@ -33,19 +33,25 @@ Open **My courier → Collection → Harvests** to look up a source or check you
 
 ## Wild yields and return times
 
-| Source | Actions | Pieces | Skill XP | Minutes of active play to return |
+The timer starts when you finish a harvest. Heartwood returns in **2 minutes**, Ironbark in **3** and Rainvine in **4**. Advanced species can take up to **6 minutes**. Your skill and equipment affect the rewards. The material determines the wait. See [return times for individual species](wiki/Harvesting.md#timber-by-world).
+
+| Source | Actions | Pieces | Skill XP | Return time (minutes) |
 | --- | --- | --- | --- | ---: |
-| Standing tree | 4–5 chops | 1 | 8–15 Woodcutting | 15 |
-| Loose log | 1 pickup | 1 | 8 Woodcutting | 12 |
-| Ore vein | 3 hits, or 4 for Clinker, Opal slate and Chalk crystal | 1 | 8–15 Mining | 15 |
-| Guild copper or iron | 3 hits | 1 | 12–19 Mining | 15 |
-| Wild flowers and mushrooms | 1 pick | 1–4 | 8 Herbalism | 10 |
-| Berry bush | 1 pick | 1–4 | 8 Herbalism | 11 |
-| Succulent | 1 pick | 1–4 | 8 Herbalism | 12 |
+| Standing tree | 4–5 chops | 1 | 8–15 Woodcutting | 2–6 |
+| Loose log | 1 pickup | 1 | 8 Woodcutting | 1–3 |
+| Ore vein | 3 hits, or 4 for Clinker, Opal slate and Chalk crystal | 1 | 8–15 Mining | 2–6 |
+| Guild copper | 3 hits | 1 | 12–19 Mining | 2 |
+| Guild iron | 3 hits | 1 | 12–19 Mining | 3 |
+| Wild flowers, mushrooms, bushes and succulents | 1 pick | 1–4 | 8 Herbalism | 1–3 |
 
 At levels 6, 11 and 16, Woodcutting and Mining each add 1 XP per completed tree or vein. A matching tool adds up to 3 XP. Bark splitter adds 1 XP for trees and Ember bearing adds 1 XP for veins. Herbalism adds one more plant per pick at each of those levels.
 
-Wild nodes return to the same spot once the ground is free. Step aside if you are standing on the old spot. Paying to clear the land in Build mode removes the node permanently. The shared Quay has separate timers for each player.
+Wild resources return to the same spot once the ground is free. Step aside if you are standing there. Paying to clear the land in Build mode removes the resource permanently.
+
+- **Online** players share the same timer in the open world and ordinary caves. It keeps counting while you’re offline. In a local game, personal timers advance during active play.
+- **Lantern Quay** supplies return in two minutes for Quay oak and Tide iron, one for tonics. Official worlds share these timers. A Friends host tracks them separately for each pilot.
+- **Underwater** seams refill after four minutes of play in Coral Sea and five in Night Reef. The city keeps its first seam crystal.
+- **In orbit** Iron drifts take two minutes of flight to return, Aether seams four and Glass seams six.
 
 ## Brew what you gather
 

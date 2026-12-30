@@ -146,10 +146,13 @@ test('official Quay resources deplete for all visitors and return together',()=>
   assert.equal(b.act('gather',{item}).me.bag.wood,0)
   f.restart()
   assert.equal(b.send().me.ready.wood,result.me.ready.wood)
-  for(let i=0;i<95;i++){
-    f.advance(150)
+  assert.equal(move.delay,120000)
+  for(let elapsed=0;elapsed<move.delay-1;elapsed+=150){
+    f.advance(Math.min(150,move.delay-1-elapsed))
     b.send({move})
   }
+  assert.equal(b.act('gather',{item}).me.bag.wood,0)
+  f.advance(1)
   assert.equal(b.act('gather',{item}).me.bag.wood,1)
 })
 

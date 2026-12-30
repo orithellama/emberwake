@@ -58,7 +58,9 @@ test('ore-rich worlds save partial pick strikes, grant local yields once and pre
     const spent=again.zone.objects.find(e=>e.id===o.id)
     assert.ok(spent.gone)
     again.s.x=spent.x>0?-110:110
-    refreshHunt(again,900)
+    refreshHunt(again,239)
+    assert.ok(spent.gone)
+    refreshHunt(again,1)
     assert.equal(spent.gone,false)
     assert.deepEqual([spent.x,spent.y,spent.cuts,spent.native],[o.x,o.y,0,seam])
   }

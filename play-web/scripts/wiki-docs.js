@@ -6,7 +6,7 @@ import { byId, catalogue } from '../public/catalogue.js'
 import { nativeCrops, cropRecipe, growingZones, waterCost } from '../public/nursery.js'
 import { workshopItems } from '../public/professions.js'
 import { harvestCatalogue } from '../public/harvests.js'
-import { harvestMinutes } from '../public/respawn.js'
+import { harvestMinutes, harvestRange } from '../public/regrowth.js'
 import { refinement } from '../public/refining.js'
 
 const folder = new URL('../docs/wiki/', import.meta.url)
@@ -76,36 +76,41 @@ function harvesting() {
     const planet = index < 4 ? {r:index} : {frontier:index-4}
     const crops = [...nativeCrops(planet).values()]
     const origin = crops[0].origin
-    const plants = ['flower','shroom','bush','cactus'].map(kind => crops.find(c => c.node === kind)?.name ?? '—')
-    garden.push([origin, ...plants, waterCost({...planet,inside:'cabin'})])
+    const plants = ['flower','shroom','bush','cactus'].map(kind => crops.find(c => c.node === kind))
+    const times = new Set(plants.filter(Boolean).map(c => harvestMinutes(c.node,c.id)))
+    garden.push([origin, ...plants.map(c => c?.name ?? '—'), [...times].join(' / '), waterCost({...planet,inside:'cabin'})])
     for (const crop of crops.filter(c => c.node === 'tree')) {
       const r = cropRecipe(crop)
-      timber.push([origin, crop.name, crop.zone, r.level, r.amount + ' → ' + r.quantity + ' × ' + workshopItems[r.output][0]])
+      timber.push([origin, crop.name, crop.zone, harvestMinutes('tree',crop.id), harvestMinutes('log',crop.id),
+        r.level, r.amount + ' → ' + r.quantity + ' × ' + workshopItems[r.output][0]])
     }
   }
   const ore = harvestCatalogue.filter(h => h.node === 'ore').map(h => {
     const plan = refinement(h.id)
     const use = plan ? plan.name : h.biome ? page('field-' + h.id).stats.Recipe : 'Smelt at the Guild workshop'
-    return [h.origin, h.name, use, plan?.cargo ? plan.cargo.name + ' · ' + plan.chance + '%' : '—']
+    return [h.origin, h.name, harvestMinutes('ore',h.id), use, plan?.cargo ? plan.cargo.name + ' · ' + plan.chance + '%' : '—']
   })
   return paragraphs(
     guide('guide-harvesting'),
-    table(['Wild node', 'Minutes of active play to return'], Object.entries(harvestMinutes).map(([kind, minutes]) => [page('node-'+kind).name, minutes])),
+    table(['Wild resource', 'Return time in minutes'], [
+      ['Standing trees and ore veins', harvestRange('tree')],
+      ['Loose logs, flowers, mushrooms, bushes and succulents', harvestRange('log')]
+    ]),
     '[See the field guide](../nature.md) for a first cutting, the difference between active play and game time, and worked examples.',
     guide('guide-nature'), guide('guide-processing'),
     '## Timber by world',
     '![Native tree shapes across the planets](../images/native-trees.png)',
-    'Use Craft → Nature on the home world. The last column shows pieces of the named wood used per batch. Vesper has loose lattice logs and no growing beds.',
-    table(['World', 'Tree', 'Habitat', 'Crafting', 'Wood → output'], timber),
+    'Tree and log times show how long wild timber takes to return. Use Craft → Nature on the home world. The last column shows pieces of the named wood used per batch. Vesper has no growing beds. Loose Vesper lattice logs return in '+harvestMinutes('log','raw20tree')+' minutes.',
+    table(['World', 'Tree', 'Habitat', 'Tree (min)', 'Log (min)', 'Crafting', 'Wood → output'], timber),
     '## Plantable crops',
     'The last column counts drinks from the flask when the weather is dry. If it rains, choose Collect rain for free water. See [weather by planet](Weather.md).',
-    table(['World', 'Flower', 'Mushroom', 'Fruit', 'Succulent', 'Drinks'], garden),
+    table(['World', 'Flower', 'Mushroom', 'Fruit', 'Succulent', 'Wild return (min)', 'Drinks'], garden),
     '## Camp brews', 'Open Backpack → Craft → Camp. The extra doses from Crafting mastery apply only to the standard tonic.',
     table(['Recipe', 'Ingredients', 'Output', 'Experience'], entries('recipe-').filter(p => p.stats.Output).map(p =>
       [p.name, p.stats.Ingredients, p.stats.Output, p.stats.Experience])),
     page('recipe-potion').description + ' ' + page('recipe-manaPotion').description,
     guide('guide-refining'),
-    table(['World or habitat', 'Ore', 'Forge stock or special use', 'Extra trade cargo'], ore)
+    table(['World or habitat', 'Ore', 'Return (min)', 'Forge stock or special use', 'Extra trade cargo'], ore)
   )
 }
 

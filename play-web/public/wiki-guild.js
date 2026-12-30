@@ -1,5 +1,6 @@
 import {guildQuests,guildRecipes,guildSupplies,guildSkill,guildLabel,guildWorld,ingredientName} from './guild-data.js'
 import {workshopItems} from './professions.js'
+import {harvestMinutes} from './regrowth.js'
 import {stories,contracts,disciplines,patterns,pets,studyRanks} from './lodge-data.js'
 
 const quest=id=>'guild-quest-'+id
@@ -162,7 +163,8 @@ export function guildPages(){
     pages.push({
       id:workshop(key),name,category:'Materials',art:['entity','pack-item',key],description:description+'.',
       stats:{Storage:'Backpack',Source:made.length?'Guild workshop':'Bloomreach',
-        ...(['copperOre','ironOre'].includes(key)?{Harvest:'1 per vein',Experience:'12 Mining XP plus completion bonuses',Use:'Smelt at the Guild workshop'}:{})},
+        ...(['copperOre','ironOre'].includes(key)?{Harvest:'1 per vein',Return:harvestMinutes('ore',key)+' min',
+          Experience:'12 Mining XP plus completion bonuses',Use:'Smelt at the Guild workshop'}:{})},
       refs:{Recipe:made.map(recipeRef),Uses:used.map(recipeRef)},
       sourceTitle:'How to obtain',source,
       related:['guide-guilds',...(key==='cowhide'?['creature-cow']:[]),...quests.map(q=>quest(q.id))]

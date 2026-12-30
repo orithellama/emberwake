@@ -40,7 +40,7 @@ test('one public harvest survives a reconnect and world restart, then regrows fo
   const c=connect(overworld(save,()=>t),'c')
   assert.equal(c.find('tree').kind,'stump')
   assert.equal(connect(overworld(),'d').find('tree').kind,'tree')
-  t=899999
+  t=119999
   c.seat.before(c.g)
   assert.equal(c.find('tree').kind,'stump')
   t++
@@ -51,6 +51,46 @@ test('one public harvest survives a reconnect and world restart, then regrows fo
   mirror.receive(client,b.seat.sync())
   assert.equal(population(client).get(tree.id).down,false)
   assert.deepEqual(world.snapshot(),[])
+})
+
+test('a delayed pre-harvest packet cannot restore a predicted Ironbark or restart its shared wait',()=>{
+  let t=25000
+  const world=overworld(null,()=>t)
+  const server=game(),client=game(),replica=surfaceReplica()
+  for(const g of [server,client])g.jump(1,-1)
+  const {seat}=connect(world,'a',server)
+  replica.attach(client)
+  const oldPacket=seat.sync(),before=replica.checkpoint(client)
+  const oak=client.zone.objects.find(o=>o.specialty==='ironbark'&&!o.gone)
+  chop(client,oak)
+  replica.receive(client,oldPacket,before)
+  assert.equal(oak.kind,'stump')
+  chop(server,population(server).get(oak.id).o)
+  const saved=world.snapshot()
+  assert.deepEqual(saved,[[areaKey(server),oak.id,t+180000]])
+  t+=179999
+  const resumed=overworld(saved,()=>t),observer=game()
+  observer.jump(1,-1)
+  const other=connect(resumed,'b',observer)
+  replica.receive(client,other.seat.sync())
+  assert.equal(oak.kind,'stump')
+  t++
+  replica.receive(client,other.seat.sync())
+  assert.equal(oak.kind,'tree')
+  assert.equal(oak.cuts,0)
+  assert.equal(oak.specialty,'ironbark')
+})
+
+test('old shared waits are shortened once without delaying almost-ready nodes',()=>{
+  let t=10000
+  const g=game(),area=areaKey(g)
+  const [a,b]=[...population(g).values()].filter(o=>o.kind==='tree').map(({o})=>o.id)
+  const world=overworld([[area,a,t+750000],[area,b,t+1200]],()=>t)
+  const {seat}=connect(world,'a',g)
+  assert.deepEqual(world.snapshot(),[[area,a,t+120000],[area,b,t+1200]])
+  t+=1200
+  seat.before(g)
+  assert.deepEqual(world.snapshot(),[[area,a,t+118800]])
 })
 
 test('shared enemies have one health pool, personal assist drops, no bystander credit and a fresh spawn',()=>{
@@ -118,7 +158,7 @@ test('shared ecology respects area, story and starfall boundaries',()=>{
   assert.ok(!view.starfall)
   g.jump(0,0)
   assert.ok(a.seat.sync().down.includes(f.id))
-  t+=600000
+  t+=59999
   assert.deepEqual(a.seat.sync().down,[])
 })
 
@@ -133,7 +173,7 @@ test('a paid clearing stays personal after the shared harvest timer expires',()=
   a.g.s.bag.coin=10
   a.g.building=true
   assert.equal(clearObstacle(a.g,tree),'')
-  now+=900001
+  now+=120001
   a.seat.before(a.g)
   b.seat.before(b.g)
   assert.equal(tree.gone,true)

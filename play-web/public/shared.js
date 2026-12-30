@@ -5,6 +5,7 @@ import { icon } from './art/icons.js'
 import { paintPlayerLabels,playerAt } from './player-labels.js'
 import { play } from './sound.js'
 import { exchange,requestGoods } from './exchange-goods.js'
+import { harvestRange } from './regrowth.js'
 
 const labels={coin:'Crowns',wood:'Quay oak',ore:'Tide iron',tonic:'Tonics',shard:'Shards'}
 const icons={coin:'coin',wood:'wood',ore:'ore',tonic:'potion',shard:'crystal'}
@@ -23,7 +24,8 @@ export function sharedPages(){
     ['parties','Parties and reports','pilot','Press P and select a player. Invite them to a party. They can accept in Players for one minute. Open Party chat to reach the group across the world.',
       {Party:'Up to 4',Chat:'Members only'},'Leave the party in Players. Block removes the shared party connection. To report abuse, select a player, choose Report and pick a reason. Reports go to the server operators.'],
     ['frontier','Lantern Quay','portal','Open the map with M or press E at a waystone. Choose Teleports → Trade & raids. For self-hosted co-op, choose Friends → Enter Lantern Quay. The town has its own supplies, shops, guilds and activity levels for each pilot and world.',
-      {Movement:'Tap ground or use WASD',Gather:'Tap a resource or use E',Healing:'Q or Tonic'},'Leave Lantern Quay to return to your personal campaign. Rejoin the same world to resume your town activities.'],
+      {Movement:'Tap ground or use WASD',Gather:'Tap a resource or use E',Healing:'Q or Tonic',
+        Regrowth:'Quay oak and Tide iron return in 2 minutes. Tonics take 1 minute. Official worlds share the timer. Friends hosts track each pilot separately.'},'Leave Lantern Quay to return to your personal campaign. Rejoin the same world to resume your town activities.'],
     ['raid','Briar Hollow raids','sword','Choose Raid. Fight beside the other pilots in real time. Toggle Attack and stay within range. A red circle marks a coming blast. Tap outside it before it fills.',
       {Reach:'96 px',Tonic:'40 HP','New wave':'18 seconds after a clear'},'Hit a foe in its last 30 seconds to earn XP. Every ten minutes, three guardian and six minion kills pay bounties. Only guardians pay shards. Highest damage earns one extra. Return to Lantern Quay to heal.'],
     ['expedition','Beyond the Quay','compass','Choose Expedition in Lantern Quay. Defeat every sentry to expose the guardian. Ashfall strikes twice, Rime Shelf freezes a wide area, Sunken Vault drains life and Starless Spire targets every pilot.',
@@ -31,7 +33,7 @@ export function sharedPages(){
     ['eclipse','Eclipse vault','sword','Defeat an Expedition guardian. In Expedition choose Eclipse, or use the ? menu. Invite your crew before entering. Each party gets a separate vault. Solo pilots can enter alone. Break the sentries first. At Glass Gate dodge diagonally, at Mirror Lake avoid healing the guardian, and at Black Sun spread out for the fast cross at half health.',
       {Floors:3,Party:'1–4 pilots',Relic:'1 in 8, guaranteed by clear 10'},'Hit each guardian in its last 30 seconds and be present for each kill. Earn the Sunbreaker title and gold corona on your first clear. Nightglass Edge automatically adds 8 damage against Quay monsters. If everyone leaves, the run ends.'],
     ['overworld','Hunting together','star','Official worlds share trees, ore, forage and roaming monsters on the same planet. One pilot gets the harvest. Find a new tree while the stump regrows. Help defeat a monster to earn your own XP and loot roll.',
-      {Regrowth:'10–15 real minutes',Monsters:'5 minutes',Starfall:'First 5 minutes of every quarter hour'},'Stay within 300 pixels and deal damage in the last 20 seconds. Story encounters and farms remain personal. During Starfall on the surface get 4 extra XP per tree or ore node and 10 extra XP per ordinary monster.'],
+      {Regrowth:'Trees and ore take '+harvestRange('tree')+' real minutes. Logs and wild plants take '+harvestRange('log')+'. The timer keeps running while you’re offline.',Monsters:'5 minutes',Starfall:'First 5 minutes of every quarter hour'},'Stay within 300 pixels and deal damage in the last 20 seconds. Story encounters and farms remain personal. During Starfall on the surface get 4 extra XP per tree or ore node and 10 extra XP per ordinary monster.'],
     ['projects','Collaborative building','hammer','Choose Build in the village. Each donation pays for one bundle. All pilots on this host share the same construction sites.',
       {Well:'+20 max HP',Forge:'5 weapon upgrades',Market:'Player shops',Inn:'20 HP restored on each raid kill'},'Walk to a village resource and gather. Every pilot can use finished projects.'],
     ['market','Quay Exchange','coin','Choose Trade in Lantern Quay. On official worlds, select spare wood, ore, potions or forged equipment and choose To exchange. Send another pilot a direct offer for free. Pick To pack to bring purchases home. Equipped items and two health tonics stay with you.',

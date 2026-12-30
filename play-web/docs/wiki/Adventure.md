@@ -182,6 +182,7 @@ Open the map with M or press E at a waystone. Choose Teleports → Trade & raids
 - **Movement** Tap ground or use WASD
 - **Gather** Tap a resource or use E
 - **Healing** Q or Tonic
+- **Regrowth** Quay oak and Tide iron return in 2 minutes. Tonics take 1 minute. Official worlds share the timer. Friends hosts track each pilot separately.
 
 Leave Lantern Quay to return to your personal campaign. Rejoin the same world to resume your town activities.
 
@@ -228,7 +229,7 @@ Hit each guardian in its last 30 seconds and be present for each kill. Earn the 
 
 Official worlds share trees, ore, forage and roaming monsters on the same planet. One pilot gets the harvest. Find a new tree while the stump regrows. Help defeat a monster to earn your own XP and loot roll.
 
-- **Regrowth** 10–15 real minutes
+- **Regrowth** Trees and ore take 2–6 real minutes. Logs and wild plants take 1–3. The timer keeps running while you’re offline.
 - **Monsters** 5 minutes
 - **Starfall** First 5 minutes of every quarter hour
 

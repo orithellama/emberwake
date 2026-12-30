@@ -22,6 +22,7 @@ import { gravityAt, walkingSpeed, dodgeTime } from './orbit.js'
 import { currencyNames } from './currency.js'
 import { gearCount, gearInfo, materials, tiers, forgeSkills, wearable, rightHand, handNotes, salvageYield, attackInterval, weaponTool } from './gear.js'
 import { itemPages } from './wiki-items.js'
+import { harvestMinutes } from './regrowth.js'
 import { worldPages } from './wiki-world.js'
 import { flightPages } from './dogfight.js'
 import { nightRules } from './night.js'
@@ -184,10 +185,12 @@ export function guidePages() {
   add('harvesting','Wood, ore & the harvest log',['icon','axe'],
     'Check the name above the action button. Each tree, fallen log or ore vein gives one piece of that material. Look for Ironbark in the Deep forest, Rainvine in the Orchid jungle and Frostpine in Whitepine Reach. Pick up loose logs for quick campfire fuel.',
     {'Tree or vein':'8 base XP on the last strike. Guild copper and iron start at 12 XP.',Log:'8 Woodcutting XP',
+      'Tree regrowth':'Heartwood takes '+harvestMinutes('tree','wood')+' minutes, Ironbark '+harvestMinutes('tree','ironbark')+' and Rainvine '+harvestMinutes('tree','rainvine')+'. Look up a material to see its return time.',
+      Clock:'Shared resources keep growing while you’re offline. Personal timers count active play.',
       'Skill bonus':'+1 XP at each of levels 6, 11 and 16 in Woodcutting or Mining.',
       Equipment:'+1 XP per matching tool point, up to 3 XP. Bark splitter adds 1 XP for trees and Ember bearing adds 1 XP for veins.',
       Plants:'Herbalism adds an extra item at each of levels 6, 11 and 16.'},
-    'Use My courier → Collection → Harvests. Choose Wood or Ore and select an entry to see where to find it and how many times you have harvested it. Buying, selling and refining leave your count unchanged. Bonuses apply when you finish a tree or vein. Strike timing stays the same.',
+    'Open My courier → Collection → Harvests. Choose Wood or Ore and select an entry to see its location, return time and lifetime harvest count. Buying, selling and refining leave your count unchanged. Bonuses apply when you finish a tree or vein. Strike timing stays the same.',
     ['guide-refining','guide-nature','guide-courier','node-tree','node-log','node-ore','field-ironbark','field-rainvine','field-frostsap','skill-wood','skill-ore'])
   add('nature','Nature · Growing & processing crops',['icon','flower'],
     'Open Craft → Nature on a crop’s home planet. For a first bed, take one Sunleaf to open ground off the road on Bloomreach. Stand outdoors on foot, away from combat. Select Sunleaf and choose Plant here. This spends one specimen and waters the bed. Keep your seeds for Cropland. Check the habitat before planting trees. Beds cannot grow on Vesper.',

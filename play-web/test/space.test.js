@@ -74,6 +74,22 @@ test('reserve power and repeated emergency tows cannot generate free fuel, ore o
   assert.equal(run.p.fuel,0)
 })
 
+test('iron, aether and glass asteroids reset on their own flight clocks across reload',()=>{
+  for(const [name,minutes] of [['Iron drift',2],['Aether seam',4],['Glass seam',6]]){
+    const run=voyage()
+    const {id,x,y}=run.bodies.find(o=>o.name===name)
+    Object.assign(run.p,{x,y})
+    hold(run,1.6,{fire:true})
+    const due=run.p.rocks[id]/2
+    assert.ok(Math.abs(due-run.p.clock-minutes*60)<.1,name)
+    run.p.clock=due-.1
+    const saved=reload(run)
+    assert.equal(saved.plot(id),false)
+    saved.p.clock=due
+    assert.ok(saved.plot(id))
+  }
+})
+
 test('drilling requires sustained fire, a depleted glass seam stays empty through reload and sleeping',()=>{
   let run=voyage()
   hold(run,.7,{fire:true})
