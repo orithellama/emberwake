@@ -181,7 +181,7 @@ async function pilot(browser,name,touch=false){
     localStorage.setItem('ember:quality','1')
     localStorage.setItem('ember:muted','true')
   },localSave)
-  const joins=[],saves=[]
+  const joins=[],saves=[],inputs=[]
   let socket
   page.on('websocket',ws=>{
     socket=ws
@@ -191,6 +191,7 @@ async function pilot(browser,name,touch=false){
     })
     ws.on('framesent',({payload})=>{
       const msg=JSON.parse(payload)
+      if(msg.op==='play')inputs.push(...msg.inputs)
       if(msg.op==='save')saves.push(msg)
       if('campaign' in msg||'pos' in msg)errors.push(name+' uploaded campaign or position')
     })
@@ -224,6 +225,21 @@ async function pilot(browser,name,touch=false){
     await page.locator('#landing').waitFor({state:'hidden'})
     assert.equal(joins.at(-1).seed,413)
     assert.equal(joins.at(-1).world,world)
+    if(joins.length===1){
+      // Settings is a normal, mirrored panel. Its layout editor is device-only.
+      await press(page.locator('#nav button:last-child'))
+      await page.locator('#editHud').waitFor()
+      await page.waitForTimeout(260)
+      const count=inputs.length
+      await press(page.locator('#editHud'))
+      await press(page.locator('[data-hud-id="minimap"]'))
+      await page.keyboard.press('ArrowLeft')
+      await press(page.locator('#hudLarger'))
+      await press(page.locator('#hudSave'))
+      await page.waitForTimeout(260)
+      assert.deepEqual(inputs.slice(count).filter(a=>['key','control','step'].includes(a[0])),[])
+      await act('Close')
+    }
     if(!touch&&joins.length===1){
       // Wait until a real simulation tick follows the key press. On
       // reconnect we must still be east of the original spawn position.

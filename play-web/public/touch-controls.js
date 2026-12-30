@@ -81,6 +81,7 @@ export function installTouchControls(hud){
 // Guard the space just outside the visible stick, including the corners
 // of the player's thumb area. Use viewport coordinates in both rotations.
 export function byStick(stick,e){
+  if(stick.classList?.contains('hudOff'))return false
   const rect=stick.getBoundingClientRect()
   if(!rect.width)return false
   const pad=Math.max(24,rect.width*.30)

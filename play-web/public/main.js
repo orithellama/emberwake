@@ -61,6 +61,7 @@ import {fishPanel} from './fishing.js'
 import {hangar,flight,shipNames,vessel} from './flight.js'
 import {logo} from './art/logo.js'
 import {titleScene} from './art/title-scene.js'
+import {installHudLayout} from './hud-layout.js'
 
 import {compareGear} from './gear-comparison.js'
 import {useSlot} from './hotbar.js'
@@ -82,6 +83,7 @@ const keys=new Set()
 let axis=[0,0],stickId=null,attackId=null,attacking=false,timer,arrivalTimer,panelName='',game,view
 const modal=$('#modal'),panel=$('#panel'),landing=$('#landing')
 let hasSave=false,inFlight=false,cutting=null
+let hudLayout
 const soloKey='emberwake:slot:1'
 let key=soloKey
 const onlineHost=document.querySelector('meta[name="emberwake-online"][content="true"]')
@@ -151,6 +153,7 @@ function release(){
   $('#joystick span').style.transform=''
 }
 function close(){
+  hudLayout?.cancel()
   clearMenus()
   release();modal.hidden=true;panelName='';panel.replaceChildren();save()
 }
@@ -212,6 +215,7 @@ function activateSlot(index){
 }
 function buildBar(){
   buildSlots($('#hotbar'),game,activateSlot,editBar,{btn,el})
+  hudLayout?.refreshSlots()
 }
 function label(id,text){
   const a=$(id)
@@ -316,6 +320,7 @@ function hud(){
   if(landing.hidden)updateMini(game)
 }
 function shell(title,id){
+  hudLayout?.cancel()
   clearMenus()
   clearTimeout(timer);$('#toast').textContent=''
   if(game.building)endBuild()
@@ -652,6 +657,15 @@ function openPanel(id,realmPage=0){
     const display=el('section','settingsGroup'),world=el('section','settingsGroup')
     body.append(display,world)
     display.append(el('h3','','Display & sound'))
+    const arrange=action('Edit layout',()=>{
+      if(headless)return
+      release()
+      if(!landing.hidden)updateMini(game)
+      hudLayout.edit()
+    },true)
+    arrange.id='editHud'
+    arrange.dataset.localControl=''
+    display.append(row('menus','Controls & HUD','Move, resize or hide controls on this device.',arrange))
     const q=view.quality
     const choices=el('div','actions');choices.id='quality'
     ;['Low','High','Ultra'].forEach((label,i)=>{
@@ -750,6 +764,7 @@ function reconcile(s,reason){
     return
   }
   if(reason){
+    hudLayout?.cancel()
     clearMenus();release();modal.hidden=true;panelName='';panel.replaceChildren()
     validate(s)
   }
@@ -1131,6 +1146,7 @@ function run(){
   view=new View()
   game.s.muted=localStorage.getItem('ember:muted')==='true'
   setupHUD()
+  hudLayout=installHudLayout($('#hud'))
   if(online){
     start()
     toast('World '+world)

@@ -1,6 +1,8 @@
 import {icon} from './art/icons.js'
 import {logo} from './art/logo.js'
 import {titleScene} from './art/title-scene.js'
+import {installHudLayout} from './hud-layout.js'
+import {previewHud} from './hud-preview.js'
 
 const $=id=>document.getElementById(id)
 // Removing a failed or stalled edge image restores the local CSS backdrop.
@@ -119,6 +121,19 @@ function openPanel(guide){
 $('titlePlay').onclick=()=>location.assign('/worlds.html')
 $('titleSettings').onclick=()=>openPanel(false)
 $('titleGuide').onclick=()=>openPanel(true)
+$('titleEditHud').onclick=()=>{
+  const {hud,toast}=previewHud()
+  panel.close()
+  $('world').append(hud,toast)
+  const layout=installHudLayout(hud)
+  layout.edit(()=>{
+    layout.destroy()
+    hud.remove()
+    toast.remove()
+    openPanel(false)
+    $('titleEditHud').focus()
+  })
+}
 panel.querySelector('.close').onclick=()=>panel.close()
 panel.onclick=e=>{
   if(e.target!==panel)return
@@ -126,7 +141,7 @@ panel.onclick=e=>{
   if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)panel.close()
 }
 window.addEventListener('keydown',e=>{
-  if(panel.open||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+  if(panel.open||$('world').classList.contains('editingHud')||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Escape'){e.preventDefault();openPanel(false)}
   if(e.key==='Enter'&&!e.target.closest('button,a'))$('titlePlay').click()
 })

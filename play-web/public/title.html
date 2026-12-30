@@ -16,6 +16,8 @@
 <link rel="preload" href="/jersey.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/title.css">
+<link rel="stylesheet" href="/hotbar.css">
+<link rel="stylesheet" href="/hud-layout.css">
 <link rel="stylesheet" href="/title-framing.css">
 <script type="module" src="/title.js"></script>
 </head>
@@ -49,6 +51,10 @@
       <button class="close" aria-label="Close" autofocus>×</button>
     </header>
     <section id="settings" class="body">
+      <div class="row" data-icon="menus">
+        <div class="info">Controls &amp; HUD<div class="desc">Arrange your controls on this screen</div></div>
+        <button class="action primary" id="titleEditHud">Edit layout</button>
+      </div>
       <div class="row" data-icon="sound">
         <div class="info">Game audio<div class="desc">Music and effects</div></div>
         <button class="action" id="sound"></button>
@@ -91,6 +97,58 @@
     </section>
   </dialog>
 </main>
+<!-- Sample data lets players arrange their controls before loading a world. -->
+<template id="hudSample">
+  <div id="hud">
+    <button id="player" data-panel="skills" aria-label="Character and skills">
+      <span class="portrait frame"><span id="avatar" data-icon="pilot"></span><span id="level">Lv. 5</span></span>
+      <span id="vitals">
+        <span id="health" class="meter"><i style="width:85%"></i><b>60 / 70 HP</b></span>
+        <span id="mana" class="meter"><i style="width:73%"></i><b>88 / 120 MP</b></span>
+        <span id="energy"><span id="stamina"><i style="width:92%"></i></span><span id="xp"><i style="width:55%"></i></span></span>
+        <span id="wallet"><i data-icon="coin"></i><span id="coin">104</span><i data-icon="crystal"></i><span id="crystal">8</span></span>
+      </span>
+    </button>
+    <button id="region" data-panel="map">
+      <span class="regionTitle"><i></i><span id="location">Bloomreach</span><i></i></span>
+      <span id="clock"><i data-icon="sun"></i><span id="time">Day 1 · 08:15 · 1 g</span></span>
+      <span class="playerCount" id="worldOnline"></span>
+      <span class="blessing" id="buff"></span>
+    </button>
+    <nav id="nav" aria-label="Game menu">
+      <button class="menu" data-icon="menus" aria-label="Menus"><small>N</small></button>
+      <button class="menu" data-icon="bag" aria-label="Backpack"><small>B</small></button>
+      <button class="menu" id="magicBook" data-icon="grimoire" aria-label="Fighting book"><small>Y</small></button>
+      <button class="menu" data-icon="book" aria-label="Journal"><small>J</small></button>
+      <button class="menu" id="worldPilots" data-icon="portal" aria-label="Friends"><small>P</small></button>
+      <button class="menu" data-icon="gear" aria-label="Settings"><small>Esc</small></button>
+    </nav>
+    <button id="minimap" data-panel="map" aria-label="Explore the map"><canvas width="121" height="121"></canvas></button>
+    <button id="quest" data-panel="journal"><i data-icon="mail"></i><span><b>The Forgotten Kingdom</b><span id="objective">The village that burns</span></span></button>
+    <div id="quickTray">
+      <div id="hotbar" role="group" aria-label="Hotbar"></div>
+      <button id="editBar" class="menu" data-panel="hotbar" title="Edit hotbar" aria-label="Edit hotbar"><i data-icon="editBar"></i></button>
+    </div>
+    <div id="combat">
+      <button id="guard" class="menu" data-icon="shield" aria-label="Guard and parry"><small>R</small></button>
+      <button id="switch" class="menu" data-icon="sword" aria-label="Change weapon"><small>Q</small></button>
+      <button id="special" class="menu" data-icon="star" aria-label="Special attack"><small>F</small></button>
+      <button id="blink" class="menu" data-icon="teleport" aria-label="Teleport"><small>T</small></button>
+    </div>
+    <div id="hints"><span><kbd>WASD</kbd> Move</span><span><kbd>E</kbd> Interact</span><span><kbd>Space</kbd> Attack</span></div>
+    <div id="joystick"><span></span></div>
+    <div id="touch">
+      <button id="dodge" class="frame" aria-label="Dodge" data-icon="boots"></button>
+      <button id="use" class="frame" aria-label="Interact" aria-describedby="prompt" data-icon="hand"></button>
+      <button id="attack" class="frame" aria-label="Attack" data-icon="sword"></button>
+    </div>
+    <button id="prompt"></button>
+    <div id="bossBar" hidden><span></span><div class="meter"><i></i></div></div>
+    <div id="notice" role="status"></div>
+    <div id="arrival"></div>
+  </div>
+  <div id="toast" role="status"></div>
+</template>
 <noscript>Enable JavaScript to play Emberwake.</noscript>
 </body>
 </html>

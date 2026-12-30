@@ -262,6 +262,10 @@ The active hull’s bonuses add to the modules installed in **Menus → Ship upg
 
 ## Controls
 
+**Settings → Controls & HUD → Edit layout** opens a blurred preview from the main menu or in play. Drag the dotted grip to move the editor out of the way. Choose a control to move, resize, fade or hide it. Use the arrow keys for small adjustments or hold Shift for larger steps. Select **Split** on the menu, combat bar or hotbar to move individual buttons. Choose **Group** to put them back together.
+
+Find hidden controls in the dropdown and choose **Show**. **Undo** reverses an edit, **Reset all** restores the defaults and **Cancel** discards the session. **Save** keeps separate touch and desktop layouts in this browser. Clearing site data removes them.
+
 **Customize all eight slots** with the pencil beside the hotbar. Pin supplies, combat actions, weapons, learned spells or menus. Choose an action already on the bar to swap positions. Each save remembers its own layout.
 
 **Mana potions** restore 40% of maximum MP. Brew one from one aether and two flowers in **Craft → Camp**, or buy one at a general store. Drink from the backpack or assign it under **Edit hotbar → Items**.

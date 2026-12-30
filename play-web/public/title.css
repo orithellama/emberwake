@@ -48,6 +48,27 @@
 #guide .row{justify-content:flex-start}
 #guide kbd{margin-left:auto}
 #quality{margin:0}
+#world.editingHud{container-type:size}
+/* Only the HUD styles from the map and settlement screens are needed
+   for the menu preview. The controls use the same responsive hotbar. */
+#minimap{
+  position:absolute;right:var(--pad);top:calc(var(--pad) + var(--unit) + 18px);
+  width:clamp(110px,10.2vw,170px);aspect-ratio:1;border-radius:50%;
+  filter:drop-shadow(0 3px #1e13299c)
+}
+#minimap canvas{width:100%;height:auto;pointer-events:none}
+#energy{display:flex;width:100%;gap:3px}
+#energy span{flex:1;background:#23172f;height:7px;box-shadow:0 2px #160f2580;padding:1px 2px 2px}
+#energy i{display:block;height:100%;background:#a5ec6d}
+#xp i{background:#41ccbd}
+@media(pointer:coarse),(max-width:800px),(max-height:520px){
+  #minimap{width:clamp(75px,21dvh,113px);top:64px}
+}
+@media(pointer:coarse),(max-width:760px),(max-height:520px){
+  #energy span{height:5px;padding:1px}
+}
+@container(max-width:840px){#nav button.menu{width:34px;height:34px}}
+@container(max-width:705px){#nav button.menu{width:30px;height:30px}#nav{gap:2px}}
 @media(max-width:500px){
   #settings .row:has(#quality){flex-wrap:wrap}
   #quality{width:100%}

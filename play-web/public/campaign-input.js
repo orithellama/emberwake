@@ -31,7 +31,7 @@ export function fingerprint(s){
 export function recordControls(send,view){
   let width,height
   for(const name of ['keydown','keyup'])window.addEventListener(name,e=>{
-    if(document.querySelector('#modal:not([hidden]) .frontier'))return
+    if(document.querySelector('#world.editingHud,#modal:not([hidden]) .frontier'))return
     if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!allowedKey.test(e.key)||
       e.target.matches?.('input,textarea,select')||e.target.closest?.('.socialForm'))return
     send(['key',name==='keydown',e.key,!!e.target.closest?.('button')])
@@ -40,6 +40,7 @@ export function recordControls(send,view){
   document.addEventListener('visibilitychange',()=>send(['release']))
   for(const type of ['click','input','change','contextmenu','pointerdown','pointerup','pointercancel','pointermove']){
     window.addEventListener(type,e=>{
+      if(e.target.closest?.('[data-local-control],#hudEditor'))return
       if(!e.target.closest||type==='click'&&!e.isTrusted&&!touchGesture(e)||e.target.closest('.waystoneRoutes'))return
       const group=controlGroups.findIndex(sel=>e.target.closest(sel))
       if(group<0)return

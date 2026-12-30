@@ -1,0 +1,110 @@
+/* Layout preferences leave the action tree intact for online replay. */
+#hud .hudOff,#toast.hudOff{visibility:hidden}
+#world .hudDim{opacity:var(--hud-alpha)!important}
+#world #hud .hudSplit{background:transparent;pointer-events:none;scale:1}
+#world #hud .hudSplit button{pointer-events:auto}
+#hud #nav{z-index:2}
+#hud #nav button:last-child{z-index:1}
+#world #hud #quickTray[data-hud-rows] #hotbar{display:grid;grid-template-columns:repeat(8,auto)}
+#world #hud #quickTray[data-hud-rows="2"] #hotbar{grid-template-columns:repeat(4,auto)}
+#world #hud #quickTray[data-hud-rows="4"] #hotbar{grid-template-columns:repeat(2,auto)}
+#world.editingHud :is(#scene,#effects,#landing){filter:blur(6px) brightness(.58)}
+#world.editingHud :is(#modal,.titleSafe){visibility:hidden;pointer-events:none}
+#world.editingHud #hud{z-index:6;visibility:visible}
+#world.editingHud #hud *,
+#world.editingHud #toast{pointer-events:none!important}
+#world.editingHud .hudOff{visibility:visible;opacity:.25!important}
+#world.editingHud #hud.indoors :is(#combat,#quickTray,#attack,#dodge){display:flex}
+#world.editingHud #hud.indoors #touch{justify-content:space-between}
+#world.editingHud #prompt:empty{display:flex}
+#world.editingHud #prompt:empty:after{content:'Interact'}
+#world.editingHud #bossBar[hidden].hudSample{display:block!important}
+#world.editingHud #bossBar[hidden] span:after{content:'Boss health'}
+#world.editingHud #bossBar[hidden] i{width:72%}
+#world.editingHud #arrival.hudSample,#world.editingHud #toast.hudSample{display:block}
+#world.editingHud #arrival:empty:after{content:'Area name'}
+#world.editingHud #toast:empty:after{content:'Messages'}
+#hudEditor{
+  position:absolute;inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  z-index:12;container-type:size;user-select:none;touch-action:none;
+  background-image:linear-gradient(#f4cbff0b 1px,transparent 1px),linear-gradient(90deg,#f4cbff0b 1px,transparent 1px);
+  background-size:28px 28px;background-position:center;isolation:isolate;
+  font:20px/1 var(--font);-webkit-touch-callout:none
+}
+#hudEditor:before,#hudEditor:after{content:'';position:absolute;pointer-events:none;background:var(--mint);opacity:0}
+#hudEditor:before{width:1px;height:100%;left:50%}
+#hudEditor:after{height:1px;width:100%;top:50%}
+#hudEditor.alignedX:before,#hudEditor.alignedY:after{opacity:.8}
+.hudHandles{position:absolute;inset:0}
+#hudEditor button:active{translate:none}
+.hudHandles button{
+  position:absolute;touch-action:none;border-radius:6px;cursor:grab;
+  outline:1px dashed #a3f6e5cd;outline-offset:1px;background:#66f5e610
+}
+.hudHandles :is([data-hud-id=minimap],[data-hud-id=attack],[data-hud-id=dodge],[data-hud-id=use],[data-hud-id=joystick]){border-radius:50%}
+.hudHandles button:hover,.hudHandles button:focus-visible{background:#83f5d633;outline:2px solid var(--mint)}
+.hudHandles button[aria-pressed=true]{
+  z-index:2;background:#ffda6120;outline:2px solid var(--gold);outline-offset:2px;
+  box-shadow:0 0 0 5px #351c39aa,0 0 18px #ffa75555
+}
+.hudHandles button.isOff:after{
+  content:'Hidden';position:absolute;background:#34172c;color:#ffb9b2;padding:2px 5px;border-radius:4px;font-size:16px
+}
+.hudBar,.hudPicker{
+  position:absolute;background:linear-gradient(#48304e,#2d203d);border:2px solid #eda866;
+  box-shadow:0 0 0 3px #211429,0 6px #190f24bb,inset 0 0 0 2px #693e54;
+  padding:11px;border-radius:9px;
+  width:min(618px,calc(100cqw - 16px));font-size:clamp(18px,2cqw,22px)
+}
+.hudBar{z-index:3}
+#hudEditor.moving .hudBar{opacity:.12;pointer-events:none}
+#hudEditor.moving .hudHandles button[aria-pressed=true]{cursor:grabbing}
+.hudTools{display:flex;align-items:center;gap:7px;min-width:0}
+.hudTools strong{font-weight:400;font-size:1.25em;color:var(--gold);text-shadow:var(--shadow);white-space:nowrap}
+.hudDevice,.hudHint{color:#d9bedf;font-size:.92em}
+.hudDevice{background:#281a36;color:var(--mint);padding:5px 9px;border-radius:4px}
+.hudBar button,.hudPicker button{
+  min-height:36px;min-width:34px;border-radius:5px;padding:3px 10px;
+  background:#2a1b37;color:#fff5d3;box-shadow:inset 0 0 0 1px #815979;white-space:nowrap
+}
+.hudBar button:disabled{opacity:.45}
+.hudBar button:enabled:is(:hover,:focus-visible),.hudPicker button:hover{background-color:#704763}
+#hudUndo,.hudPicker .hudTools button{margin-left:auto}
+#hudEditor #hudSave{background:#ffcb64;color:#451b34;text-shadow:none;padding-inline:19px;box-shadow:inset 0 -3px #e08a55}
+#hudGrip{
+  min-width:24px;align-self:stretch;padding:0;box-shadow:none;cursor:move;touch-action:none;
+  background:radial-gradient(circle,#dda6b7 1.7px,transparent 2px) center / 8px 8px
+}
+.hudDetail{margin-top:9px;padding-top:9px;border-top:1px solid #885774}
+.hudHint{line-height:1.06}
+#hudEditor #hudPick{color:var(--mint);gap:8px;justify-content:space-between;background:#231731}
+#hudPick:after{content:'';border:5px solid transparent;border-top:6px solid var(--mint);margin-top:6px}
+.hudOptions{flex:1;gap:5px}
+.hudOptions output{width:2.15em;text-align:center;color:var(--gold)}
+#hudSmaller,#hudLarger{padding-inline:5px;font-size:1.18em}
+.hudFade{display:flex;flex:1;align-items:center;gap:5px;min-width:0;justify-content:center}
+.hudFade input{min-width:0;width:100%;max-width:100px;height:32px;accent-color:var(--mint);cursor:pointer;touch-action:none}
+.hudStatus{color:#ffa597;margin-top:6px}
+.hudStatus:empty{display:none}
+.hudPicker{z-index:5;inset:50% auto auto 50%;transform:translate(-50%,-50%);max-height:95cqh;display:flex;flex-direction:column;gap:10px}
+.hudList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;overflow:auto;touch-action:pan-y}
+.hudList button{flex-direction:column;white-space:normal;touch-action:pan-y}
+.hudList small{color:#ffbe99}
+@container (max-width:700px) or (max-height:510px){
+  .hudBar,.hudPicker{padding:7px;width:min(565px,calc(100cqw - 12px));font-size:18px}
+  .hudTools{gap:4px}
+  .hudDetail{margin-top:5px;padding-top:5px}
+  .hudBar button,.hudPicker button{padding:3px 7px;min-width:32px;min-height:33px}
+  .hudFade{font-size:16px}
+  .hudFade output{display:none}
+  .hudFade input{width:100%;margin:0}
+}
+@container(max-width:485px){
+  .hudDevice{display:none}
+  .hudDetail{flex-wrap:wrap}
+  .hudOptions{flex:1 1 290px}
+  .hudTools strong{font-size:1.05em}
+  .hudBar button{padding:3px 5px}
+  .hudHint{flex:1}
+  #hudEditor #hudSave{padding-inline:7px}
+}
