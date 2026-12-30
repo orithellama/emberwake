@@ -1,10 +1,10 @@
 import {combatSound} from './combat-audio.js'
 
-// One audio graph for the whole session. Only a pointer or keyboard gesture
-// creates the context, so the first gesture can also unlock audio on iOS.
+// One audio graph per document. The menu and the game load independently.
 let ctx, master, effects, music, tone, noise, song, loading
 let silent = false, paused = false, realm = 0, inside = false
 let lastCrackle = 0, retryAt = 0
+let onPlaybackChange
 const active = new Set()
 const last = new Map()
 const sides = []
@@ -18,7 +18,7 @@ function updateMusic() {
 }
 
 async function loadMusic() {
-  if (song || loading || silent || paused || performance.now() < retryAt) return
+  if (ctx.state !== 'running' || song || loading || silent || paused || performance.now() < retryAt) return
   loading = true
   try {
     const response = await fetch(new URL('./emberwake.wav', import.meta.url))
@@ -48,6 +48,21 @@ async function loadMusic() {
   }
 }
 
+export const waitingForSound = () => !silent && !paused && ctx?.state !== 'running'
+
+// Some browsers leave resume() pending until a gesture in this document.
+// Retry synchronously on release too, since touch starts may not activate audio.
+export function installPlayback(changed) {
+  onPlaybackChange = changed
+  const activate = event => {
+    if (silent || paused || event.repeat || event.target.closest?.('#titleSound,#sound')) return
+    if (waitingForSound() || !song && !loading && performance.now() >= retryAt) unlock()
+  }
+  for (const type of ['pointerdown','pointerup','touchend','keydown','click']) {
+    window.addEventListener(type,activate,{capture:true,passive:true})
+  }
+}
+
 function resume(force = false) {
   // A fast pause/unpause can queue the resume before suspend has resolved.
   if (force || ctx.state !== 'running') ctx.resume().catch(() => {})
@@ -55,12 +70,13 @@ function resume(force = false) {
 }
 
 export function unlock() {
+  if (silent || paused) return
   if (!ctx) {
     const Audio = window.AudioContext || window.webkitAudioContext
     if (!Audio) return
     try { ctx = new Audio() } catch { return }
     master = ctx.createGain()
-    master.gain.value = silent || paused ? 0 : 1
+    master.gain.value = 1
     master.connect(ctx.destination)
     // Leave headroom when an impact, loot, footsteps and a new shot overlap.
     // The soundtrack stays on its own bus.
@@ -91,9 +107,12 @@ export function unlock() {
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
     const samples = noise.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
-    if (silent || paused) ctx.suspend().catch(() => {})
+    ctx.onstatechange = () => {
+      if (ctx.state === 'running') loadMusic()
+      onPlaybackChange?.()
+    }
   }
-  if (!silent && !paused) resume()
+  resume()
 }
 
 // Each action shapes a transient in real time. Filtered noise gives impacts
@@ -137,7 +156,7 @@ function transient(type, start, end, duration, level, delay = 0, attack = .003, 
 
 // A step starts with the low heel impulse, followed by surface displacement.
 export function step(surface, foot = 0, speed = 1, water = '', {mounted,wet,quiet} = {}) {
-  if (!ctx || silent || paused || ctx.state === 'closed') return
+  if (ctx?.state !== 'running' || silent || paused) return
   const pace = Math.min(1.7, Math.max(.45, speed))
   const volume = (quiet ? .34 : 1) * (.75 + pace * .25) * (.92 + Math.random()*.16)
   const pitch = (.94 + Math.random()*.12) * (foot & 1 ? 1.03 : .97)
@@ -341,7 +360,7 @@ function stormImpact(name,v){
 }
 
 export function play(name) {
-  if (!ctx || silent || paused || ctx.state === 'closed') return
+  if (ctx?.state !== 'running' || silent || paused) return
   const t = ctx.currentTime
   // A combat cue is a transient snapshot. Store only its small category
   // key so repeated attacks do not leave cast data in the debounce map.
@@ -466,7 +485,7 @@ export function mix(muted, stopped, world, interior, nearFire) {
   paused = !!stopped
   realm = world
   inside = !!interior
-  if (!ctx) return
+  if (!ctx) return unlock()
   if (changed) updateMusic()
   if (silent || paused) {
     if (!wasOff) {
@@ -684,7 +703,7 @@ function weatherDetails(t,conditions){
 }
 
 export function ambience(kind,t,water='',cavern,diving,zone,state,conditions){
-  if(!ctx||silent||paused||ctx.state==='closed')return
+  if(ctx?.state!=='running'||silent||paused)return
   outdoors=kind!=='off'&&kind!=='cave'&&!inside&&!state?.inside&&!diving&&!cavern
   const surface=outdoors&&conditions
   if(surface)kind=surface.sky

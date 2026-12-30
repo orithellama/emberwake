@@ -42,6 +42,7 @@ final class GameWindow: NSWindowController, NSWindowDelegate, WKNavigationDelega
     init(page: Page) {
         self.page = page
         let config = WKWebViewConfiguration()
+        if page == .game { config.mediaTypesRequiringUserActionForPlayback = .video }
         config.websiteDataStore = page == .wiki || GameSite.root.scheme == "http" ? .nonPersistent() : .default()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         // The native app already runs on this device. Hide website install links.

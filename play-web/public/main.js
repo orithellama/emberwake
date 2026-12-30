@@ -55,7 +55,7 @@ import {installPerformanceHud} from './performance-hud.js'
 import {actor} from './art/actors.js'
 import {vista} from './art/vista.js'
 import {icon} from './art/icons.js'
-import {unlock,mix,play,step,ambience} from './sound.js'
+import {installPlayback,mix,play,step,ambience} from './sound.js'
 import {firePower,conditions,nearbyWater,localBiome,forecastLabel} from './climate.js'
 import {skyIcon} from './forecast.js'
 import {installReadouts,positionClock} from './hud-readouts.js'
@@ -869,7 +869,6 @@ window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase()
   if((k===' '||k.startsWith('arrow'))&&modal.hidden&&landing.hidden)e.preventDefault()
   if(e.repeat)return
-  unlock()
   if(!landing.hidden){
     if(k==='escape')modal.hidden?openPanel('settings'):close()
     else if(modal.hidden&&k==='enter'&&!e.target.closest('button,a'))$('#choices button.primary').click()
@@ -927,7 +926,7 @@ window.addEventListener('focus',audio)
 window.addEventListener('pagehide',()=>mix(true,true,0,'',0))
 window.addEventListener('pagehide',save)
 document.addEventListener('visibilitychange',()=>{release();save();audio()})
-window.addEventListener('pointerdown',unlock,{capture:true})
+window.addEventListener('pageshow',audio)
 modal.addEventListener('click',e=>{if(e.target===modal)directory?dismissMenus():close()})
 function interact(){
   const o=game.nearby
@@ -1156,6 +1155,7 @@ function animate(now){
 function run(){
   view=new View()
   game.s.muted=localStorage.getItem('ember:muted')==='true'
+  installPlayback()
   setupHUD()
   meter=installPerformanceHud($('#performanceHud'),online,performanceHudEnabled)
   window.addEventListener('ember:performanceHud',event=>meter.show(event.detail))

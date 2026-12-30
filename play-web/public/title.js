@@ -5,6 +5,7 @@ import {installHudLayout} from './hud-layout.js'
 import {performanceToggle} from './performance-preference.js'
 import {previewHud} from './hud-preview.js'
 import {updateNotice} from './update-notice.js'
+import {installPlayback,mix,unlock,waitingForSound} from './sound.js'
 
 const $=id=>document.getElementById(id)
 // Removing a failed or stalled edge image restores the local CSS backdrop.
@@ -30,7 +31,7 @@ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
   }
 }
 
-// Use the game's existing preference keys without loading its renderer or audio.
+// Share the game's device preferences without loading the renderer.
 function read(key){
   try{return localStorage.getItem('ember:'+key)}
   catch{$('storageWarning').hidden=false}
@@ -43,11 +44,23 @@ function set(key,value){
 const qualities=[...$('quality').children]
 performanceToggle($('togglePerformanceHud'),()=>{$('storageWarning').hidden=false})
 const zooms=[1,1.2,.85]
+let muted=read('muted')==='true'
+function showSound(){
+  const waiting=!muted&&waitingForSound()
+  const enabled=!muted&&!waiting
+  const label=muted?'Unmute':waiting?'Enable sound':'Mute'
+  $('titleSound').replaceChildren(icon(enabled?'sound':'mute'))
+  $('titleSound').setAttribute('aria-pressed',String(enabled))
+  $('titleSound').setAttribute('aria-label',label)
+  $('titleSound').title=label
+  $('sound').textContent=label
+}
+function titleAudio(){
+  mix(muted,document.hidden||!document.hasFocus(),0,false,0)
+  showSound()
+}
 function refresh(){
-  const muted=read('muted')==='true'
-  $('titleSound').replaceChildren(icon(muted?'mute':'sound'))
-  $('titleSound').setAttribute('aria-pressed',String(!muted))
-  $('sound').textContent=muted?'Unmute':'Mute'
+  titleAudio()
   const quality=[1,2,3].includes(+read('quality'))?+read('quality'):2
   qualities.forEach((button,i)=>{
     button.classList.toggle('primary',quality===i+1)
@@ -58,7 +71,18 @@ function refresh(){
   $('adaptive').textContent=read('adaptive')==='off'?'Fixed':'Auto'
   $('zoom').textContent=Math.round((+read('zoom')||1)*100)+'%'
 }
-$('sound').onclick=$('titleSound').onclick=()=>set('muted',read('muted')!=='true')
+$('sound').onclick=$('titleSound').onclick=()=>{
+  // A first tap on the speaker should start blocked audio, not save a mute.
+  if(!muted&&waitingForSound())return unlock()
+  muted=!muted
+  set('muted',muted)
+}
+installPlayback(showSound)
+window.addEventListener('focus',titleAudio)
+window.addEventListener('blur',()=>mix(muted,true,0,false,0))
+window.addEventListener('pagehide',()=>mix(muted,true,0,false,0))
+document.addEventListener('visibilitychange',titleAudio)
+refresh()
 qualities.forEach((button,i)=>button.onclick=()=>set('quality',i+1))
 $('adaptive').onclick=()=>set('adaptive',read('adaptive')==='off'?'on':'off')
 $('zoom').onclick=()=>set('zoom',zooms[(zooms.indexOf(+read('zoom')||1)+1)%zooms.length])
@@ -115,13 +139,17 @@ async function refreshPlay(){
 }
 if(demo)void refreshPlay()
 window.addEventListener('pageshow',event=>{
+  if(event.persisted)muted=read('muted')==='true'
   refresh()
   if(event.persisted)void refreshPlay()
 })
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)void refreshPlay()
 })
-window.addEventListener('storage',refresh)
+window.addEventListener('storage',event=>{
+  if(event.key==='ember:muted'||event.key===null)muted=read('muted')==='true'
+  refresh()
+})
 
 const panel=$('panel')
 function openPanel(guide,download=false){

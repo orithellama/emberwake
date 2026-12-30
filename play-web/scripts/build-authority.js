@@ -16,7 +16,7 @@ export async function buildAuthority(){
       connected:true,world:1,destinations(){},settings(){},panel(){},checkpoint(){},contact:show,saveNow(){},leave(){}
     }}`,
     'friends':'export function friends(){}',
-    'sound':'export function unlock(){} export {unlock as play,unlock as step,unlock as mix,unlock as ambience}',
+    'sound':'export function installPlayback(){} export {installPlayback as play,installPlayback as step,installPlayback as mix,installPlayback as ambience}',
     'mobile':'export function phonePanel(){} export function takeLink(){} export function receiveCopy(){}',
     'dropdowns':'',
     'art/icons':'export const icon=()=>document.createElement("canvas")'

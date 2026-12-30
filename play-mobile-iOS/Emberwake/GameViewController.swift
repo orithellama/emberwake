@@ -41,6 +41,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         // Keep their caches and sessions separate from the live game.
         config.websiteDataStore = GameSite.root.scheme == "http" ? .nonPersistent() : .default()
         config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = .video
         config.preferences.isTextInteractionEnabled = true
         config.defaultWebpagePreferences.preferredContentMode = .mobile
         let bridge = GameBridge()
