@@ -65,11 +65,16 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     inputs=[]
     seq++
     lastSent=surface?.checkpoint(current())
+    const baseline=lastSent
     if(recheck){confirming=seq;recheck=false}
     const check=seq%checkInterval===0||confirming===seq?predictionCheck(current()):undefined
     void rpc({op:'play',seq,inputs:batch,check}).then(reply=>{
       if(reply.seq===confirming)confirming=0
-      if(closed||leaving||!reply.state)return
+      if(closed||leaving)return
+      if(!reply.state){
+        if(reply.area)surface?.receive(current(),reply.area,baseline)
+        return
+      }
       // Never replace newer predicted steps with an earlier snapshot.
       // Pause prediction only during the one follow-up to a late correction.
       if(seq!==reply.seq||inputs.length){
@@ -246,7 +251,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       await new Promise(resolve=>setTimeout(resolve,delay+Math.random()*250))
       if(closed)return
       try{
-        const {campaign,...info}=await connect()
+        const {campaign,area,...info}=await connect()
         if(closed)return socket.close()
         if(!campaign||info.id!==session.id||info.seed!==session.seed)break
         Object.assign(session,info)
@@ -254,7 +259,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         seq=0
         lastSent=undefined
         correct(campaign,'reconnect')
-        surface?.attach(current(),null)
+        surface?.attach(current(),area??null)
         recovering=false
         loading.hidden=true
         toast('Reconnected · Last server save restored')
@@ -278,7 +283,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       if(!/^([1-9]|10)$/.test(world))return lobby('Select an official world.')
       const result=await connect()
       if(closed)return
-      const {campaign,...info}=result
+      const {campaign,area,...info}=result
       session=info
       social=socialPanel({rpc,session,toast,el,btn,onRename:({name,canRename})=>{
         if(demo){
@@ -289,8 +294,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         current().s.hero.name=name
       }})
       try{
-        start(result.seed,campaign)
-        surface?.attach(current())
+        start(result.seed,campaign,()=>surface?.attach(current(),area))
         if(server)toast(session.mode==='pvp'?'PvP everywhere · Attack nearby rivals. Banks are exposed.':'PvE only · Player attacks disabled')
       }catch{
         return lobby('Could not open this campaign. Your previous checkpoint was kept.')
@@ -326,7 +330,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     }
     syncing=true
     try{
-      const baseline=lastSent
+      const baseline=lastSent??{retired:0}
       const {players,online,events,revision,wounded,area,assist}=await rpc({op:'sync',motion:true})
       if(closed||leaving)return
       if(assist){
@@ -341,7 +345,10 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         population?.classList.toggle('starfall',starfall)
         if(starfall)toast('Starfall · Check the Bloomreach hunt under P → World board')
       }
-      if(wounded)correct(wounded,'hit')
+      if(wounded){
+        correct(wounded,'hit')
+        surface?.attach(current())
+      }
       updatePeers(current(),players)
       if(population&&online!==lastCount&&Number.isSafeInteger(online)){
         lastCount=online

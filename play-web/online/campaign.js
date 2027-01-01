@@ -208,6 +208,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       // Re-read the shared area *after* pacing. From here to after() there
       // is no await: a second pilot cannot collect the same final hit.
       surface?.before(sim.game)
+      const startZone=sim.game.zone
       const combat=metrics&&observeBoss(sim.game)
       for(const [op,...a] of inputs){
         switch(op){
@@ -253,6 +254,9 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
         }
         recheck=regular && !!reply.state
       }
+      // Cover a walk, teleport or landing in the same ordered reply, even
+      // if the next roster poll is delayed by a slow connection.
+      if(surface&&!reply.area&&startZone!==sim.game.zone)reply.area=surface.sync(true)
       return reply
     }
   }

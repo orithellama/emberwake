@@ -216,3 +216,157 @@ test('only one pilot drives a foe, its attack warning is shared, and a closer pi
   a.seat.before(a.g)
   assert.equal(first.observing,false)
 })
+
+const wire=packet=>JSON.parse(JSON.stringify(packet))
+function harvestAndHunt(g){
+  const tree=[...population(g).values()].find(s=>s.kind==='tree'&&harvestStack(g.s,s.o)==='wood').o
+  const slime=[...population(g).values()].find(s=>s.kind==='slime').o
+  chop(g,tree)
+  g.hit(slime,1000,'blade')
+  assert.equal(tree.kind,'stump')
+  assert.ok(slime.gone)
+  return [tree.id,slime.id]
+}
+function checkTile(g,[wood,mob],cut=true,dead=true){
+  const z=g.at(0,0),tree=z.objects.find(o=>o.id===wood),enemy=z.objects.find(o=>o.id===mob)
+  assert.equal(tree.kind,cut?'stump':'tree')
+  assert.equal(!!enemy.gone,dead)
+  if(!dead)assert.equal(enemy.hp,enemy.max)
+}
+
+test('a predicted kill and harvest survive delayed packets, a round trip and terrain eviction',()=>{
+  const world=overworld(null,()=>500000)
+  const a=connect(world,'a'),replica=surfaceReplica(),client=game()
+  const stale=wire(a.seat.sync())
+  replica.attach(client,stale)
+  const sent=replica.checkpoint(client)
+  const ids=harvestAndHunt(client)
+  replica.receive(client,stale,sent)
+  client.jump(1,0)
+  client.jump(0,0)
+  checkTile(client,ids)
+  a.g.jump(1,0)
+  client.jump(3,0)
+  assert.ok(!client.zones.has('0:0:0:'))
+  client.jump(1,0)
+  replica.receive(client,wire(a.seat.sync()),sent)
+  checkTile(client,ids)
+  // A covering snapshot can still undo a prediction rejected by the world.
+  replica.receive(client,wire(a.seat.sync(true)),replica.checkpoint(client))
+  checkTile(client,ids,false,false)
+})
+
+test('neighboring observers see depletions and independent returns without entering the tile',()=>{
+  let t=500000
+  const w=overworld(null,()=>t)
+  const a=connect(w,'a'),b=connect(w,'b')
+  const client=game(),replica=surfaceReplica()
+  b.g.jump(1,1)
+  client.jump(1,1)
+  const original=client.at(0,0)
+  replica.attach(client,wire(b.seat.sync()))
+  const ids=harvestAndHunt(a.g)
+  a.seat.after(a.g)
+  const update=wire(b.seat.sync())
+  assert.equal(b.seat.sync(),undefined,'idle neighborhood should not resend')
+  assert.deepEqual(update.down,[])
+  replica.receive(client,update)
+  checkTile(client,ids)
+  checkTile(b.g,ids)
+  assert.equal(original,client.at(0,0))
+  assert.equal(client.s.kills,0)
+  assert.equal(client.s.drops.harvest,0)
+  assert.equal(client.s.changes[ids[0]],undefined)
+  assert.equal(client.s.changes[ids[1]],undefined)
+  // On a fresh connection the host has timers, but no living actors in the old tile.
+  const restarted=overworld(wire(w.snapshot()),()=>t)
+  const c=connect(restarted,'c')
+  c.g.jump(1,1)
+  const rebuilt=game()
+  rebuilt.jump(1,1)
+  replica.attach(rebuilt,wire(c.seat.sync(true)))
+  checkTile(rebuilt,ids)
+  t+=119999
+  replica.receive(rebuilt,wire(c.seat.sync()))
+  checkTile(rebuilt,ids)
+  t++
+  replica.receive(rebuilt,wire(c.seat.sync()))
+  checkTile(rebuilt,ids,false,true)
+  t+=180000
+  replica.receive(rebuilt,wire(c.seat.sync()))
+  checkTile(rebuilt,ids,false,false)
+  rebuilt.jump(0,0)
+  checkTile(rebuilt,ids,false,false)
+  assert.deepEqual(restarted.snapshot(),[])
+})
+
+test('an adjacent wounded monster keeps its server position and HP on first view and entry',()=>{
+  const w=overworld(null,()=>500000),a=connect(w,'a'),b=connect(w,'b')
+  const m=a.find('slime')
+  m.x+=8
+  a.g.hit(m,5,'blade')
+  a.seat.after(a.g)
+  b.g.jump(1,0)
+  const client=game(),replica=surfaceReplica()
+  client.jump(1,0)
+  replica.attach(client,wire(b.seat.sync()))
+  const visible=client.at(0,0).objects.find(o=>o.id===m.id)
+  assert.deepEqual([visible.x,visible.hp],[m.x,m.hp])
+  client.jump(0,0)
+  assert.equal(population(client).get(m.id).o,visible)
+  assert.deepEqual([visible.x,visible.hp],[m.x,m.hp])
+  assert.equal(m.observing,undefined)
+})
+
+test('the outer ring preloads timers, skips distant motion and never leaks to an interior',()=>{
+  const w=overworld(null,()=>500000),a=connect(w,'a'),b=connect(w,'b')
+  const ids=harvestAndHunt(a.g)
+  const home=areaKey(a.g)
+  b.g.jump(2,-2)
+  const ring=wire(b.seat.sync())
+  assert.deepEqual(ring.nearby[home].down,ids)
+  assert.deepEqual(ring.nearby[home].foes,[])
+  const client=game()
+  client.jump(2,-2)
+  surfaceReplica().attach(client,ring)
+  client.jump(1,-1)
+  checkTile(client,ids)
+  b.g.jump(0,0,0,0,'cave')
+  assert.deepEqual(b.seat.sync().nearby,{})
+  b.g.jump(3,0)
+  assert.equal(b.seat.sync().nearby[home],undefined)
+})
+
+test('public pursuit cannot duplicate a foe or record its death against the wrong room',()=>{
+  const w=overworld(null,()=>500000)
+  for(const host of [true,false]){
+    const g=new Game(newGame(45))
+    g.jump(5,7,0,219)
+    const a=host?connect(w,'runner',g):null
+    if(!host)surfaceReplica().attach(g)
+    const home=areaKey(g),foe=population(g).get('0:5:7:#0').o
+    Object.assign(foe,{x:0,y:201,alert:2})
+    g.hit(foe,10,'blade')
+    a?.seat.after(g)
+    const hp=foe.hp
+    population(g,g.at(5,8))
+    g.move(0,221)
+    assert.equal(g.s.j,8)
+    assert.ok(!g.zone.objects.some(o=>o.id===foe.id))
+    g.move(0,-221)
+    assert.equal(g.s.j,7)
+    assert.equal(foe.hp,hp)
+    assert.equal(g.zone.objects.filter(o=>o.id===foe.id).length,1)
+    g.hit(foe,10000,'blade')
+    assert.ok(foe.gone)
+    assert.equal(g.s.changes[foe.id],undefined)
+    if(host)assert.deepEqual(w.snapshot(),[[home,foe.id,800000]])
+  }
+})
+
+test('old misplaced chase timers migrate to the spawn and keep the later expiry',()=>{
+  const area='413:home:0:0:0:',id='0:0:0:#25'
+  const w=overworld([['413:home:0:1:0:',id,700000],[area,id,600000]],()=>500000)
+  assert.equal(connect(w,'observer').find('slime').gone,true)
+  assert.deepEqual(w.snapshot(),[[area,id,700000]])
+})

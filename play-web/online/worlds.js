@@ -213,7 +213,14 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
         pilotId:player.id,
         // The WebSocket host warms the real client during join. Storage
         // tools and older clients may still construct the engine lazily.
-        prepare(){check();simulate()},
+        prepare(){
+          check()
+          const {game}=simulate()
+          if(terrain){
+            terrain.before(game)
+            this.welcome.area=terrain.sync(true)
+          }
+        },
         welcome:{...pilot,world:id,seed,...(mode==='official'?{}:{mode})},
         async leave(){
           if(left)return

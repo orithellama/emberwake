@@ -1235,11 +1235,12 @@ if(headless){
 }else if(online){
   landing.inert=true
   $('#hud').inert=true
-  void online.join((seed,campaign)=>{
+  void online.join((seed,campaign,attachSurface)=>{
     // Only the server creates a pilot. Never start over on a missing save.
     validate(campaign)
     if(!campaign.journey||(campaign.campaign?.seed??campaign.seed)!==seed)throw Error('Invalid online campaign')
     game=Game.resume(campaign,event)
+    attachSurface()
     run()
     recordControls(online.input,view)
   })

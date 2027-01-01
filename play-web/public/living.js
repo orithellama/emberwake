@@ -1,6 +1,6 @@
 // Only the open map and ordinary caves are public. Story encounters, farms,
 // placed objects and personal vaults belong to their original save.
-import {monsters,resources} from './world.js'
+import {monsters,resources,zoneKey} from './world.js'
 import {CLEARED} from './build.js'
 import {harvestBlocked} from './respawn.js'
 import {invalidateStreets} from './town.js'
@@ -8,10 +8,23 @@ import {peerPosition} from './peer-motion.js'
 import {eventSite,eventSpawn} from './world-event.js'
 
 export const areaKey=(g,z=g.zone)=>[g.s.seed,g.s.frontier??'home',z.key].join(':')
+// One visible tile and one prefetched tile on every side, including corners.
+// Derive this from the packet's origin, since the player may already have
+// moved by the time it arrives. Never generate terrain just to subscribe.
+export function nearbyAreas(area){
+  const [seed,planet,r,i,j,inside]=area.split(':')
+  const cells=new Map()
+  if(!inside)for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++){
+    if(!dx&&!dy)continue
+    const key=zoneKey(r,Number(i)+dx,Number(j)+dy)
+    cells.set([seed,planet,key].join(':'),Math.abs(dx)<=1&&Math.abs(dy)<=1)
+  }
+  return cells
+}
 const indexed=new WeakMap()
+const byObject=new WeakMap()
 const sightings=new WeakMap()
-export function setWorldBoss(g,wave){
-  const z=g.zone
+export function setWorldBoss(g,wave,z=g.zone){
   if(z.inside||z.r!==0||Number.isInteger(z.frontier)||!z.continent||z.estateName)return
   const site=eventSite(g.s.seed)
   if(!site||site.i!==z.i||site.j!==z.j)return
@@ -39,6 +52,9 @@ export function population(g,z=g.zone){
   for(const o of z.objects){
     if(!o.id||o.story||o.placed||o.incident||o.bed||o.raid||o.guardPost||o.nightborn||
        o.ambush!=null||o.wildDanger||o.retinue||o.boss||o.profile||o.champion||o.native?.lair)continue
+    // Settlement rebuilds shallow-copy the zone, including existing stumps.
+    const known=byObject.get(o)
+    if(known){spawns.set(o.id,known);continue}
     const timed=Number.isFinite(g.s.changes[o.id]?.returnAt)
     if(o.gone&&!timed)continue
     const kind=timed&&o.kind==='stump'?'tree':o.kind
@@ -46,14 +62,27 @@ export function population(g,z=g.zone){
     if(!mob&&!resources.includes(kind))continue
     // Retire legacy personal timers once, never reinstate a permanent clearing.
     if(timed){
-      delete g.s.changes[o.id]
+      if(z===g.zone)delete g.s.changes[o.id]
       z.regrowing?.delete(o)
       o.kind=kind;o.gone=false
       if(o.hardness)o.cuts=0
     }
-    spawns.set(o.id,{o,kind,mob,down:false,base:mob?{...o,hp:o.max,gone:false}:null})
+    const spawn={o,kind,mob,down:false,base:mob?{...o,hp:o.max,gone:false}:null}
+    spawns.set(o.id,spawn)
+    byObject.set(o,spawn)
   }
   return spawns
+}
+
+export const sharedSpawn=(g,o)=>population(g).get(o.id)?.o===o
+
+// Render-only previews may be generated on one machine alone. Commit any
+// personal save cleanup only when both simulations enter the tile.
+export function activateSpawns(g){
+  for(const [id,spawn] of population(g)){
+    if(Number.isFinite(g.s.changes[id]?.returnAt))delete g.s.changes[id]
+    if(spawn.down&&!spawn.mob)delete g.s.chops[id]
+  }
 }
 
 export function setAbsent(g,z,spawn,down){
@@ -76,7 +105,7 @@ export function setAbsent(g,z,spawn,down){
     o.kind=down&&kind==='tree'?'stump':kind
     o.gone=down&&kind!=='tree'
     if(o.hardness)o.cuts=0
-    delete g.s.chops[o.id]
+    if(z===g.zone)delete g.s.chops[o.id]
     z.regrowing?.delete(o)
     invalidateStreets(z)
   }
@@ -137,7 +166,29 @@ function trackObserver(o,now){
 // Public state never enters a campaign upload. Predict a local depletion,
 // then use a complete set of depleted IDs when the server revision changes.
 export function surfaceReplica(clock=()=>performance.now()){
-  let last,active
+  // Keep small records for nearby terrain, independent of Game's zone cache.
+  // An input can be in flight while its original zone is evicted and rebuilt.
+  const records=new Map(),prepared=new WeakSet()
+  let active,retired=0
+  function record(area){
+    let row=records.get(area)
+    if(row)records.delete(area)
+    else row={down:new Set(),predicted:new Map(),foes:[]}
+    if(records.size>=100)records.delete(records.keys().next().value)
+    records.set(area,row)
+    return row
+  }
+  function remember(area,state,baseline,starfall){
+    const row=record(area)
+    row.down=new Set(state?.down)
+    row.foes=state?.foes||[]
+    row.invasion=state?.invasion
+    row.starfall=!!starfall
+    for(const [id,stamp] of row.predicted){
+      if(stamp>(baseline?.retired??Infinity))row.down.add(id)
+      else row.predicted.delete(id)
+    }
+  }
   // A sync follows the last submitted input batch on the ordered socket.
   // Compare it to that point in the simulation, not to the later frame
   // being drawn when it arrives. Key by spawn so a new zone or a rebuilt
@@ -151,23 +202,27 @@ export function surfaceReplica(clock=()=>performance.now()){
         sent.set(s,{hp,x,y})
       }
     }
-    return {zone:g.zone,sent}
+    return {zone:g.zone,sent,retired}
   }
-  function apply(g,z,packet,baseline){
-    if(!packet||packet.area!==areaKey(g,z))return
-    setWorldBoss(g,packet.invasion)
+  function apply(g,z,packet,baseline,primary=false){
+    if(!packet)return
+    if(primary||z!==g.zone)setWorldBoss(g,packet.invasion,z)
     const sent=baseline?.zone===z?baseline.sent:null
     const spawns=population(g,z)
-    const down=new Set(packet.down),now=clock()
-    for(const [id,s] of spawns){
-      // Only a snapshot covering a local kill/harvest can overturn it.
-      if(sent&&s.down&&!sent.get(s)?.down)continue
-      setAbsent(g,z,s,down.has(id))
-    }
+    const now=clock()
+    for(const [id,s] of spawns)setAbsent(g,z,s,packet.down.has(id))
+    // A delayed preview may cover the zone we have since walked into.
+    // Never let it steer an active battle or change the player's event.
+    if(z===g.zone&&!primary)return
+    if(z===g.zone)g.starfall=packet.starfall
     for(const [id,hp,x,y,action] of packet.foes){
       const entry=spawns.get(id)
       if(!entry?.mob||entry.down)continue
       const o=entry.o,prior=sent?.get(entry)
+      if(z!==g.zone){
+        o.hp=hp;o.x=x;o.y=y
+        continue
+      }
       if(hp!==prior?.hp){
         if(hp<o.hp)o.hit=.15
         o.hp=hp
@@ -179,30 +234,63 @@ export function surfaceReplica(clock=()=>performance.now()){
       if(!predicted&&Math.hypot(o.x-x,o.y-y)>1.5){o.x=x;o.y=y}
       if(action)trackObserver(o,now)
     }
-    g.starfall=packet.starfall
+  }
+  function preview(g,z){
+    if(prepared.has(z))return
+    prepared.add(z)
+    apply(g,z,records.get(areaKey(g,z)))
+  }
+  let center,neighbors
+  function update(g,packet,baseline){
+    const {area,nearby}=packet
+    if(nearby){
+      if(center!==area){
+        center=area
+        neighbors=nearbyAreas(area)
+      }
+      for(const key of neighbors.keys())remember(key,nearby[key],baseline,packet.starfall)
+    }
+    remember(area,packet,baseline,packet.starfall)
+    for(const z of g.zones.values()){
+      const key=areaKey(g,z)
+      if(key!==area&&!(nearby&&neighbors.has(key)))continue
+      prepared.add(z)
+      apply(g,z,records.get(key),baseline,key===area)
+    }
   }
   const hooks={
+    shared:sharedSpawn,preview,
     enter(g){
+      activateSpawns(g)
       for(const {mob,o} of population(g).values())if(mob)sightings.delete(o)
-      g.starfall=false
-      apply(g,g.zone,last)
+      // Existing objects already contain the latest prediction. Replaying
+      // the last network packet here would undo a recent harvest or hit.
+      g.starfall=!!records.get(areaKey(g))?.starfall
     },
     retire(g,o){
       const spawn=population(g).get(o.id)
       if(spawn?.o!==o)return false
+      const row=record(areaKey(g))
+      row.down.add(o.id)
+      row.predicted.set(o.id,++retired)
       setAbsent(g,g.zone,spawn,true)
       return true
     }
   }
-  function attach(g,area=last){
+  function attach(g,packet){
     if(!g||active===g)return
     active=g
-    last=area
+    if(packet===null)records.clear()
     g.living=hooks
+    if(packet)update(g,packet)
+    else for(const z of g.zones.values()){
+      prepared.add(z)
+      apply(g,z,records.get(areaKey(g,z)),undefined,z===g.zone)
+    }
     hooks.enter(g)
   }
   return {attach,checkpoint,receive(g,packet,baseline){
     attach(g)
-    if(packet){last=packet;apply(g,g.zone,packet,baseline)}
+    if(packet)update(g,packet,baseline)
   }}
 }

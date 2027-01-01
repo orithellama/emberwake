@@ -47,6 +47,11 @@ async function join(world,name,delta=false){
   const info=await rpc('join',{world,name,token:name,delta})
   assert.equal(info.world,world)
   assert.equal(info.seed,413)
+  if(delta){
+    assert.ok(Array.isArray(info.area.down))
+    assert.ok(Array.isArray(info.area.foes))
+    assert.ok(info.area.nearby)
+  }
   rpc.campaign=info.campaign
   rpc.id=info.id
   rpc.canRename=info.canRename

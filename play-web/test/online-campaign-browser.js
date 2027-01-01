@@ -51,9 +51,11 @@ try{
       await route.fulfill({response,body:await response.text()+`
         window.currentState=()=>game.s
         window.swingTime=()=>game.swing?.start
-        window.kindAt=id=>game.zone.objects.find(o=>o.id===id)?.kind
+        window.kindAt=id=>view.list.find(item=>item.o.id===id)?.o.kind
+        window.walkWest=()=>pointTo(game,{x:251,y:-42},null,game.at(-1,0))
         window.tree=()=>{
-          const t=game.zone.objects.find(o=>o.kind==="tree"&&o.x===152)
+          // The eastern Copperbeech now needs level 10. Use starting Heartwood.
+          const t=game.zone.objects.find(o=>o.kind==="tree"&&o.x===-217&&!o.gone)
           const b=scene.getBoundingClientRect()
           return {id:t.id,x:b.x+(view.ox+t.x)*b.width/view.w,y:b.y+(view.oy+t.y-15)*b.height/view.h}
         }
@@ -171,10 +173,15 @@ try{
   assert.equal((await game()).hero.mask,3)
   await page.waitForTimeout(400)
   const {id,x,y}=await page.evaluate(()=>tree())
+  // Watch the same spawn from across the western border. Only the public
+  // surface should change for the observer, never their inventory.
+  assert.ok(await observer.evaluate(()=>walkWest()))
+  await observer.waitForFunction(()=>currentState().i===-1)
   assert.equal(await observer.evaluate(id=>kindAt(id),id),'tree')
   const before=await observer.evaluate(()=>currentState().bag)
   await page.mouse.click(x,y)
   await Promise.all([page,observer].map(client=>client.waitForFunction(id=>kindAt(id)==='stump',id)))
+  assert.equal(await observer.evaluate(()=>currentState().i),-1)
   // Wait for a verified replay on each connection after the shared change.
   // Entering the activity menu pauses campaign input batches.
   const required=Math.max(2,checks.length+1),watched=observerChecks.length
@@ -219,6 +226,7 @@ try{
   await page.goto(origin+'/?world=1')
   await page.locator('#landing').waitFor({state:'hidden'})
   const saved=await game()
+  assert.equal(await page.evaluate(id=>kindAt(id),id),'stump')
   assert.equal(saved.waypoints[0].name,'Dock')
   assert.ok(saved.teleportReadyAt>Date.now())
   assert.deepEqual(saved.pin,marker,'the world server must retain the same wilderness marker')

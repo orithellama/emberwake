@@ -387,7 +387,11 @@ export class Game{
       restoreResidents(s,z)
       this.zones.set(key,z)
     }
-    return this.zones.get(key)
+    const cell=this.zones.get(key)
+    // The renderer, path planner and collision checks can all see a tile
+    // before we enter it. They must use the same public spawns as gameplay.
+    if(cell!==this.current)this.living?.preview?.(this,cell)
+    return cell
   }
   loadArea(announce=true){
     const s=this.s
@@ -1152,6 +1156,9 @@ export class Game{
       if(!safe){
         const chase=z.objects.filter(o=>isThreat(o)&&!o.raider&&!o.native?.lair&&!o.raid&&!o.retinue&&!o.guardPost&&o.ambush==null&&o.alert>this.time&&distance(o,s)<74)
         for(const e of chase){
+          // Never move one player's copy of a shared spawn into a second
+          // room. Its position, damage and timer belong to its home tile.
+          if(this.living?.shared?.(this,e))continue
           z.objects.splice(z.objects.indexOf(e),1)
           next.objects=next.objects.filter(o=>o.id!==e.id)
           e.x-=W*dx;e.y-=H*dy

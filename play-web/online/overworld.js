@@ -1,4 +1,4 @@
-import {areaKey,population,setAbsent,observe,setWorldBoss} from '../public/living.js'
+import {areaKey,nearbyAreas,population,activateSpawns,sharedSpawn,setAbsent,observe,setWorldBoss} from '../public/living.js'
 import {eventSchedule} from '../public/world-event.js'
 import {huntDelay} from '../public/respawn.js'
 import {harvestSeconds} from '../public/regrowth.js'
@@ -7,17 +7,25 @@ import {harvestSeconds} from '../public/regrowth.js'
 // Never accept an object ID, damage claim or resource timer from the socket.
 export function overworld(initial,clock=Date.now,announce=()=>{}){
   const rooms=new Map()
-  let dirty=false,nextSweep=0
+  let dirty=false,nextSweep=0,revision=0
   function room(area){
-    if(!rooms.has(area))rooms.set(area,{timers:new Map(),foes:new Map(),last:clock()})
+    if(!rooms.has(area))rooms.set(area,{timers:new Map(),foes:new Map(),last:clock(),revision:++revision})
     return rooms.get(area)
   }
   for(const [area,id,until] of initial||[]){
-    if(Number.isFinite(until)&&until>clock())room(area).timers.set(id,until)
+    if(!Number.isFinite(until)||until<=clock())continue
+    // Old pursuers sometimes died one tile over. Their generated ID still
+    // names the spawn tile, even if the saved timer used the player's tile.
+    const home=/^(\d+:-?\d+:-?\d+:)[#@]/.exec(id)?.[1]
+    const key=home&&area.endsWith(':')?area.split(':',2).join(':')+':'+home:area
+    const timers=room(key).timers
+    timers.set(id,Math.max(until,timers.get(id)||0))
+    if(key!==area)dirty=true
   }
   function expire(r,t){
     for(const [id,end] of r.timers)if(end<=t){
       r.timers.delete(id)
+      r.revision=++revision
       dirty=true
     }
   }
@@ -42,7 +50,17 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
     return data
   }
   function seat(player,active,assist){
-    let game,lastSent
+    let game,lastSent,center,neighbors
+    const previews=new WeakMap()
+    // Collision checks at a seam run before the destination is active.
+    // Read the existing room without spawning a second AI or claiming it.
+    function preview(g,z){
+      const r=rooms.get(areaKey(g,z))
+      if(r?.timers.size)expire(r,clock())
+      if(previews.get(z)===r?.revision)return
+      for(const [id,spawn] of population(g,z))setAbsent(g,z,spawn,!!r?.timers.has(id))
+      previews.set(z,r?.revision)
+    }
     function refresh(g,playing=true){
       const area=areaKey(g),r=room(area),t=clock()
       expire(r,t)
@@ -50,6 +68,7 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
       const event=eventSchedule(t)
       g.starfall=!g.s.inside&&event.active
       setWorldBoss(g,event.active?event.wave:undefined)
+      previews.set(g.zone,r.revision)
       for(const [id,f] of r.foes)if(f.until<=t)r.foes.delete(id)
       for(const [id,spawn] of population(g)){
         const {o}=spawn
@@ -92,7 +111,8 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
       setAbsent(game,game.zone,s,true)
     }
     const hooks={
-      enter:refresh,
+      shared:sharedSpawn,preview,
+      enter(g){activateSpawns(g);refresh(g)},
       hit(g,o){
         if(population(g).get(o.id)?.o!==o)return
         const f=room(areaKey(g)).foes.get(o.id)
@@ -107,6 +127,7 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         if(r.timers.has(o.id))return true
         const seconds=spawn.mob?huntDelay:harvestSeconds(g.s,o)
         r.timers.set(o.id,o.worldBoss?eventSchedule(t).until:t+seconds*1000)
+        r.revision=++revision
         dirty=true
         const foe=r.foes.get(o.id)
         if(foe){
@@ -119,6 +140,7 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
       }
     }
     function before(g){
+      if(game!==g)activateSpawns(g)
       game=g
       g.living=hooks
       refresh(g)
@@ -144,6 +166,31 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
           remaining:warning?Math.max(0,o.until-g.time):0,duration}
       }
     }
+    function neighborhood(area,t){
+      if(area!==center){
+        center=area
+        neighbors=nearbyAreas(area)
+      }
+      const nearby={}
+      for(const [key,visible] of neighbors){
+        const r=rooms.get(key)
+        if(!r)continue
+        expire(r,t)
+        // The outer ring only needs depletion. Keep a wounded monster in
+        // the inner ring alive while a neighbor can still see it.
+        if(visible&&r.foes.size)r.last=t
+        if(!r.timers.size&&(!visible||!r.foes.size))continue
+        const foes=[]
+        let invasion
+        if(visible)for(const [id,f] of r.foes){
+          if(f.until<=t)continue
+          if(f.until)invasion=eventSchedule(t).wave
+          foes.push([id,f.hp,Math.round(f.x*10)/10,Math.round(f.y*10)/10])
+        }
+        nearby[key]={down:[...r.timers.keys()],foes,invasion}
+      }
+      return nearby
+    }
     function sync(forCorrection=false){
       if(!game||!active())return
       const area=areaKey(game),r=refresh(game,false)
@@ -155,17 +202,21 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         if(f.owner!==player.id)row.push(f.action||{})
         foes.push(row)
       }
+      const t=clock(),nearby=neighborhood(area,t)
       const packet={area,down:[...r.timers.keys()],foes,starfall:game.starfall}
       if(game.zone.invasion)packet.invasion=game.zone.invasion.wave
       // A late correction can be discarded by prediction. It must not
       // suppress the next ordinary update on the roster channel.
-      if(forCorrection)return packet
-      const stamp=JSON.stringify(packet)
-      if(stamp===lastSent&&clock()-sentAt<2500)return
-      lastSent=stamp;sentAt=clock()
+      if(forCorrection)return {...packet,nearby}
+      const stamp=JSON.stringify(packet),surround=JSON.stringify(nearby)
+      const refreshAll=area!==sentArea||t-sentAt>=2500
+      if(stamp===lastSent&&surround===lastNearby&&!refreshAll)return
+      if(refreshAll||surround!==lastNearby)packet.nearby=nearby
+      if(refreshAll)sentAt=t
+      lastSent=stamp;lastNearby=surround;sentArea=area
       return packet
     }
-    let sentAt=0
+    let sentAt=0,lastNearby,sentArea
     return {before,after,sync,leave(){
       game=null
       for(const r of rooms.values())for(const f of r.foes.values()){
