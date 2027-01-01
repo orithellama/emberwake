@@ -1,4 +1,4 @@
-import {W,H,hash as worldHash,random,encounterPosition} from '../world.js'
+import {W,H,areaAt,hash as worldHash,random,encounterPosition} from '../world.js'
 import {wards} from '../districts.js'
 import {span,crossingPlan} from './bridges.js'
 
@@ -69,8 +69,13 @@ export function trails(world,z,seed,site,node,course,noise,hash){
   function approach(s,side,band){
     const j=band*2+(side<0?-1:0),b=band+(side<0?-1:0)
     const i=round(s.x/W),place=site(i,j)
-    if(wards.includes(place)||place==='harbor')return []
     const x0=s.x,y0=s.y+side*span
+    // The water survey keeps historical outpost gates in place. A vacated
+    // outpost has no paved street, so paint its dry approach as a trail
+    // and give the wagon that same line instead of a detour around a plaza.
+    if(place==='outpost'&&areaAt(z.worldSeed,z.r,i,j,true,z.frontier)!=='outpost')
+      return [[x0,ridge(x0,b)],[x0,y0]]
+    if(wards.includes(place)||place==='harbor')return []
     const turn=noise(seed+302,x0,s.y,133,317)
     const bend=s.dry?side*Math.sign(turn)*(125+abs(turn)*80):noise(seed+302,x0,y0,133,317)*146
     const start={x:x0,y:y0,d:0,cost:0,rank:0}

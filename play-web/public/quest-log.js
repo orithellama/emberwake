@@ -1,5 +1,5 @@
 import {activityBar} from './delve-panel.js'
-import {objective as chapterObjective,outcome} from './campaign.js'
+import {objective as chapterObjective,outcome,surveyGoal,advanceSurveyPin} from './campaign.js'
 import {campaignTitle,campaign,currentChapter,acts,driveLock,routeLock,chapterReward} from './kingdoms.js'
 import {journeyPanel} from './journey-panel.js'
 import {onFrontier,scanSites} from './frontier.js'
@@ -93,9 +93,7 @@ function dispatchEntry({s}){
 function localQuests(game){
   const {s,w,p}=game
   const boss=surveyBosses[s.frontier]
-  const [objective,target]=!p.letter?['Find the survey log',game.goals.village]:
-    !p.cave?['Solve the cave seal',game.goals.cave]:!p.dungeon?['Solve the vault seal',game.goals.dungeon]:
-    !p.boss?['Defeat '+w.boss,game.goals.dungeon]:['Survey complete',null]
+  const [objective,target]=surveyGoal(game)
   const neon=s.frontier===15
   const detail=!p.letter?(neon?'Recover the conductor’s letter outside the house in Low Circuit.':'Find the survey log outside the house in '+w.village+'.'):
     !p.cave?(neon?'Enter Line Zero and answer the ticket gate at the shrine.':'Read the inscription at the shrine inside the cave.'):
@@ -155,15 +153,16 @@ export function storyEntries(game,letters=false){
 
 export function trackQuest(game,entry){
   const {s}=game
-  if(!entry.target||s.inside)return ''
+  if(!entry.target||s.inside&&entry.id!=='local')return ''
   const [i,j]=entry.target
-  if(s.i===i&&s.j===j&&entry.id!=='dispatch'){
+  if(s.i===i&&s.j===j&&!['dispatch','local'].includes(entry.id)){
     s.pin=null;game.emit('save')
     return 'You’re already in this region'
   }
   const pin={r:s.r,i,j,quest:entry.id,title:entry.title}
   if(entry.id==='dispatch')Object.assign(pin,{dispatch:true,season:entry.season})
   s.pin=pin
+  advanceSurveyPin(game)
   game.emit('save')
   return entry.title+' · '+coordinates(entry.target)
 }
@@ -301,7 +300,7 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
         const note=pinned?'Pin cleared':trackQuest(game,entry)
         close();toast(note)
       },'action primary')
-      track.disabled=!!s.inside
+      track.disabled=!!s.inside&&entry.id!=='local'
       if(track.disabled)track.title='Step outside to track'
       actions.append(track)
       if(entry.alternate&&!s.inside)actions.append(btn('Pin court',()=>{

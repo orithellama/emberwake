@@ -1,6 +1,6 @@
 import {localIngredient,raw} from './harvests.js'
 import {letterOption} from './field-jobs.js'
-import {culture,civicPlace,speakerFor,customs} from './cultures.js'
+import {cityOrder,culture,civicPlace,speakerFor,customs} from './cultures.js'
 import {basesOf,baseDistance,occupiedBase} from './obstacles.js'
 import {hire} from './companions.js'
 import {realm,nearestSite} from './realms.js'
@@ -233,7 +233,7 @@ function errand(game, e, p, map, shift, sky) {
   const alarm=game.zone.alarm||''
   const alerted=p.alarm!==alarm
   p.alarm=alarm
-  if (e.patrol) {
+  if (e.patrol||e.sentry) {
     activity=hour<5||hour>=21?'Night watch':'On patrol'
     sites=person.sites
   } else if (alarm) {
@@ -384,7 +384,7 @@ function moveResident(game, e, p, map, dt) {
     map.sky = weather(s)
     map.fair=s.realms&&fair(s)
   }
-  if(e.patrol&&game.zone.alarm==='defend'){
+  if((e.patrol||e.sentry)&&game.zone.alarm==='defend'){
     if(!p.enemy||p.enemy.gone||now>=p.pursueAt||!game.zone.objects.includes(p.enemy)){
       p.enemy=game.zone.objects.filter(o=>o.raid&&!o.gone).sort((a,b)=>distance(e,a)-distance(e,b))[0]
       if(p.enemy)p.route=route(map,e,p.enemy.x,p.enemy.y)
@@ -473,6 +473,15 @@ export function talk(game, e) {
   if(game.zone.alarm){
     const line=game.zone.alarm==='defend'?'Get the children inside! You can still stop the raiders.':'Leave us in peace! We need those stores for winter.'
     return say(line,[...village,['Leave',()=>{}]])
+  }
+  if(e.sentry){
+    const {army,faith}=cityOrder(game.zone)
+    const district=nearestSite(s)
+    const orders=district?.v?.rule==='rival'?court.rival:district?.v?.rule==='crown'?'your crown':court.kingdom
+    const show=()=>say(army+' · '+orders+'\nWe patrol the gates and defend the streets during raids. Anyone bearing a skull must stay inside the bank refuge.',[
+      [faith,()=>customs(game,speaker,show)],...village,['Leave',()=>{}]
+    ])
+    return show()
   }
   const hour = s.minutes % 1440 / 60
   const time = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'

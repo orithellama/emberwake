@@ -23,7 +23,7 @@ function slope(low,high,delta,width=1){
   const mix=Math.round(7*w*w*(3-2*w))
   return (delta>0?high|(low<<4):low|(high<<4))|(mix<<8)
 }
-export function climateSample(seed,r,x,y){
+export function originalClimate(seed,r,x,y){
   const [a,b,c]=bearings(seed,r)
   const u=x+1.34*(sin(.36*y+b)-sin(b))+.52*(cos(y*.83+x*.24+c)-cos(c))
   const v=y+1.48*(sin(x*.43+a)-sin(a))+.55*(sin(.73*x-y*.45+b)-sin(b))
@@ -71,4 +71,36 @@ export function climateSample(seed,r,x,y){
   if(ridge< -2)return slope(3,7,-ridge-4.26,1.42)
   if(coast>3)return slope(1,4,coast-4.01,1.32)
   return slope(3,1,drowned+.15,1.16)
+}
+
+// Beyond the landing country each point is a centre of a continuous
+// province. Unlike a repeating wave, the ranges keep their bearings far
+// off the edge of the chart. Coordinates are in regions, south positive.
+const provinces=[
+  [[-3,-14,7],[-14,-10,4],[-17,2,9],[-12,15,2],[0,17,0],[5,15,1],[14,9,8],[13,-5,5],
+    [24,1,9],[8,36,8],[49,21,7],[-28,-31,7],[24,-24,4],[-32,28,2],[-37,2,1]],
+  [[-4,-15,6],[19,-17,11],[-35,9,2],[-23,47,10],[-15,3,2],[3,14,10],
+    [15,6,6],[-20,-18,4],[29,32,11],[36,-4,4],[0,35,6]],
+  [[-10,11,1],[-22,12,0],[-7,36,4],[-51,-1,7],[-9,-12,7],[8,-15,4],
+    [12,4,5],[6,14,4],[30,20,7],[32,-21,7],[-24,-18,4]],
+  [[15,5,3],[14,-22,1],[4,-38,4],[-50,-10,6],[-14,3,6],[-9,-12,7],
+    [11,-9,1],[0,14,4],[29,29,1],[-24,26,3],[38,-6,4]]
+]
+export function climateSample(seed,r,x,y){
+  const d=x*x+y*y
+  if(d<=144||!provinces[r])return originalClimate(seed,r,x,y)
+  const [a,b,c]=bearings(seed,r)
+  const u=x+1.52*sin(.23*y+a)+.58*cos(.61*x+.49*y+b)
+  const v=y+1.73*cos(.18*x+c)+.69*sin(.66*y-.39*x+b)
+  let first=Infinity,next=Infinity,near,other
+  for(const p of provinces[r]){
+    const dx=u-p[0],dy=v-p[1],cost=dx*dx+dy*dy
+    if(cost<first){next=first;other=near;near=p[2];first=cost}
+    else if(cost<next){next=cost;other=p[2]}
+  }
+  if(d<196){
+    const local=originalClimate(seed,r,x,y)&15
+    return slope(local,near,Math.sqrt(d)-13+.25*sin(u+v),.73)
+  }
+  return slope(near,other,Math.sqrt(first)-Math.sqrt(next),2.1)
 }

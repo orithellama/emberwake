@@ -2,27 +2,29 @@ import {guildSupplies} from './guild-supplies.js'
 import {skillProgress,skillLevel,xpCap,manaGrowth,masterySteps,batchSizes} from './progression.js'
 import {fitsPack,packFull} from './pack.js'
 import {raw,costPlan,localYield,ingredientPlan} from './harvests.js'
+import {skillName} from './score-skills.js'
 
 // The original harvesting, fishing and combat records remain the source of
 // truth for their respective disciplines. New trades use a separate XP book.
 const old={
   woodcutting:['skill','wood'],mining:['skill','ore'],herbalism:['skill','gather'],
+  combat:['skill','combat'],craft:['skill','craft'],fire:['skill','fire'],
   fishing:['fishing','xp'],cooking:['fishing','cooking'],swordsmanship:['mastery','sword'],
   archery:['mastery','gun'],magic:['mastery','staff']
 }
 export const groups=['Gathering','Artisan','Combat','Advanced']
 const entries=[
-  ['Woodcutting','axe','Fell trees. Earn extra XP at levels 6, 11 and 16.','Split timber',{wood:1},{planks:3}],
-  ['Mining','pick','Mine on foot or in orbit. Earn extra mining XP at levels 6, 11 and 16.','Pan for aether',{ore:2},{crystal:1}],
+  ['Woodcutting','axe','Fell a tree or gather a fallen log for 8 XP. Trees give extra XP at levels 6, 11 and 16.','Split timber',{wood:1},{planks:3}],
+  ['Mining','pick','Mine veins for 8 XP or guild copper and iron for 12 XP. Earn extra XP at levels 6, 11 and 16. You can also mine asteroids.','Pan for aether',{ore:2},{crystal:1}],
   ['Fishing','fish','Cast up to three lines near water. Return to the floats and collect fish for XP.','Set eel traps',{wood:1},{rations:2}],
-  ['Farming','flower','Plant native crops in Craft → Nature. Gather flowers, harvest beds and tend livestock at home.','Collect seed',{flower:1},{seed:4}],
+  ['Farming','flower','Plant native crops in Craft → Nature. Harvest beds or tend crops and livestock at home.','Collect seed',{flower:1},{seed:4}],
   ['Hunting','bow','Defeat monsters, then use bait to tame wild companions.','Lay a snare',{wood:1},{hide:2}],
   ['Herbalism','shroom','Gather wild plants or mushrooms. Collect more at levels 6, 11 and 16.','Spore culture',{flower:1},{shroom:2}],
   ['Smithing','hammer','Forge blades and armor in Crafting. Repair a worn weapon in Survival.','Cast fittings',{ore:2},{parts:2}],
-  ['Alchemy','potion','Gather mushrooms and flowers, then brew tonics or mana potions in Craft → Camp.','Distil a tonic',{shroom:2},{potion:1}],
+  ['Alchemy','potion','Brew tonics or mana potions in Craft → Camp. Mix cordials in the Guild workshop.','Distil a tonic',{shroom:2},{potion:1}],
   ['Cooking','fire','Cook a catch near fire. Cooking 2 unlocks glow stew.','Bake travel bread',{shroom:1},{rations:3}],
-  ['Construction','house','Place structures and complete civic works. In the campaign, fell trees, mine ore and repair districts in War & aid → Public works.','Run the sawmill',{wood:2},{planks:7}],
-  ['Tailoring','shield','Strip fibre from berry bushes and cacti. Sew travel clothes in Survival. A lining raises maximum health.','Fit lining',{hide:2},{lining:1}],
+  ['Construction','house','Saw braces in the Guild workshop or repair districts in War & aid → Public works. Press Z to build tents, snares and settlement buildings.','Run the sawmill',{wood:2},{planks:7}],
+  ['Tailoring','shield','Tan hides and stitch leather in the Guild workshop. Sew travel clothes in Survival. A lining raises maximum health.','Fit lining',{hide:2},{lining:1}],
   ['Enchanting','relic','Refine ore for aether and defeat night creatures. Bound runes raise damage on every weapon.','Inlay a rune',{crystal:2,ore:1},{rune:1}],
   ['Swordsmanship','sword','Strike with the blade. Mastery raises melee damage.','Counter drill',{coin:4},{focus:1}],
   ['Archery','bow','Land hits with a bow, crossbow or gun. Hit an enemy to gain mastery.','Fletch a quiver',{wood:2},{quiver:1}],
@@ -30,7 +32,7 @@ const entries=[
   ['Defense','shield','Block incoming hits or parry just before impact. Wards halve incoming damage.','Brace armor',{ore:1},{ward:1}],
   ['Stealth','moon','Sneak in Survival and ambush an unaware enemy. Use the bait recipe to tame animals.','Scout tracks',{coin:4},{bait:2}],
   ['Summoning','star','Defeat night creatures, bond with animal companions, or hatch a drake.','Bind a spirit',{crystal:1,flower:1},{essence:2}],
-  ['Engineering','gear','Break ore veins, build survival equipment or repair ship systems.','Refine scrap',{ore:1,wood:1},{parts:3}],
+  ['Engineering','gear','Make clockwork parts in the Guild workshop, build survival equipment or repair ship systems.','Refine scrap',{ore:1,wood:1},{parts:3}],
   ['Piloting','warp','Fly between stations in space. Distance traveled under power earns flight experience.','Certify pilot',{coin:8},{pilot:1}],
   ['Robotics','gear','Explore new places with a Tinker beetle, assemble it in Companions, or commission ships and drones in orbit.','Build sentinel',{parts:2},{sentinel:1}],
   ['Archaeology','book','Discover new caves and vaults. Excavate meteor sites, scan fossils or decipher wreck tapes.','Restore pottery',{ore:2,flower:1},{coin:12}],
@@ -39,6 +41,7 @@ const entries=[
 ]
 export const trades=entries.map(([name,art,desc,action,cost,gain],i)=>({id:name.toLowerCase(),name,art,desc,action,cost,gain,group:groups[Math.floor(i/6)]}))
 const byId=Object.fromEntries(trades.map(t=>[t.id,t]))
+const knownSkill=id=>Object.hasOwn(old,id)||Object.hasOwn(byId,id)
 export const workshopItems={
   ...guildSupplies,
   planks:['Planks','wood','Wall and ship construction'],seed:['Seed','flower','Sow at the farm'],rations:['Rations','shroom','Feed livestock, recruits and companions'],
@@ -62,7 +65,7 @@ function account(s,id){
   return [s[book],key]
 }
 export function points(s,id){
-  if(!Object.hasOwn(byId,id))return 0
+  if(!knownSkill(id))return 0
   const [book,key]=account(s,id)
   return Math.min(xpCap,clean(book?.[key]))
 }
@@ -77,7 +80,7 @@ export function progress(s,id){
     minutes:workshopMinutes(level)}
 }
 export function train(s,id,n){
-  if(!Object.hasOwn(byId,id)||!Number.isSafeInteger(n)||n<=0)return 0
+  if(!knownSkill(id)||!Number.isSafeInteger(n)||n<=0)return 0
   const [book,key]=account(s,id)
   const current=points(s,id),earned=Math.min(xpCap-current,n)
   if(earned)book[key]=current+earned
@@ -85,7 +88,7 @@ export function train(s,id,n){
 }
 const purse=(s,k)=>Object.hasOwn(materials,k)?s.workshop:s.bag
 export const amount=(s,k)=>clean(purse(s,k)?.[k])
-export const label=k=>raw[k]?.name||materials[k]?.[0]||labels[k]||byId[k]?.name||k
+export const label=k=>raw[k]?.name||materials[k]?.[0]||labels[k]||(knownSkill(k)?skillName(k):k)
 export const describe=cost=>Object.entries(cost).map(([k,n])=>n+' '+label(k)).join(' · ')
 export const afford=(s,cost)=>Object.entries(costPlan(s,cost)).every(([k,n])=>
   (Object.hasOwn(materials,k)||Object.hasOwn(labels,k)||Object.hasOwn(raw,k))&&clean(n)===n&&amount(s,k)>=n)
@@ -99,9 +102,8 @@ export function transfer(s,cost,gain={}){
 export function supplies(s){
   return Object.entries(materials).flatMap(([id,[name,art,use]])=>s.workshop[id]?[{id,name,art,use,n:s.workshop[id]}]:[])
 }
-// Only completed field events qualify. The caller guards fresh regions,
-// harvested nodes and defeated enemies so walking back or reopening menus
-// cannot retrigger a reward.
+// Harvesting awards its own skill at the node. Delivering supplies,
+// processing them or building with them is a separate action.
 export function fieldStudy(game,event,source){
   if(event==='explore'){
     if(!source.inside)game.train('astronomy',4)
@@ -110,13 +112,6 @@ export function fieldStudy(game,event,source){
     const party=game.s.companions
     const mate=party?.roster.find(o=>o.id===party.active&&o.energy>0)
     if(mate)game.train(mate.kind==='beetle'?'robotics':mate.kind==='recruit'?'diplomacy':'summoning',6)
-  }else if(event==='harvest'){
-    const {type}=source
-    if(type==='tree'||type==='ore')game.train('construction',6*rank(game.s,'construction'))
-    if(type==='flower'||type==='cactus')game.train('farming',6)
-    if(type==='bush'||type==='cactus')game.train('tailoring',8)
-    if(type==='shroom')game.train('alchemy',4)
-    if(type==='ore')game.train('engineering',6)
   }else if(event==='defeat'&&(source.nightborn||source.crawler)){
     game.train('summoning',12)
     game.train('enchanting',8)

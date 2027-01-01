@@ -120,13 +120,15 @@ test('each biome has four distinct species, with the habitat stored when the lin
     assert.equal(Math.floor(id/4),i)
   }
 })
-test('harvests and exploration train secondary professions without buying lessons',()=>{
+test('field job tracking adds no extra harvest XP and exploration rewards only fresh regions',()=>{
   const g=play(-4)
+  const saved={...g.s.professions}
   for(const type of ['flower','bush','ore','shroom'])fieldAction(g,'harvest',{type,aether:type==='ore'})
+  assert.deepEqual(g.s.professions,saved)
   fieldAction(g,'defeat',{nightborn:true})
   g.jump(2,1)
   const before=g.s.professions.astronomy
   g.jump(2,1)
   assert.equal(g.s.professions.astronomy,before)
-  for(const id of ['engineering','tailoring','alchemy','farming','enchanting','summoning','astronomy'])assert.ok(g.s.professions[id],id)
+  for(const id of ['enchanting','summoning','astronomy'])assert.ok(g.s.professions[id],id)
 })

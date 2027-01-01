@@ -116,6 +116,36 @@ const cultures = [
 export const culture=z=>cultures[Number.isInteger(z.frontier)?4+z.frontier:z.r]||cultures[0]
 export const civicPlace=z=>(!z.inside||z.shop)&&(z.type==='harbor'||wards.includes(z.type))
 
+// The capital feeds the provincial army. Border companies maintain their
+// own banner and shrine, including when a market falls to the rival court.
+const regiments=[
+  'Pearl Lancers','Coal Legion','Sky Dragoons','Lamp Wardens',
+  'Reef Marines','Icebound Guard','Amber Spears','Crucible Corps','Mirror Guard','Thorn Rangers',
+  'Monsoon Guard','Violet Watch','Cloud Lancers','Ash Riders','Sun Guard','Canal Fleet',
+  'Lantern Corps','Saffron Riders','Pearl Divers','Relay Guard'
+]
+const orders={
+  desert:['Dune Riders','Well of Noon','The first water drawn each dawn goes to travellers.'],
+  tundra:['Rime Guard','White Hearth','We leave one fire burning through the longest night.'],
+  forest:['Longbows','Oak Circle','A sapling marks the grave of every ranger.'],
+  rainforest:['River Scouts','Temple of Rain','We pour the first rain of the season over the old river stones.'],
+  highlands:['Stone Guard','Cairn Keepers','Each traveller adds a stone to the pass.'],
+  badlands:['Ash Legion','Ember Vigil','Our altar holds a coal from the last eruption.'],
+  obsidian:['Black Shields','Glass Shrine','We read the stars in a mirror of black glass.'],
+  sulfur:['Vent Wardens','The Yellow Flame','The vents feed the lamps in our sanctuary.'],
+  wetlands:['Reed Spears','Ferry Keepers','A floating lantern guides each soul across the marsh.'],
+  coast:['Marines','Tidal Choir','We sing for returning ships at low tide.'],
+  meadow:['Pikemen','Chapel of Bread','Every oven sends its first loaf to the hungry.'],
+  elfwood:['Night Watch','The Veiled Moon','We leave night flowers at the gate for lost children.']
+}
+export function cityOrder(z){
+  const c=culture(z),local=orders[z.biome]
+  if(local&&(z.type==='borough'||z.type==='hamlet')){
+    return {army:local[0],faith:local[1],custom:local[2]}
+  }
+  return {army:regiments[c.id],faith:c.faith,custom:c.custom}
+}
+
 // The columns line up with the seven work schedules in town.js.
 const trades=[
   ['Glassblower','Ferryman','Gardener','Trail guard','Tinkerer','Cartographer','Bellsmith'],
@@ -169,6 +199,10 @@ export function dressCitizens(z,door){
     o.citizen={id:c.id,variant,name}
     if(o.resident)o.citizen.trade=trades[c.id][(o.resident-1)%7]
     if(o.resident||o.kind==='angel'||o.kind==='king'||o.role==='guard')o.prompt='Talk to '+name
+    if(o.sentry){
+      o.citizen.trade=cityOrder(z).army
+      o.prompt='Talk to '+name+' · City guard'
+    }
     if(o.merchant)o.prompt='Trade with '+name
     if(o.smith)o.prompt='Craft with '+name
     slot++
@@ -192,7 +226,8 @@ export function customs(game,speaker,back){
   const day=Math.floor(s.minutes/1440),record=game.p
   const rival='the '+c.rival.replace(/^The /,'')
   const status=a?.war?'We are at war with '+rival+'.':a?.pact>a?.beat?'Our truce with '+rival+' still holds.':c.rumor
-  const text=c.custom+'\n\n'+c.kingdom+' · '+status
+  const order=cityOrder(game.zone)
+  const text=order.custom+'\n\n'+c.kingdom+' · '+status
   const options=[['Our history',()=>{
     const again=['Back',()=>customs(game,speaker,back)]
     game.dialog(c.species+' · '+c.era,c.history,[
@@ -202,7 +237,7 @@ export function customs(game,speaker,back){
   if(a&&record&&record.offering!==day){
     options.push(['Offer 1 '+good.name,()=>{
       if(game.s!==s||game.p!==record||record.offering===day||Math.floor(s.minutes/1440)!==day)return
-      const say=body=>game.dialog(c.faith,body,[['Back',back]],{speaker})
+      const say=body=>game.dialog(order.faith,body,[['Back',back]],{speaker})
       if(!s.bag[good.id])return say('Bring one '+good.name+' from the local market or gather it here.')
       if(a.rep>=100)return say('You already have our highest standing. Keep your gift.')
       game.gain(good.id,-1)
@@ -215,7 +250,7 @@ export function customs(game,speaker,back){
   }
   options.push(['Back',back])
   const hint=record?.offering===day?'Your gift has been received. Come back tomorrow.':'One daily offering earns up to 2 standing.'
-  game.dialog(c.faith,text+'\n\n'+hint,options,{speaker})
+  game.dialog(order.faith,text+'\n\n'+hint,options,{speaker})
 }
 
 export function localVoice(game,o,text,choices=[]){

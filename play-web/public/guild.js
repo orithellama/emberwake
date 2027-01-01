@@ -2,12 +2,11 @@ import {guildQuests,guildRecipes,guildLabel,guildSkill,guildWorld,guildIngredien
 import {amount,rank} from './professions.js'
 import {adjustStack,fitsPack,packFull} from './pack.js'
 import {planetIndex} from './harvests.js'
-import {skillLevel} from './progression.js'
 import {routeLock} from './kingdoms.js'
 import {initLedger} from './lodge.js'
 
 export const guildSites={pasture:[1,0],iron:[0,1],copper:[-1,0],harbor:[0,0]}
-export const guildLevel=(s,key)=>key==='courier'?s.level:['craft','combat'].includes(key)?skillLevel(s.skill[key]):rank(s,key)
+export const guildLevel=(s,key)=>key==='courier'?s.level:rank(s,key)
 export const guildById=Object.fromEntries(guildQuests.map(q=>[q.id,q]))
 export const recipeById=Object.fromEntries(guildRecipes.map(r=>[r.id,r]))
 export const guildPoints=s=>guildQuests.reduce((n,q)=>n+(s.guild?.[q.id]?.done?q.points:0),0)

@@ -37,6 +37,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   function input(command){
     if(closed||leaving||recovering||!session)return
     if(command[4]==='pointermove'&&inputs.at(-1)?.[4]==='pointermove')inputs.pop()
+    if(command[0]==='pilot'&&command[1]==='stick'&&inputs.at(-1)?.[1]==='stick')inputs.pop()
     inputs.push(command)
     if(command[0]==='step'&&++ahead===stepsPerSecond){
       clearTimeout(lagNotice)

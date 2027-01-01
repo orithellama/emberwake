@@ -32,9 +32,11 @@ const reload = g => {
 
 test('founding an estate spends supplies once and preserves its doorstep, citizens and fast travel', () => {
   const g = begin()
+  const before = g.s.professions.construction
   build(g,0)
   assert.deepEqual([g.s.bag.wood,g.s.bag.ore,g.s.bag.coin],[194,98,290])
-  assert.equal(g.s.skill.craft,20)
+  assert.equal(g.s.professions.construction,before+32*15)
+  assert.equal(g.s.skill.craft,0)
   const house = g.zone.objects.find(o=>o.kind==='house')
   assert.ok(house.doorway && house.y<g.s.y)
   assert.equal(g.s.respawn.x,house.x)

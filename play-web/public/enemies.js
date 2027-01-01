@@ -34,6 +34,9 @@ function windup(e,p,t,ux,uy,d,second=false){
   if(!d){ux=e.facing===3?-1:1;uy=0}
   e.lookX=ux;e.lookY=uy;e.facing=ux>0?1:3
   const a=e.aim={x:ux,y:uy,length:Math.min(p.range+8,d+(e.kind==='slime'?3:23)),second}
+  // Wounded lair keepers close the gaps in the first pattern. Rotate
+  // only when the new warning starts, never while the player dodges.
+  const turn=second&&p.lair&&e.hp<e.max/2
   const alternate=e.swings%2===1
   if(second&&p.aftershock){
     a.length=0
@@ -46,15 +49,22 @@ function windup(e,p,t,ux,uy,d,second=false){
     // main circle. The renderer and hit test use this same snapshot.
     if((p.cross||alternate)&&p.flanks){
       const {offset,radius}=p.flanks
-      a.flanks=[-offset,offset].map(k=>({x:ux*a.length-uy*k,y:uy*a.length+ux*k,radius}))
+      const dx=turn?(ux-uy)*Math.SQRT1_2:ux,dy=turn?(ux+uy)*Math.SQRT1_2:uy
+      a.flanks=[-offset,offset].map(k=>({x:ux*a.length-dy*k,y:uy*a.length+dx*k,radius}))
       if(p.cross){
-        for(const k of [-offset,offset])a.flanks.push({x:ux*(a.length+k),y:uy*(a.length+k),radius})
+        for(const k of [-offset,offset])a.flanks.push({x:ux*a.length+dx*k,y:uy*a.length+dy*k,radius})
       }
     }
   }
   if(p.overshoot)a.length=d+p.overshoot
   if(p.bolt){
     a.length=p.reach
+    if(turn&&p.radial){
+      const angle=Math.PI/p.radial,c=Math.cos(angle),s=Math.sin(angle)
+      const x=ux*c-uy*s
+      uy=uy*c+ux*s
+      ux=x
+    }
     a.rays=[{x:ux,y:uy}]
     const spread=second?p.followSpread:p.spread
     const count=spread?(alternate&&p.wideFan?2:1):0
@@ -207,11 +217,13 @@ export function steer(game,e,dt,playerDistance){
     if(e.kind==='bat')e.lift=-Math.sin(Math.PI*k)*4
     if(e.kind==='reedstalker')e.lift=Math.sin(Math.PI*k)*21
     if(!ok||k>=1){
-      // A clean dive can turn back once. A charge blocked by cover ends
+      // A clean dive can turn back. A charge blocked by cover ends
       // immediately, so dodging behind a trunk also cancels the slam.
       const next=distance(e,s)
-      if(ok&&!harbor&&p.followUp&&!e.aim.second&&(p.aftershock||next<=p.range)){
+      const third=p.lair&&p.tier===1&&e.hp<e.max/2&&e.aim.second&&!e.aim.third
+      if(ok&&!harbor&&p.followUp&&(!e.aim.second||third)&&(p.aftershock||next<=p.range)){
         windup(e,p,t,(s.x-e.x)/(next||1),(s.y-e.y)/(next||1),next,true)
+        if(third)e.aim.third=true
       }else recover(e,p,t)
       e.lift=0
       if(!ok&&e.kind==='tuskboar'){

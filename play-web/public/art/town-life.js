@@ -13,6 +13,7 @@ const chores = {
 }
 const service = { inn: 'drink', bakery: 'eat', library: 'map', guild: 'map', forge: 'hammer', chapel: 'bell', tower: 'glass' }
 function task(o, game, m) {
+  if (o.sentry) return 'sentry'
   if (o.kind === 'market') {
     if (o.encounter) return ''
     // The shutters slide down at dusk. Leave a lit window for late trade.
@@ -174,6 +175,16 @@ export function townSprite(image, o, game, f) {
     }
     box(14, 17+wave, 1, 8, oak)
     dot(11+f, 23+wave, red)
+  } else if (prop === 'sentry') {
+    // A steel spear and a kite shield in the local livery.
+    box(4,8+wave,2,21,ink)
+    box(5,9+wave,1,19,oak)
+    for(let i=0;i<4;i++)box(5-(i>>1),4+i+wave,1+2*(i>>1),i===3?2:1,cream)
+    rim(16,16+wave,9,8,local?.trim||gold,local?.fabric||teal)
+    box(17,24+wave,7,1,local?.trim||gold)
+    box(19,25+wave,3,1,local?.trim||gold)
+    box(20,17+wave,1,7,cream)
+    box(18,19+wave,5,1,cream)
   } else if (prop === 'watch') {
     rim(17, 17+wave, 7, 9, gold, oak)
     box(19, 19+wave, 3, 4, cream)

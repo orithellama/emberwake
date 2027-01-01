@@ -4,7 +4,7 @@
 
 ## Housing & town building
 
-Reach Construction 15. Open My settlement (U) and choose Pin land. Follow the marker to open wilderness. Both the deed purchase and the house site must be at least 4,500 world pixels from every registered settlement and market borough. Clear threats and press U there to buy a deed and name your home. Press Z and select Settlement for permanent buildings. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.
+Train Construction at the Guild workshop by sawing braces, or open the map and select Train → Works to find a public project. Reach Construction 15. Open My settlement (U) and choose Pin land. Follow the marker to open wilderness. Both the deed purchase and the house site must be at least 4,500 world pixels from every registered settlement and market borough. Clear threats and press U there to buy a deed and name your home. Press Z and select Settlement for permanent buildings. Preview a house on dry ground and confirm with Place. Move keeps your waystone and active home checkpoint at the new door.
 
 - **Deed** 500 crowns
 - **Minimum distance** 4,500 px from town centers
@@ -16,7 +16,7 @@ Reach Construction 15. Open My settlement (U) and choose Pin land. Follow the ma
 
 A well unlocks the garden and inn. A market unlocks the forge and Crown Bank. Use the teller to move items. Collect earnings in Ledger and dismantle dependent buildings before removing a parent plot. Walls follow the village perimeter. Removing the last house clears its waystone and pauses hires until you rebuild.
 
-Open My settlement with U. Buy your deed in the wilderness and sign each later charter outdoors at home. Train Construction by harvesting trees and ore, placing structures and repairing districts in War & aid → Public works.
+Open My settlement with U. Buy your deed in the wilderness and sign each later charter outdoors at home. Train Construction by making braces in Guild quests → Workshop, building camp structures or repairing districts in War & aid → Public works.
 
 | Charter | Construction | Fee | Requirements |
 | --- | --- | --- | --- |

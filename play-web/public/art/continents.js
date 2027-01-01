@@ -175,7 +175,13 @@ function field(z){
     const key=(i-z.i)*65536+(j-z.j)
     let value=sites.get(key)
     if(value===undefined){
-      value=areaAt(z.worldSeed,realm,i,j,true)
+      value=areaAt(z.worldSeed,realm,i,j,true,z.frontier)
+      // Old roads and stream beds stay under abandoned outposts. Existing
+      // camps and bridges must still occupy the same dry ground.
+      if(!wards.includes(value)&&i*i+j*j<=144){
+        const previous=areaAt(z.worldSeed,realm,i,j,true,undefined,true)
+        if(previous!=='borough'&&previous!=='hamlet')value=previous
+      }
       sites.set(key,value)
     }
     return value
@@ -493,7 +499,7 @@ export function mapMaterial(z,x,y,distinguish=false,climateCode=false){
     // The atlas worker only has a seed and coordinates. Reconstruct the
     // town plan once per sampled tile so the roads do not stop at town.
     if(f.town===undefined){
-      const type=z.type||areaAt(z.worldSeed,z.r,z.i,z.j,true)
+      const type=z.type||areaAt(z.worldSeed,z.r,z.i,z.j,true,z.frontier)
       f.town=z.roads?z:type==='harbor'||wards.includes(type)?
         generate(z.worldSeed,z.r,z.i,z.j,'',true,undefined,undefined,z.frontier):null
     }

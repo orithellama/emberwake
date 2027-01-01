@@ -5,6 +5,7 @@ import {itemArt} from './pack-art.js'
 import {Expedition,globe,price} from './space.js'
 import {biomes,scanSites} from './frontier.js'
 import {frontierPacks} from './frontier-ecology.js'
+import {surveySpecies} from './wildlife.js'
 import {frontierSprite} from './art/frontier-fauna.js'
 import {cargoArt,localCargo} from './cargo.js'
 import {quoteCargo} from './imports.js'
@@ -28,12 +29,12 @@ export function surveyPanel(game,body,{el,action,openPanel,close,toast}){
   }
   const goods=localCargo(s),offer=quoteCargo(s,goods.id,false)
   left.append(stack(cargoArt(goods.id),goods.name,offer.buyer?'Best buyer · '+offer.buyer+' · '+offer.peak+' crowns':goods.source))
-  for(const o of frontierPacks[index]){
+  for(const o of [...frontierPacks[index],...Object.values(surveySpecies[index])]){
     const sprite=frontierSprite(o,1,3,'')
     const copy=el('canvas')
     copy.width=sprite.width;copy.height=sprite.height
     copy.getContext('2d').drawImage(sprite,0,0)
-    left.append(stack(copy,o.name,o.attack+' · '+o.hp+' base HP'))
+    left.append(stack(copy,o.name,(o.biome?o.biome+' · ':'')+o.attack+' · '+o.hp+' base HP'))
   }
   const sites=scanSites(game),complete=sites.filter(o=>o.done).length
   const survey=el('h3','','Survey · '+complete+'/3')
@@ -179,7 +180,7 @@ export function surveyPanel(game,body,{el,action,openPanel,close,toast}){
       service.append(row)
     }
     if(info.first){
-      const hint=info.first.kind==='hunt'?'Hunt '+frontierPacks[index].map(o=>o.name).join(' or ')+'.':'Complete both steps in order outdoors.'
+      const hint=info.first.kind==='hunt'?'Hunt any local patrol outdoors. Check the map for nearby species.':'Complete both steps in order outdoors.'
       service.append(el('small','',hint))
     }else{
       const report=action('Report fieldwork',()=>pay('service'),true)

@@ -3,6 +3,7 @@ import {surfaceAt,walkable} from './art/terrain.js'
 import {occupiedBase} from './obstacles.js'
 import {driveLock,routeLock} from './kingdoms.js'
 import {worlds} from './lore.js'
+import {lairAt,lairState} from './lairs.js'
 
 export const teleportDelay=24*60*1000
 export const secondsLeft=(s,now=Date.now())=>Math.max(0,Math.ceil((s.teleportReadyAt-now)/1000))
@@ -33,7 +34,10 @@ function unlocked(s,r){
 export function location(s,{r,i,j}){
   const stone=s.waystones[zoneKey(r,i,j)]
   const type=areaAt(s.seed,r,i,j,s.continent,s.frontier)
-  const name=cleanName(stone?.name)||areaName({r,i,j,type,frontier:s.frontier,seed:hash(s.seed,r,i,j,30)})
+  const site=s.continent&&lairAt({r,i,j,worldSeed:s.seed,frontier:s.frontier})
+  const name=cleanName(stone?.name)||(site&&lairState(s,site)!=='Settled'?site.name:
+    s.realms?.[r]?.sites.find(t=>t.i===i&&t.j===j)?.name||
+    areaName({r,i,j,type,worldSeed:s.seed,continent:s.continent,frontier:s.frontier,seed:hash(s.seed,r,i,j,30)}))
   return {r,i,j,type,name}
 }
 export function exploredPlaces(s){

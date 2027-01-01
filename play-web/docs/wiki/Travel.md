@@ -191,4 +191,4 @@ Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Open Place
 - **Gravity** Lower gravity lengthens dodges
 - **Vesper** Shuttle from the capital
 
-Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.
+Find waystones at the main settlements and a few remote crossings. A roadside fire sets a checkpoint when you rest. Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.

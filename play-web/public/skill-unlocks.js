@@ -76,6 +76,9 @@ export function skillUnlocks(t,s){
     for(const pitch of argumentsByLevel)add(pitch.level,pitch.name,'coin','Stronger bargaining argument · “'+pitch.line+'”')
   }
   if(t.id==='construction'){
+    add(1,'Repair a district','house','War & aid → Public works · Pin a job and bring the supplies to the district. Earn 52 XP per Construction level.')
+    add(1,'Trail tents and briar snares','hammer','Build outdoors with Survival 5. Earn 18 XP per Construction level for each structure.')
+    add(10,'Supply chests, drying racks and work benches','hammer','Build outdoors with Survival 5.')
     for(const c of charters)if(c.level)add(c.level,c.name+' charter','house',
       (c.fee?c.fee.toLocaleString('en-US')+' crowns · ':'')+c.terms)
   }

@@ -1,5 +1,6 @@
 import {address,acts,campaign,chapterReward,rewardText,replies,currentChapter,driveLock,endings,orders,placeName} from './kingdoms.js'
 import {storyBosses,storyEnemy,realmBosses} from './boss-roster.js'
+import {onFrontier} from './frontier.js'
 import {moves} from './enemies.js'
 import {ingredientPlan} from './harvests.js'
 import {distance,monsters} from './world.js'
@@ -66,6 +67,28 @@ export function chapter(game){
   return m
 }
 const here=(game,m)=>game.s.i===m.pos[0]&&game.s.j===m.pos[1]
+// The local seals are a separate quest from the travelling campaign. Keep
+// the journal, the compass and the map on the same step, including indoors.
+export function surveyGoal(game){
+  const {p,goals}=game
+  if(p.boss)return ['Survey complete',null]
+  if(!p.letter)return ['Find the survey log',goals.village,'letter']
+  if(!p.cave)return ['Solve the cave seal',goals.cave,'cave']
+  if(!p.dungeon)return ['Solve the vault seal',goals.dungeon,'dungeon']
+  return ['Defeat '+game.w.boss,goals.dungeon,'guardian']
+}
+export function advanceSurveyPin(game){
+  const {s}=game
+  if(!onFrontier(s)||s.pin?.quest!=='local')return
+  const [title,pos]=surveyGoal(game)
+  if(!pos)s.pin=null
+  else Object.assign(s.pin,{title,i:pos[0],j:pos[1]})
+}
+export function vaultHint(game){
+  if(game.p.boss)return 'Defeated · See Dungeons for rematches'
+  if(game.p.dungeon)return 'Awake · Enter the vault'
+  return onFrontier(game.s)?'Sealed · '+surveyGoal(game)[0]:'Sealed · Follow J → Story'
+}
 export function chapterGoal(game){
   const {s}=game,e=currentChapter(s),m=chapter(game)
   if(!e)return ['Explore the star sea',null]
@@ -74,15 +97,31 @@ export function chapterGoal(game){
     return [!s.gear.warp?'Craft the warp drive':'Travel to '+placeName(e.world),[p.i,p.j],'ship']
   }
   const left=e.count?' · '+Math.min(s.journey.count,e.count)+'/'+e.count:''
-  return [e.name+left,m.pos,e.guardian?'guardian':e.depth?(e.place==='ruins'?'dungeon':'cave'):'letter']
+  const title=e.boss&&s.changes[m.id+'-chief']?'Search the fallen':e.name+left
+  return [title,m.pos,e.guardian?'guardian':e.depth?(e.place==='ruins'?'dungeon':'cave'):'letter']
 }
 function inside(game,e){
   return e.depth?game.zone.depth===e.depth:e.guardian?game.s.inside==='dungeon':!game.s.inside
 }
 export function chapterTarget(game){
   const {zone:z,s}=game,m=chapter(game)
+  if(onFrontier(s)&&s.pin?.quest==='local'){
+    if(!game.isPinnedHere())return s.inside?z.objects.find(o=>o.exit):null
+    const kind=surveyGoal(game)[2],door=kind==='guardian'?'dungeon':kind
+    const mark=z.objects.find(o=>!o.gone&&(!s.inside?o.kind===door&&!o.saga:
+      s.inside!==door?o.exit:kind==='guardian'?o.boss:o.puzzle===door))
+    if(mark)return {...mark,pin:true}
+  }
   if(s.pin?.r===s.r&&!s.inside)return
-  if(!m||!here(game,m))return s.inside?z.objects.find(o=>o.exit):null
+  if(!m||!here(game,m)){
+    if(z.depth)return z.objects.find(o=>!o.gone&&o.champion)
+    if(s.inside==='dungeon'){
+      const boss=z.objects.find(o=>!o.gone&&(o.champion||o.boss))
+      if(boss?.champion||boss&&game.p.dungeon)return boss
+      if(boss&&onFrontier(s)&&game.p.cave)return z.objects.find(o=>o.puzzle==='dungeon')
+    }
+    return s.inside?z.objects.find(o=>o.exit):null
+  }
   const e=m.entry
   if(!inside(game,e)){
     if(s.inside&&!z.depth)return z.objects.find(o=>o.exit)
@@ -274,6 +313,7 @@ export function objective(game){
   if(address(s)!==e.world)return (driveLock(s)||!s.gear.warp?'Fit the warp drive. ':'')+
     'Take off and ascend. In Chart, select '+placeName(e.world)+(e.world>=4?' and land from orbit.':' and choose Warp.')+
     ([11,14].includes(e.world)?' Buy a gas mask in Ship → Kit first.':'')
+  if(e.boss&&s.changes[chapter(game).id+'-chief'])return storyAftermath(e.depth)
   const profile=e.boss?storyBosses[e.boss]:e.guardian?realmBosses[e.world]:null
   const extra=profile?'\n'+profile.name+' · '+profile.hp.toLocaleString('en-US')+' HP · '+profile.cue:
     e.waves?'\nHold the marked circle for 8 seconds per wave and defeat its attackers. '+relief(s.journey,e):
@@ -282,6 +322,11 @@ export function objective(game){
     e.kit==='sub'?'\nIn orbit, open Ship → Kit. Bring 160 crowns, 12 ore, 4 aether and 1 star glass. Finish a planet survey for star glass.':
     e.kit==='dive'?'\nIn orbit, open Ship → Kit. Bring 45 crowns, 4 ore and 1 aether. A submarine also includes the suit.':''
   return e.task+extra
+}
+
+export function storyAftermath(depth){
+  return (depth?'Clear the remaining enemies on floor B'+depth+'. ':'')+
+    'Return to the marked story site and choose Search the fallen.'
 }
 
 export function readChapter(game,o){

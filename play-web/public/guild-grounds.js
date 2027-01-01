@@ -52,7 +52,6 @@ export function harvestSeam(game,o,bonus=0){
   retire(game,o)
   game.pop(o,'+1 '+game.itemName(id))
   game.xp(12+bonus+(game.starfall?4:0),'ore')
-  game.train('engineering',6)
   guildAction(game,'mine',o.guildOre)
   fieldLedger(game,'harvest',{type:'ore',id})
   game.sound('mine')

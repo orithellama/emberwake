@@ -1003,7 +1003,7 @@ export class View{
         g.lineWidth=3;g.strokeStyle='#271930';g.stroke();g.fillStyle=target.pin?'#7df4e7':'#ffda55';g.fill();g.restore()
       }else if(target.kind&&Math.hypot(dx,dy)>36){
         const yy=target.y+oy-(target.kind==='ship'?84:target.kind==='dungeon'?83:target.kind==='letter'?41:57)
-        this.text('▼',target.x+ox,yy+Math.sin(t*3)*2,'#ffdd61',10)
+        this.text('▼',target.x+ox,yy+Math.sin(t*3)*2,target.pin?'#7df4e7':'#ffdd61',10)
       }
     }
   }

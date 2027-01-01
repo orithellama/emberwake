@@ -6,6 +6,8 @@ import {areaAt,H,monsters} from '../public/world.js'
 import {pointTo,follow,hasPath} from '../public/path.js'
 import {occupiedBase} from '../public/obstacles.js'
 import {moveStack} from '../public/pack.js'
+import {wilderness} from '../public/charters.js'
+import {landscape,terrainBlock} from '../public/art/continents.js'
 
 test('the north road reaches a populated town on foot even with different world seeds',()=>{
   for(let seed=0;seed<60;seed++){
@@ -127,9 +129,16 @@ test('older saves move both the player and their stocked chest clear of a new ba
 
 test('pursuit, projectile positions and hit cooldowns persist across wilderness seams',()=>{
   const g=new Game(newGame(45))
-  let j=3
-  while(!['meadow','forest','coast','highlands'].includes(areaAt(45,0,5,j+1,true)))j++
+  // The two adjoining rainforests meet on dry ground away from town guards.
+  const j=7,next=g.at(5,j+1)
   g.jump(5,j,0,H/2-1)
+  assert.equal(g.s.y,H/2-1)
+  for(const [zone,y] of [[g.zone,H/2-1],[next,-H/2],[next,-H/2+1]]){
+    assert.ok(wilderness(zone))
+    assert.ok(!['wood','water'].includes(landscape(zone,0,y)))
+    assert.equal(terrainBlock(zone,0,y),'')
+    assert.ok(!occupiedBase(zone,0,y))
+  }
   g.hurt=.26
   const e={id:'chaser',kind:'bat',hp:30,max:30,homeX:0,homeY:176,x:0,y:H/2-19,alert:2}
   assert.ok(monsters.includes(e.kind))
@@ -137,10 +146,12 @@ test('pursuit, projectile positions and hit cooldowns persist across wilderness 
   previous.objects.push(e)
   g.fx.push({bolt:true,x:5,y:H/2-13,dx:1,dy:0,life:1,ttl:1})
   g.move(0,H/2+1)
+  assert.equal(g.zone,next)
   assert.ok(!previous.objects.includes(e))
   assert.ok(g.zone.objects.includes(e))
   assert.equal(g.fx[0].y,-H/2-13)
   assert.equal(g.hurt,.26)
   g.move(0,-H/2-1)
+  assert.equal(g.zone,previous)
   assert.equal(g.zone.objects.filter(o=>o.id===e.id).length,1)
 })

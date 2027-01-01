@@ -167,6 +167,14 @@ test('a saved chest on a new street moves off the road once and keeps its suppli
   assert.equal(loaded.zone.objects.filter(o=>o.camp?.type==='chest').length,1)
 })
 
+test('a campfire trains Firemaking, a tent trains Construction and neither trains Crafting',()=>{
+  const g=game(),s=g.s,before=s.professions.construction
+  build(g,'fire')
+  assert.deepEqual([s.skill.fire,s.professions.construction,s.skill.craft],[15,before,0])
+  build(g,'tent')
+  assert.deepEqual([s.skill.fire,s.professions.construction,s.skill.craft],[15,before+18*10,0])
+})
+
 test('multiple campfires survive area rebuilds, use existing shelter rules and are packed once',()=>{
   const g=game()
   const a=build(g,'fire'),b=build(g,'fire')
@@ -199,6 +207,7 @@ test('multiple campfires survive area rebuilds, use existing shelter rules and a
 
 test('quick camp validates both sites and the combined cost before building, even with mixed timber',()=>{
   const g=game(),s=g.s
+  const before=s.professions.construction
   const x=s.x+40,y=s.y+48
   assert.equal(buildIssue(g,'camp',x,y,true),'')
   s.bag.wood=6
@@ -213,7 +222,9 @@ test('quick camp validates both sites and the combined cost before building, eve
   assert.equal(s.bag.wood,6)
   assert.equal(s.outposts.length,0)
   npc.gone=true
+  assert.deepEqual([s.skill.fire,s.professions.construction],[0,before])
   assert.equal(placeCamp(g,'camp',x,y,true),'')
+  assert.deepEqual([s.skill.fire,s.professions.construction,s.skill.craft],[15,before+18*10,0])
   assert.equal(s.bag.wood,0)
   assert.equal(s.bag.raw1tree,0)
   assert.equal(s.bag.flower,22)

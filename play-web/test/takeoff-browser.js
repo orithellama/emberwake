@@ -33,7 +33,7 @@ for(const [engine,width,height] of sizes){
     await at('.departureCard').waitFor()
     await shot('locked')
     assert.equal(await at('.voyage').count(),0)
-    await press('Repair ship')
+    await click(at('#panel').getByRole('button',{name:'Repair ship',exact:true}))
     await press('Board')
     await at('#location:has-text("Crew deck")').waitFor()
     await press('Menus (N)');await press('Take off')

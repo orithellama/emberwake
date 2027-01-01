@@ -293,23 +293,29 @@
 .atlasTrainTab canvas{width:19px;margin-right:5px}
 .atlasTraining .atlasHuntCard{background:linear-gradient(120deg,#294358,#22243f);border-color:#508786}
 .atlasTraining .atlasHuntCard small{color:#9deedc}
+.atlasSkillNav{display:flex;gap:4px;padding-block:3px}
+.atlasSkillNav .atlasFilter{color:var(--mint);background:#294358}
+.atlasDetails .atlasLesson{background:linear-gradient(120deg,#34475c,#29243f);border-color:#507b89;min-width:0}
+.atlasDetails .atlasLesson small{color:#ace6dc}
+.atlasDetails .atlasLesson canvas{width:clamp(28px,5cqh,44px)}
+.atlasCivic{color:#d9bbda;font-size:.9em;overflow-wrap:anywhere}
 .atlasTraining>small{display:block;padding:2px 4px}
 .atlasBossTab canvas{width:19px;margin-right:5px}
 .atlasBossTab{background:#672840;color:#ffcc9f;box-shadow:inset 0 0 0 1px #cd6267}
 .atlasBossTab[aria-pressed=true]{background:#9a3b46}
 .atlasBossTitle{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--gold);padding:4px}
 .atlasBossTitle small{color:var(--mint)}
-:is(.atlasBossCard,.atlasHuntCard){
+:is(.atlasBossCard,.atlasHuntCard,.atlasLesson){
   width:100%;display:flex;gap:6px;align-items:center;text-align:left;justify-content:flex-start;
   margin:5px 0;background:linear-gradient(120deg,#6f293e,#441f36);border:1px solid #c1616c;
   padding:8px 4px;border-radius:5px
 }
 .atlasBossCard.defeated{background:#294358;border-color:#79ccb9}
-:is(.atlasBossCard,.atlasHuntCard) canvas{width:52px}
-:is(.atlasBossCard,.atlasHuntCard) div{flex:1;min-width:0;overflow-wrap:anywhere;display:grid;gap:2px}
-:is(.atlasBossCard,.atlasHuntCard) strong{font-weight:400;font-size:22px;color:#ffdda1}
-:is(.atlasBossCard,.atlasHuntCard) .atlasGo{color:var(--gold);font-size:28px}
-:is(.atlasBossCard,.atlasHuntCard) small{color:#ffc5cb}
+:is(.atlasBossCard,.atlasHuntCard,.atlasLesson) canvas{width:52px}
+:is(.atlasBossCard,.atlasHuntCard,.atlasLesson) div{flex:1;min-width:0;overflow-wrap:anywhere;display:grid;gap:2px}
+:is(.atlasBossCard,.atlasHuntCard,.atlasLesson) strong{font-weight:400;font-size:22px;color:#ffdda1}
+:is(.atlasBossCard,.atlasHuntCard,.atlasLesson) .atlasGo{color:var(--gold);font-size:28px}
+:is(.atlasBossCard,.atlasHuntCard,.atlasLesson) small{color:#ffc5cb}
 .atlasBossCard.defeated small{color:var(--mint)}
 .atlasBossIndex>small{display:block;padding:6px}
 @container (min-height:621px) and (min-width:901px){
@@ -369,12 +375,12 @@
   .atlasDetails .atlasFilter{padding:0 1px;font-size:16px}
   .atlasDetails .atlasFilter canvas{display:none}
   .atlasDetails.layersOpen .atlasRegion,.atlasDetails:not(.layersOpen) .atlasLayers{display:none}
-  :is(.atlasBossCard,.atlasHuntCard){padding:4px 2px;gap:3px;line-height:1;font-size:17px}
-  :is(.atlasBossCard,.atlasHuntCard) canvas{width:35px}
-  :is(.atlasBossCard,.atlasHuntCard) strong,.atlasBossTitle{font-size:18px}
-  :is(.atlasBossCard,.atlasHuntCard) .atlasGo{font-size:19px}
+  :is(.atlasBossCard,.atlasHuntCard,.atlasLesson){padding:4px 2px;gap:3px;line-height:1;font-size:17px}
+  :is(.atlasBossCard,.atlasHuntCard,.atlasLesson) canvas{width:35px}
+  :is(.atlasBossCard,.atlasHuntCard,.atlasLesson) strong,.atlasBossTitle{font-size:18px}
+  :is(.atlasBossCard,.atlasHuntCard,.atlasLesson) .atlasGo{font-size:19px}
   .atlasBossTitle{padding:2px}
-  :is(.atlasBossCard,.atlasHuntCard) div{gap:1px}
+  :is(.atlasBossCard,.atlasHuntCard,.atlasLesson) div{gap:1px}
   .atlasRegion:has(.atlasBossCard) .atlasQuick{display:none}
   .atlasDetails .atlasLayerHint{display:block;grid-column:span 2;padding:5px 3px}
   .atlasLayers{gap:4px}

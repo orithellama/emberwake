@@ -10,6 +10,7 @@ import {exactRegion,openSite,resettle} from './estate-fixtures.js'
 function start(){
   const g=new Game(newGame(420))
   openSite(g,50)
+  assert.deepEqual([g.s.x,g.s.y],[50,-120],'The test site must not displace the builder')
   resettle(g,'Village')
   Object.assign(g.s.bag,{wood:200,ore:100,coin:500})
   return g

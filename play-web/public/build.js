@@ -58,6 +58,7 @@ export function buildPages(){
       const p=plans[type]
       return {id:'outpost-'+type,name:p.name+' · Camp',category:'Crafting',art:['icon',p.icon],description:p.help,
         source:'Choose '+p.name+' in Build mode. Use the finished structure up close.',stats:{Cost:costText(p.cost,categories),Range:'128 px',
+          Training:type==='fire'?'15 Firemaking XP':'18 × Construction level in Construction XP',
           Campaign:type==='fire'?'Available immediately':['tent','snare'].includes(type)?'Survival 5':'Survival 5 · Construction 10'}}
     })]
 }
@@ -289,8 +290,11 @@ export function placeCamp(game,type,x,y,flip=false){
     updateNight(game,0)
   }
   for(const p of parts){
-    game.xp(p.type==='fire'?15:9,p.type==='fire'?'fire':'craft')
-    game.train?.('construction',(p.type==='fire'?6:18)*construction(s))
+    if(p.type==='fire')game.xp(15,'fire')
+    else{
+      game.train('construction',18*construction(s))
+      game.xp(9)
+    }
     game.pop(p,plans[p.type].name,'#91ffcf')
   }
   invalidateStreets(z)

@@ -291,7 +291,9 @@ Chop down a tree before clearing its stump. If you want the materials, pick up l
 
 ### From tent to town
 
-You can light a fire immediately. Reach Survival 5 through harvesting, hunting and fishing to build a tent or snare. Other camp gear requires Construction 10. Earn Construction experience by harvesting timber and ore, placing structures and repairing public works. Check **L → Growth** for the requirements of your next charter. A camp is optional. Village and City are stages of the same settlement. When you meet the requirements, choose **My settlement → Plans → Upgrade** at home.
+You can light a fire immediately for 15 Firemaking XP. Start Construction at level 1 with **J → Guild quests → Workshop → Saw braces** for 14 XP per three pieces of wood. For larger jobs, open **War & aid → Public works**, pin a district and bring supplies to the site. Each repair earns 52 XP per Construction level.
+
+Reach Survival 5 through harvesting, hunting and fishing to build a tent or snare. Other camp gear requires Construction 10. Each structure earns 18 XP per Construction level. Quick camp awards Construction for the tent and Firemaking for the fire. Check **L → Growth** for the requirements of your next charter. A camp is optional. Village and City are stages of the same settlement. When you meet the requirements, choose **My settlement → Plans → Upgrade** at home.
 
 | Charter | Construction | Crowns | Requirements |
 | --- | ---: | ---: | --- |
@@ -366,13 +368,13 @@ Press **K** or tap your portrait. Choose one of 27 skills to see field activitie
 
 Direct hits give **3 weapon skill XP**. Bows, crossbows and guns train Archery. Earn an extra point for every 4 HP removed from elites, 5 from bosses, lair keepers or veterans, or 12 from other native creatures with at least 100 maximum HP. The bonus counts whole groups per hit. Overkill and damage over time give no bonus. For example, a 60 HP hit on an elite earns 18 XP.
 
-At 8 XP each, six trees or logs earn the 48 Woodcutting XP for **Split timber**. Ordinary veins grant 8 Mining XP, guild copper and iron grant 12, and both also train Engineering. On a tree or vein, the last strike earns up to 7 additional XP. Swing timing and yield stay fixed. Logs always give 8 XP.
+At 8 XP each, six trees or logs earn the 48 Woodcutting XP for **Split timber**. Ordinary veins grant 8 Mining XP. Guild copper and iron grant 12. On a tree or vein, the last strike earns up to 7 additional XP. Swing timing and yield stay fixed. Logs always give 8 XP.
 
 - **Skill level** adds 1 XP at each of levels 6, 11 and 16 in Woodcutting or Mining.
 - **Equipment** adds 1 XP per matching tool point, up to 3 XP.
 - **Field gear** adds 1 XP per tree with Bark splitter or per vein with Ember bearing.
 
-Finding aether when refining ore grants 12 Enchanting XP. Search unexplored regions to train Astronomy and travel with a fed Tinker beetle to train Robotics.
+Gather wild plants for Herbalism, harvest planted beds for Farming and brew tonics for Alchemy. Light a torch in **Survival** for 6 Firemaking XP. Make clockwork parts in the Guild workshop to train Engineering. Finding aether when refining ore grants 12 Enchanting XP. Search unexplored regions to train Astronomy and travel with a fed Tinker beetle to train Robotics.
 
 At level 2, each of the 24 professions unlocks a supply recipe in **Menus → Professions**. These cost supplies and game time and grant no XP. Recipes in **J → Guild quests → Workshop** award the listed skill XP. At levels 10, 25, 50, 75 and 99 choose batches of 2, 3, 5, 10 and 25 in Professions. Each batch costs the same time and materials as making the recipes separately. Tailoring and Enchanting instead raise the lining and rune limits by one per milestone. Each milestone also grants Combat +2 base damage, Crafting one more tonic per brew or Firemaking a 15-minute shorter camp rest when you reach it in that skill.
 

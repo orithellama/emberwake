@@ -22,7 +22,7 @@ const supplies={
 const state=(s,q)=>s.guild[q.id]?.done?'Complete':s.guild[q.id]?.step===q.steps.length?'Deliver':
   s.guild[q.id]?'Active':guildLock(s,q)?'Locked':'Available'
 
-export function guildPanel(game,body,{el,btn,openPanel,close,toast,entry}){
+export function guildPanel(game,body,{el,btn,openPanel,close,toast,entry,recipe}){
   if(entry==='hunts')return lodgePanel(game,body,{el,btn,openPanel,close,toast})
   const {s}=game
   const view=memory.get(game)||{quest:guildQuests[0].id,recipe:guildRecipes[0].id}
@@ -214,5 +214,5 @@ export function guildPanel(game,body,{el,btn,openPanel,close,toast,entry}){
     loot(scroll,rec?.done?'Rewards received':'Rewards',q.rewards,q.xp)
     for(const r of guildRecipes)if(r.requires===q.id)scroll.append(btn('Unlocks '+r.title+' ›',()=>choose(true,r.id),'guildLink'))
   }
-  draw(true)
+  choose(!!recipe,recipe)
 }

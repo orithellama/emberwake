@@ -8,6 +8,7 @@ import {answerSignal,contactInfo,settleContact,contactSignal,envoys} from '../pu
 import {fieldAction} from '../public/field-jobs.js'
 import {shoals} from '../public/fish-species.js'
 import {frontierPacks} from '../public/frontier-ecology.js'
+import {surveySpecies} from '../public/wildlife.js'
 
 function pilot(){
   const game=new Game({...newGame(413),journey:{step:campaign.length}})
@@ -37,7 +38,7 @@ function fulfill(g){
     assert.equal(contactInfo(g).first.kind,step.kind)
     for(let n=0;n<step.need;n++){
       if(step.point)g.jump(...step.point)
-      else if(step.kind==='hunt')fieldAction(g,'defeat',{native:frontierPacks[i][0]})
+      else if(step.kind==='hunt')fieldAction(g,'defeat',{native:n?Object.values(surveySpecies[i])[0]:frontierPacks[i][0]})
       else if(step.kind==='explore')g.jump(24+n,-3)
       else if(step.kind==='fish')g.recordCatch(4*shoals.findIndex(o=>o.key==='planet'+i),20)
       else fieldAction(g,'harvest',{type:step.kind,id:'raw'+(4+i)+step.kind})

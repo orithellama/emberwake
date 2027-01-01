@@ -1,17 +1,17 @@
 import {scoreSkills,skillName} from '../public/score-skills.js'
 import {points} from '../public/professions.js'
-import {skillLevel,xpCap} from '../public/progression.js'
+import {skillLevel} from '../public/progression.js'
 import {acts,campaign} from '../public/kingdoms.js'
 import {guildQuests} from '../public/guild-data.js'
 import {stories} from '../public/lodge-data.js'
 
 const count=(value,max=2147483647)=>Number.isSafeInteger(value)&&value>0?Math.min(value,max):0
 const names=new Intl.Collator('en',{sensitivity:'base'})
-const skillsById=scoreSkills.map(id=>({id,name:skillName(id),core:['combat','craft','fire'].includes(id)}))
+const skillsById=scoreSkills.map(id=>({id,name:skillName(id)}))
 
 export function skillSummary(s){
-  return skillsById.map(({id,name,core})=>{
-    const xp=core?count(s.skill?.[id],xpCap):points(s,id)
+  return skillsById.map(({id,name})=>{
+    const xp=points(s,id)
     return {id,name,level:skillLevel(xp),xp}
   })
 }

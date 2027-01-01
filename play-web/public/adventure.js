@@ -326,7 +326,7 @@ export function outgoing(game,e,damage,tool,castElement){
   const skill=tool==='sword'?'swordsmanship':tool==='staff'?'magic':'archery'
   let force=damage*(.65+.35*Math.min(1,(a.condition[tool]??100)/25))
   let shatter=false
-  if(a.stealth&&tool==='sword'&&!e.boss&&!e.champion&&!(e.alert>game.time)){
+  if(a.stealth&&tool==='sword'&&!e.boss&&!e.champion&&!e.native?.lair&&!(e.alert>game.time)){
     const dx=game.s.x-e.x,dy=game.s.y-e.y
     const behind=dx*(e.lookX??(e.facing===3?-1:1))+dy*(e.lookY||0)<0
     if(behind){
@@ -367,7 +367,7 @@ const crafts={
   cloak:['Fleece cloak','feather',{flower:3,wood:1},'Warms by 35 and resists frost.','tailoring'],
   mantle:['Heat mantle','fire',{flower:2,ore:2},'Cools by 34 and resists fire.','tailoring'],
   suit:['Pressure suit','shield',{ore:3,crystal:1},'Uses less air, stabilizes lunar temperature and resists sparks.','tailoring'],
-  torch:['Torch','fire',{wood:1},'Burns for three minutes. Adds a little warmth.','woodcutting'],
+  torch:['Torch','fire',{wood:1},'Burns for three minutes. Adds a little warmth. Earn 6 Firemaking XP.','fire'],
   lantern:['Lantern','sun',{ore:2,crystal:1},'Steady light with no fuel cost. Hunters can still find you.','engineering'],
   dynamo:['Field generator','warp',{wood:2,ore:3,crystal:2},'A portable shelter with a water tap, air pump and light. Move the unit to redeploy.','engineering'],
   air:['Spare oxygen','crystal',{crystal:1},'One canister restores 70 air. Carry up to five.','engineering'],
@@ -638,7 +638,7 @@ export function adventurePanel(game,body,show,close){
       group('Stamina '+pct(a.stamina)+' · '+mana)
       choice('stance','shield','Guard & stealth',a.stealth?'Sneaking':'Ready','R · Guard    V · Sneak',[
         'Guard costs 14 stamina, or 10 with a shield. Face the foe and guard for 0.9 seconds. Parry in the first 0.24 seconds, then strike within two seconds to break armor faster.',
-        note('Move to aim. Sneaking quiets your steps. Approach an unaware foe from behind and strike with your sword for a backstab.')],
+        note('Sneak behind an unaware foe. Strike with a sword for 2.6× damage and 8 Stealth XP. Stealth slows your steps. Beams still spot you.')],
         [button(a.stealth?'Stop sneaking':'Sneak',()=>{sneak(game);close()},false,true)])
       group('Maintenance')
       choice('edge','saber','Sharp edge',a.edge+' hits','+24% blade power',

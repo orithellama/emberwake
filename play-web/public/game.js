@@ -6,7 +6,7 @@ import {allowStrike,applyDamage,courtEvent,initDelves,enterDelve,finishDelve,run
 import {storePrompt} from './stores.js'
 import {weather} from './climate.js'
 import {climateSample,terrains} from './geography.js'
-import {initJourney,chapter,chapterTarget,readChapter,stageChapter,chapterGoal,guardianFall,tickChapter,paintChapter} from './campaign.js'
+import {initJourney,chapter,chapterTarget,readChapter,stageChapter,chapterGoal,guardianFall,tickChapter,paintChapter,advanceSurveyPin,vaultHint,storyAftermath} from './campaign.js'
 import {driveLock} from './kingdoms.js'
 import {prepareHunt,retire,refreshHunt,trackHarvest} from './respawn.js'
 import {shapeCavern,tickCavern,clearGallery,readEcho,depthAt} from './caverns.js'
@@ -255,7 +255,7 @@ export class Game{
     if(id==='magic'&&level>before)s.adventure.mana+=(level-before)*manaGrowth.magic
     // Keep frequent combat hits quiet between milestones. Float gathering
     // progress above the loot label so rare drops keep their own message.
-    if(level>before||['woodcutting','mining','herbalism','fishing'].includes(id)){
+    if(level>before||['woodcutting','mining','herbalism','fishing','fire','construction'].includes(id)){
       const text=level>before?label(id)+' Lv. '+level:'+'+earned+' '+label(id)+' XP'
       // One kill can raise both weapon mastery and hunting. Give each
       // its own line, keeping at most two notices after a burst of gains.
@@ -357,7 +357,13 @@ export class Game{
     const fresh=!s.seen[this.zone.key]
     s.seen[this.zone.key]=true
     if(s.continent&&!s.inside&&!s.i&&!s.j)s.waystones[this.zone.key]={i:0,j:0,r:s.r,x:0,y:-42,name:this.w.name}
-    if(!s.inside&&this.isPinnedHere()&&(!s.pin.dispatch||!this.zone.objects.some(o=>o.story)))s.pin=null
+    advanceSurveyPin(this)
+    if(s.inside==='dungeon'&&this.isPinnedHere()&&!s.pin.quest)s.pin=null
+    if(!s.inside&&this.isPinnedHere()){
+      const keep=s.pin.dispatch?this.zone.objects.some(o=>o.story):s.pin.quest==='local'||
+        !s.pin.quest&&s.pin.fish===undefined&&(this.lairChief||this.zone.type==='dungeon')
+      if(!keep)s.pin=null
+    }
     this.fx=[];this.hurt=1.2;this.flashUntil=0;this.swing=null;this.motion=null;this.dash=0;this.wet=0
     this.counterUntil=0
     delete this.counterReadyAt
@@ -378,7 +384,8 @@ export class Game{
     fieldAction(this,'arrive',this.zone)
     if(announce){
       if(fresh){this.xp(10);fieldAction(this,'explore',this.zone)}
-      if(!s.continent||s.inside||this.zone.type!==this.zone.biome||this.lastBiome!==this.zone.biome)this.emit('arrive',areaName(this.zone))
+      if(!s.continent||s.inside||this.zone.type!==this.zone.biome||this.lastBiome!==this.zone.biome||this.lairChief)this.emit('arrive',areaName(this.zone))
+      if(s.inside==='dungeon'&&!this.p.dungeon)this.emit('toast',this.w.boss+' · '+vaultHint(this))
       this.emit('save')
     }
   }
@@ -390,6 +397,9 @@ export class Game{
   isPinnedHere(){
     const {pin,r,i,j}=this.s
     return pin?.r===r&&pin.i===i&&pin.j===j
+  }
+  get lairChief(){
+    return this.zone.placeName&&this.zone.objects.find(o=>o.native?.lair&&!o.gone)
   }
   travel(point){return teleport(this,point)}
   restage(){stageChapter(this)}
@@ -412,6 +422,12 @@ export class Game{
       const marker=this.zone.objects.find(o=>o.story&&!o.gone)
       if(marker)return {...marker,pin:true}
     }
+    if(!s.inside&&this.zone.type==='dungeon'&&this.isPinnedHere()){
+      const door=this.zone.objects.find(o=>o.kind==='dungeon'&&!o.gone)
+      if(door)return {...door,pin:true}
+    }
+    const chief=this.lairChief
+    if(chief)return this.isPinnedHere()?{...chief,pin:true}:chief
     if(!pos)return null
     if(s.inside)return this.zone.objects.find(o=>!o.gone&&(s.inside===kind?o.kind==='shrine':kind==='guardian'&&s.inside==='dungeon'?o.boss:o.exit))
     const [i,j]=pos
@@ -421,8 +437,7 @@ export class Game{
   }
   xp(n,skill){
     const s=this.s
-    if(fieldSkills[skill])this.train(fieldSkills[skill],n)
-    else if(skill)s.skill[skill]+=n
+    if(skill)this.train(fieldSkills[skill]||skill,n)
     s.xp+=n
     while(s.xp>=nextXP(s)){
       s.xp-=nextXP(s);s.level++;s.hp=this.max
@@ -680,6 +695,7 @@ export class Game{
       if(s.fishing.held.some(n=>n>0))this.dialog('By the fire','You feel rested. Your checkpoint is set.',[['Cook a meal',()=>cook(this)],['Continue',()=>{}]],{scene:{kind:'camp',label:'Campfire',phase:'Rested'}})
     }else if(k==='letter'){
       this.mark(o);o.gone=true;p.letter=true;this.xp(15);this.sound('level')
+      advanceSurveyPin(this)
       stageChapter(this)
       const task=chapter(this)?.entry.task
       this.dialog(w.letter.title,w.letter.body+'\n\n— '+w.letter.from+(task?'\n\nStory · '+task:''))
@@ -733,6 +749,7 @@ export class Game{
     this.dialog(type==='cave'?'The first seal':'The second seal',q.prompt+(hint?'\n\n'+q.hint:''),q.options.map((name,i)=>[name,()=>{
       if(i!==q.answer){this.sound('hurt');this.puzzle(true);return}
       this.p[type]=true;this.xp(25);this.sound('level')
+      advanceSurveyPin(this)
       const boss=this.zone.objects.find(o=>o.boss)?.profile||trophies[this.s.r]
       this.dialog('Seal released',type==='cave'?'The light travels to the dungeon. Leave through the southern arch.':'The guardian is awake. Defeat it to recover the '+this.w.sigil+'.\n\n'+boss.attack+'  ·  '+boss.cue)
       this.emit('save')
@@ -889,7 +906,7 @@ export class Game{
     adv.engage(this)
     if(!allowStrike(this,enemy,style,element,special))return
     const s=this.s
-    if(enemy.boss&&!this.p.dungeon)return this.emit('toast',!onFrontier(s)?'Guardian asleep · Follow J → Story':'Two seals protect this guardian')
+    if(enemy.boss&&!this.p.dungeon)return this.emit('toast',vaultHint(this))
     if(special)courtEvent(this,'special')
     if(style==='bow'||style==='gun')courtEvent(this,style)
     if(s.progress[1].boss){
@@ -965,15 +982,20 @@ export class Game{
     if(enemy.throne!=null){
       throneKill(this,enemy)
     }else if(lair){
+      if(this.isPinnedHere()&&!s.pin.dispatch)s.pin=null
       groundLoot('crystal',5)
       this.sound('level')
       this.victory={time:.84,title:enemy.native.name+' defeated',body:'Lair cleared · '+Math.floor(enemy.max/25)+' crowns · 5 aether · '+Math.round(enemy.max/10)+' Combat XP\n\n'+gain+' · '+drop}
       this.emit('freeze')
     }else if(enemy.boss&&!this.p.boss){
       this.p.boss=true;groundLoot('crystal',3);s.hp=this.max
+      advanceSurveyPin(this)
       this.sound('level')
       const trophy=trophies[s.r]
       this.victory={time:.84,title:this.w.sigil,body:(guardianFall(this)||this.w.victory)+'\n\n'+(onFrontier(s)?'3 aether on the ground':trophy.name+' acquired  ·  '+trophy.power)+'\n\n'+drop}
+      this.emit('freeze')
+    }else if(enemy.guardPost&&enemy.profile){
+      this.victory={time:.82,title:enemy.profile.name+' defeated',body:'Loot on the ground · '+drop+'\n\n'+storyAftermath(this.zone.depth)}
       this.emit('freeze')
     }else if(enemy.boss||enemy.champion){
       this.victory={time:.82,title:enemy.profile.name+' defeated',body:'Loot on the ground · '+drop+'\n\nClear every enemy to earn a Scroll of Escape.'}

@@ -58,7 +58,7 @@ recipe('bait','Berry bait','fish','hunting',1,{roseberry:2},{bait:3},10,'Sweet b
 recipe('ration','Trail biscuits','fire','cooking',1,{shroom:2,roseberry:1},{rations:2},18,'Pack food for the road. Usable from Survival.')
 recipe('gearwork','Clockwork parts','gear','engineering',1,{copperBar:1,ironBar:1},{parts:3},22,'File brass teeth to fit the old postal clocks.')
 recipe('ink','Compass ink','compass','enchanting',1,{glowSalt:1,crystal:1},{chart:1},16,'Write a star chart in ink visible only at dusk.')
-recipe('frame','Saw braces','axe','craft',1,{wood:3},{planks:4},14,'Cut timber for the bridge crew.')
+recipe('frame','Saw braces','axe','construction',1,{wood:3},{planks:4},14,'Cut timber for the bridge crew.')
 gear('band',10,'craft',5,{copperBar:6,ironBar:6,crystal:12,leather:4},128,'register')
 export const guildRecipes=recipes
 
@@ -173,7 +173,7 @@ quest('cold','The Fever Ship','potion','Apprentice Renn',2,
 arc='River post'
 quest('bridge','A Bridge of Letters','axe','Forester Yen',0,
   'The old footbridge washed away with a sack of undelivered letters. Yen still has the iron bolts.',[],{woodcutting:1},
-  [gather('tree',2),make('frame',2)],{planks:8},{coin:26,flower:4},{craft:24,woodcutting:24},
+  [gather('tree',2),make('frame',2)],{planks:8},{coin:26,flower:4},{construction:24,woodcutting:24},
   'Yen pulls the sack out of a snag. The letters are wet but still sealed.')
 quest('net','Breakfast for the Ferryman','fish','Ferryman Isk',0,
   'Isk has rowed since midnight. Bring him fresh fish before the next ferry leaves.',[],{fishing:1},

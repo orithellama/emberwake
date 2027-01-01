@@ -2,6 +2,7 @@ import {localCargo} from './cargo.js'
 import {surveyBosses,hiddenBosses} from './boss-roster.js'
 import {biomes,kit,landingAid,readings} from './frontier.js'
 import {cavePacks,frontierPacks,seams} from './frontier-ecology.js'
+import {bestiary} from './wildlife.js'
 import {raw,localIngredient} from './harvests.js'
 import {acts,campaign,engineStep,firstVisit,placeName} from './kingdoms.js'
 import {worlds} from './lore.js'
@@ -98,7 +99,7 @@ function surveyPage(page,i){
   page.refs={
     'Unlocks after':[['Chapter '+step+' · '+gate.name,chapter(step)]],
     'Local harvests':Object.values(raw).filter(m=>m.index===world).map(m=>[m.name,'native-'+m.id]),
-    'Wildlife':frontierPacks[i].map((e,j)=>[e.name,'creature-survey-'+i+'-'+j]),
+    'Wildlife':[...frontierPacks[i],...bestiary[world]].map(e=>[e.name,'creature-'+e.id]),
     'Underground':[[cavePacks[world].name,'creature-cavern-'+world],...(seams[i]?[[seams[i].name,'node-seam-'+i]]:[])],
     Bosses:[['Vault · '+surveyBosses[i].name,'survey-guardian-'+i],['B5 · '+hiddenBosses[i].name,'hidden-guardian-'+i]],
     Trade:[[mints[i],'currency-mint'+i],[cargo.name,'space-cargo-'+cargo.id]]

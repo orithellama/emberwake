@@ -12,10 +12,13 @@ import {atlasRelief} from './art/atlas.js'
 import {roadShipment} from './caravan.js'
 import {roadOpen} from './provinces.js'
 import {regionInfo} from './regions.js'
+import {cityOrder,culture} from './cultures.js'
+import {publicWorks,skillDestinations} from './skill-map.js'
 import {habitat,lairs,speciesHP,trainingGrounds} from './frontier-ecology.js'
 import {activeTool,selected} from './disciplines.js'
 import {huntDelay} from './respawn.js'
-import {ranks} from './lairs.js'
+import {ranks,lairState} from './lairs.js'
+import {vaultHint} from './campaign.js'
 import {frontierSprite} from './art/frontier-fauna.js'
 import {fishGuide,fishingGround} from './fish-species.js'
 import {rodWorld,pinRod} from './fishing.js'
@@ -99,8 +102,10 @@ function positionDots(ctx,game,project,all=true,zone=game.zone){
       diamond(ctx,x,y,4,ink);diamond(ctx,x,y,3,o.guildOre==='copper'?'#f98d49':'#adc9dc')
       box(ctx,x-1,y-1,2,1,cream)
     }else if(isThreat(o)){
-      const size=o.boss?4:3
-      diamond(ctx,x,y,size,ink);diamond(ctx,x,y,size-1,'#ff424e')
+      const chief=o.boss||o.champion||o.native?.lair
+      const size=chief?5:3
+      diamond(ctx,x,y,size,ink);diamond(ctx,x,y,size-1,chief?gold:'#ff424e')
+      if(chief)diamond(ctx,x,y,size-2,'#b12b49')
       box(ctx,x-1,y-1,2,1,'#ffad7b')
     }else if(o.waystone||o.kind==='waystone'){
       stoneMarker(ctx,x,y)
@@ -665,7 +670,7 @@ export function galaxyPanel(game,body,close){atlas(game,body,close,true,null,bod
 // never populate a remote area, move its enemies or mark it as explored.
 function regionAtlas(game,field,inspect,refresh,threats,rods){
   const {s}=game
-  const layers={hunts:false,caves:true,towns:true,fishing:!!rods.length,biomes:false,pins:true,quest:true,stones:true,saved:true}
+  const layers={works:false,hunts:false,caves:true,towns:true,fishing:!!rods.length,biomes:false,pins:true,quest:true,stones:true,saved:true}
   const stage=el('div','atlasExplorer'),side=el('aside','atlasDetails')
   const bar=el('div','atlasFilters'),legend=el('div','atlasLayers'),facts=el('div','atlasRegion')
   const quick=el('div','atlasQuick'),section=el('div','atlasNotes')
@@ -688,10 +693,13 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     return point
   }
   const zone=(i,j)=>region(s.seed,s.r,i,j,s.frontier)
+  const works=publicWorks(s)
+  let lessons
   function destinations(id){
     if(id==='pins')return [s.pin,...s.waypoints].filter(p=>p?.r===s.r)
     if(id==='caves')return [zone(...game.goals.cave),zone(...game.goals.dungeon)]
-    if(id==='towns')return [zone(...game.goals.city),zone(...game.goals.village),zone(0,-1)]
+    if(id==='towns')return s.realms[s.r].sites
+    if(id==='works')return works.filter(w=>w.open).map(w=>w.site)
     if(jumps.has(id))return jumps.get(id)
     const spots=[],found=new Set(),limit=id==='biomes'?23:8
     const nearby=[]
@@ -733,7 +741,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     next[id]=k+1
     const {i,j}=list[k]
     layers[id]=true
-    inspect(i,j,id)
+    inspect(i,j,id==='works'?'skill-construction':id)
   }
   function portrait(species){
     const src=frontierSprite(species,2),art=canvas(src.width,src.height)
@@ -741,6 +749,35 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     return art
   }
   function listTraining(){
+    const fishing=destinations('fishing').find(p=>Number.isInteger(p.i)&&Number.isInteger(p.j))
+    lessons=skillDestinations(game,destinations('hunts')[0],fishing&&zone(fishing.i,fishing.j))
+    const menu=el('div','atlasSkillNav')
+    training.append(menu)
+    function group(name,title){
+      const header=el('div','atlasBossTitle',title)
+      menu.append(button(game,name,()=>header.scrollIntoView({block:'start'}),'atlasFilter'))
+      training.append(header)
+    }
+    group('Skills','Where to train')
+    function lessonCard(l,site=false){
+      const {id,z,art,level,title,name,work}=l
+      const btn=button(game,'',()=>{
+        if(work)layers.works=true
+        inspect(z.i,z.j,'skill-'+id)
+      },'atlasLesson')
+      const text=el('div')
+      text.append(el('strong','',site?name:title+' · Lv. '+level),
+        el('small','',site?(work.open?work.name:work.issue):name+' · '+z.i+', '+(-z.j)))
+      btn.append(icon(art),text,el('span','atlasGo','›'))
+      btn.dataset.skill=id
+      training.append(btn)
+    }
+    lessons.filter(l=>!l.work||l===lessons[0]).forEach(l=>lessonCard(l))
+    group('Works','Construction · Public works')
+    training.append(el('small','','Visit the district, then open War & aid → Public works. You can also saw braces at the Guild workshop.'))
+    lessons.filter(l=>l.work).forEach(l=>lessonCard(l,true))
+    const hunts=button(game,'Hunts',()=>title.scrollIntoView({block:'start'}),'atlasFilter')
+    menu.append(hunts)
     const tool=activeTool(s),art=selected(s,tool)
     const hit=game.damageFor(tool,art,s.slot===1||s.slot===2)
     const title=el('div','atlasBossTitle','Veteran hunts')
@@ -762,11 +799,11 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     training.append(el('small','','Select a hunt, then set a pin. Elements, gear condition and special attacks can change the hit count.'))
   }
   function bossCard(lair,link){
-    const {boss,defeated,stats}=lair
+    const {boss,status,stats}=lair
     const card=link?button(game,'',()=>inspect(lair.i,lair.j,'boss'),'atlasBossCard'):el('div','atlasBossCard')
     const info=el('div'),location=lair.name+' · '+lair.i+', '+(-lair.j)
-    const state=defeated?'Defeated':'Danger'
-    card.classList.toggle('defeated',defeated)
+    const state=status||'Danger'
+    card.classList.toggle('defeated',!!status)
     info.append(el('strong','',boss.name),el('span','',stats),el('small','',state+' · '+(link?location:boss.attack)))
     card.append(portrait(boss),info)
     if(link){
@@ -778,7 +815,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
   function update(z,focus,lair){
     for(const [id,b] of Object.entries(buttons)){
       b.setAttribute('aria-pressed',String(layers[id]))
-      if(id==='pins')b.nextSibling.disabled=!destinations(id).length
+      if(id==='pins'||id==='works')b.nextSibling.disabled=!destinations(id).length
     }
     const info=regionInfo(z),pack=habitat(z).filter(o=>o!==lair?.boss),water=shore(z)
     const block=el('div','atlasBiome')
@@ -822,7 +859,30 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
       if(focus==='fishing')section.prepend(heading,row)
       else section.append(heading,row)
     }
-    if(lair)section.prepend(bossCard(lair,false),el('div','atlasRegionTip',lair.boss.hint))
+    const work=works.find(w=>w.site.i===z.i&&w.site.j===z.j)
+    if(wards.includes(z.type)){
+      const order=cityOrder(z),c=culture(z),rule=work?.site.v.rule
+      const town=work?.site.name||areaName(z)
+      section.prepend(el('div','atlasHeading',town+' · '+(rule==='rival'?c.rival:rule==='crown'?'Your realm':c.kingdom)),
+        el('div','atlasCivic','Faith · '+order.faith),el('div','atlasCivic','Army · '+order.army))
+    }
+    if(work&&focus!=='skill-construction'){
+      const job=button(game,'',()=>inspect(z.i,z.j,'skill-construction'),'atlasLesson')
+      const label=el('div')
+      label.append(el('strong','','Construction'),el('small','',work.open?work.name:work.issue))
+      job.append(icon('house'),label,el('span','atlasGo','›'))
+      section.prepend(job)
+    }
+    const lesson=lessons?.find(l=>focus==='skill-'+l.id&&z.i===l.z.i&&z.j===l.z.j)
+    if(lesson||work&&focus==='skill-construction'){
+      const title=el('div','atlasHeading',lesson?lesson.title+' · Lv. '+lesson.level:'Construction')
+      const hint=lesson?.hint||work.name+' · '+work.detail+' · War & aid → Public works'
+      section.prepend(title,el('div','atlasRegionTip atlasLessonHelp',hint))
+    }
+    if(lair)section.prepend(bossCard(lair,false),el('div','atlasRegionTip',
+      lair.status==='Defeated'?'This boss is gone for good. Only the guards return.':
+      lair.status?'Your settlement keeps this boss away.':lair.boss.hint))
+    if(z.type==='dungeon')section.prepend(el('div','atlasHeading',game.w.boss),el('div','atlasRegionTip',vaultHint(game)))
     for(const rod of rods.filter(l=>l.i===z.i&&l.j===z.j)){
       const row=el('div','atlasRod'),label=el('div')
       label.append(el('span','','Rod '+rod.n+' · '+(rod.remaining?Math.ceil(rod.remaining)+'s':'Bite!')),
@@ -845,13 +905,13 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     const bosses=button(game,'Bosses',()=>switchView(roster.hidden?'Bosses':'Region'),'atlasFilter atlasBossTab')
     bosses.prepend(icon('skull'));bar.append(bosses)
     const title=el('div','atlasBossTitle','World bosses')
-    title.append(el('small','',threats.filter(o=>o.defeated).length+'/'+threats.length+' defeated'))
+    title.append(el('small','',threats.filter(o=>o.status==='Defeated').length+'/'+threats.length+' defeated'))
     roster.append(title)
     for(const lair of threats)roster.append(bossCard(lair,true))
-    roster.append(el('small','','Select a lair, then set a pin to follow it. Damage is shown before armor.'))
+    roster.append(el('small','','Set a pin on a live lair. The mint arrow follows its boss until defeat. Damage is shown before armor.'))
   }
   const layerOptions=[
-    ['hunts','Hunts','sword','hunting region'],['caves','Caves','crystal','cave or dungeon'],
+    ['works','Public works','hammer','construction project'],['hunts','Hunts','sword','hunting region'],['caves','Caves','crystal','cave or dungeon'],
     ['towns','Towns','house','settlement'],['fishing','Fishing','fish','fishing spot'],
     ['biomes','Biomes','flower','biome'],['pins','Pins','map','pin or saved point']
   ]
@@ -878,7 +938,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
   field.before(stage);stage.append(field,side)
   side.append(bar,legend,facts,roster,training)
   switchView()
-  return {layers,shore,update}
+  return {layers,shore,update,works}
 }
 
 function worldChart(game,close,c,field,footer,count,openPlaces,focus){
@@ -889,7 +949,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   count.textContent=visited.length+' explored'
   const [mission,target]=game.goal()
   const icons={harbor:'warp',city:'coin',village:'mail',cave:'crystal',dungeon:'skull',outpost:'fire'}
-  const pics=Object.fromEntries([...Object.values(icons),'compass','sword','house','fish'].map(name=>[name,icon(name)]))
+  const pics=Object.fromEntries([...Object.values(icons),'compass','sword','house','fish','hammer'].map(name=>[name,icon(name)]))
   const center={i:focus?.i??s.i,j:focus?.j??s.j},selected={...center,spot:null}
   let zoom=continuous?(focus?125:0):1,sx=1,sy=1,background,staticLayer,dirty=true,land
   const active=()=>selected.i===s.i&&selected.j===s.j
@@ -910,7 +970,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   if(continuous&&!landmarks.some(([i,j])=>hasShip(i,j)))landmarks.push([berth.i,berth.j])
   const docked=(i,j)=>s.waystones?.[zoneKey(s.r,i,j)]
   const threats=continuous?lairs(s.seed,s.r,s.frontier).map(site=>({
-    ...site,defeated:!!s.changes[site.id],
+    ...site,status:lairState(s,site),
     stats:site.boss.hp.toLocaleString('en-US')+' HP · '+(site.boss.damage+s.r*2)+' damage'
   })):[]
   const localWorld=onFrontier(s)?'planet'+s.frontier:'realm'+s.r
@@ -936,21 +996,21 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     inspector.update(z,selected.mode,lair)
     const bookmark=s.waypoints.find(o=>o.r===s.r&&o.i===i&&o.j===j&&
       (!selected.spot||distance(o,selected.spot)*sx/W<9))
-    const title=(lair?.name||bookmark?.name||stone?.name||areaName(z))+'  ·  '+i+', '+(-j)
+    const title=(lair?.name||bookmark?.name||stone?.name||courtName(z))+'  ·  '+i+', '+(-j)
     const buttons=[]
     const held=pinned(i,j)
     let detail=quest(i,j)?mission:[tag,active()?'Here':stone?'Waystone':seen(i,j)?'Visited':'Unexplored'].join(' · ')
-    if(lair)detail=lair.boss.name+' · '+(lair.defeated?'Defeated':'World boss')
+    if(lair)detail=lair.boss.name+' · '+(lair.status||'World boss')
+    if(z.type==='dungeon')detail=game.w.boss+' · '+vaultHint(game)
     if(held)detail='Following pin · '+detail
     const clear=held||active()&&pinHere()
     const setPin=button(game,clear?'Clear pin':'Set pin',()=>{
-      if(s.pin?.fish!==undefined)s.fishing.track=null
-      s.pin=clear?null:{r:s.r,i,j}
+      if(!submitAtlas(game,clear?'unpin':'pin',clear?null:{r:s.r,i,j}))return
       if(!clear)layers.pins=true
-      game.emit('save')
       controls();refresh()
     },clear?'action':'action primary')
-    setPin.disabled=active()&&!clear
+    setPin.dataset.localControl=''
+    setPin.disabled=!clear&&(!!lair?.status||active()&&!lair)
     buttons.push(setPin)
     if(s.inside)buttons.push(button(game,game.zone.cabin?'Disembark':game.zone.moon?'Return shuttle':game.zone.shop?'Step outside':'Leave chamber',()=>{close();game.leaveRoom()}))
     else {
@@ -1013,6 +1073,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     c.setAttribute('aria-label',title+'. '+detail+'. Use arrow keys to select islands and plus or minus to zoom.')
   }
 
+  const courtName=z=>s.realms[s.r].sites.find(p=>p.i===z.i&&p.j===z.j)?.name||areaName(z)
   function mapLayers(b){
     // A loose lattice keeps the overview legible. Zoom in to reveal all
     // regional hunting grounds and individual sampled stretches of water.
@@ -1028,6 +1089,11 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       b.drawImage(art,x-size/2,y-size/2,size,size)
     }
     const labels=[]
+    if(layers.works)for(const {site,open} of inspector.works){
+      const [x,y]=coord(site.i,site.j)
+      if(!open)continue
+      badge('hammer',x,y-32,site,'#237763','skill-construction')
+    }
     if(layers.fishing)for(const rod of rods){
       const [x,y]=coord(rod.i+rod.x/W,rod.j+rod.y/H)
       if(blocked(x,y))continue
@@ -1036,9 +1102,9 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     for(const z of land.zones){
       const {i,j}=z,[x,y]=coord(i,j)
-      if(layers.towns&&['borough','hamlet','outpost'].includes(z.type)&&sx>=72){
+      if(layers.towns&&['borough','hamlet','outpost','garrison','abbey'].includes(z.type)&&sx>=(z.type==='borough'||z.type==='hamlet'?24:72)){
         badge('house',x,y,z,'#ae7548')
-        if(sx>=105)titleAt(b,areaName(z),x,y+22,cream,15)
+        if(sx>=70||z.type==='borough'||z.type==='hamlet')titleAt(b,courtName(z),x,y+22,cream,15)
         continue
       }
       const selectedHere=i===selected.i&&j===selected.j
@@ -1177,7 +1243,8 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     // Boss markers stay visible even when regular hunting grounds are hidden.
     for(const site of threats){
-      const {i,j,boss,defeated}=site,[x,y]=coord(i,j)
+      const {i,j,boss,status}=site,[x,y]=coord(i,j)
+      const defeated=!!status
       if(x< -sx||y< -sy||x>c.width+sx||y>c.height+sy)continue
       const [a,d]=coord(i-.5,j-.5),[u,v]=coord(i+.5,j+.5)
       const accent=defeated?mint:'#ff977e',size=sx<42?20:34
@@ -1189,7 +1256,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       b.drawImage(frontierSprite(boss,2),x-size/2,y-size/2,size,size)
       if(sx>=42){
         b.drawImage(pics.skull,x-23,y-20,16,16)
-        titleAt(b,defeated?'Defeated':boss.hp.toLocaleString('en-US')+' HP',x,y+28,accent,17)
+        titleAt(b,status||boss.hp.toLocaleString('en-US')+' HP',x,y+28,accent,17)
       }
     }
     nameLandmarks(b)
@@ -1258,7 +1325,10 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
         const xy=same&&sx>=100&&game.target()?project(game.target()):[x+7,y-8]
         goalPin(ctx,...xy,now%1000<500)
       }
-      if(pinHere()&&layers.pins)flag(ctx,...coord(s.pin.i,s.pin.j))
+      if(pinHere()&&layers.pins){
+        const mark=game.isPinnedHere()&&!s.inside&&sx>=100&&game.target()
+        flag(ctx,...(mark?.pin?project(mark):coord(s.pin.i,s.pin.j)))
+      }
       if(layers.pins&&layers.saved)for(const p of s.waypoints){
         if(p.r!==s.r)continue
         const [x,y]=coord(p.i+p.x/W,p.j+p.y/H)
@@ -1455,7 +1525,8 @@ function galaxyChart(game,body,close,count,choose){
     current=o
     for(const [entry,b] of cards)b.setAttribute('aria-pressed',String(entry===o))
     const i=o.index,story=o.kind==='realm',local=here(o)
-    const info=story?worlds[i]:biomes[i],rule=access(s,o),held=story&&s.progress[i].boss
+    const info=story?worlds[i]:biomes[i],rule=access(s,o)
+    const held=story?s.progress[i].boss:(s.frontier===i?s.fieldRecord:s.surfaces?.[i]?.fieldRecord)?.boss
     const tag=el('span','atlasStatus',status(o))
     tag.classList.toggle('sealed',!unlocked(o));tag.prepend(seal(unlocked(o)))
     const sector=(next(o)?'Quest':story?'Realm':'Survey')+' · '+hubs[o.sector][0]

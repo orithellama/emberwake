@@ -237,6 +237,13 @@ export function windUp(game,boss){
   if(split){
     if(profile.form==='heron')z.push(circle(boss,32))
     else if(!fx.heal)z.push(circle(p,profile.form==='eater'?13:24))
+    // Predict a runner's next step from the last two marks. The lead is
+    // fixed at windup and shares the normal warning, parry and hit check.
+    const last=past.at(-1)
+    if(last&&!fx.heal){
+      const dx=p.x-last.x,dy=p.y-last.y,d=Math.hypot(dx,dy)
+      if(d>24)z.push(circle(p,23,dx*56/d,dy*56/d))
+    }
   }
   if(fast&&past.length)z.push(circle(past.at(-1),20))
   boss.history=[...past.slice(-2),{x:p.x,y:p.y}]

@@ -1,3 +1,4 @@
+import {flightLoop,pilotInput} from './flight-input.js'
 import {gameKey} from './game-keys.js'
 import {contactSignal,envoys,readContact} from './first-contact.js'
 import {cargo} from './cargo.js'
@@ -1068,14 +1069,14 @@ export function spacePages(){
   return pages
 }
 
-export function exploreSpace(game,done,{ascent=false,warpTo}={}){
+export function exploreSpace(game,done,{ascent=false,warpTo,pilot}={}){
   if(!ready(game.s)||!game.s.inOrbit)return false
   const expedition=new Expedition(game,{ascent})
   // Old saves could be on a compact survey platform. Resume just above
   // that planet, preserving readings and colonies for the new surface.
   if(expedition.surface)expedition.leave()
   expedition.save()
-  mountSpace(expedition,done,warpTo)
+  mountSpace(expedition,done,warpTo,pilot)
   return true
 }
 
@@ -1340,7 +1341,7 @@ function button(name,act,cls='action'){
   return b
 }
 
-function mountSpace(run,done,warpTo){
+function mountSpace(run,done,warpTo,pilot){
   const world=document.getElementById('world')
   const root=el('section','voyage')
   root.tabIndex=-1
@@ -1361,6 +1362,7 @@ function mountSpace(run,done,warpTo){
   message.setAttribute('role','status')
   const pad=el('div','flight-pad')
   const stick=el('div','flight-stick')
+  stick.dataset.localControl=canvas.dataset.localControl=''
   stick.append(el('span'))
   const laser=button('Fire',null,'flight-fire'),boost=button('Boost',null,'flight-dash')
   pad.append(stick,laser,boost)
@@ -1372,11 +1374,11 @@ function mountSpace(run,done,warpTo){
   dimmed.forEach(e=>e.inert=true)
   world.append(root)
   root.focus({preventScroll:true})
-  const scene=viewport(run,canvas)
+  const scene=pilot?.headless?null:viewport(run,canvas)
   const events=new AbortController()
   const on=(obj,type,fn)=>obj.addEventListener(type,fn,{capture:true,signal:events.signal})
   const p=run.p,keys=new Set()
-  let axis=[0,0],finger,held=false,fast=false,request,last=performance.now(),finished=false
+  let axis=[0,0],finger,held=false,fast=false,finished=false
   let current='',walkTo=null,laserLock=false,pulseUntil=0,boostUntil=0
   const text=(node,value)=>{if(node.textContent!==value)node.textContent=value}
   function clear(){
@@ -1405,10 +1407,11 @@ function mountSpace(run,done,warpTo){
     }
     finish({land:planet.index})
   }
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
   let jump=null
   function warp(index){
     if(jump||index===run.s.r||!reachable(run.s,index))return
-    if(matchMedia('(prefers-reduced-motion:reduce)').matches)return finish({warp:index})
+    if(!pilot&&reduced.matches)return finish({warp:index})
     close()
     root.inert=true
     bar.hidden=dock.hidden=pad.hidden=hints.hidden=message.hidden=true
@@ -1418,9 +1421,9 @@ function mountSpace(run,done,warpTo){
     if(finished)return
     finished=true
     run.save()
-    dissolve(canvas)
+    if(scene)dissolve(canvas)
     events.abort()
-    cancelAnimationFrame(request)
+    stop()
     root.remove()
     dimmed.forEach(e=>e.inert=false)
     done(result)
@@ -1453,6 +1456,20 @@ function mountSpace(run,done,warpTo){
     if(run.wreck&&run.hulk&2)return 'Tape · '+run.combination.map(k=>codewords[k]).join(' › ')+'  ·  '+run.tones+'/3'
     if(run.surface)return a.name+(a.name===worldTypes[a.index]?'':' · '+worldTypes[a.index])+'   Survey '+countBits(run.survey.survey)+'/3'
     return run.realm.blockade?'Blockade · Higher fuel use and wider customs scans':'Port services · Trade, repairs and commissions'
+  }
+  // The chart can have different zoom, filters and button order on every
+  // screen. Replay its chosen destination against the current system.
+  function chartChoice(action,id){
+    if(current!=='chart')return
+    if(action==='close')return close()
+    const body=run.targets.find(o=>o.id===id)||(run.pirate?.id===id&&run.pirate)
+    if(!body)return
+    if(action==='course'){close();run.plot(id)}
+    if(action==='warp'&&body.kind==='realm')warp(body.index)
+    if(action==='kit')menu('kit')
+  }
+  function select(action,id=''){
+    pilotInput(pilot,'chart',chartChoice,action,id)
   }
   function menu(section,note=''){
     const top=shade.querySelector('.voyageBody')?.scrollTop||0
@@ -1487,7 +1504,9 @@ function mountSpace(run,done,warpTo){
     body.append(el('div','voyageInfo',note||subtitle(section)))
     if(section==='chart'){
       modal.classList.add('voyageChart')
-      spaceChart(run,body,{course:id=>{close();run.plot(id)},warp,close,kit:()=>menu('kit')})
+      modal.dataset.localControl=''
+      x.onclick=()=>select('close')
+      if(scene)spaceChart(run,body,{course:id=>select('course',id),warp:i=>select('warp','realm'+i),kit:id=>select('kit',id)})
     }
     else {
       if(section==='decor'){
@@ -1551,7 +1570,8 @@ function mountSpace(run,done,warpTo){
       if(down&&!e.repeat&&(k==='m'||k==='b'))close()
       return
     }
-    if(k==='tab'||k==='enter'||k===' '&&e.target.matches?.('button:focus-visible'))return
+    // A focused button is activated by its native click in both replays.
+    if(k==='tab'||k==='enter'||k===' '&&e.target.closest?.('button'))return
     e.preventDefault()
     if(!down){keys.delete(k);return}
     if(e.repeat)return
@@ -1562,12 +1582,17 @@ function mountSpace(run,done,warpTo){
   }
   on(window,'keydown',key);on(window,'keyup',key)
   on(window,'blur',clear)
-  on(window,'resize',scene.resize)
-  on(document,'visibilitychange',()=>{last=performance.now();clear();run.save()})
+  if(scene)on(window,'resize',scene.resize)
+  on(document,'visibilitychange',()=>{clear();run.save()})
   const rotated=()=>matchMedia('(orientation:portrait) and (pointer:coarse)').matches
   function delta(e,obj){
     const r=obj.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
     return rotated()?[y,-x]:[x,y]
+  }
+  function steer(x,y){
+    if(current||jump)return
+    axis=[x,y]
+    stick.firstChild.style.transform='translate('+axis[0]*22+'px,'+axis[1]*22+'px)'
   }
   stick.onpointerdown=e=>{
     stick.setPointerCapture(e.pointerId);finger=e.pointerId
@@ -1576,11 +1601,12 @@ function mountSpace(run,done,warpTo){
   stick.onpointermove=e=>{
     if(finger!==e.pointerId)return
     const [x,y]=delta(e,stick),n=max(stick.clientWidth*.3,hypot(x,y))
-    axis=hypot(x,y)<5?[0,0]:[x/n,y/n]
-    stick.firstChild.style.transform='translate('+axis[0]*22+'px,'+axis[1]*22+'px)'
+    const quiet=hypot(x,y)<5
+    pilotInput(pilot,'stick',steer,quiet?0:x/n,quiet?0:y/n)
   }
   stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{
-    finger=null;axis=[0,0];stick.firstChild.style.transform=''
+    if(finger!=null)pilotInput(pilot,'stick',steer,0,0)
+    finger=null
   }
   for(const [btn,set] of [[laser,v=>held=v],[boost,v=>fast=v]]){
     // Keep fast taps alive for at least one render, including low-FPS devices.
@@ -1599,6 +1625,11 @@ function mountSpace(run,done,warpTo){
   canvas.onpointerdown=e=>{
     const focus=scene.camera()
     const [dx,dy]=delta(e,canvas),x=focus.x+dx*canvas.width/canvas.clientWidth,y=focus.y+dy*canvas.height/canvas.clientHeight
+    pilotInput(pilot,'aim',aim,x-run.here.x,y-run.here.y)
+  }
+  function aim(dx,dy){
+    if(current||jump)return
+    const x=run.here.x+dx,y=run.here.y+dy
     const target=run.area?line(clamp(x,-202,202),clamp(y,-109,109)):line(clamp(x,-extent,extent),clamp(y,-extent,extent))
     const hit=run.targets.find(o=>dist(o,target)<o.r+5||o.id==='launch'&&hypot(o.x-x-7,o.y-y-21)<23)
     if(hit&&hit===run.nearby){interact();return}
@@ -1607,14 +1638,13 @@ function mountSpace(run,done,warpTo){
     else run.course={...target,r:-13,name:'Waypoint'}
   }
   const queueStart=p.clock
-  function frame(now){
+  function frame(dt){
     if(finished)return
-    const dt=clamp((now-last)/1000,0,.06);last=now
     if(jump){
-      if(!document.hidden)jump.t=min(1,jump.t+dt)
-      scene.tunnel(jump.t,jump.index)
+      jump.t=min(1,jump.t+dt)
+      if(scene&&!reduced.matches)scene.tunnel(jump.t,jump.index)
       if(jump.t>=1)return finish({warp:jump.index})
-    }else if(!current&&!document.hidden){
+    }else if(!current){
       const pressed=(k,a)=>Number(keys.has(k)||keys.has(a))
       let x=axis[0]+pressed('d','arrowright')-pressed('a','arrowleft')
       let y=axis[1]+pressed('s','arrowdown')-pressed('w','arrowup')
@@ -1635,10 +1665,9 @@ function mountSpace(run,done,warpTo){
         if(finished)return
       }
       run.tick(dt,{x,y,boost:fast||p.clock<boostUntil||keys.has('shift'),fire:held||p.clock<pulseUntil||laserLock||keys.has(' ')})
-      scene.draw()
+      scene?.draw()
       hud()
     }
-    request=requestAnimationFrame(frame)
   }
-  frame(last)
+  const stop=flightLoop(pilot,frame,clear,{stick:steer,aim,chart:chartChoice},.06)
 }

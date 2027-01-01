@@ -389,7 +389,7 @@ export function buildEstate(game,kind,options={}) {
     s.waystones[game.zone.key] = {...s.respawn,name:town.name}
   }
   game.train?.('construction',32*construction(s))
-  game.xp(20,'craft')
+  game.xp(20)
   game.sound('level')
   game.emit('save')
   game.emit('toast',plan.name+' built · '+town.name+' · '+title(game))
@@ -694,7 +694,7 @@ export function estatePanel(game,body,show,close,build){
       const intro=el('section','deedSteps')
       intro.append(el('h3','','1 · Buy a land deed'))
       for(const [done,name,explanation] of [
-        [construction(s)>=charter.level,'Construction '+construction(s)+' / '+charter.level,'Fell trees, mine ore or repair public works.'],
+        [construction(s)>=charter.level,'Construction '+construction(s)+' / '+charter.level,'Saw braces, build camp structures or repair public works.'],
         [s.bag.coin>=charter.fee,s.bag.coin.toLocaleString('en-US')+' / '+charter.fee+' crowns','Sell supplies or complete repair jobs.'],
         [!where,'Open wilderness',where?'Use Pin land to find a site at least 4,500 px from town.':'This area is suitable.']
       ]){

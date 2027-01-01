@@ -601,7 +601,7 @@ export function spaceChart(run,body,{course,warp,kit}){
         go.classList.remove('primary')
         if(gate.gear==='mask')actions.append(button('Open ship kit','Kit',()=>{
           kitFocus.set(run,{id:o.id,clock:p.clock})
-          kit()
+          kit(o.id)
         },'action primary'))
       }else if(o.kind==='realm'&&!gate.current){
         actions.append(button('Warp to '+o.name,'Warp',()=>warp(o.index),'action chartWarp'))

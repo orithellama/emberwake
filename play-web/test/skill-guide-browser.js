@@ -70,7 +70,18 @@ for(const [engine,width,height,touch] of [[chromium,1440,900,false],[chromium,10
         await check()
         await press('All skills')
       }
-    }
+    }else await press('All skills')
+    await click(at('[data-skill=construction]'))
+    await check()
+    await press('Saw braces')
+    assert.equal(await at('.guildTool h3').innerText(),'Saw braces')
+    assert.match(await at('.guildTool small').innerText(),/Construction 1/)
+    await click(at('#panel header .close'))
+    await click(at('#player'))
+    await click(at('[data-skill=construction]'))
+    await press('Public works')
+    await at('#panel').getByText('Public works · Construction 1',{exact:true}).waitFor()
+    await at('#panel').getByText(/52 Construction XP/).first().waitFor()
     assert.deepEqual(errors,[])
     console.log('Skill guide, XP, unlocks, workshop and navigation passed',width)
   }finally{await browser.close()}

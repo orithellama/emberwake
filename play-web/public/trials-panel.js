@@ -114,7 +114,7 @@ export function trialsPanel({game,body,party,el,action,openPanel,save}){
       history.scores=history.scores.filter(r=>r.mode!==mode||++count<=10)
     }
     const xp=run.cleared*6
-    if(mode==='forge')s.skill.craft+=xp
+    if(mode==='forge')game.train('craft',xp)
     else if(mode==='brew'){game.train('herbalism',xp/2);game.train('alchemy',xp/2)}
     else game.train('defense',xp)
     game.sound('loot')

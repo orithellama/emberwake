@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Game,newGame} from '../public/game.js'
-import {monsters} from '../public/world.js'
+import {monsters,region} from '../public/world.js'
 import {surveys} from '../public/starfields.js'
 import {planetSeed} from '../public/frontier.js'
-import {frontierPacks,populateEcology,seams} from '../public/frontier-ecology.js'
+import {frontierPacks,habitat,populateEcology,seams,speciesHP} from '../public/frontier-ecology.js'
+import {surveySpecies} from '../public/wildlife.js'
+import {byId} from '../public/catalogue.js'
 import {frontierSprite} from '../public/art/frontier-fauna.js'
 import {refreshHunt} from '../public/respawn.js'
 
@@ -14,6 +16,58 @@ function visit(i){
 }
 const live=z=>z.objects.filter(o=>!o.gone&&monsters.includes(o.kind))
 const reload=g=>new Game(structuredClone(g.s))
+
+test('each survey habitat has a distinct local specialist with a matching map preview, save and bestiary',()=>{
+  const found=new Set()
+  for(const [i,profiles] of surveySpecies.entries()){
+    const g=visit(i),s=g.s,seen=new Set()
+    const snapshot=z=>live(z).map(o=>[o.id,o.native.id,o.max])
+    for(let x=-16;x<=16;x++)for(let y=-16;y<=16;y++){
+      const z=region(s.seed,s.r,x,y,i)
+      if(z.type!==z.biome||Math.hypot(x,y)<8||seen.has(z.biome))continue
+      const expected=profiles[z.biome]
+      assert.ok(expected,i+' · '+z.biome)
+      const pack=habitat(z),area=g.at(x,y)
+      const resident=live(area).find(o=>o.native?.id===expected.id)
+      if(!resident)continue
+      seen.add(z.biome)
+      assert.ok(pack.includes(resident.native))
+      assert.equal(resident.max,speciesHP(z,resident.native))
+      assert.equal(resident.native.world,4+i)
+      assert.equal(resident.native.biome,z.biome)
+      assert.equal(byId.get('creature-'+expected.id).name,expected.name)
+      assert.ok(byId.get('space-survey-'+i).refs.Wildlife.some(([,id])=>id==='creature-'+expected.id))
+      if(frontierPacks[i][0].faction){
+        const factions=live(area).map(o=>o.native.faction)
+        assert.ok(factions.includes(1)&&factions.includes(2))
+      }
+      assert.ok(!found.has(expected.name),expected.name)
+      found.add(expected.name)
+      const before=snapshot(area)
+      g.mark(resident)
+      assert.deepEqual(snapshot(reload(g).at(x,y)),before.filter(([id])=>id!==resident.id))
+    }
+    assert.deepEqual(seen,new Set(Object.keys(profiles)),surveys[i].type)
+  }
+  assert.equal(found.size,50)
+})
+
+test('forest roamers stalk at close range, open ground favors sight, and remote patrols grow tougher',()=>{
+  const regionAt=(biome,i)=>({i,j:0,r:0,frontier:5,biome,type:biome,continent:true})
+  const forest=habitat(regionAt('forest',9))[0],field=habitat(regionAt('meadow',9))[0]
+  assert.equal(forest.world,field.world)
+  assert.ok(forest.sight<field.sight&&forest.pace>field.pace)
+  assert.notEqual(forest.color,field.color)
+  const health=i=>{
+    const z=regionAt('forest',i)
+    return speciesHP(z,habitat(z).find(e=>e.biome==='forest'))
+  }
+  assert.ok(health(8)<health(26)&&health(26)<health(42))
+  assert.equal(health(120),health(1000))
+  for(const type of ['campsite','waystone','garrison','abbey','city','borough','hamlet']){
+    assert.deepEqual(habitat({...regionAt('forest',28),type}),[])
+  }
+})
 
 test('every survey world has its own local enemies and safe landing and settlement',()=>{
   const names=new Set()
@@ -97,11 +151,12 @@ test('enemy and deposit art produce visible, distinct frames without requiring a
     return canvas
   }}
   const sprites=new Set()
-  for(const native of [...frontierPacks.flat(),...Object.values(seams)]){
+  const profiles=[...frontierPacks.flat(),...surveySpecies.flatMap(Object.values),...Object.values(seams)]
+  for(const native of profiles){
     const image=frontierSprite(native)
     assert.ok(image.pixels.length>40)
     sprites.add(JSON.stringify(image.pixels))
     assert.notDeepEqual(frontierSprite(native,1,1,'windup').pixels,image.pixels)
   }
-  assert.equal(sprites.size,frontierPacks.flat().length+Object.keys(seams).length)
+  assert.equal(sprites.size,profiles.length)
 })

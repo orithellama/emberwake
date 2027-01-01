@@ -99,7 +99,7 @@ export function fieldAction(game,kind,value){
   }else if(kind==='defeat'){
     if(value.gone||value.incident||value.nightborn)return
     if(onFrontier(s)){
-      if(!frontierPacks[s.frontier].some(e=>e.name===value.native?.name)&&value.native?.world!==index(s))return
+      if(value.native?.world!==index(s))return
     }else if(!value.native&&!(s.continent===false&&['slime','bat','demon','wraith'].includes(value.kind)))return
   }else return
   const state=record(s),field=fish?'caught':'kills',n=count(state[field])

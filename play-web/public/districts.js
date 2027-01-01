@@ -4,7 +4,7 @@ export const shops=['inn','forge','chapel','library','bakery','guild','house','t
 export const landmarks=['fountain','well','statue']
 export const props=['lantern','wagon','garden','bench','awning','banner','fence','hay','crates','flowers','gate']
 export const facades=[...shops.slice(0,6),'bank',...landmarks,...props]
-export const wards=['city','village','outpost','quays','arts','fort','ward','orchards','fields','haven','borough','hamlet']
+export const wards=['city','garrison','abbey','village','outpost','quays','arts','fort','ward','orchards','fields','haven','borough','hamlet']
 export const titles={inn:'The Drowsy Fox',forge:'Anvil & Ember',chapel:'Chapel of Bells',library:'The Reading Room',bakery:'Honeyloaf',guild:'Couriers’ Guild',tower:'The Lookout',house:'Hearthside',well:'Wishing well',statue:'Founders’ memorial',fountain:'Moonwell',bank:'Crown Bank'}
 export const roomKind=s=>s?.startsWith('room-')&&shops.includes(s.slice(5))?s.slice(5):''
 export function makeRoom(kind,add,r){
@@ -96,6 +96,8 @@ export function landing(z,objects,add){
 // Lots sit on separate paths off the cross-town boulevards. All coordinates
 // mark front doors. Keep the capital's royal approach and eastern landing clear.
 const plans={
+  garrison:[['tower',-172,-88],['tower',181,-91],['forge',-188,130],['guild',153,124]],
+  abbey:[['chapel',-163,-89],['library',183,-80],['bakery',-180,141],['house',168,150]],
   fort:[['guild',-156,-96],['tower',183,-80],['library',-193,123],['chapel',149,120]],
   quays:[['inn',-180,-63],['forge',169,-105],['library',-182,145]],
   arts:[['library',-191,-107],['bakery',148,-56],['chapel',158,134],['tower',-173,135]],
@@ -139,7 +141,7 @@ function ruralLots(style){
 export function settle(z,objects,rng,add,adjoins){
   const {type:t,r}=z
   const city=t==='city',farm=t==='fields'||t==='orchards'
-  const urban=['city','arts','ward','quays','fort','borough','haven'].includes(t)
+  const urban=['city','garrison','abbey','arts','ward','quays','fort','borough','haven'].includes(t)
   const side=city?1:rng()<.5?1:-1
   z.portStyle=port(z)[0]
   const [monument,west,east,ix,iy,fx,fy,wy,ey,promenade]=courts[z.portStyle]
@@ -161,7 +163,8 @@ export function settle(z,objects,rng,add,adjoins){
   road(0,-223,0,223,urban?37:25)
   z.plaza=[0,-4,city?83:urban?70:56,city?54:urban?46:37]
   place(city?monument:t==='fort'||t==='arts'?'statue':urban?'fountain':'well',0,-14)
-  place('shrine',urban?-94:-68,44,r,{waystone:true})
+  if(city||t==='village'||t==='haven')place('shrine',urban?-94:-68,44,r,{waystone:true})
+  else place('banner',urban?-94:-68,44,r)
   place('fire',city?-194:-94,city?48:64)
   for(const d of [-1,1]){
     place('lantern',d*(city?94:urban?80:63),-34)
@@ -175,7 +178,7 @@ export function settle(z,objects,rng,add,adjoins){
     road(189,0,189,54,49)
     place('banner',99,-97);place('banner',-111,-97)
     place('gate',0,202)
-  }else if(t==='fort'||t==='haven'){
+  }else if(t==='fort'||t==='haven'||t==='garrison'){
     place('gate',0,-157)
     for(const d of [-1,1])place('banner',d*33,-97)
   }
@@ -216,7 +219,7 @@ export function settle(z,objects,rng,add,adjoins){
     place('crates',220,85)
   }else if(city){
     market(eastMarket?89:-91,126,r%3)
-  }else if(!farm&&t!=='hamlet'&&t!=='ward'&&t!=='fort'&&t!=='arts'){
+  }else if(!farm&&t!=='hamlet'&&t!=='ward'&&t!=='fort'&&t!=='arts'&&t!=='garrison'&&t!=='abbey'){
     market(t==='haven'?-85:t==='borough'?85:140,t==='haven'||t==='borough'?120:111,r%3)
   }
 
@@ -259,6 +262,10 @@ export function settle(z,objects,rng,add,adjoins){
   const count=t==='haven'?11:city?8:urban?7:5
   homes.slice(0,count).forEach(([x,y],n)=>{
     const resident=citizen(x,y,n)
+    if(!farm&&n>=(t==='garrison'?count-4:urban?count-2:count-1)){
+      resident.sentry=true
+      resident.duty={name:'City guard',work:'On patrol',sites:['bank','market','tower','guild','gate','chapel','inn','forge'],speed:26}
+    }
     if(t==='haven'&&n===7)resident.homeY=resident.y=-27
   })
 

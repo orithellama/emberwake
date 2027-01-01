@@ -2,7 +2,7 @@ import {selectOutfit} from './gear.js'
 import {gearArt} from './art/gear.js'
 import {icon} from './art/icons.js'
 import {courierPortrait} from './art/courier.js'
-import {nextXP,skillProgress,skillThreshold} from './progression.js'
+import {nextXP,skillThreshold} from './progression.js'
 import {groups,trades,progress,describe} from './professions.js'
 import {skillUnlocks} from './skill-unlocks.js'
 import {ingredientPlan,localYield} from './harvests.js'
@@ -11,27 +11,27 @@ import {skills} from './game.js'
 // The other eight field and weapon skills already back a profession.
 const field=[
   {id:'combat',group:'Combat',art:'skull',desc:'Defeat enemies and finish guild patrols. Each weapon also trains its own mastery.',reward:'Signal the patrol at a watchpost'},
-  {id:'craft',group:'Artisan',art:'hammer',desc:'Brew tonics, temper your blade or build your town. Visit the library for a daily reading reward.',reward:'Repair observatory gears and spot the marked cup at a fair'},
-  {id:'fire',group:'Artisan',art:'fire',desc:'Light campfires on dry ground with any two pieces of wood. A quick fire also sets your respawn point.',reward:'Kindle the sacred fire at a sanctuary'},
+  {id:'craft',group:'Artisan',art:'hammer',desc:'Process crops in Nature, brew tonics or temper your blade. Visit the library for a daily reading reward.',reward:'Repair observatory gears and spot the marked cup at a fair'},
+  {id:'fire',group:'Artisan',art:'fire',desc:'Light a campfire on dry ground with two pieces of wood for 15 XP. Light a torch in Survival for 6 XP.',reward:'Kindle the sacred fire at a sanctuary'},
 ]
 const symbols={cooking:'stew',hunting:'bait',smithing:'parts',tailoring:'hide',engineering:'gear',
   robotics:'pilot',summoning:'essence',astronomy:'chart',enchanting:'focus',farming:'seed',diplomacy:'mail'}
 const activities={
   combat:'grimoire',swordsmanship:'grimoire',archery:'grimoire',magic:'grimoire',
   defense:'adventure',stealth:'adventure',engineering:'upgrades',piloting:'hangar',
-  cooking:'fish',fishing:'fish',smithing:'forge',construction:'estate',farming:'domain',
+  cooking:'fish',fishing:'fish',smithing:'forge',construction:'council',farming:'domain',
   hunting:'companions',summoning:'companions',robotics:'companions',astronomy:'map',
   alchemy:'craft',craft:'craft',fire:'craft',diplomacy:'council',archaeology:'relics',
 }
 const links={grimoire:'Fighting book',adventure:'Survival',upgrades:'Ship upgrades',hangar:'Hangar',
-  fish:'Fishing',forge:'Forge',estate:'My settlement',domain:'Growth',companions:'Companions',
+  fish:'Fishing',forge:'Forge',domain:'Growth',companions:'Companions',
   map:'Map',craft:'Crafting',council:'War & aid',relics:'Keepsakes'}
 const rewardIcon=m=>m.gear?gearArt(m.gear):icon(m.art)
 const format=n=>n.toLocaleString('en-US')
 
 export function skillRows(s){
   const all=trades.map(t=>({...t,art:symbols[t.id]||t.art,...progress(s,t.id)}))
-  for(const t of field)all.push({...t,name:skills[t.id],...skillProgress(s.skill[t.id])})
+  for(const t of field)all.push({...t,name:skills[t.id],...progress(s,t.id)})
   return ['Combat',...groups.filter(g=>g!=='Combat')].flatMap(group=>all.filter(t=>t.group===group))
 }
 
@@ -125,13 +125,14 @@ export function skillPanel(game,body,{btn,el,openPanel}){
         node('skillRecipe',describe(ingredientPlan(s,t.cost))+' → '+describe(localYield(s,t.gain))))
     }
     const actions=node('skillActions')
-    if(t.action)actions.append(btn('Workshop',()=>{
+    if(t.id==='construction'&&t.level===1)actions.append(btn('Saw braces',()=>openPanel('guild',{recipe:'frame'}),'action primary'))
+    else if(t.action)actions.append(btn('Workshop',()=>{
       game.guild=t.group
       openPanel('professions')
       document.querySelector('#panel [role="progressbar"][aria-label="'+t.name+'"]')?.closest('.row')?.scrollIntoView({block:'nearest'})
     },'action primary'))
     const to=activities[t.id]
-    if(to)actions.append(btn(links[to],()=>openPanel(to),t.action?'action':'action primary'))
+    if(to)actions.append(btn(t.id==='construction'?'Public works':links[to],()=>openPanel(to),t.action?'action':'action primary'))
     const open=btn(guide?'All skills':'View levels 1–99',()=>{
       if(!guide)return inspect(t,true)
       inspect(t)

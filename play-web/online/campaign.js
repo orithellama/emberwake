@@ -6,6 +6,7 @@ import {stepMs,stepsPerSecond,checkInterval,controlGroups,controlTypes,allowedKe
 import {campaignCheckpoint,predictionCheck} from '../public/encounter.js'
 import {fail} from './auth.js'
 import {nextXP} from '../public/progression.js'
+import {validPilotInput} from '../public/flight-input.js'
 import {validAtlasCommand} from '../public/atlas-input.js'
 
 const noop=()=>{}
@@ -18,6 +19,7 @@ const events=new Set(['click','contextmenu','input','change','pointerdown','poin
 function validateAction(a){
   if(!Array.isArray(a))return false
   switch(a[0]){
+    case 'pilot':return validPilotInput(a)
     case 'atlas':return validAtlasCommand(a)
     case 'release': case 'dismiss': case 'cancelPath':return a.length===1
     case 'viewport':return a.length===3&&between(a[1],32,2048)&&between(a[2],32,2048)
@@ -118,6 +120,12 @@ function controls(template){
       if(!root||root.hidden||root.inert||group===3&&!document.getElementById('modal').hidden)return
       const node=kind<0?root:root.querySelectorAll(controlTypes[kind])[index]
       if(!node||node.disabled||node.closest('[hidden],[disabled],[inert],.atlas [data-local-control]'))return
+      // linkedom stores inert as a property. A chart or ship panel blocks
+      // the underlying flight controls just as it does in the browser.
+      if(group===2){
+        if(node.closest('[data-local-control]'))return
+        for(let n=node;n;n=n.parentElement)if(n.inert)return
+      }
       if(type==='input'||type==='change'){
         if(kind===2){
           const option=node.options[value]
@@ -201,6 +209,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       surface?.before(sim.game)
       for(const [op,...a] of inputs){
         switch(op){
+          case 'pilot':sim.pilot(...a);break
           case 'viewport':sim.viewport(...a);break
           case 'atlas':sim.atlas(['atlas',...a]);break
           case 'key':ui.key(...a);break

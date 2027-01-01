@@ -1,4 +1,4 @@
-import {areaAt,layout,hash,monsters,solid,distance} from './world.js'
+import {borderSeats,layout,hash,monsters,solid,distance} from './world.js'
 import {worlds} from './lore.js'
 import {onFrontier,planetStory} from './frontier.js'
 import {transfer,afford,rank,points,describe} from './professions.js'
@@ -19,7 +19,6 @@ const val=(v,alt=0,max=1e6,min=0)=>Number.isSafeInteger(v)?clamp(v,min,max):alt
 const resources=Object.keys(goods)
 const day=s=>Math.floor(s.minutes/1440)
 export const season=s=>Math.floor(s.minutes/720)
-const names=['Glass','Amber','Dusk','Wind','Stone','Acorn','Silver','Dawn','Sage','Moss','Storm','Hawk']
 import {villageState,villageTick,syncRaid,industry} from './villages.js'
 import {culture,dressCitizens} from './cultures.js'
 import {fair,termLength} from './calendar.js'
@@ -52,14 +51,7 @@ const tier=(s,r,d)=>{
 function settlementSites(seed,r,w,court){
   const g=layout(seed,r,true)
   const list=[[...g.city,w.town],[...g.village,w.village],[0,-1,['Rosegate','Ashgate','Frostgate','Dusk Gate'][r]]]
-  // Discover the four principal frontier boroughs independently of visit order.
-  for(let n=9;n<=16&&list.length<7;n++)for(let i=-n;i<=n&&list.length<7;i++){
-    for(const j of [n,-n]){
-      if(list.length===7)break
-      if(['borough','hamlet'].includes(areaAt(seed,r,i,j,true)))
-        list.push([i,j,names[hash(seed,r,i,j)%names.length]+[' Ford',' Hollow',' Ridge',' Vale'][list.length-3]])
-    }
-  }
+  for(const {i,j,name} of borderSeats(seed,r,court.id>3?court.id-4:undefined))list.push([i,j,name])
   if(court.id>3){
     const [first,...others]=court.houses
     for(let k=2;k<list.length;k++)list[k][2]=(others[k-2]||first)+' '+['Gate','Ford','Reach','Rise','Vale'][k-2]
@@ -617,7 +609,7 @@ export function directive(g,action,index=0){
   }
   if(['wall','workers','assign','guard','army','road'].includes(action))g.refreshEstate?.()
   if(log)announce(a,a.beat,log)
-  if(!civicOrders.has(action)&&!['wait','deposit','withdraw','ledger','tax','route','assign','feed'].includes(action))g.train('diplomacy',8)
+  if(!project&&!civicOrders.has(action)&&!['wait','deposit','withdraw','ledger','tax','route','assign','feed','sow','harvest','shear'].includes(action))g.train('diplomacy',8)
   advanceWorld(g)
   g.sound('ui');g.emit('save')
   return ''

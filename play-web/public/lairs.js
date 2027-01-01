@@ -1,4 +1,4 @@
-import {region,hash} from './world.js'
+import {region,legacyRegion,hash} from './world.js'
 import {wildlife} from './wildlife.js'
 
 // Four anchors per realm. Each guardian uses its own species palette,
@@ -32,13 +32,13 @@ const guards=[
 // The last tier hits for 94–100 after the existing realm adjustment.
 const patterns=[
   {kind:'reedstalker',hp:2000,damage:50,attack:'Double cleave',speed:269,range:144,radius:36,delay:1,followUp:.86,rest:1.7,
-    hint:'Two leaps strike in succession. Run out of the first circle and save a dodge for the second landing.'},
+    hint:'Dodge two leaps, then a third below half health. Duck behind a tree to stop the charge.'},
   {kind:'mossguard',hp:4000,damage:65,attack:'Fault cross',range:148,radius:36,delay:1.22,followUp:.99,rest:1.81,cross:true,flanks:{offset:62,radius:30},
-    hint:'Five circles break open twice. Cut diagonally between the arms of each cross and climb back in after the second break.'},
+    hint:'Escape between the arms of each cross. Below half health the second cross turns 45°.'},
   {kind:'duskwing',hp:6500,damage:80,attack:'Starfall',range:162,radial:12,bolt:184,reach:243,delay:1.05,followUp:.91,rest:1.62,
-    hint:'Two wheels of twelve bolts radiate from the crown. Make distance, step between the rays, then move again when the second warning appears.'},
+    hint:'Step between two waves of twelve bolts. Below half health the second wave fires through the gaps.'},
   {kind:'mossguard',hp:10000,damage:94,attack:'Crownfall',range:174,radius:44,delay:1.24,followUp:1.11,rest:1.48,cross:true,flanks:{offset:72,radius:38},
-    hint:'The crown opens two huge crosses underfoot. Escape diagonally. Below half health a third strike follows before the recovery.'}
+    hint:'Dodge two huge crosses. Below half health the arms turn 45° after the first hit and a third strike follows.'}
 ]
 export const champions=nests.map((places,r)=>places.map(([home,name,shape,biome,color,shade],tier)=>{
   const pattern=patterns[tier]
@@ -75,17 +75,18 @@ export function lairs(worldSeed,r,frontier){
   const result=champions[r].map((boss,tier)=>{
     const radius=distances[tier],start=hash(worldSeed,r,tier,2027)/4294967296*Math.PI*2
     let location
-    // Only ordinary wilderness can become a lair. Select by coordinates,
-    // independent of exploration order, and never replace a story site.
+    // Keep the original coordinates, including permanent kill IDs and
+    // saved pins, even as the terrain and settlement distribution evolve.
     for(let k=0;k<240;k++){
       const a=start+k*2.399963,t=radius+k%5-2
       const i=Math.round(Math.cos(a)*t),j=Math.round(Math.sin(a)*t)
-      const z=region(worldSeed,r,i,j)
+      const z=legacyRegion(worldSeed,r,i,j)
       if(z.type!==z.biome)continue
       location??=z
       if(z.biome===boss.biome){location=z;break}
     }
-    return {...location,id:location.key+'#lair',name:boss.home,boss,pack:[boss,...strengthen(guards[r][tier],location)]}
+    const site=region(worldSeed,r,location.i,location.j)
+    return {...site,id:site.key+'#lair',name:boss.home,boss,pack:[boss,...strengthen(guards[r][tier],site)]}
   })
   if(cache.size>12)cache.clear()
   cache.set(id,result)
@@ -95,4 +96,13 @@ export function lairs(worldSeed,r,frontier){
 export function lairAt(z){
   if(z.inside||z.continent===false||z.estateName||Math.hypot(z.i,z.j)<13)return
   return lairs(z.worldSeed,z.r,z.frontier).find(o=>o.i===z.i&&o.j===z.j)
+}
+
+// The atlas and travel list use the same personal state as streamed zones.
+// Existing homesteads shelter their occupants and suppress wild encounters.
+export function lairState(s,site){
+  const town=s.estates?.[site.r]
+  if(s.changes[site.id])return 'Defeated'
+  if(town?.i===site.i&&town.j===site.j)return 'Settled'
+  return ''
 }

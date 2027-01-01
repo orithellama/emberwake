@@ -25,12 +25,12 @@ export const construction=s=>rank(s,'construction')
 export const survival=s=>skillLevel(['woodcutting','herbalism','hunting','fishing'].reduce((n,k)=>n+points(s,k),0))
 export const standing=s=>Math.max(s.realms[s.r].rep,...Object.values(s.journey?.rep||{}).filter(Number.isFinite))
 export const campingHint='Gain Survival from woodcutting, gathering, hunting and fishing.'
-export const trainingHint='Train Construction by harvesting trees and ore, placing structures and repairing districts in War & aid → Public works.'
+export const trainingHint='Train Construction by making braces in Guild quests → Workshop, building camp structures or repairing districts in War & aid → Public works.'
 export function campLock(s,type){
   if(type==='fire')return ''
   if(survival(s)<5)return 'Survival '+survival(s)+'/5 · Gather, hunt, fish or cut trees'
   if(!['camp','tent','snare'].includes(type)&&construction(s)<10)
-    return 'Construction '+construction(s)+'/10 · Harvest timber and ore'
+    return 'Construction '+construction(s)+'/10 · Build tents or snares'
   return ''
 }
 
@@ -62,7 +62,7 @@ const openRoutes=a=>a.d.routes.filter(i=>{
 export function plotLock(s,kind){
   const level=charterLevel(s)
   if(level>=(plotStages[kind]||1))return ''
-  if(!level)return construction(s)<15?'Construction '+construction(s)+'/15 · Harvest timber and ore':'Buy a deed in My settlement · U'
+  if(!level)return construction(s)<15?'Construction '+construction(s)+'/15 · Repair public works':'Buy a deed in My settlement · U'
   return 'Needs '+charters[plotStages[kind]].name+' charter · My settlement'
 }
 
@@ -144,10 +144,10 @@ export function surveyWorks(s,i){
   const p=s.realms[s.r].sites[i],project=repairs[i]
   if(!p||!project)return null
   const [name,cost]=project
-  const reward=55+construction(s)**2
+  const level=construction(s),reward=55+level**2,xp=52*level
   const wait=Math.max(0,Math.ceil((p.repairedUntil-s.workMinutes)/2))
   const issue=!p.health?'Send relief to reopen this district.':wait?'Next job in '+Math.ceil(wait/60)+' min':s.inside||s.i!==p.i||s.j!==p.j?'Travel to '+p.name+'.':''
-  return {name,cost,reward,issue,wait,detail:describe(ingredientPlan(s,cost))+' · +'+reward+' crowns · +3 standing'}
+  return {name,cost,reward,xp,issue,wait,detail:describe(ingredientPlan(s,cost))+' · +'+xp+' Construction XP · +'+reward+' crowns · +3 standing'}
 }
 export function repairDistrict(g,i){
   const s=g.s,a=s.realms[s.r],p=a.sites[i]
@@ -158,7 +158,7 @@ export function repairDistrict(g,i){
   p.repairedUntil=s.workMinutes+1440
   p.health=Math.min(100,p.health+18)
   a.rep=Math.min(100,a.rep+3)
-  g.train('construction',52*construction(s))
+  g.train('construction',job.xp)
   g.sound('mine');g.emit('save')
   g.emit('toast',job.name+' · +'+job.reward+' crowns')
   return ''

@@ -2,6 +2,51 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {practice,progress,xpCap} from '../public/professions.js'
+import {supply} from '../public/adventure.js'
+import {makeGuild} from '../public/guild.js'
+import {skillRows} from '../public/skill-panel.js'
+import {skillSummary} from '../online/rankings.js'
+
+const trained=rows=>Object.fromEntries(rows.filter(t=>t.xp).map(t=>[t.id,t.xp]))
+
+test('each wild harvest trains just its gathering skill, including guild seams',()=>{
+  const g=new Game(newGame(10)),earned={}
+  for(const kind of ['tree','log','ore','copper','iron','flower','shroom','bush','cactus']){
+    const guildOre=['copper','iron'].includes(kind)?kind:undefined
+    const node={kind:guildOre?'ore':kind,guildOre,id:kind,hardness:1,cuts:0,x:12,y:18}
+    g.cd=0
+    g.gather(node)
+    const skill=node.kind==='ore'?'mining':['tree','log'].includes(kind)?'woodcutting':'herbalism'
+    earned[skill]=(earned[skill]||0)+(guildOre?12:8)
+    assert.deepEqual(trained(skillRows(g.s)),earned,kind)
+  }
+})
+
+test('processing wood trains the chosen skill and preserves prior ranks across saves and boards',()=>{
+  const g=new Game(newGame(10)),s=g.s
+  s.skill.wood=48
+  s.professions.construction=36
+  s.bag.wood=6
+  assert.ok(supply(g,'torch'))
+  assert.equal(supply(g,'torch'),false)
+  assert.equal(progress(s,'fire').xp,6)
+  g.craft('fire')
+  assert.equal(g.fx.findLast(f=>f.training).text,'+15 Firemaking XP')
+  assert.deepEqual(trained(skillRows(s)),{woodcutting:48,fire:21,construction:36})
+  assert.ok(makeGuild(g,'frame'))
+  assert.equal(g.fx.findLast(f=>f.training).text,'Construction Lv. 2')
+  assert.equal(makeGuild(g,'frame'),false)
+  assert.equal(s.bag.wood,0)
+  const restored=new Game(structuredClone(s))
+  const earned={woodcutting:48,fire:21,construction:50}
+  assert.deepEqual(trained(skillRows(restored.s)),earned)
+  assert.deepEqual(trained(skillSummary(restored.s)),earned)
+  restored.train('fire',xpCap)
+  restored.xp(15,'fire')
+  assert.equal(restored.s.skill.fire,xpCap)
+  assert.equal(restored.rank('fire'),99)
+  assert.equal(restored.rank('construction'),2)
+})
 
 test('completed harvests unlock workshops and repeated recipes cannot train',()=>{
   const game=new Game(newGame(10)),s=game.s

@@ -9,7 +9,8 @@ import {campaign,engineStep,placeName} from './kingdoms.js'
 import { trophies } from './bosses.js'
 import { guardianStats } from './boss-roster.js'
 import {guardianTactics} from './boss-guide.js'
-import { areaName, monsterHP } from './world.js'
+import { areaName, monsterHP, borderSeats } from './world.js'
+import {cityOrder} from './cultures.js'
 import { titles } from './districts.js'
 import { shipNames, shipModels, hullBonusText } from './flight.js'
 import { currencyNames } from './currency.js'
@@ -20,8 +21,7 @@ import { nightRules, crawlerHP } from './night.js'
 import { crawlerAttack, moves } from './enemies.js'
 import { bloomEnemies } from './bloomreach-enemies.js'
 import { frontierPacks, seams, cavePacks } from './frontier-ecology.js'
-import {wildlife,ranges} from './wildlife.js'
-import {roaming} from './roaming-species.js'
+import {bestiary,ranges} from './wildlife.js'
 import {champions,ranks} from './lairs.js'
 import {huntDelay} from './respawn.js'
 import {harvestMinutes,harvestRange} from './regrowth.js'
@@ -82,11 +82,12 @@ function creatures(add){
       {Difficulty:'Lair guardian',HP:e.hp,Hit:e.damage+2*r,Attack:e.attack,Range:e.range+' px',
         Warning:e.delay+' s','Second warning':e.followUp+' s',Recovery:e.rest+' s',Respawn:'None'})
   }
-  const wildlifePages=wildlife.concat(roaming.slice(4))
-  for(const [r,pack] of wildlifePages.entries())for(const [i,e] of pack.entries()){
+  for(const [r,pack] of bestiary.entries())for(const [i,e] of pack.entries()){
     const stats={Difficulty:e.hp>=250?'Elite':'High','Base HP':e.hp,Hit:e.damage,Attack:e.attack,
       Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s',Scaling:'+'+(r*100)+' HP for this world, +9 every four regions (max +72), +45 per expedition floor'}
+    if(e.biome)stats.Scaling='+64 HP in the field, +16 every four regions (max +112)'
     if(e.shape==='roamer'){
+      stats.Habitat='Open ground gives more sight. Forest hunters close faster.'
       const floor=e.tier<2?null:ranks[e.tier-2]
       const palette=r<4?r:surveys[r-4].palette
       stats.Difficulty=['Scout','Hunter','Veteran I','Veteran II–IV'][e.tier]
@@ -94,7 +95,7 @@ function creatures(add){
       stats['First encounter hit']=e.damage+(floor?.damage||0)+palette*2
       stats.Scaling=e.tier===3?'1,550 HP from 18 regions, 2,125 from 26.':'Fixed within this belt'
       if(e.brace)stats.Guard=Math.round(e.brace*100)+'% physical reduction during windup'
-    }
+    }else stats['Outer wilderness']='+18 HP every four regions from 28 (max +360), in addition to veteran ranks'
     if(e.radius)stats.Radius=e.radius+' px'
     if(e.aftershock)stats.Aftershock=e.aftershock+' px'
     if(e.followUp)stats['Second warning']=e.followUp+' s'
@@ -314,9 +315,16 @@ function geography(add){
     place('haven-'+r,gate,'gate',world.name+' · One zone north of landing',
       'Follow the road through the gate for your first forge, library and guild. Light the plaza waystone before heading into the wilds.',
       {Facilities:'Inn, bakery, forge, library and guild'},r)
+    const order=cityOrder({r,type:'city'})
+    for(const [n,seat] of borderSeats(413,r).entries()){
+      const local=cityOrder({...seat,r})
+      place('border-'+r+'-'+n,seat.name,seat.type==='borough'?'guild':'chapel',world.name+' · '+seat.biome,
+        'On the official map, look for '+seat.name+' at '+seat.i+', '+(-seat.j)+'. Talk to a guard about the local faith. Open the map and choose Train → Works to check building projects.',
+        {Army:local.army,Faith:local.faith,Custom:local.custom},r)
+    }
     place('capital-'+r,world.town,'palace',world.name+' · Capital',
       'From the fountain walk north for an audience with King Orren. The shuttle on the east side carries passengers to Vesper.',
-      {Districts:'Northgate, Merchant Row, Bell Quarter and Hearth Ward',Waystone:'Plaza'},r)
+      {Districts:'Northgate, Merchant Row, Bell Quarter, Hearth Ward, Garrison and Abbey',Waystone:'Plaza',Army:order.army,Faith:order.faith},r)
     place('village-'+r,world.village,'house',world.name+' · Story village',
       'Look beside a house off the main road for a letter from Nell. Open J → Letters to read it again. A neighbor also needs your help.',
       {Letter:world.letter.title,Contract:['Pip','Orra','Kit','Rue'][r],Nearby:'West Orchard and East Farmlands'},r)
@@ -325,6 +333,8 @@ function geography(add){
       {Sentinel:mine(r)+' Sentinel',Campfires:'B2 and B4',Cache:'60 bonus crowns and 135 Combat XP'},r)
   })
   const districts=[
+    ['garrison','Garrison','tower','Northwest of the capital','The army patrols from the twin towers. Visit the forge before leaving for a hunt.'],
+    ['abbey','Abbey','chapel','Northeast of the capital','Look for the chapel and library. Local guards can tell you about the customs of their faith.'],
     ['fort','Northgate','gate','North of the capital','Train at the guild, take the sigil to the statue or ask a scout for a map pin.'],
     ['quays','Merchant Row','market','South of the capital','Visit the stalls along the quay and take supplies to the forge. An inn and a library serve travelers.'],
     ['arts','Bell Quarter','statue','East of the capital','Try the library riddle or bakery order on the way to the founders’ memorial.'],
@@ -335,7 +345,7 @@ function geography(add){
     ['hamlet','Hamlet','chapel','Beyond eight zones from landing','A small rural settlement with an inn, a chapel and houses. Look for a tapping bucket in the square.'],
     ['borough','Borough','guild','Beyond eight zones from landing','A distant town with training, repairs and a lookout. Its safe streets are a place to break a chase.'],
   ]
-  for(const [id,name,kind,source,text] of districts)place(id,name,kind,source,text,{Travel:'Light the plaza waystone',Shelter:'Safe streets'})
+  for(const [id,name,kind,source,text] of districts)place(id,name,kind,source,text,{Travel:'Follow the road or the town marker',Shelter:'Safe streets'})
   for(const [id,name,kind,text,skill,loot] of discoveries){
     const label=skills[skill]||'Fishing'
     place(id,name,kind,'Wilderness encounter',text+' Solve the puzzle or use your training to earn another 10 crowns.',
@@ -346,9 +356,9 @@ function geography(add){
   place('dungeon','Warden’s Gate','dungeon','Vaults in the four realms',
     'Follow J → Story until the chapter bearing the guardian’s name. Enter the vault to face it and look for the chest on the east side. Return for rematches through J → Dungeons.',{Interior:'The Sealed Vault'})
   place('ruins','Ruins','dungeon','Wild country',
-    'The broken gate hides a five-floor expedition. The stairs ahead unlock when the last enemy on the floor falls.',{Depth:'B1 to B5',Surface:'Campfire and waystone'})
+    'The broken gate hides a five-floor expedition. The stairs ahead unlock when the last enemy on the floor falls.',{Depth:'B1 to B5',Surface:'Campfire'})
   place('quarry','Quarry','cave','Wild country',
-    'Look through a quarry for local ore before exploring the mine. A second ore seam runs along each underground floor.',{Depth:'B1 to B5',Surface:'Campfire and waystone'})
+    'Look through a quarry for local ore before exploring the mine. A second ore seam runs along each underground floor.',{Depth:'B1 to B5',Surface:'Campfire'})
   for(const [kind,name,art,goods,hint] of [
     ['forest','Forest','tree','Trees, glowshrooms and fallen logs','The densest tree cover provides a barrier against charging demons.'],
     ['meadow','Meadow','flower','Sunleaf, trees, mushrooms and ore','An easy place to gather tonic ingredients and fuel for the next camp.'],
@@ -389,8 +399,8 @@ function skillsAndMoves(add){
     combat:['sword','Defeat monsters and finish guild patrols. Combat skill and individual weapon mastery increase separately.','18 per regular foe, 65 per night crawler, 10% of maximum HP per guardian','Signal the patrol at a watchpost'],
     wood:['axe','Fell a tree or collect a log for one piece of its wood. Levels 6, 11 and 16 each add 1 XP per felled tree. Axes add up to 3 XP and Bark splitter adds 1.','8–15 per tree, 8 per log','Replace the broken axle at a caravan'],
     ore:['pick','Break a vein for one piece of the named ore. Levels 6, 11 and 16 each add 1 XP per vein. Picks add up to 3 XP and Ember bearing adds 1.','8–15 per vein, 12–19 for guild copper and iron','Open the shipwreck hatch'],
-    fire:['fire','Craft a campfire from any two pieces of wood before the nightly hunt begins at '+clock(nightRules.hunt)+'. Stay within '+nightRules.shelter+' pixels of the fire to keep night demons away.','15 per new fire','Light the sanctuary hearth'],
-    craft:['hammer','Brew tonics, repair the warp drive and build a settlement. The library’s daily reading prize also grants experience.','15 per kit recipe, 20 per building','Repair observatory gears or inspect the fair cups'],
+    fire:['fire','Craft a campfire from any two pieces of wood before the nightly hunt begins at '+clock(nightRules.hunt)+'. Stay within '+nightRules.shelter+' pixels of the fire to keep night demons away. Light a torch in Survival with one piece of wood.','15 per new campfire, 6 per torch','Light the sanctuary hearth'],
+    craft:['hammer','Brew tonics, repair the warp drive or process crops in Craft → Nature. The library’s daily reading prize also grants experience.','15 per equipment recipe or brew, 12 per crop batch','Repair observatory gears or inspect the fair cups'],
     gather:['shroom','Pick flowers and glowshrooms or gather from bushes and cacti. Level six adds one extra resource each time.','8 per harvest','Read the flowers at a graveyard'],
     fish:['fish','Tap water or use E by the shore. Set up to three lines and return after a bite. Experience, bait and a spring rod attract rarer fish.','8 to 20 per fish','Follow the shoal at an oasis'],
     cooking:['fire','Prepare a fresh catch at a campfire. Rare fish make more filling meals. Practice with the bakery’s daily kitchen order.','12 to 24 per meal','Add one glowshroom and one sunleaf for glow stew'],
@@ -401,7 +411,7 @@ function skillsAndMoves(add){
     if(id==='combat')page.related=['guide-training','guide-elites','guide-combat','guide-courier']
   }
   const styles=[
-    ['sword','Swordsmanship','Face the target before you swing. Sneak up behind an unaware foe for a backstab, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
+    ['sword','Swordsmanship','Face the target before you swing. Press V or select Survival → Combat → Guard & stealth → Sneak. Strike an unaware ordinary enemy from behind for a 2.6× backstab and 8 Stealth XP, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
     ['gun','Archery','Bows, crossbows and guns train Archery. They gain one damage per mastery level after the first. The pistol fires quickly. Barrage prioritizes the nearest four targets.'],
     ['staff','Magic','Cast with a staff or wand to train Magic. An arc can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
   ]

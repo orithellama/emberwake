@@ -173,9 +173,56 @@ export function localPack(z){
 }
 
 export function ranges(r,e){
+  if(e.biome)return e.biome+' patrols'
   if(e.shape==='roamer')return ['3–5','5–8','8–12','12+'][e.tier]+' regions from landing'
   return Object.keys(packs[r]).filter(k=>packs[r][k].includes(e)).join(', ')
 }
+
+// Each survey habitat has a resident in addition to the planet's two
+// widespread species. Borrow a combat pattern and its animated skeleton
+// together so the warning, dodge window and field notes always agree.
+const residents=[
+  {coast:['Surf kite','storm-roc','Breaker dive'],forest:['Mangrove stalker','rain-jaguar','Branchfall'],
+    wetlands:['Coral toad','mire-toad','Reef splash']},
+  {tundra:['Glacier mammoth','ice-mammoth','Shelf collapse'],highlands:['Rime owl','pine-owl','Ice needles'],
+    forest:['Snowpine wolf','blizzard-wolf','Frostbite']},
+  {desert:['Amber scorpion','dune-scorpion','Sand barb'],badlands:['Siege bull','obsidian-bull','Battering rush'],
+    coast:['Salt corsair','brass-goblin','Grapeshot']},
+  {badlands:['Kiln drake','cinder-drake','Slag spray'],highlands:['Crater giant','ash-giant','Venting fissure'],
+    desert:['Glass wyrm','sand-wyrm','Kiln pit']},
+  {tundra:['Prism wolf','blizzard-wolf','Shard leap'],highlands:['Geode rammer','ice-mammoth','Crystal break'],
+    coast:['Opal owl','pine-owl','Glass feathers']},
+  {forest:['Bellwood hart','flower-deer','Chiming rush'],meadow:['Thistle fox','orchard-fox','Thornstep'],
+    wetlands:['Reed mantis','jade-mantis','Reed shear']},
+  {wetlands:['Lotus hopper','mire-toad','Monsoon drop'],forest:['Pomelo dragon','vine-dragon','Orchard squall'],
+    meadow:['Nectar weaver','orchard-spider','Honey threads']},
+  {wetlands:['Filter toad','fume-toad','Gas pocket'],coast:['Mirage wisp','lantern-ghost','False reflection'],
+    highlands:['Vapour wasp','sulfur-wasp','Twin vapour trails']},
+  {highlands:['Chalk troll','slag-troll','Quarry blast'],tundra:['Ivory wolf','timber-wolf','Pale rush'],
+    coast:['Pillar roc','storm-roc','Gravity dive']},
+  {forest:['Hollow widow','void-widow','Black trellis'],wetlands:['Echo wyrm','grief-wyrm','Lost current'],
+    badlands:['Hush drake','bone-drake','Silent cinders']},
+  {desert:['Helio wyrm','sand-wyrm','Brine sink'],badlands:['Sunplate scorpion','iron-scorpion','Salt volley'],
+    highlands:['Corona kite','brass-kite','Daybreak dive']},
+  {badlands:['Powder hound','slag-hound','Flint rush'],wetlands:['Delta ambusher','jade-mantis','Rush cutter'],
+    highlands:['Copper sentinel','sky-warden','Battery marks'],coast:['Sluice wyrm','grief-wyrm','Riptide']},
+  {wetlands:['Marsh chorister','choir-ghost','Lantern round'],forest:['Wick spider','coal-spider','Spark wheel'],
+    coast:['Shore revenant','lantern-ghost','Beacon lights']},
+  {meadow:['Pennant knight','antler-knight','Banner charge'],desert:['Saffron adder','sand-wyrm','Sand trap'],
+    highlands:['Saddle hawk','brass-kite','Ridge dive']},
+  {coast:['Trench wyrm','grief-wyrm','Abyssal surge'],wetlands:['Pearl widow','cave-widow','Reef ambush'],
+    highlands:['Midnight roc','storm-roc','Moon dive']},
+  {obsidian:['Glass tower bull','obsidian-bull','Rail charge'],wetlands:['Static toad','mire-toad','Short circuit'],
+    highlands:['Relay knight','sky-warden','Signal drop'],forest:['Wire spider','orchard-spider','Live wires']}
+]
+const templates=new Map(wildlife.flat().map(e=>[e.id,e]))
+export const surveySpecies=residents.map((zones,i)=>Object.fromEntries(Object.entries(zones).map(([biome,[name,id,attack]])=>{
+  const e=templates.get(id),world=i+4,markings=roaming[world][0]
+  return [biome,{...e,id:'patrol-'+i+'-'+biome,world,biome,name,attack,shade:markings.shade,
+    hp:Math.round(e.hp*.8),damage:Math.round(e.damage*.86)}]
+})))
+// Existing indices still address the original illustrations.
+export const bestiary=wildlife.concat(roaming.slice(4).map((pack,i)=>[...pack,...Object.values(surveySpecies[i])]))
 
 // The shield only closes during the visible attack warning. Counterattacks,
 // attacks during recovery and spells pass it without a permanent damage tax.

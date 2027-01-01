@@ -44,17 +44,21 @@ test('preparing the next tile yields between strips and resumes to an identical 
 test('bridges, banks and packed streets reproduce the seeded harbors, capitals, villages and wilds',t=>{
   const uploads=canvas(t)
   // Reviewed native renders include the orchard crest and approach bars,
-  // Cinderdeep's foundry plaza, Highmere's paving, and Hush rune paths across
-  // dry and flooded stretches of a wetland with a lake spilling into a river.
+  // Cinderdeep's foundry plaza and new northern districts, and Highmere's paving.
+  // Hush's distant shorelines are now highlands. Also cover the wetland paths
+  // on dry ground and at a bridge where a lake meets the river.
   const cases=[
-    [0,0,0,351888216],
-    [1,6,2,885648291],
-    [2,2,-4,1661938613],
-    [3,13112,-4515,-788434182],
-    [3,13112,-4508,-430707274]
+    [0,0,0,'harbor',351888216],
+    [1,6,2,'city',-514986942],
+    [2,2,-4,'village',1661938613],
+    [3,13112,-4515,'highlands',-323946915],
+    [3,13112,-4508,'highlands',-1865194094],
+    [3,-30,41,'wetlands',1997867055],
+    [3,-25,26,'wetlands',1574604663]
   ]
-  for(const [r,i,j,expected] of cases){
+  for(const [r,i,j,type,expected] of cases){
     const z=generate(413,r,i,j,'',true,landscape)
+    assert.equal(z.type,type)
     const image=continent(z)
     let value=0
     for(const pixel of image.pixels)value=(Math.imul(value,31)+pixel)|0

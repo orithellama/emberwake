@@ -20,7 +20,7 @@ export function roadGate(home){
 // A delivery follows the same ridge lines and bridge approaches as the
 // painted trails. Survey once per pair of settlements, never once per frame.
 function survey(s,from,to){
-  const {ridge,crossings}=tradeRoad(region(s.seed,s.r,from.i,from.j))
+  const {ridge,crossings}=tradeRoad(region(s.seed,s.r,from.i,from.j,s.frontier))
   const nodes=[]
   let length=0
   function add(x,y){
@@ -53,7 +53,7 @@ function survey(s,from,to){
       return
     }
     // Depart from the square and keep clear of the central fountain.
-    const palace=p.j%2&&areaAt(s.seed,s.r,p.i,p.j,true)==='city'
+    const palace=p.j%2&&areaAt(s.seed,s.r,p.i,p.j,true,s.frontier)==='city'
     add(x,y+(palace?-201:p.j%2?-58:52))
   }
   yard(from)
@@ -67,7 +67,7 @@ function survey(s,from,to){
       for(const c of candidates){
         if(bridge&&abs(c.x-target)>=abs(bridge.x-target))continue
         // No through road behind the royal palace.
-        if([2*water-1,2*water].some(j=>areaAt(s.seed,s.r,round(c.x/W),j,true)==='city'))continue
+        if([2*water-1,2*water].some(j=>areaAt(s.seed,s.r,round(c.x/W),j,true,s.frontier)==='city'))continue
         bridge=c
       }
     }
@@ -79,9 +79,9 @@ function survey(s,from,to){
       // A bridge in a settlement connects to its paved north/south street.
       const x=bridge.x,y=(2*water+side-1)*H
       const line=[[x,ridge(x,water+side-1)]]
-      const town=areaAt(s.seed,s.r,round(x/W),2*water+side-1,true)
+      const town=areaAt(s.seed,s.r,round(x/W),2*water+side-1,true,s.frontier)
       if(town!=='harbor'){
-        const fountain=['ward','quays','haven','borough'].includes(town)
+        const fountain=['ward','quays','haven','borough','garrison','abbey'].includes(town)
         const plaza=[[x,y-48],[x-16,y-(fountain?42:35)],[x-33,y-(fountain?32:27)],[x-35,y-6],[x-24,y+13],[x,y+31]]
         line.push(...(side?plaza.reverse():plaza))
       }
@@ -129,7 +129,7 @@ function sample(route,d){
 // towns, plot layouts, wagon progress or a pilot's market data in this map.
 function townRoad(s,from,to){
   if(!tradeRoutes||from.plots||to.plots)return survey(s,from,to)
-  const key=[s.seed,s.r,from.i,from.j,to.i,to.j].join('/')
+  const key=[s.seed,s.r,s.frontier,from.i,from.j,to.i,to.j].join('/')
   if(!tradeRoutes.has(key)){
     const path=survey(s,from,to)
     if(path){
@@ -145,8 +145,8 @@ function townRoad(s,from,to){
 
 export function shipment(s,from,to,progress){
   let link=routes.get(from)
-  if(link?.to!==to||link.seed!==s.seed||link.r!==s.r){
-    link={to,seed:s.seed,r:s.r,route:townRoad(s,from,to)}
+  if(link?.to!==to||link.seed!==s.seed||link.r!==s.r||link.frontier!==s.frontier){
+    link={to,seed:s.seed,r:s.r,frontier:s.frontier,route:townRoad(s,from,to)}
     routes.set(from,link)
   }
   const {route}=link

@@ -26,12 +26,13 @@ function advance(g,n){
 }
 
 test('merchant routes use the painted roads, gates and actual bridge decks',()=>{
-  let decks=0
   for(const seed of [413,44]){
+    let decks=0
     const g=new Game(newGame(seed)),s=g.s,sites=s.realms[0].sites
     for(let k=0;k<sites.length;k++){
       const from=sites[k],to=sites[(k+1)%sites.length]
       const {route}=shipment(s,from,to,0)
+      assert.ok(route.length>0,from.name+' → '+to.name)
       let last
       for(let at=0;at<route.length;at+=14){
         const p=shipment(s,from,to,at/route.length)
@@ -46,12 +47,12 @@ test('merchant routes use the painted roads, gates and actual bridge decks',()=>
         if(bridgeHeight(z,x,y)>0)decks++
       }
     }
+    assert.ok(decks>0,'No bridge decks crossed on seed '+seed)
   }
-  assert.ok(decks>0)
 })
 
 test('one rolling coach crosses a region edge at walking pace and leaves no frozen duplicate',()=>{
-  // The dry valley pass crosses the western region boundary after 08:00.
+  // The route to Rimeholt crosses the northern region boundary after 08:00.
   const g=scene(480),run=liveShipment(g.s),o=run.car
   const first=run.cell
   let x=run.x,y=run.y
@@ -103,7 +104,8 @@ test('the coach yields to a customer, stays solid, trades once on tap and rolls 
 })
 
 test('placed obstacles stop the wheels, clearing the route resumes travel without snapping ahead',()=>{
-  const g=scene(435)
+  // At 07:30 the road runs east, directly into the fence.
+  const g=scene(450)
   const run=liveShipment(g.s),o=run.car
   const fence={kind:'fence',x:o.x+65,y:o.y}
   run.cell.objects.push(fence)

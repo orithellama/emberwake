@@ -5,7 +5,7 @@ import {gameKey} from './game-keys.js'
 export const stepsPerSecond=30
 export const stepMs=1000/stepsPerSecond
 export const checkInterval=20
-export const controlGroups=['#modal','.buildMode','.voyage','#hud']
+export const controlGroups=['#modal','.buildMode','.voyage,.flight','#hud']
 export const controlTypes=['button','input','select','textarea','[role="button"]','canvas','.flight-stick','#avatar']
 export const allowedKey=/^(?:[a-z1-9 ]|shift|enter|escape|arrow(?:up|down|left|right)|backspace|tab)$/i
 

@@ -5,7 +5,6 @@ import {culture} from './cultures.js'
 import {localMint,mints} from './regions.js'
 import {raw} from './harvests.js'
 import {shoals} from './fish-species.js'
-import {frontierPacks} from './frontier-ecology.js'
 
 export const envoys=[
   ['Kiri Ray','The empty nursery','The king tide lifted every turtle cradle off its hooks. We have one night to get the hatchlings home.',
@@ -132,7 +131,7 @@ export function contactAction(game,kind,value){
   }else if(k==='fish'){
     if(kind!=='catch'||shoals[Math.floor(value.id/4)]?.key!=='planet'+i)return
   }else if(k==='hunt'){
-    if(kind!=='defeat'||value.gone||value.incident||value.nightborn||!frontierPacks[i].some(foe=>foe.name===value.native?.name))return
+    if(kind!=='defeat'||value.gone||value.incident||value.nightborn||value.native?.world!==i+4)return
   }else if(k==='explore'){
     if(kind!=='explore')return
   }else if(kind!=='harvest'||value.type!==k)return

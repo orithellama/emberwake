@@ -7,7 +7,7 @@ import {retire} from '../public/respawn.js'
 // These wilderness regions are outside every town's 4,500-pixel radius.
 // Start after the threats have been cleared for the construction window.
 export const estateRegion=[28,26] // seed 413
-export const exactRegion=[-59,72] // seed 420, three adjacent open plots
+export const exactRegion=[-56,76] // seed 420, three adjacent open plots
 export function openSite(g,x=0,y=-120){
   const ij=g.s.seed===420?exactRegion:g.s.r===1?[-28,17]:estateRegion
   g.jump(...ij,x,y)

@@ -21,7 +21,7 @@ function entry(boss,art,index,suffix,source,world,description,related){
   return {id:art+'-'+suffix,name:boss.name,category:'Creatures',art:['entity',art,index,0],source,
     description:description+' '+boss.cue,
     stats:{HP:boss.hp,'Base hit':boss.damage,...guardianTactics(boss),
-      Rotation:cycle.join(' → '),Phases:'Extra zones below 68% HP. Faster attacks below 33%.',
+      Rotation:cycle.join(' → '),Phases:'Below 68% HP, watch for a warning ahead of your path. Change direction as it forms. Faster attacks below 33%.',
       Warning:'1.15 s → 1.05 s → 0.92 s',
       Loot:'An Eclipse pearl, three units of forging material and one Rare or better gear drop.',
       Reward:Math.round(boss.hp/10)+' Combat XP, 180 Hunting XP and '+Math.floor(boss.hp/25)+' crowns'},

@@ -46,7 +46,7 @@ Open **Skills** with **K** or tap your health bar. Tap the portrait for **My cou
 | Artisan | Smithing, Alchemy, Cooking, Construction, Tailoring, Enchanting, Crafting, Firemaking |
 | Advanced | Engineering, Piloting, Robotics, Archaeology, Astronomy, Diplomacy |
 
-Harvest a bed to train Farming. Process its crop in **Craft → Nature** for 12 Crafting XP per batch. Mining a vein also trains Engineering. Finding aether while refining ore trains Enchanting. Each of the 24 professions unlocks a supply recipe at level 2. [How training works](PLAY.md#train-your-skills)
+Fell trees for Woodcutting, mine veins for Mining and light fires for Firemaking. Start Construction by sawing braces in the Guild workshop or repairing a district in **War & aid → Public works**. Harvest a bed to train Farming. Process its crop in **Craft → Nature** for 12 Crafting XP per batch. Each of the 24 professions unlocks a supply recipe at level 2. [How training works](PLAY.md#train-your-skills)
 
 ## The Kingdoms That Time Forgot
 

@@ -1,5 +1,6 @@
 import {skillLevel} from './progression.js'
 import {rank,trades} from './professions.js'
+import {skillName} from './score-skills.js'
 import {regalia,regaliaGear} from './regalia.js'
 import {validName as validPilotName} from './pilot-name.js'
 
@@ -31,9 +32,8 @@ export function titles(s){
   ]
 }
 export function masteries(s){
-  return [...trades.map(t=>({name:t.name,level:rank(s,t.id)})),...['combat','craft','fire'].map((id,i)=>({
-    name:['Combat','Crafting','Firemaking'][i],level:skillLevel(s.skill?.[id]||0)
-  }))]
+  // The order is part of the saved cape selection.
+  return [...trades.map(t=>t.id),'combat','craft','fire'].map(id=>({name:skillName(id),level:rank(s,id)}))
 }
 export const validCourierName=name=>typeof name==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,17}$/u.test(name)
 export function normalizeHero(s,raw=s.hero){

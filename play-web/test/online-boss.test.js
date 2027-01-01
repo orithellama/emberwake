@@ -11,6 +11,8 @@ import {campaign} from '../public/kingdoms.js'
 import {chapter} from '../public/campaign.js'
 import {checkInterval,fingerprint,stepMs,stepsPerSecond} from '../public/campaign-input.js'
 import {predictionCheck} from '../public/encounter.js'
+import {isThreat} from '../public/world.js'
+import {huntDelay} from '../public/respawn.js'
 
 const wire=value=>JSON.parse(JSON.stringify(value))
 const brood=g=>g.zone.objects.find(o=>o.profile?.id==='brood'&&!o.gone)
@@ -37,6 +39,11 @@ test('Broodmother survives a delayed correction and rejoin, then awards one kill
   s.hp=start.max
   start.jump(...chapter(start).pos)
   const boss=brood(start)
+  // Isolate this kill count from the region's wandering patrol. Use normal
+  // respawn timers so the host and client both load the same cleared path.
+  for(const o of start.zone.objects)if(isThreat(o)&&o!==boss&&!o.guardPost){
+    s.changes[o.id]={returnAt:s.huntTime+huntDelay}
+  }
   Object.assign(s,{x:boss.x,y:boss.y-10})
   const host=joinSeat(s)
   const predicted=Game.resume(wire(s))

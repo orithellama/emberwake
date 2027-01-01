@@ -67,6 +67,23 @@ export const roaming=fauna.map(([light,dark,element,ornament,...entries],world)=
     wild:true,color:'#'+light,shade:'#'+dark,element,damage,hint,hp:[100,300,300,625][tier]}
 }))
 
+// Habitat changes the approach to a fight. A hunter in thick cover sees
+// less but closes quickly. Open ground gives both sides a longer approach.
+// Keep the planet's silhouette, dark markings, affinity and attack tells.
+const adaptations={
+  forest:    ['leaf',  '#ace965', 98,10],
+  rainforest:['leaf',  '#45ffc1', 88,14],
+  elfwood:   ['mist',  '#efaaff',106, 9],
+  meadow:    ['leaf',  '#ffe889',146, 3],
+  wetlands:  ['mist',  '#95eac3', 92, 6],
+  coast:     ['fin',   '#65ecff',134, 7],
+  desert:    ['cinder','#ffcf69',156, 4],
+  badlands:  ['cinder','#ff9668',122, 8],
+  highlands: ['prism', '#e4caff',164, 2],
+  tundra:    ['prism', '#a8faff',111, 5],
+  obsidian:  ['prism', '#ff748e',130,11],
+  sulfur:    ['cinder','#e7fe66',102,12]
+}
 const mixed=new WeakMap()
 export function roamingPack(z,base){
   if(z.inside||z.type!==z.biome||z.continent===false||!base.length)return base
@@ -76,6 +93,12 @@ export function roamingPack(z,base){
   const species=roaming[world][d<5?0:d<8?1:d<12?2:3]
   let packs=mixed.get(base)
   if(!packs){packs=new Map();mixed.set(base,packs)}
-  if(!packs.has(species))packs.set(species,[species,...base])
-  return packs.get(species)
+  const key=species.id+'-'+z.biome
+  if(!packs.has(key)){
+    const [growth,color,sight,pace]=adaptations[z.biome]||[species.ornament,species.color,species.sight,0]
+    const ornament=['pennant','circuit'].includes(species.ornament)?species.ornament:growth
+    const local={...species,ornament,color,sight,pace:(species.pace??34)+pace+species.tier*2}
+    packs.set(key,[local,...base])
+  }
+  return packs.get(key)
 }

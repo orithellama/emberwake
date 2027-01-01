@@ -2,6 +2,7 @@ import {pad} from './airfield.js'
 import {editPoint,savePoint} from './waypoints.js'
 import {worlds} from './lore.js'
 import {W,H,zoneKey} from './world.js'
+import {lairAt,lairState} from './lairs.js'
 
 // The atlas is zoomable. Replay a selection, never the screen position
 // of a pin or the index of a button in the changing results list.
@@ -13,18 +14,32 @@ export function atlasCommand(action,point,name=''){
 
 export function validAtlasCommand(a){
   const [,action,ref,name]=a
-  if(a.length!==4||!['travel','save','rename','remove'].includes(action)||
+  if(a.length!==4||!['travel','save','rename','remove','pin','unpin'].includes(action)||
      !Array.isArray(ref)||typeof name!=='string'||name.length>32)return false
+  if(action==='unpin')return !ref.length&&!name
   if(!ref.length)return action==='save'
   const [r,i,j,x,y]=ref
   if(!Number.isInteger(r)||!worlds[r]||!Number.isInteger(i)||!Number.isInteger(j)||
      Math.abs(i)>1e7||Math.abs(j)>1e7)return false
+  if(action==='pin')return ref.length===3&&!name
   if(ref.length===3)return action==='travel'||action==='save'
   return ref.length===5&&Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=W/2&&Math.abs(y)<=H/2
 }
 
 export function applyAtlasCommand(game,[,action,ref,name]){
   const {s}=game
+  if(action==='pin'||action==='unpin'){
+    const [r,i,j]=ref
+    if(action==='pin'){
+      if(!s.continent||r!==s.r)return false
+      const site=lairAt({worldSeed:s.seed,r,i,j,frontier:s.frontier})
+      if(site&&lairState(s,site))return false
+    }
+    if(s.pin?.fish!==undefined)s.fishing.track=null
+    s.pin=action==='pin'?{r,i,j}:null
+    game.emit('save')
+    return true
+  }
   if(!ref.length)return savePoint(game,name)
   const [r,i,j,x,y]=ref
   let point={r,i,j}

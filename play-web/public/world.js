@@ -1,4 +1,4 @@
-import {terrains,climateSample} from './geography.js'
+import {terrains,climateSample,originalClimate} from './geography.js'
 import {footprint} from './art/footprints.js'
 import {palace,orbitLayout} from './orbit.js'
 import {settle,landing,makeRoom,roomKind,titles,wards} from './districts.js'
@@ -67,10 +67,11 @@ const geology=[
 ]
 export function biomeAt(seed,r,i,j,frontier,rock=false){
   if(!rock&&!Number.isInteger(frontier))return terrains[climateSample(seed,r,i,j)&15]
-  const u=i/3.3,v=j/3.7
+  const survey=Number.isInteger(frontier)&&i*i+j*j>64
+  const u=i/(survey?7.2:3.3),v=j/(survey?8.4:3.7)
   let best=Infinity,biome
   for(let a=Math.floor(u)-1;a<=Math.floor(u)+1;a++)for(let b=Math.floor(v)-1;b<=Math.floor(v)+1;b++){
-    const n=hash(seed,r,a,b,1853)
+    const n=hash(seed,r,a,b,1853+(survey?31*(frontier+1):0))
     const dx=u-a-(n&1023)/1024,dy=v-b-(n>>10&1023)/1024
     const d=dx*dx+dy*dy
     if(d<best){best=d;biome=belts[frontier]?.[(n>>>20)%belts[frontier].length]??(rock&&geology[r]||climates[r])[n>>>29]}
@@ -79,7 +80,45 @@ export function biomeAt(seed,r,i,j,frontier,rock=false){
   return biome
 }
 const sites=['caravan','observatory','shipwreck','sanctuary','graveyard','oasis','watchpost','fair']
-export function areaAt(seed,r,i,j,continent=false,frontier){
+// Only these four sites join the three campaign towns in the realm ledger.
+// Reuse historical town lots so wilderness lairs and player homes stay clear.
+const seats=new Map()
+const borderBiomes=[
+  ['desert','tundra','forest','rainforest'],['desert','obsidian','sulfur','highlands'],
+  ['tundra','forest','coast','highlands'],['wetlands','highlands','forest','badlands']
+]
+const seatNames=[
+  ['Qasra','Rimeholt','Aldermere','Tamara'],
+  ['Saruk','Glasskeep','Orsan','Drak Tor'],
+  ['Skeld','Wolfsden','Ternhaven','Caer Vey'],
+  ['Mireholt','Greywatch','Yewmere','Black Cairn']
+]
+export function borderSeats(seed,r,frontier){
+  const id=seed+'/'+r+'/'+(frontier??'')
+  if(seats.has(id))return seats.get(id)
+  const options=[],towns=[]
+  for(let i=-21;i<=21;i++)for(let j=-21;j<=21;j++){
+    const d=i*i+j*j
+    if(d<100||d>441||hash(seed,r,i,j,166)%100<94)continue
+    options.push({i,j,d,biome:biomeAt(seed,r,i,j,frontier)})
+  }
+  const targets=belts[frontier]||borderBiomes[r]
+  for(let k=0;k<4;k++){
+    let best=-Infinity,chosen
+    for(const p of options){
+      let distance=p.d
+      for(const t of towns)distance=Math.min(distance,(t.i-p.i)**2+(t.j-p.j)**2)
+      if(!distance)continue
+      const score=(p.biome===targets[k%targets.length]?100:0)+Math.min(140,distance)-p.d*.12
+      if(score>best){chosen=p;best=score}
+    }
+    if(chosen)towns.push({...chosen,name:seatNames[r][k],type:k<2?'borough':'hamlet'})
+  }
+  if(seats.size>=128)seats.clear()
+  seats.set(id,towns)
+  return towns
+}
+export function areaAt(seed,r,i,j,continent=false,frontier,legacy=false){
   if(!i&&!j)return 'harbor'
   const route=layout(seed,r,continent)
   for(const kind of kinds)if(i===route[kind][0]&&j===route[kind][1])return kind
@@ -92,19 +131,33 @@ export function areaAt(seed,r,i,j,continent=false,frontier){
     if(j===cy&&i===cx-1)return 'ward'
     if(j===vy&&i===vx+1)return 'fields'
     if(j===vy&&i===vx-1)return 'orchards'
+    if(!legacy&&j===cy-1&&Math.abs(i-cx)===1)return i<cx?'garrison':'abbey'
     const n=hash(seed,r,i,j,166),p=n%100
-    if(Math.hypot(i,j)>8){
+    if(legacy&&Math.hypot(i,j)>8){
       if(p>97)return 'borough'
       if(p>93)return 'hamlet'
     }
-    if(p<18)return sites[(n>>9)&7]
-    if(p<23)return 'outpost'
-    if(p<28)return 'ruins'
-    if(p<33)return 'quarry'
-    if(p<38)return 'waystone'
+    if(!legacy&&p>=94&&Math.abs(i)<=21&&Math.abs(j)<=21){
+      const site=borderSeats(seed,r,frontier).find(p=>p.i===i&&p.j===j)
+      if(site)return site.type
+    }
+    const local=legacy||i*i+j*j<=144
+    if(p<18&&(local||n%3===0))return sites[(n>>9)&7]
+    if(p>=18&&p<23&&(legacy||n%13===0))return 'outpost'
+    if(p>=23&&p<33&&(local||n%3===0))return p<28?'ruins':'quarry'
+    if(p>=33&&p<38){
+      if(legacy||n%17===0&&i*i+j*j>=100)return 'waystone'
+      if(local)return 'campsite'
+    }
+    if(legacy)return terrains[originalClimate(seed,r,i,j)&15]
     return biomeAt(seed,r,i,j,frontier)
   }
   return ['orchard','quarry','ruins','grove','outpost','marsh'][hash(seed,r,i,j)%6]
+}
+// The lair search uses the original wilderness mask. A changed search
+// order would move a defeated guardian and invalidate its saved kill ID.
+export function legacyRegion(seed,r,i,j){
+  return {i,j,r,type:areaAt(seed,r,i,j,true,undefined,true),biome:terrains[originalClimate(seed,r,i,j)&15]}
 }
 export function region(seed,r,i,j,frontier){
   return {r,i,j,frontier,worldSeed:seed,seed:hash(seed,r,i,j,30),key:zoneKey(r,i,j),inside:'',depth:0,
@@ -114,6 +167,13 @@ const neonDistricts={
   cave:'Line Zero',dungeon:'Switchyard',harbor:'Relay Terminal',quays:'Night Exchange',fort:'Grid Command',
   arts:'Radio Quarter',ward:'Battery Park',orchards:'Sky Gardens',fields:'Roof Farms',obsidian:'Glass Towers'
 }
+// A woodland has a stable name across its streaming boundaries.
+const countryNames=[
+  {meadow:'Clover Downs',forest:'Alderwood',rainforest:'Orchid Jungle',elfwood:'Court of Thorns',coast:'Shell Bay',desert:'Qasra Dunes',tundra:'Rimefell',highlands:'West Crags'},
+  {highlands:'Anvil Ridge',desert:'Saruk Sands',badlands:'The Cinderfields',obsidian:'Glass Spires',sulfur:'Brimstone Flats'},
+  {highlands:'Crown Peaks',meadow:'Brightmoor',forest:'Wolfpine',coast:'Tern Sound',tundra:'Whitepine Reach'},
+  {wetlands:'The Sunken March',forest:'Yewwood',highlands:'The Barrows',tundra:'The Pale Waste',badlands:'Sable Cut'}
+]
 export function areaName(zone){
   const {type,r,i,j,inside}=zone, w=biomes[zone.frontier]??worlds[r]
   if(zone.placeName)return zone.placeName
@@ -131,6 +191,15 @@ export function areaName(zone){
   if(type==='harbor')return w.name||'Landing pad'
   if(type==='cave')return 'Crystal Hollow'
   if(type==='dungeon')return 'Warden’s Gate'
+  if((type==='borough'||type==='hamlet')&&zone.worldSeed!=null){
+    const town=borderSeats(zone.worldSeed,r,zone.frontier).find(p=>p.i===i&&p.j===j)
+    if(town)return town.name
+  }
+  if(type==='garrison'||type==='abbey')return w.town+(type==='garrison'?' Garrison':' Abbey')
+  if(zone.continent&&terrains.includes(type)){
+    if(!Number.isInteger(zone.frontier)&&countryNames[r][type])return countryNames[r][type]
+    return w.town+' '+type[0].toUpperCase()+type.slice(1)
+  }
   if(type==='elfwood')return 'Court of Thorns'
   if(type==='rainforest')return 'Orchid Jungle'
   if(type==='obsidian')return 'Glass Spires'
@@ -222,7 +291,7 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,f
   }else if(continent && type!=='harbor'){
     const z=region(seed,r,i,j,frontier)
     if(wards.includes(type)){
-      settle(z,objects,rng,add,dx=>wards.includes(areaAt(seed,r,i+dx,j,true)))
+      settle(z,objects,rng,add,dx=>wards.includes(areaAt(seed,r,i+dx,j,true,frontier)))
       if(type==='city')palace({...z,objects},add)
       fitGardens(z,objects,ground)
     }else{
@@ -331,13 +400,13 @@ function placeRegion(z,objects,rng,add,ground){
     const expedition=type==='quarry'||type==='ruins'
     add(expedition?type==='quarry'?'cave':'dungeon':type,0,-55,r,{expedition})
     add('fire',54*side,-51)
-    stone(-54*side,-51)
+    add('lantern',-54*side,-51,r)
     for(let k=0;k<8;k++)add(k%3?'rock':'ore',range(-90,90),range(-120,-96))
   }else if(sites.includes(type)){
     const gateKind={caravan:'villager',observatory:'tower',shipwreck:'ship',sanctuary:'angel',graveyard:'shrine',oasis:'sign',watchpost:'tower',fair:'market'}[type]
     add(gateKind,x,y,r%3,{encounter:type})
     if(type==='graveyard')for(let k=-2;k<=2;k++)add('shrine',x+k*45,y-52,r,{encounter:type,memorial:true})
-    if(type==='observatory'||type==='sanctuary'||type==='watchpost')stone(x-68,y+17)
+    if(type==='observatory'||type==='sanctuary'||type==='watchpost')add('lantern',x-68,y+17,r)
     if(type==='fair'||type==='caravan'){
       add('market',x+side*80,y-30,2)
       add('market',x-side*73,y-25,1)
@@ -349,8 +418,9 @@ function placeRegion(z,objects,rng,add,ground){
     }else if(type==='shipwreck'){
       for(let k=0;k<10;k++)add(k%2?'ore':'log',x+range(-70,70),y+range(35,71))
     }
-  }else if(type==='waystone'){
-    stone(x,y)
+  }else if(type==='waystone'||type==='campsite'){
+    if(type==='waystone')stone(x,y)
+    else add('sign',x,y,r)
     add('fire',x+side*41,y+18)
     resident(x-side*42,y,range(0,6))
   }else if(rng()<.25)add('chest',x,y)
@@ -387,7 +457,7 @@ function scatterWild(z,objects,rng,add,ground,outer){
   const choices=Number.isInteger(z.frontier)?[...forage[biome],'tree','ore']:forage[biome]
   const first=objects.length,placement=ground?.placement||ground
   const pick=pool=>pool[Math.floor(rng()*pool.length)]
-  const town=['outpost','village','city','fair','caravan','sanctuary','waystone','oasis'].includes(type)
+  const town=['outpost','village','city','fair','caravan','sanctuary','waystone','campsite','oasis'].includes(type)
   const danger=Math.min(5,Math.floor(Math.hypot(z.i,z.j)/4))
   const crowd=outer?0:town?0:3+Math.floor(rng()*4)+danger
   const count=outer?36:town?38:['rainforest','forest','elfwood'].includes(biome)?99:biome==='meadow'?42:58

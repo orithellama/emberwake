@@ -27,6 +27,7 @@ import {launchIssue,ready,besideShip,reachable} from './airfield.js'
 import {recordControls,stepMs} from './campaign-input.js'
 import {gameKey,installHudKeyboard} from './game-keys.js'
 import {applyAtlasCommand} from './atlas-input.js'
+import {lairAt} from './lairs.js'
 import {pointTo as routeTo,overlayTarget,follow,cancelPath,resumeFight} from './path.js'
 import {mobileTitle,handheld,installed,prepareApp,homePanel,deferClaim} from './app.js'
 import {phonePanel,receiveCopy,takeLink} from './mobile.js'
@@ -98,6 +99,7 @@ const world=onlineHost&&new URLSearchParams(location.search).get('world')
 const online=world===null?null:officialWorld({world,current:()=>game,correct:reconcile,show:()=>openPanel('friends'),
   pause:()=>{release();mix(true,true,0,'',0)},
   activity:title=>shell(title,'friends'),back:()=>openPanel('map','teleports'),toast,el,btn})
+const pilot=online?{input:online.input,headless}:null
 const party=online||friends({current:()=>game,show:()=>openPanel('friends'),toast,onlineHost,
   onJoin(seed,id){
     close()
@@ -154,6 +156,7 @@ function toast(msg){
   timer=setTimeout(()=>$('#toast').textContent='',2500)
 }
 function release(){
+  pilot?.active?.release()
   if(game)cancelPath(game)
   cutting=null
   clearTouches?.();walkingStick?.reset();releaseDrop()
@@ -193,7 +196,7 @@ function event(type,value){
   if(type==='plot'&&typeof value==='string'&&/^(planet|realm)\d+$/.test(value))launch(value)
   if(type==='warp'){
     release();inFlight=true
-    flight(game,()=>orbit(true))
+    flight(game,()=>orbit(true),pilot)
   }
 }
 function setupHUD(){
@@ -279,7 +282,8 @@ function hud(){
   const nightSky=positionClock($('#clock'),s.minutes,s.frontier)
   const weatherIcon=$('#weatherIcon'),kind=skyIcon(sky,nightSky)
   if(weatherIcon.dataset.icon!==kind){weatherIcon.dataset.icon=kind;weatherIcon.replaceChildren(icon(kind))}
-  const pinned=s.pin?.r===s.r&&!s.inside&&(!game.isPinnedHere()||s.pin.dispatch)
+  const pinned=s.pin?.r===s.r&&(!s.inside||s.pin.quest==='local')
+  const lair=pinned&&!s.pin.quest&&!s.pin.title&&lairAt({...s.pin,worldSeed:s.seed,frontier:s.frontier,continent:s.continent})
   const run=runOf(s)
   const targetPanel=run?'dungeons':'journal'
   if($('#quest').dataset.panel!==targetPanel)$('#quest').dataset.panel=targetPanel
@@ -288,8 +292,11 @@ function hud(){
     label('#quest b','Dungeons · '+(game.zone.depth?'B'+game.zone.depth+'/5':'Vault'))
     label('#objective',run.scroll?'100% · Use scroll':run.paper?'100% · Find scroll':run.done?'100% · Rematch':(total-left)+'/'+total+' defeated · Dungeons')
   }else{
-  label('#quest b',pinned?s.pin.title||(s.pin.dispatch?'World event':'Following pin'):acts[currentChapter(s)?.act]?.[0]||'The Last Bell')
-  label('#objective',pinned&&s.pin.dispatch&&game.isPinnedHere()?'Find the mint diamond':pinned?'Pin  ·  '+s.pin.i+', '+(-s.pin.j):game.goal()[0])
+    const local=pinned&&game.isPinnedHere()
+    label('#quest b',pinned?s.pin.title||lair?.boss.name||(s.pin.dispatch?'World event':'Following pin'):acts[currentChapter(s)?.act]?.[0]||'The Last Bell')
+    label('#objective',local&&s.pin.dispatch?'Find the mint diamond':local&&lair?'Hunt · '+lair.name:
+      local&&game.zone.type==='dungeon'&&!s.inside?'Enter the vault':
+      local&&s.pin.quest==='local'?'Follow the mint arrow':pinned?'Pin  ·  '+s.pin.i+', '+(-s.pin.j):game.goal()[0])
   }
   $('#bossBar').hidden=!boss
   if(boss){
@@ -506,7 +513,7 @@ function airborne(descending,warpTo){
   const {s}=game
   delete s.inOrbit
   if(!descending)delete s.overflight
-  surfaceFlight(game,view,{descending,auto:Number.isInteger(warpTo)||typeof warpTo==='string',done:up=>{
+  surfaceFlight(game,view,{pilot,descending,auto:Number.isInteger(warpTo)||typeof warpTo==='string',done:up=>{
     if(up){
       if(returnToOrbit(s)){
         game=new Game(s,event)
@@ -541,7 +548,7 @@ function orbit(ascent,warpTo){
       game.jump(0,0,0,-42,'',land)
     }
     airborne(true)
-  },{ascent,warpTo})
+  },{pilot,ascent,warpTo})
   if(!running){delete s.inOrbit;inFlight=false;save()}
 }
 function departure(body,action){
@@ -593,7 +600,7 @@ function openPanel(id,realmPage=0){
     const back=describe(btn('‹ Realm',()=>openPanel('realm'),'returnMenu realmBack'),'Back to Realm')
     panel.querySelector('header .close').before(back)
   }
-  if(id==='guild'||id==='hunts')guildPanel(game,body,{el,btn,openPanel,close,toast,entry:id})
+  if(id==='guild'||id==='hunts')guildPanel(game,body,{el,btn,openPanel,close,toast,entry:id,recipe:realmPage?.recipe})
   if(id==='dungeons'||id==='thrones')delvePanel(game,body,id,{el,btn,openPanel,close})
   if(id==='trials')trialsPanel({game,body,party,el,btn,action,openPanel,save})
   if(id==='milestones')milestones(game,body,{el,btn,openPanel,close})
@@ -1129,7 +1136,11 @@ function animate(now){
   if(!landing.hidden||document.hidden||inFlight||!modal.hidden){
     if(online&&!document.hidden&&(inFlight||panelName==='trials'||game.building)){
       accumulated+=Math.min(70,now-prev)
-      while(accumulated>=stepMs&&!online.stalled){online.input(['step',0,0,false]);accumulated-=stepMs}
+      while(accumulated>=stepMs&&!online.stalled&&(inFlight||panelName==='trials'||game.building)){
+        online.input(['step',0,0,false])
+        pilot.active?.step(stepMs/1000)
+        accumulated-=stepMs
+      }
     }
     meter.reset();prev=now;view.budget.reset();touchFrames.wake();return
   }
@@ -1199,7 +1210,9 @@ if(headless){
         if(modal.hidden||!['map','ship'].includes(panelName)||inFlight||game.building||game.fallen||game.victory)return
         if(applyAtlasCommand(game,command)&&command[1]==='travel')close()
       },
+      pilot(name,x,y){pilot.active?.[name]?.(x,y)},
       step(x,y,held){
+        if(pilot.active)return pilot.active.step(stepMs/1000)
         if(!modal.hidden&&panelName!=='trials'&&!inFlight)close()
         axis=[x,y];attacking=held;simulate(stepMs/1000)
         if(game.building){

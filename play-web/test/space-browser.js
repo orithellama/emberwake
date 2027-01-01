@@ -89,7 +89,7 @@ async function play(touch){
     if(touch){
       await button(page,'Menus (N)').tap()
       await page.getByText('Ships',{exact:true}).tap()
-    }else await page.keyboard.press('l')
+    }else await page.keyboard.press('n')
     await press(button(page,'Take off'))
     await press(button(page,'Ascend'))
     await command('Chart').waitFor()

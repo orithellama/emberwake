@@ -1,3 +1,4 @@
+import {flightLoop,pilotInput} from './flight-input.js'
 import {gameKey} from './game-keys.js'
 import {dissolve} from './art/transition.js'
 import {W,H,areaName} from './world.js'
@@ -22,7 +23,7 @@ const delta=(e,node)=>{
 
 // A separate camera streams the real map without walking the player, earning
 // exploration rewards, triggering encounters, or saving a position in water.
-export function surfaceFlight(game,view,{descending=false,auto=false,done}){
+export function surfaceFlight(game,view,{descending=false,auto=false,done,pilot}){
   const {s}=game
   if(!ready(s))return false
   const home=point(pad(s)),start=point(s)
@@ -40,6 +41,7 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
   const ascend=el('button','action primary','Ascend'),land=el('button','action','Land'),returnPad=el('button','action','Home')
   const help=el('div','voyageHelp','WASD  ·  Fly     Shift  ·  Boost     Space  ·  Ascend     E  ·  Land')
   const banner=el('div','voyageMsg'),controls=el('div','flight-pad'),stick=el('div','flight-stick'),boost=el('button','flight-fire','Boost')
+  stick.dataset.localControl=canvas.dataset.localControl=''
   stick.append(el('span'));controls.append(stick,boost)
   commands.append(returnPad,land,ascend);bar.append(status,location,commands)
   root.append(canvas,bar,banner,controls,help)
@@ -50,8 +52,8 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
   root.focus({preventScroll:true})
   const keys=new Set()
   let finger=null,ax=0,ay=0,fast=false,aim=null
-  let x=origin.x,y=origin.y,vx=0,vy=0,heading=0,clock=0,last=performance.now()
-  let phase='',elapsed=0,request,snapshot=false,until=0,valid=true
+  let x=origin.x,y=origin.y,vx=0,vy=0,heading=0,clock=0
+  let phase='',elapsed=0,snapshot=false,until=0,valid=true
   function phaseTo(next){
     phase=next;root.dataset.phase=next;elapsed=0
     commands.hidden=help.hidden=controls.hidden=next!=='hover'
@@ -62,10 +64,10 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
   }
   phaseTo(descending?'descend':'lift')
   function finish(orbit){
-    events.abort();cancelAnimationFrame(request)
+    events.abort();stop()
     if(orbit){
       s.overflight={r:s.r,...coordinate(x,y)}
-      dissolve(canvas)
+      if(!pilot?.headless)dissolve(canvas)
     }
     root.remove();world.classList.remove('airborne')
     for(const n of dimmed)n.inert=false
@@ -102,21 +104,34 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
     keys.add(k)
   })
   on(window,'keyup',e=>keys.delete(gameKey(e).toLowerCase()))
-  on(window,'blur',()=>{keys.clear();ax=ay=0;fast=false})
+  function release(){
+    keys.clear();ax=ay=0;fast=false;finger=null;stick.firstChild.style.transform=''
+  }
+  function steer(dx,dy){
+    ax=dx;ay=dy
+    stick.firstChild.style.transform='translate('+ax*22+'px,'+ay*22+'px)'
+  }
+  function target(dx,dy){
+    if(phase==='hover')aim={x:x+dx,y:y+dy}
+  }
+  on(window,'blur',release)
+  on(document,'visibilitychange',release)
   stick.onpointerdown=e=>{finger=e.pointerId;stick.setPointerCapture(finger);stick.onpointermove(e)}
   stick.onpointermove=e=>{
     if(finger!==e.pointerId)return
     const [dx,dy]=delta(e,stick),scale=max(stick.clientWidth*.32,hypot(dx,dy))
-    ax=dx/scale;ay=dy/scale
-    stick.firstChild.style.transform='translate('+ax*22+'px,'+ay*22+'px)'
+    pilotInput(pilot,'stick',steer,dx/scale,dy/scale)
   }
-  stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{ax=ay=0;finger=null;stick.firstChild.style.transform=''}
+  stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{
+    if(finger!==null)pilotInput(pilot,'stick',steer,0,0)
+    finger=null
+  }
   boost.onpointerdown=e=>{fast=true;boost.setPointerCapture(e.pointerId)}
   boost.onpointerup=boost.onpointercancel=boost.onlostpointercapture=()=>{fast=false}
   canvas.onpointerdown=e=>{
     if(phase!=='hover')return
     const [dx,dy]=delta(e,canvas)
-    aim={x:x+dx*view.w/canvas.clientWidth,y:y+dy*view.h/canvas.clientHeight}
+    pilotInput(pilot,'aim',target,dx*view.w/canvas.clientWidth,dy*view.h/canvas.clientHeight)
   }
   function move(dt){
     const down=(k,a)=>Number(keys.has(k)||keys.has(a))
@@ -144,7 +159,7 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
     if(clock>until)banner.hidden=true
   }
   function render(altitude,focus){
-    if(canvas.width!==view.w||canvas.height!==view.h){
+    if(!pilot?.headless&&(canvas.width!==view.w||canvas.height!==view.h)){
       canvas.width=ground.width=view.w;canvas.height=ground.height=view.h
       terrain.imageSmoothingEnabled=ctx.imageSmoothingEnabled=false
       snapshot=false
@@ -153,6 +168,7 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
     const p=coordinate(cx,cy),z=camera.at(p.i,p.j)
     Object.assign(camera.s,p);camera.current=z;camera.time=game.time+clock
     if(camera.zones.size>30)for(const [key,cell] of camera.zones)if(cell.inside||Math.abs(cell.i-p.i)>2||Math.abs(cell.j-p.j)>2)camera.zones.delete(key)
+    if(pilot?.headless)return
     const elevated=phase==='descend'||phase==='ascend'
     if(!elevated||!snapshot){
       view.render(camera,false,true)
@@ -171,13 +187,12 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
     if(status.textContent!==label)status.textContent=label
     if(location.textContent!==readout)location.textContent=readout
   }
-  function frame(now){
-    const dt=document.hidden?0:min(.07,max(0,(now-last)/1000));last=now
+  function frame(dt){
     clock+=dt;elapsed+=dt
     if(phase==='hover'){
       move(dt);render(.12,0)
     }else{
-      const duration=reduced?.4:phase==='lift'||phase==='land'?1.05:3.6
+      const duration=reduced&&!pilot ? .4 : phase==='lift'||phase==='land'?1.05:3.6
       const t=clamp(elapsed/duration),v=ease(t)
       if(phase==='lift')render(.12*v,s.inside||Math.abs(start.x-x)+Math.abs(start.y-y)>150?0:1-v)
       if(phase==='land')render(.12*(1-v),0)
@@ -188,8 +203,7 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done}){
         phaseTo(auto?'ascend':'hover')
       }
     }
-    request=requestAnimationFrame(frame)
   }
-  frame(last)
+  const stop=flightLoop(pilot,frame,release,{stick:steer,aim:target},.07)
   return true
 }

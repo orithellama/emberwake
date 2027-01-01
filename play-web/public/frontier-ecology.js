@@ -3,8 +3,10 @@ import {raw,rawId} from './harvests.js'
 import {distance,hash,monsters,region,W,H} from './world.js'
 import {moves} from './enemies.js'
 import {wards} from './districts.js'
-import {localPack} from './wildlife.js'
+import {localPack,surveySpecies} from './wildlife.js'
 import {lairAt,strengthen,ranks} from './lairs.js'
+import {landscape} from './art/continents.js'
+import {occupiedBase} from './obstacles.js'
 export {lairs,lairAt} from './lairs.js'
 
 // Each species uses an existing combat skeleton so that parries, spells,
@@ -98,7 +100,17 @@ export const frontierPacks=[
 
 for(const [i,pack] of frontierPacks.entries())for(const [j,species] of pack.entries()){
   species.id='survey-'+i+'-'+j
+  species.world=i+4
   species.damage=Math.round(species.damage*1.12)
+}
+
+// Reuse preview and live profiles. A cave or mission landmark keeps its
+// original pair, including both armies on contested worlds.
+const patrols=surveySpecies.map((zones,i)=>Object.fromEntries(
+  Object.entries(zones).map(([biome,resident])=>[biome,[...frontierPacks[i],resident]])))
+function surveyPack(z){
+  if(!z.inside&&z.type===z.biome&&patrols[z.frontier]?.[z.biome])return patrols[z.frontier][z.biome]
+  return frontierPacks[z.frontier]||[]
 }
 
 function seam(frontier,color,shade){
@@ -127,10 +139,10 @@ export function richVein(s,z,o){
 export function habitat(z){
   if(!Number.isInteger(z.frontier)&&z.inside==='dungeon')return []
   if(z.cabin||z.moon||z.shop||!z.inside&&(z.type==='harbor'||wards.includes(z.type)||z.estateName||
-    ['fair','caravan','sanctuary','waystone','oasis'].includes(z.type)))return []
+    ['fair','caravan','sanctuary','waystone','campsite','oasis'].includes(z.type)))return []
   const lair=lairAt(z)
   if(lair)return lair.pack
-  const base=Number.isInteger(z.frontier)?frontierPacks[z.frontier]||[]:localPack(z)
+  const base=Number.isInteger(z.frontier)?surveyPack(z):localPack(z)
   return strengthen(roamingPack(z,base),z)
 }
 
@@ -141,7 +153,8 @@ export function speciesHP(z,native){
   const danger=Math.floor(Math.hypot(z.i,z.j)/4)
   const bonus=Number.isInteger(z.frontier)?(z.i||z.j||z.inside?64:0)+Math.min(112,danger*16)+(z.depth||0)*32:
     Math.min(72,danger*9)+(z.depth||0)*45+z.r*100
-  return native.hp+bonus
+  const outer=z.inside?0:Math.min(360,Math.max(0,danger-6)*18)
+  return native.hp+bonus+outer
 }
 
 // Find ordinary packs without generating objects, waking distant fights
@@ -168,6 +181,26 @@ export function trainingGrounds(s){
   }).filter(Boolean)
 }
 
+function lairSpawn(z,lair){
+  // Reuse a patrol slot so old spawns and resource IDs stay stable. A
+  // crowded or flooded scatter can leave no usable patrol in this cell.
+  let chief
+  for(const o of z.objects){
+    if(!monsters.includes(o.kind)||o.incident||o.boss||o.champion||o.story||o.nightborn)continue
+    if(occupiedBase(z,o.x,o.y,4,o)||!landscape.clearBase(z,o.x,o.y,6))continue
+    if(!chief||Math.hypot(o.x,o.y)<Math.hypot(chief.x,chief.y))chief=o
+  }
+  if(chief)return chief
+  for(let d=0;d<W/2-8;d+=8)for(let k=-d;k<=d;k+=8){
+    for(const [x,y] of [[k,-d],[d,k],[k,d],[-d,k]]){
+      if(Math.abs(y)>H/2-8||occupiedBase(z,x,y,6)||!landscape.clearBase(z,x,y,6))continue
+      const spawn={kind:lair.boss.kind,x,y,homeX:x,homeY:y,v:z.r,phase:0}
+      z.objects.push(spawn)
+      return spawn
+    }
+  }
+}
+
 export function populateEcology(game,z){
   const survey=Number.isInteger(game.s.frontier)
   if(z.cabin||z.moon||z.shop)return
@@ -180,12 +213,18 @@ export function populateEcology(game,z){
   let chief
   if(lair){
     z.placeName=lair.name
-    for(const o of z.objects){
-      if(!monsters.includes(o.kind)||o.incident||o.boss||o.champion||o.story||o.nightborn)continue
-      if(!chief||Math.hypot(o.x,o.y)<Math.hypot(chief.x,chief.y))chief=o
-    }
+    chief=lairSpawn(z,lair)
   }
+  const roamer=pack[0]?.shape==='roamer'?pack[0]:null
+  let ordinary=roamer?pack.slice(1):pack
+  const contested=ordinary[0]?.faction
   let member=hash(z.seed,319)
+  if(ordinary.at(-1)?.biome){
+    // In short patrols give both armies a slot before the local wildlife.
+    const [a,b,local]=ordinary,pair=member%2?[a,b]:[b,a]
+    ordinary=contested?[...pair,local]:[local,...pair]
+    member=0
+  }
   let index=0
   for(const o of z.objects){
     if(o.incident||o.boss||o.champion||o.story||o.nightborn)continue
@@ -208,10 +247,7 @@ export function populateEcology(game,z){
     if(!survey&&z.r===0&&!z.depth&&!pack[0].veteran&&index>pack.length&&index%3!==1)continue
     // Count dead enemies too. Killing the first member must never change
     // the species, faction or maximum health of later spawns after reload.
-    // Deal one regional specialist per ordinary patrol. Keep the old
-    // population budget and both factions of a skirmish intact.
-    const roaming=pack[0].shape==='roamer'
-    const native=roaming?(index===2?pack[0]:pack[1+member++%(pack.length-1)]):pack[member++%pack.length]
+    const native=roamer&&index===(contested?3:2)?roamer:ordinary[member++%ordinary.length]
     const hp=speciesHP(z,native)
     Object.assign(o,{kind:native.kind,native,element:native.element,hp,max:hp})
   }

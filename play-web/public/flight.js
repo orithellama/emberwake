@@ -1,3 +1,4 @@
+import {flightLoop,pilotInput} from './flight-input.js'
 import {gameKey} from './game-keys.js'
 import {driveLock} from './kingdoms.js'
 import {dissolve} from './art/transition.js'
@@ -635,7 +636,7 @@ function renderer(canvas,index,r,state){
   return {draw,resize}
 }
 
-export function flight(game,done){
+export function flight(game,done,pilot){
   if(driveLock(game.s)||!game.s.inOrbit||!game.s.gear.warp||!game.s.fleet.includes(game.s.shipIndex))return false
   const world=document.getElementById('world')
   const s=game.s,r=s.r,index=s.shipIndex||0,destination=worlds[r].name
@@ -659,6 +660,7 @@ export function flight(game,done){
   const help=node('div','flight-help')
   const touch=node('div','flight-pad')
   const stick=node('div','flight-stick')
+  stick.dataset.localControl=''
   stick.append(node('span',''))
   const fire=node('button','flight-fire','Fire'),dash=node('button','flight-dash','Dash')
   touch.append(stick,fire,dash)
@@ -669,10 +671,10 @@ export function flight(game,done){
   dimmed.forEach(el=>el.inert=true)
   world.append(overlay)
   overlay.focus({preventScroll:true})
-  const scene=renderer(canvas,index,r,s)
+  const scene=pilot?.headless?null:renderer(canvas,index,r,s)
   const keys=new Set()
-  let axis=[0,0],finger=null,firing=false,evade=false,request,finished=false
-  let last=performance.now(),clock=0,mode='',health=-1,objective=''
+  let axis=[0,0],finger=null,firing=false,evade=false,finished=false
+  let clock=0,mode='',health=-1,objective=''
   const listeners=new AbortController()
   const listen=(target,type,fn)=>target.addEventListener(type,fn,{capture:true,signal:listeners.signal})
   function clear(){
@@ -683,8 +685,8 @@ export function flight(game,done){
     if(finished)return
     finished=true
     listeners.abort()
-    cancelAnimationFrame(request)
-    dissolve(canvas)
+    halt()
+    if(scene)dissolve(canvas)
     overlay.remove()
     dimmed.forEach(el=>el.inert=false)
     done()
@@ -754,12 +756,12 @@ export function flight(game,done){
     }
     e.stopPropagation()
     if(k==='escape'&&down&&!e.repeat){e.preventDefault();stop();return}
-    if(!modal.hidden||k==='enter'||k===' '&&document.activeElement===skip){
+    if((k==='enter'||k===' ')&&e.target.closest?.('button'))return
+    if(!modal.hidden||k==='enter'){
       if(k==='enter'||k===' '){
         e.preventDefault()
         if(!down||e.repeat)return
-        if(document.activeElement?.tagName==='BUTTON')document.activeElement.click()
-        else if(!modal.hidden)accept()
+        if(!modal.hidden)accept()
       }
       return
     }
@@ -768,6 +770,7 @@ export function flight(game,done){
     else keys.delete(k)
     if(down&&!e.repeat&&k==='shift')evade=true
   }
+  function setAxis(x,y){axis=[x,y]}
   function steer(e){
     if(e.pointerId!==finger)return
     const rect=stick.getBoundingClientRect()
@@ -776,6 +779,7 @@ export function flight(game,done){
     const len=Math.max(Math.hypot(dx,dy),rect.width*.3)
     axis=rotated?[dy/len,-dx/len]:[dx/len,dy/len]
     if(Math.hypot(...axis)<.17)axis=[0,0]
+    pilotInput(pilot,'stick',setAxis,...axis)
     stick.firstChild.style.transform='translate('+axis[0]*rect.width*.25+'px,'+axis[1]*rect.width*.25+'px)'
   }
   stick.onpointerdown=e=>{
@@ -785,7 +789,7 @@ export function flight(game,done){
   stick.onpointermove=steer
   stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
     if(e.pointerId!==finger)return
-    finger=null;axis=[0,0];stick.firstChild.style.transform=''
+    finger=null;pilotInput(pilot,'stick',setAxis,0,0);stick.firstChild.style.transform=''
   }
   fire.onpointerdown=e=>{fire.setPointerCapture(e.pointerId);firing=true}
   fire.onpointerup=fire.onpointercancel=fire.onlostpointercapture=()=>firing=false
@@ -793,27 +797,22 @@ export function flight(game,done){
   skip.onclick=stop
   listen(window,'keydown',key);listen(window,'keyup',key)
   listen(window,'blur',clear)
-  listen(document,'visibilitychange',()=>{last=performance.now();clear()})
-  listen(window,'resize',scene.resize)
-  function draw(now){
+  listen(document,'visibilitychange',clear)
+  if(scene)listen(window,'resize',scene.resize)
+  function draw(dt){
     if(finished)return
-    const dt=Math.max(0,Math.min(.08,(now-last)/1000))
-    last=now
-    if(!document.hidden){
-      clock+=dt
-      const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
-      const x=axis[0]+pressed('d','arrowright')-pressed('a','arrowleft')
-      const y=axis[1]+pressed('s','arrowdown')-pressed('w','arrowup')
-      advance(run,{x,y,fire:firing||keys.has(' '),dash:evade},dt)
-      evade=false
-      for(const effect of run.sounds)game.sound(effect)
-      run.sounds.length=0
-      if(run.phase==='treasure')collect(run,game)
-      update()
-      scene.draw(run,clock)
-    }
-    request=requestAnimationFrame(draw)
+    clock+=dt
+    const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
+    const x=axis[0]+pressed('d','arrowright')-pressed('a','arrowleft')
+    const y=axis[1]+pressed('s','arrowdown')-pressed('w','arrowup')
+    advance(run,{x,y,fire:firing||keys.has(' '),dash:evade},dt)
+    evade=false
+    for(const effect of run.sounds)game.sound(effect)
+    run.sounds.length=0
+    if(run.phase==='treasure')collect(run,game)
+    update()
+    scene?.draw(run,clock)
   }
   update()
-  draw(last)
+  const halt=flightLoop(pilot,draw,clear,{stick:setAxis},.08)
 }
