@@ -164,3 +164,23 @@ test('real town volleys transfer guard damage on handoff and withhold all assist
   assert.deepEqual([a.g.s.kills,b.g.s.kills],[0,0])
   assert.deepEqual(world.snapshot(),[[home,slime.id,700000]])
 })
+
+test('scanning from the harbor skips peaceful and out-of-reach terrain but detects a visiting foe',()=>{
+  const world=overworld()
+  const {g}=enter(world,'resident',0,0,0,-42,413)
+  const initial=g.zones.size
+  for(let n=0;n<10;n++){
+    g.s.y=-42-5*n
+    advancePursuit(g,true)
+  }
+  assert.equal(g.zones.size,initial)
+  const west=enter(world,'hunter',-1,0,279,0,413)
+  const slime=west.g.zone.objects.find(o=>o.kind==='slime'&&!o.gone)
+  Object.assign(slime,{x:W-90,y:0})
+  west.seat.after(west.g)
+  advancePursuit(g,true)
+  const visitor=g.zone.objects.find(o=>o.id===slime.id)
+  assert.equal(visitor.x,-90)
+  assert.equal(visitor.hp,slime.hp)
+  assert.equal(g.zones.size,initial+1)
+})

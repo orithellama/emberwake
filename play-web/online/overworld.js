@@ -173,8 +173,8 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
     }
     const hooks={
       shared:sharedSpawn,preview,acquire,locate,flush:after,
-      visiting(g,key,x,y,reach){
-        const r=rooms.get(areaKey(g,{key}))
+      visiting(area,x,y,reach){
+        const r=rooms.get(area)
         if(r)for(const f of r.foes.values())if(Math.hypot(x-f.x,y-f.y)<=reach)return true
         return false
       },

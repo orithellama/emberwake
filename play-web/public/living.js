@@ -287,8 +287,8 @@ export function surfaceReplica(clock=()=>performance.now()){
   }
   const hooks={
     shared:sharedSpawn,preview,locate:population,
-    visiting(g,key,x,y,reach){
-      return records.get(areaKey(g,{key}))?.foes.some(([,hp,u,v])=>hp>0&&Math.hypot(x-u,y-v)<=reach)
+    visiting(area,x,y,reach){
+      return records.get(area)?.foes.some(([,hp,u,v])=>hp>0&&Math.hypot(x-u,y-v)<=reach)
     },
     enter(g){
       activateSpawns(g)

@@ -470,6 +470,7 @@ const forage={
   wetlands:['shroom','shroom','tree','log','bush','flower'],
   tundra:['peak','tree','shroom','ore','rock','tree','flower']
 }
+export const enemyInset=46
 function scatterWild(z,objects,rng,add,ground,outer){
   const {r,type,biome}=z
   // Preserve both staple resources and the local export in every climate.
@@ -487,7 +488,7 @@ function scatterWild(z,objects,rng,add,ground,outer){
     let kind=enemy?pick(['slime','bat','slime',r===1?'demon':'wraith',r>0?'demon':'bat']):pick(choices)
     if(type==='quarry'&&!enemy&&rng()<.35)kind='ore'
     if(kind==='peak'&&(town||outer))kind='rock'
-    const size=solid[kind]||6,edge=enemy?46:size+4
+    const size=solid[kind]||6,edge=enemy?enemyInset:size+4
     const cluster=!outer&&!enemy&&rng()<.49?pick(clusters):null
     const x=Math.round(cluster?cluster[0]+rng()*145-73:rng()*W-W/2)
     const y=Math.round(cluster?cluster[1]+rng()*108-54:rng()*H-H/2)

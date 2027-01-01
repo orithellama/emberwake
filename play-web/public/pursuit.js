@@ -1,4 +1,5 @@
-import {W,H,distance,isThreat,zoneKey} from './world.js'
+import {wards} from './districts.js'
+import {W,H,distance,isThreat,zoneKey,areaAt,enemyInset} from './world.js'
 import {hitsBase} from './obstacles.js'
 import {walkable} from './art/terrain.js'
 
@@ -85,6 +86,25 @@ export function releasePursuers(g){
   g.scanAt=0
 }
 
+// Cache addresses, never live enemies. Empty streets in the next district
+// don't need all their residents, buildings and terrain generated per pilot.
+const scans=new WeakMap()
+function neighbors(g){
+  const {zone,s}=g
+  let cells=scans.get(zone)
+  if(cells)return cells
+  cells=[]
+  for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){
+    if(!di&&!dj)continue
+    const i=s.i+di,j=s.j+dj,key=zoneKey(s.r,i,j)
+    const area=[s.seed,s.frontier??'home',key].join(':')
+    const wild=Math.abs(di)<=1&&Math.abs(dj)<=1&&!wards.includes(areaAt(s.seed,s.r,i,j,true,s.frontier))
+    cells.push({i,j,key,area,dx:di*W,dy:dj*H,wild})
+  }
+  scans.set(zone,cells)
+  return cells
+}
+
 // Probe only terrain that intersects the player's combat radius. Borrow a
 // little beyond sight so that targeting, dodging and bolts work both ways.
 export function advancePursuit(g,force=false){
@@ -95,18 +115,17 @@ export function advancePursuit(g,force=false){
     if(e.gone||distance(e,s)>285&&!e.burn&&e.state!=='rush'&&e.state!=='windup')releaseFoe(g,e)
   }
   const reach=218
-  for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){
-    if(!di&&!dj)continue
-    const x=s.x-di*W,y=s.y-dj*H
-    const edge=Math.hypot(Math.max(0,Math.abs(x)-W/2),Math.max(0,Math.abs(y)-H/2))
-    if(edge>reach){
-      // A creature can already be in this street even if its spawn is
-      // farther away. Only load distant terrain for a real visitor.
-      if(edge>reach+685)continue
-      const key=zoneKey(s.r,s.i+di,s.j+dj)
-      if(!g.zones.get(key)?.wanderers&&!g.living?.visiting?.(g,key,x,y,reach))continue
-    }
-    const home=g.at(s.i+di,s.j+dj)
+  for(const {i,j,key,area,dx,dy,wild} of neighbors(g)){
+    const x=s.x-dx,y=s.y-dy
+    const u=Math.max(0,Math.abs(x)-W/2),v=Math.max(0,Math.abs(y)-H/2)
+    const edge=u*u+v*v
+    if(edge>(reach+685)**2)continue
+    const cached=g.zones.get(key)
+    // Fresh scatter keeps a margin. An already moving enemy, including
+    // one from another pilot, can be anywhere inside the pursuit radius.
+    const local=cached?edge<=reach*reach||cached.wanderers:wild&&edge<=(reach-enemyInset)**2
+    if(!local&&!g.living?.visiting?.(area,x,y,reach))continue
+    const home=g.at(i,j)
     g.living?.locate?.(g,home)
     for(const e of home.objects){
       if(!mobile(e)||e.nightborn||Math.hypot(x-e.x,y-e.y)>reach)continue
