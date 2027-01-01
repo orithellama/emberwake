@@ -8,16 +8,16 @@ import {peerPosition} from './peer-motion.js'
 import {eventSite,eventSpawn} from './world-event.js'
 
 export const areaKey=(g,z=g.zone)=>[g.s.seed,g.s.frontier??'home',z.key].join(':')
-// One visible tile and one prefetched tile on every side, including corners.
+// Visible tiles in every direction, including corners.
 // Derive this from the packet's origin, since the player may already have
 // moved by the time it arrives. Never generate terrain just to subscribe.
 export function nearbyAreas(area){
   const [seed,planet,r,i,j,inside]=area.split(':')
-  const cells=new Map()
-  if(!inside)for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++){
+  const cells=new Set()
+  if(!inside)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
     if(!dx&&!dy)continue
     const key=zoneKey(r,Number(i)+dx,Number(j)+dy)
-    cells.set([seed,planet,key].join(':'),Math.abs(dx)<=1&&Math.abs(dy)<=1)
+    cells.add([seed,planet,key].join(':'))
   }
   return cells
 }
@@ -168,19 +168,19 @@ function trackObserver(o,now){
 export function surfaceReplica(clock=()=>performance.now()){
   // Keep small records for nearby terrain, independent of Game's zone cache.
   // An input can be in flight while its original zone is evicted and rebuilt.
-  const records=new Map(),prepared=new WeakSet()
+  const records=new Map(),prepared=new WeakSet(),depleted=new Map()
   let active,retired=0
   function record(area){
     let row=records.get(area)
     if(row)records.delete(area)
-    else row={down:new Set(),predicted:new Map(),foes:[]}
+    else row={down:new Set(depleted.get(area)),predicted:new Map(),foes:[]}
     if(records.size>=100)records.delete(records.keys().next().value)
     records.set(area,row)
     return row
   }
   function remember(area,state,baseline,starfall){
     const row=record(area)
-    row.down=new Set(state?.down)
+    row.down=new Set(state?.down??depleted.get(area))
     row.foes=state?.foes||[]
     row.invasion=state?.invasion
     row.starfall=!!starfall
@@ -238,24 +238,40 @@ export function surfaceReplica(clock=()=>performance.now()){
   function preview(g,z){
     if(prepared.has(z))return
     prepared.add(z)
-    apply(g,z,records.get(areaKey(g,z)))
+    const key=areaKey(g,z)
+    if(records.has(key)||depleted.has(key))apply(g,z,record(key))
   }
   let center,neighbors
   function update(g,packet,baseline){
     const {area,nearby}=packet
+    // The whole public world shares one sparse set of absent spawns. It
+    // outlives the movement cache so a remote teleport is correct on frame 1.
+    const changes=packet.depleted
+    if(changes){
+      if(changes.full)depleted.clear()
+      for(const [key,ids] of Object.entries(changes.areas)){
+        if(ids.length)depleted.set(key,ids)
+        else depleted.delete(key)
+      }
+      // A distant death or regrowth invalidates an old position as well.
+      for(const key of [...records.keys()]){
+        if(changes.full||Object.hasOwn(changes.areas,key))remember(key,null,baseline,packet.starfall)
+      }
+    }
     if(nearby){
       if(center!==area){
         center=area
         neighbors=nearbyAreas(area)
       }
-      for(const key of neighbors.keys())remember(key,nearby[key],baseline,packet.starfall)
+      for(const key of neighbors)remember(key,nearby[key],baseline,packet.starfall)
     }
     remember(area,packet,baseline,packet.starfall)
     for(const z of g.zones.values()){
       const key=areaKey(g,z)
-      if(key!==area&&!(nearby&&neighbors.has(key)))continue
+      if(key!==area&&!(nearby&&neighbors.has(key))&&
+         !(changes&&(changes.full||Object.hasOwn(changes.areas,key))))continue
       prepared.add(z)
-      apply(g,z,records.get(key),baseline,key===area)
+      apply(g,z,record(key),baseline,key===area)
     }
   }
   const hooks={
@@ -280,12 +296,12 @@ export function surfaceReplica(clock=()=>performance.now()){
   function attach(g,packet){
     if(!g||active===g)return
     active=g
-    if(packet===null)records.clear()
+    if(packet===null){records.clear();depleted.clear()}
     g.living=hooks
     if(packet)update(g,packet)
     else for(const z of g.zones.values()){
       prepared.add(z)
-      apply(g,z,records.get(areaKey(g,z)),undefined,z===g.zone)
+      apply(g,z,record(areaKey(g,z)),undefined,z===g.zone)
     }
     hooks.enter(g)
   }

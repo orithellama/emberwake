@@ -57,7 +57,8 @@ try{
           // The eastern Copperbeech now needs level 10. Use starting Heartwood.
           const t=game.zone.objects.find(o=>o.kind==="tree"&&o.x===-217&&!o.gone)
           const b=scene.getBoundingClientRect()
-          return {id:t.id,x:b.x+(view.ox+t.x)*b.width/view.w,y:b.y+(view.oy+t.y-15)*b.height/view.h}
+          // Aim at the canopy, above the joystick's accidental-touch guard.
+          return {id:t.id,x:b.x+(view.ox+t.x)*b.width/view.w,y:b.y+(view.oy+t.y-39)*b.height/view.h}
         }
       `})
     })
@@ -267,7 +268,8 @@ try{
   for(const pair of [...checks,...observerChecks,...mapChecks])assert.equal(pair[0],pair[1])
   assert.deepEqual(errors,[])
   const ranks=await (await page.request.get(origin+'/api/highscores')).json()
-  assert.equal(ranks.rows[0].xp,s.xp)
+  // Pine earns exploration XP by crossing the boundary and may rank first.
+  assert.equal(ranks.rows.find(row=>row.name==='Tide')?.xp,s.xp)
   console.log('Verified movement, combat, menus, appearance, shared harvest, Quay transfers, Pin land, rejoin and online XP.',checks.length+observerChecks.length,'matching state checks.')
 }finally{
   await browser?.close()

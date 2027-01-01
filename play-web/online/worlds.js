@@ -218,7 +218,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           const {game}=simulate()
           if(terrain){
             terrain.before(game)
-            this.welcome.area=terrain.sync(true)
+            this.welcome.area=terrain.sync()
           }
         },
         welcome:{...pilot,world:id,seed,...(mode==='official'?{}:{mode})},

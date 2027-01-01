@@ -6,11 +6,21 @@ import {harvestSeconds} from '../public/regrowth.js'
 // One authority per leased world, shared by all of its campaign simulations.
 // Never accept an object ID, damage claim or resource timer from the socket.
 export function overworld(initial,clock=Date.now,announce=()=>{}){
-  const rooms=new Map()
-  let dirty=false,nextSweep=0,revision=0
+  const rooms=new Map(),subscribers=new Set()
+  let dirty=false,nextSweep=0,revision=0,nextExpiry=Infinity
   function room(area){
-    if(!rooms.has(area))rooms.set(area,{timers:new Map(),foes:new Map(),last:clock(),revision:++revision})
+    if(!rooms.has(area))rooms.set(area,{area,timers:new Map(),foes:new Map(),last:clock(),revision:++revision})
     return rooms.get(area)
+  }
+  // Coalesce by tile for each socket. A pilot spending a long time in a
+  // separate activity can catch up with one sparse snapshot on return.
+  function changed(r){
+    r.revision=++revision
+    dirty=true
+    for(const sub of subscribers)if(!sub.full){
+      sub.keys.add(r.area)
+      if(sub.keys.size>=256){sub.full=true;sub.keys.clear()}
+    }
   }
   for(const [area,id,until] of initial||[]){
     if(!Number.isFinite(until)||until<=clock())continue
@@ -20,14 +30,20 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
     const key=home&&area.endsWith(':')?area.split(':',2).join(':')+':'+home:area
     const timers=room(key).timers
     timers.set(id,Math.max(until,timers.get(id)||0))
+    nextExpiry=Math.min(nextExpiry,until)
     if(key!==area)dirty=true
   }
   function expire(r,t){
-    for(const [id,end] of r.timers)if(end<=t){
+    for(const [id,end] of r.timers){
+      if(end>t){nextExpiry=Math.min(nextExpiry,end);continue}
       r.timers.delete(id)
-      r.revision=++revision
-      dirty=true
+      changed(r)
     }
+  }
+  function expireWorld(t){
+    if(t<nextExpiry)return
+    nextExpiry=Infinity
+    for(const r of rooms.values())if(r.timers.size)expire(r,t)
   }
   function sweep(t=clock()){
     if(t<nextSweep)return
@@ -51,6 +67,20 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
   }
   function seat(player,active,assist){
     let game,lastSent,center,neighbors
+    const sub={full:true,keys:new Set()}
+    subscribers.add(sub)
+    function depletion(consume){
+      if(!sub.full&&!sub.keys.size)return
+      const areas={}
+      for(const key of sub.full?rooms.keys():sub.keys){
+        const timers=rooms.get(key)?.timers
+        if(timers?.size)areas[key]=[...timers.keys()]
+        else if(!sub.full)areas[key]=[]
+      }
+      const result={full:sub.full,areas}
+      if(consume){sub.full=false;sub.keys.clear()}
+      return result
+    }
     const previews=new WeakMap()
     // Collision checks at a seam run before the destination is active.
     // Read the existing room without spawning a second AI or claiming it.
@@ -77,7 +107,7 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         // shorten them on first sight, while the node is still intact.
         if(until!==undefined&&!spawn.mob&&!spawn.down){
           const limit=t+harvestSeconds(g.s,o)*1000
-          if(until>limit){r.timers.set(id,limit);dirty=true}
+          if(until>limit){r.timers.set(id,limit);nextExpiry=Math.min(nextExpiry,limit);dirty=true}
         }
         setAbsent(g,g.zone,spawn,until!==undefined)
         if(spawn.down||!spawn.mob)continue
@@ -126,9 +156,10 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         const area=areaKey(g),r=room(area),t=clock()
         if(r.timers.has(o.id))return true
         const seconds=spawn.mob?huntDelay:harvestSeconds(g.s,o)
-        r.timers.set(o.id,o.worldBoss?eventSchedule(t).until:t+seconds*1000)
-        r.revision=++revision
-        dirty=true
+        const end=o.worldBoss?eventSchedule(t).until:t+seconds*1000
+        r.timers.set(o.id,end)
+        nextExpiry=Math.min(nextExpiry,end)
+        changed(r)
         const foe=r.foes.get(o.id)
         if(foe){
           if(o.worldBoss)announce(player.name+' and the hunters defeated '+o.native.name+'!',player.id)
@@ -172,22 +203,19 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         neighbors=nearbyAreas(area)
       }
       const nearby={}
-      for(const [key,visible] of neighbors){
+      for(const key of neighbors){
         const r=rooms.get(key)
-        if(!r)continue
-        expire(r,t)
-        // The outer ring only needs depletion. Keep a wounded monster in
-        // the inner ring alive while a neighbor can still see it.
-        if(visible&&r.foes.size)r.last=t
-        if(!r.timers.size&&(!visible||!r.foes.size))continue
+        if(!r?.foes.size)continue
+        // Keep wounded monsters alive while a neighbor can see them.
+        r.last=t
         const foes=[]
         let invasion
-        if(visible)for(const [id,f] of r.foes){
+        for(const [id,f] of r.foes){
           if(f.until<=t)continue
           if(f.until)invasion=eventSchedule(t).wave
           foes.push([id,f.hp,Math.round(f.x*10)/10,Math.round(f.y*10)/10])
         }
-        nearby[key]={down:[...r.timers.keys()],foes,invasion}
+        nearby[key]={foes,invasion}
       }
       return nearby
     }
@@ -202,15 +230,19 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         if(f.owner!==player.id)row.push(f.action||{})
         foes.push(row)
       }
-      const t=clock(),nearby=neighborhood(area,t)
+      const t=clock()
+      expireWorld(t)
+      const nearby=neighborhood(area,t)
       const packet={area,down:[...r.timers.keys()],foes,starfall:game.starfall}
       if(game.zone.invasion)packet.invasion=game.zone.invasion.wave
       // A late correction can be discarded by prediction. It must not
       // suppress the next ordinary update on the roster channel.
-      if(forCorrection)return {...packet,nearby}
+      if(forCorrection)return {...packet,nearby,depleted:depletion(false)}
       const stamp=JSON.stringify(packet),surround=JSON.stringify(nearby)
       const refreshAll=area!==sentArea||t-sentAt>=2500
-      if(stamp===lastSent&&surround===lastNearby&&!refreshAll)return
+      const depleted=depletion(true)
+      if(!depleted&&stamp===lastSent&&surround===lastNearby&&!refreshAll)return
+      if(depleted)packet.depleted=depleted
       if(refreshAll||surround!==lastNearby)packet.nearby=nearby
       if(refreshAll)sentAt=t
       lastSent=stamp;lastNearby=surround;sentArea=area
@@ -219,6 +251,7 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
     let sentAt=0,lastNearby,sentArea
     return {before,after,sync,leave(){
       game=null
+      subscribers.delete(sub)
       for(const r of rooms.values())for(const f of r.foes.values()){
         f.contributors.delete(player.id)
         if(f.owner===player.id)delete f.owner
