@@ -159,4 +159,4 @@ Tap the fire shortcut (6 by default) to light a campfire. Return to its shelter 
 - **Next hunter** Every 14 seconds
 - **Limit** 3 at once
 
-Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.
+Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal and advance two hours. A selected respawn region takes priority over the fire. Your next quick fire in this area replaces the last one.

@@ -4,13 +4,13 @@ import {portrait} from './art/portraits.js'
 // One inbox per socket. The campaign and exported files never contain
 // conversation history, social links, credentials or profile information.
 export function socialPanel({rpc,session,toast,el,btn,onRename}){
-  let party=[],people=[],blocked=[],revision,active,refreshing,inviteAt=0
+  let party=[],people=[],blocked=[],offers=[],duel=null,revision,active,refreshing,inviteAt=0
   const inbox=[],unread=new Map()
   const helper=text=>el('div','desc',text)
   const visible=()=>active?.root.isConnected&&!active.root.closest('[hidden]')
   const find=id=>people.find(p=>p.id===id)
   function badge(){
-    const count=[...unread.values()].reduce((sum,n)=>sum+n,0)+people.filter(p=>p.incoming||p.invited).length
+    const count=offers.length+Number(!!duel)+[...unread.values()].reduce((sum,n)=>sum+n,0)+people.filter(p=>p.incoming||p.invited).length
     const button=document.getElementById('worldPilots')
     if(button)button.dataset.news=count?String(Math.min(99,count)):''
   }
@@ -23,6 +23,8 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
         unread.delete('party')
         party=data.party||[]
       }
+      offers=data.offers||[]
+      duel=data.duel
       people=data.players
       blocked=data.blocked
       // A friend removing or blocking us also closes their thread.
@@ -45,6 +47,15 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
     }
     for(const event of events){
       const {from,kind,text,name}=event
+      if(kind==='trade'||kind==='duel'){
+        toast(text)
+        if(visible())void refresh()
+        else{
+          if(kind==='trade')offers.push({id:from,order:0})
+          else duel={id:from,name}
+        }
+        continue
+      }
       if(kind==='notice'){toast(text);continue}
       const mine=from===session.id
       const channel=kind==='party'?'party':kind==='dm'?(mine?event.target:from):'local'
@@ -61,7 +72,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       if(visible())active.messages()
     }
   }
-  function mount(root,{trade,pilot,chat,aid,shop,visit}){
+  function mount(root,{trade,pilot,chat,aid,shop,visit,challenge}){
     root.classList.add('worldSocial')
     const nav=el('div','tabs'),pane=el('div','socialPane'),note=el('div','serverNotice')
     note.setAttribute('role','status')
@@ -91,7 +102,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
         if(key==='Messages'){
           for(const [id,n] of unread)if(id!=='local'&&id!=='party')count+=n
         }
-        if(key==='Players')count=people.filter(p=>p.invited).length+(unread.get('party')||0)
+        if(key==='Players')count=offers.length+Number(!!duel)+people.filter(p=>p.invited).length+(unread.get('party')||0)
         if(key==='Local chat')count=unread.get('local')
         button.textContent=withCount(key,Math.min(count||0,99))
         button.classList.toggle('current',key===tab)
@@ -153,6 +164,11 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
           const state=p.party?'Party · '+place:p.incoming?'Friend request':p.sent?'Requested':p.friend?'Friend · '+place:place
           name.append(helper(state))
           line.append(name)
+          if(shop&&tab==='Players'&&p.online&&!p.invited&&!p.incoming){
+            const direct=btn('Trade',()=>trade(p))
+            direct.setAttribute('aria-label','Trade with '+p.name)
+            line.append(direct)
+          }
           if(p.invited)line.append(btn('Join party',()=>send('partyJoin',p.id)),btn('Decline',()=>send('partyDecline',p.id)))
           else if(p.incoming)line.append(btn('Accept',()=>send('accept',p.id)),btn('Decline',()=>send('decline',p.id)))
           else if(p.friend)line.append(btn(withCount('Message',unread.get(p.id)),()=>{target=p;mode='dm';paint()}))
@@ -167,7 +183,18 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
           btn('Leave party',()=>send('partyLeave')))
         pane.prepend(helper('Party · '+party.length+'/8 · '+party.join(', ')),actions)
       }
-      if(tab==='Players')pane.prepend(helper('Right-click or hold a pilot for actions. Press Enter for local chat.'))
+      if(tab==='Players'){
+        const requests=el('div','pilotRequests')
+        const offerByPilot=new Map(offers.filter(o=>o.order).map(o=>[o.id,o]))
+        function invitation(text,label,fn){
+          const line=el('div','socialRow')
+          line.append(el('span','',text),btn(label,fn,'action primary'))
+          requests.append(line)
+        }
+        if(challenge&&duel?.name)invitation(duel.name+' challenges you','Review duel',()=>challenge(null))
+        if(shop)for(const p of offerByPilot.values())invitation(p.name+' sent a trade offer','Review trade',()=>trade(p))
+        pane.prepend(requests,helper('Select a player for actions. Press Enter for local chat.'))
+      }
     }
     async function inspect(p){
       mode='inspect'
@@ -270,12 +297,16 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
           choices.append(b);return b
         }
         add('Trade',()=>{
-          if(Date.now()>=inviteAt){
+          if(!shop&&Date.now()>=inviteAt){
             inviteAt=Date.now()+10000
             rpc({op:'tradeInvite',target:p.id}).catch(err=>toast(err.message))
           }
           trade(p)
         },true).disabled=p.online===false
+        if(challenge&&p.online!==false){
+          const incoming=duel?.id===p.id
+          add(incoming?'Review duel':'Challenge',()=>challenge(incoming?null:p))
+        }
         add('Inspect',()=>inspect(p))
         if(p.online!==false&&shop)add('View shop',()=>shop(p))
         if(p.party&&aid)add('Heal teammate',async()=>{

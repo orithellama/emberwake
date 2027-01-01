@@ -7,6 +7,7 @@ import {localPack,surveySpecies} from './wildlife.js'
 import {lairAt,strengthen,ranks} from './lairs.js'
 import {landscape} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
+import {raiderGroup} from './raiders.js'
 export {lairs,lairAt} from './lairs.js'
 
 // Each species uses an existing combat skeleton so that parries, spells,
@@ -160,18 +161,18 @@ export function speciesHP(z,native){
 // Find ordinary packs without generating objects, waking distant fights
 // or revealing unexplored regions. Favour the near side of each belt.
 export function trainingGrounds(s){
-  const angle=Math.atan2(s.j,s.i),radiusHere=Math.hypot(s.i,s.j)
+  const angle=Math.atan2(s.j,s.i),radiusHere=Math.hypot(s.i,s.j),estate=s.estates?.[s.r]
   return ranks.map(({name,distance:start},tier)=>{
     const radius=Math.max(start+1,Math.min(radiusHere,(ranks[tier+1]?.distance??Infinity)-1))
     let best
     for(let k=0;k<48;k++){
       const a=angle+Math.ceil(k/2)*(k%2?1:-1)*Math.PI/24
       const i=Math.round(radius*Math.cos(a)),j=Math.round(radius*Math.sin(a))
-      if(i===s.i&&j===s.j)continue
+      if(i===s.i&&j===s.j||estate?.i===i&&estate.j===j)continue
       const d=Math.hypot((s.i-i)*W,(s.j-j)*H)
       if(best&&d>=best.d)continue
       const z=region(s.seed,s.r,i,j,s.frontier)
-      if(z.biome!==z.type)continue
+      if(z.biome!==z.type||raiderGroup(z))continue
       const pack=habitat(z)
       if(pack[0]?.veteran!==tier+1)continue
       const hp=pack.map(e=>speciesHP(z,e))

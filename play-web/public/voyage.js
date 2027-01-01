@@ -35,6 +35,7 @@ export function validate(s){
   for(const o of [s.parking,s.overflight])if(o&&(!tile(o)||!coord(o)))throw Error()
   if(s.berth&&(!tile(s.berth)||!coord(s.berth)))throw Error()
   if(s.respawn&&!tile(s.respawn))throw Error()
+  if(s.revival&&(!tile(s.revival)||!valid(s.revival.surface,-1,biomes.length-1)||typeof s.revival.name!=='string'))throw Error()
   for(const pos of [s,...(s.respawn?[s.respawn]:[])])if(!coord(pos)||!/^(|moon|cabin|cave|dungeon|deep[1-5]|room-(inn|forge|tower|house|bakery|library|chapel|guild|bank))$/.test(pos.inside)||!valid(pos.i,-1e7,1e7)||!valid(pos.j,-1e7,1e7))throw Error()
   if(s.threshold&&!coord(s.threshold))throw Error()
   if(!Object.values(s.camps).every(coord))throw Error()

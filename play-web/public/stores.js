@@ -1,3 +1,4 @@
+import {timberOffer,timberValue} from './harvest-levels.js'
 import {hash} from './world.js'
 import {raw,planetIndex} from './harvests.js'
 import {cargo} from './cargo.js'
@@ -80,6 +81,7 @@ export function appraisal(id){
   if(kind==='fish')return [1,2,4,9][n%4]
   if(kind==='meal')return [2,3,5,10,5][n]
   if(Object.hasOwn(cargo,id))return Math.floor(cargo[id].base*.5)
+  if(raw[id]?.node==='tree')return timberValue(id)
   if(Object.hasOwn(fieldMaterials,id))return 3
   const key=raw[id]?.base||id
   if(Object.hasOwn(goods,key))return Math.max(1,Math.floor(goods[key]*.32))
@@ -163,7 +165,8 @@ export function quoteSale(s,id,count=1,store='general'){
   const staple=Object.keys(goods).find(key=>localSupply(s,key)===id)
   const room=staple?96-site.stock[staple]:0
   const spare=1e9-s.bag.coin,funds=shopFunds(s,store),budget=Math.min(spare,funds)
-  let unit=Math.ceil(appraisal(id)*(store==='general'?1:1.6))
+  const value=raw[id]?.node==='tree'||id==='wood'?timberOffer(s,id,site):appraisal(id)
+  let unit=Math.ceil(value*(store==='general'?1:1.6))
   let max=Math.min(held,Math.floor(budget/unit)),total=count*unit
   if(staple){
     if(room>0){

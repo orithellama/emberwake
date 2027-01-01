@@ -6,6 +6,7 @@ import {updateTouchAction} from '../public/touch-action.js'
 
 test('touch interaction follows the current prompt and keeps the icon between hits',t=>{
   const game=new Game(newGame(21))
+  game.s.skill.wood=9_999_999
   const {document,HTMLCanvasElement}=parseHTML('<button id="use"></button>')
   const previous=globalThis.document
   t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})

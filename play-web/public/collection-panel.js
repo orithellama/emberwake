@@ -4,6 +4,7 @@ import {heirlooms} from './heirlooms.js'
 import {mythicGear} from './mythics.js'
 import {eliteKinds} from './bloodsteel.js'
 import {harvestCatalogue as catalogue} from './harvests.js'
+import {woodLevel} from './harvest-levels.js'
 import {harvestMinutes} from './regrowth.js'
 import {itemArt} from './pack-art.js'
 import {deepSky} from './space-chart.js'
@@ -30,6 +31,7 @@ function harvestShelf(s,header,shelf,detail,el,btn){
     const refill=item.node==='ore'?'Vein '+time('ore'):
       (item.index===20?'':'Tree '+time('tree')+' · ')+'Log '+time('log')
     stats.append(tally,el('small','harvestReturn','Respawn · '+refill))
+    if(item.node==='tree'&&item.index!==20)stats.append(el('small','','Woodcutting '+woodLevel(item.id)+' · Loose logs at level 1'))
     const location=el('div','harvestOrigin'),name=el('div')
     location.append(sky)
     if(item.index!=null&&item.origin!=='Vesper'){

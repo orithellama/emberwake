@@ -4,7 +4,7 @@ import {adventureBoards,publicProgress} from '../online/rankings.js'
 import {memoryStore} from '../online/memory.js'
 import {community} from '../online/social.js'
 import {scoreSkills,scoreMetric} from '../public/score-skills.js'
-import {skillThreshold,xpCap} from '../public/progression.js'
+import {skillThreshold,xpCap,xpCurve} from '../public/progression.js'
 import {trades} from '../public/professions.js'
 import {campaign} from '../public/kingdoms.js'
 import {guildQuests} from '../public/guild-data.js'
@@ -13,7 +13,7 @@ test('all game skills have public boards with the correct XP books and level cap
   assert.deepEqual([...scoreSkills].sort(),[...trades.map(t=>t.id),'combat','craft','fire'].sort())
   for(const id of scoreSkills)assert.equal(scoreMetric('skill-'+id),true)
   for(const id of ['__proto__','skill-__proto__','skill-','skill-magic.xp','campaign'])assert.equal(scoreMetric(id),false)
-  const pilot=publicProgress({
+  const pilot=publicProgress({xpCurve,
     skill:{wood:skillThreshold(2),combat:skillThreshold(3),craft:-4,ore:Infinity},
     fishing:{xp:skillThreshold(4)},professions:{alchemy:skillThreshold(5)},mastery:{staff:xpCap+12}
   })
@@ -47,8 +47,8 @@ test('world hopping never duplicates campaign ranks and unranked saves stay priv
   const a=await store.join(1,'host','a','accountA','Alice')
   const b=await store.join(1,'host','b','accountB','Bob')
   await store.join(1,'host','c','accountC','Carla')
-  await store.saveCampaign('a',{skill:{ore:100},ledger:{bossKills:2}})
-  await store.saveCampaign('b',{skill:{ore:200},ledger:{bossKills:2}})
+  await store.saveCampaign('a',{xpCurve,skill:{ore:100},ledger:{bossKills:2}})
+  await store.saveCampaign('b',{xpCurve,skill:{ore:200},ledger:{bossKills:2}})
   await store.checkpoint(1,'host',{},[{id:a.id},{id:b.id}])
   await store.checkpoint(2,'host',{},[{id:a.id}])
   assert.equal(await store.rankedPilot('Carla'),null)

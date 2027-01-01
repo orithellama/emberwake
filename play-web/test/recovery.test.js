@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
+import {harvestStack} from '../public/harvests.js'
 import {guard} from '../public/adventure.js'
 import {advanceBurns,advanceShots} from '../public/combat.js'
 
@@ -61,6 +64,7 @@ test('saves preserve active seconds across worlds, without calendar, pause, deat
 test('gathering and swings without a target do not restart recovery',()=>{
   const game=new Game(newGame(10)),{s}=game
   const tree=game.zone.objects.find(e=>e.kind==='tree')
+  s.skill.wood=skillThreshold(woodLevel(harvestStack(s,tree)))
   game.zone.objects=[tree]
   Object.assign(tree,{x:s.x+10,y:s.y})
   s.hp=10

@@ -10,6 +10,13 @@
 .pitView .pitBanner{font-size:21px;color:var(--gold)}
 .pitView .pitBanner strong,.pitView .pitClock{font-weight:400;color:var(--mint)}
 .pitView .pitClock{min-width:28px;text-align:right}
+.pitView .pitClock.urgent{color:#ff9886}
+.pitView .pitQuick{gap:12px;margin-bottom:7px}
+.pitView .pitQuick button{white-space:nowrap}
+.pitView .pitQuick .desc{flex:1}
+.pitView .pitAgain{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.pitView .pitPilot .info{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pitView .pitContent[aria-busy] button{cursor:progress}
 .pitFighters,.pitMoves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0}
 .pitFighters span{font-size:19px}
 .pitFighters span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -23,6 +30,21 @@
 .pitMoves canvas,.pitMoves small{display:block;margin:auto}
 .pitMoves canvas{width:32px}
 .pitMoves .action.primary:disabled{opacity:1}
+@media(max-height:650px){
+  .pitView .pitScene{max-height:90px;object-fit:contain;background:#281930;margin:3px auto}
+  .pitView .pitFighters,.pitView .pitMoves{margin:5px 0}
+  .pitView .pitMoves .action{padding:3px 0}
+  .pitView .pitMoves canvas{width:23px}
+  .pitView .pitMoves small{font-size:15px}
+  .pitView .pitReport{margin-bottom:5px;padding:3px}
+}
+@media(max-height:470px){
+  .pitView:has(.pitMoves) .pitScene{display:none}
+  .pitView:has(.pitMoves) .pitStats{font-size:16px}
+  .pitView .pitMoves canvas{display:inline-block;width:19px;margin:0 3px}
+  .pitView .pitBanner,.pitView .pitFighters span{font-size:16px}
+  .pitView .pitMoves .action{font-size:17px}
+}
 @media(max-width:450px){
   .pitView .pitStats,.pitView .pitBanner{font-size:17px}
   .pitView .action{padding:6px;font-size:18px}

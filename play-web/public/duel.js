@@ -108,30 +108,61 @@ function sunscar(canvas){
   }
 }
 
-export function duelPanel(body,{rpc,session,show,el,btn}){
+export function duelPanel(body,{rpc,session,show,el,btn,opponent,backLabel='‹ Teleports'}){
   document.querySelector('#heading').replaceChildren(icon('sun'),'Sunscar Pit')
   body.classList.add('pitView')
   const scene=el('canvas','pitScene'),draw=sunscar(scene)
   const bar=el('div','row'),stats=el('div','pitStats'),scores=el('a','action','Ranks ↗')
   scores.href='/highscores?metric=duels';scores.target='_blank';scores.rel='noopener'
-  bar.append(btn('‹ Teleports',show),stats,scores)
+  const privateWorld=session.mode==='pvp'
+  bar.append(btn(backLabel,show),stats,privateWorld?el('small','','Private'):scores)
   const content=el('div','pitContent','Entering the ring…'),warning=el('div','serverNotice')
   warning.setAttribute('role','status')
   body.replaceChildren(bar,scene,content,warning)
-  let timer,state,expires,clock,key,busy=false,queued,started=-Infinity
-  function frame(t){
+  let timer,state,expires,clock,key,busy=false,queued,acting=false,started=-Infinity
+  const cancelSearch=token=>rpc({op:'duel',action:'cancelSearch',token}).catch(()=>{})
+  function visibility(){
     if(!scene.isConnected)return
+    if(document.hidden&&state?.phase==='searching')cancelSearch(state.token)
+    if(!document.hidden)send()
+  }
+  function pick(event){
+    if(!scene.isConnected||state?.phase!=='duel'||state.mine||acting||event.repeat||
+      event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||event.defaultPrevented||
+      !/^[123]$/.test(event.key)||event.target.closest?.('input,select,textarea,[contenteditable]'))return
+    event.preventDefault()
+    content.querySelectorAll('.pitMoves button')[Number(event.key)-1]?.click()
+  }
+  window.addEventListener('keydown',pick)
+  document.addEventListener('visibilitychange',visibility)
+  function frame(t){
+    if(!scene.isConnected){
+      window.removeEventListener('keydown',pick)
+      document.removeEventListener('visibilitychange',visibility)
+      clearTimeout(timer)
+      if(state?.phase==='searching')cancelSearch(state.token)
+      return
+    }
     draw(t,state)
     if(clock){
       const seconds=Math.max(0,Math.ceil((expires-t)/1000))+'s'
       if(clock.textContent!==seconds)clock.textContent=seconds
+      clock.classList.toggle('urgent',expires-t<=3000)
     }
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
-  async function send(command={}){
+  function submit(command){
+    if(acting||!scene.isConnected)return
+    acting=true
+    queued=command
+    content.setAttribute('aria-busy','true')
+    for(const b of content.querySelectorAll('button'))b.disabled=true
+    if(command.action==='move')warning.textContent='Locking '+command.move+'…'
+    send()
+  }
+  async function send(){
     if(!scene.isConnected)return
-    if(command.action)queued=command
     if(busy)return
     clearTimeout(timer)
     // Keep a turn submitted during a poll ahead of the next refresh.
@@ -142,23 +173,49 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
       return
     }
     started=now
-    command=queued??command
+    const command=queued??(state?.phase==='searching'&&!document.hidden?{token:state.token}:{})
     queued=null
     busy=true
     try{
       const data=await rpc({op:'duel',...command})
-      if(!scene.isConnected)return
+      if(!scene.isConnected){
+        if(data.phase==='searching'&&command.action==='queue')cancelSearch(data.token)
+        return
+      }
+      if(document.hidden&&data.phase==='searching'&&command.action==='queue')cancelSearch(data.token)
       if(command.action)warning.textContent=''
+      if(data.phase!==state?.phase)body.scrollTop=0
       state=data
-      expires=performance.now()+data.remaining
+      expires=data.remaining==null?Infinity:started+(performance.now()-started)/2+data.remaining
       const next=JSON.stringify({...data,remaining:undefined})
-      if(key!==next){render(data);key=next}
-    }catch(error){warning.textContent=error.message}
+      if(!queued&&(key!==next||command.action)){render(data);key=next}
+      if(opponent){
+        const {id,name}=opponent
+        opponent=null
+        // Inspect the host's current phase first. A crossed invitation
+        // always goes through the normal Accept or Decline controls.
+        if(data.phase==='lobby'){
+          if(data.opponents.some(o=>o.id===id))submit({action:'challenge',target:id})
+          else warning.textContent=name+' is unavailable for a duel.'
+        }
+      }
+    }catch(error){
+      warning.textContent=error.message
+      if(command.action&&state&&scene.isConnected)render(state)
+    }
     finally{
       busy=false
+      if(command.action){
+        acting=false
+        content.removeAttribute('aria-busy')
+      }
       if(queued)send()
       else if(scene.isConnected){
-        const delay=state?.phase==='duel'?Math.max(6,started+180-performance.now()):1200
+        // A hidden rival choice cannot change our view until both lock or
+        // time runs out. Poll quickly only while waiting on that choice.
+        const pace=state?.phase==='duel'?(state.mine?200:1000):
+          state?.phase==='waiting'||state?.phase==='searching'?450:1000
+        const delay=Math.max(6,Math.min(started+pace,expires||Infinity)-performance.now())
         timer=setTimeout(send,document.hidden?2500:delay)
       }
     }
@@ -168,20 +225,24 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
     stats.textContent=duels+' W · '+losses+' L · '+draws+' D'
     content.replaceChildren()
     clock=null
-    const action=(title,act,params,primary=false)=>btn(title,()=>send({action:act,token:s.token,...params}),primary?'action primary':'action')
+    const action=(title,act,params,primary=false)=>btn(title,()=>submit({action:act,token:s.token,...params}),primary?'action primary':'action')
+    const mode=ranked=>ranked?privateWorld?'Private':'Ranked':'Practice'
     if(s.phase==='lobby'){
-      content.append(el('h3','','Challenge a pilot · 1v1'),
-        el('div','desc','Equal gear and 100 HP each. Pick a hidden move every 12 seconds. Rematches within 5 minutes are practice.'))
-      if(!s.opponents.length)content.append(el('p','pitEmpty','No challengers available. Invite a friend to this world and have them choose M → Teleports → Duel Arena.'))
+      const quick=el('div','row pitQuick')
+      quick.append(action('Quick match','queue',{},true),el('div','desc',s.ready?
+        s.ready+' waiting · Starts immediately':'Fight the next pilot who joins the queue.'))
+      content.append(quick,el('div','desc','Equal gear · 100 HP · 12s per turn. Rematches within 5 minutes are practice.'))
+      if(s.opponents.length)content.append(el('h3','','Choose a rival'))
+      else if(!s.ready)content.append(el('p','pitEmpty','No rivals available. Queue up or invite a friend to this world.'))
       for(const q of s.opponents){
         const row=el('div','row pitPilot')
-        row.append(el('span','info',q.name),el('small','',q.ranked?'Ranked':'Practice'),action('Challenge','challenge',{target:q.id},true))
+        row.append(el('span','info',q.name),el('small','',mode(q.ranked)),action('Challenge','challenge',{target:q.id}))
         content.append(row)
       }
       return
     }
     const top=el('div','row pitBanner')
-    top.append(el('strong','',s.ranked?'Ranked':'Unranked'))
+    top.append(el('strong','',s.phase==='searching'?'Quick match':mode(s.ranked)))
     if(s.phase==='finished')top.append(el('span','',s.outcome+' · '+s.reason))
     else{
       clock=el('span','pitClock')
@@ -189,12 +250,18 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
       top.append(clock)
     }
     content.append(top)
+    if(s.phase==='searching'){
+      content.append(el('h3','','Finding a rival…'),el('p','desc','Stay here to start automatically. Strike beats Feint, Feint beats Guard, Guard beats Strike.'),
+        action('Cancel search','cancelSearch'))
+      return
+    }
     if(s.phase==='waiting'||s.phase==='invited'){
       const invited=s.phase==='invited'
       const actions=el('div','actions')
       if(invited)actions.append(action('Accept','accept',{},true))
       actions.append(action(invited?'Decline':'Cancel','decline'))
-      content.append(el('h3','',invited?s.rival+' challenges you!':'Waiting for '+s.rival+'…'),
+      if(s.summary)content.append(el('div','desc pitReport',s.summary))
+      content.append(el('h3','',invited?s.rival+(s.rematch?' wants a rematch!':' challenges you!'):'Waiting for '+s.rival+'…'),
         el('p','desc','Both start at 100 HP. Take the lead in 9 rounds or land a knockout. Two missed turns forfeit the duel.'),actions)
       return
     }
@@ -210,7 +277,10 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
     const last=s.last
     if(last)content.append(el('div','desc pitReport','You · '+(last.move||'miss')+' (−'+last.taken+')   /   '+s.rival+' · '+(last.rival||'miss')+' (−'+last.dealt+')'))
     if(s.phase==='finished'){
-      content.append(action('Back to challengers','dismiss',{},true))
+      const again=el('div','actions pitAgain')
+      if(s.rematch)again.append(action('Rematch · '+mode(s.rematch==='ranked'),'rematch',{},true))
+      again.append(action('Back to challengers','dismiss',{},!s.rematch))
+      content.append(again)
       return
     }
     const moves=el('div','pitMoves')
@@ -218,13 +288,14 @@ export function duelPanel(body,{rpc,session,show,el,btn}){
       const id=move.toLowerCase()
       const button=action(move,'move',{round:s.round,move:id},s.mine===id)
       button.disabled=!!s.mine
+      button.setAttribute('aria-keyshortcuts',String(moves.children.length+1))
       button.prepend(icon(art))
       button.append(el('small','','Beats '+target))
       moves.append(button)
     }
     const foot=el('div','row')
-    foot.append(el('small','',s.mine?'Locked in · Waiting for rival':'Choose a move · Ties cost both 8 HP'),action('Yield','yield'))
-    content.append(moves,foot,el('small','desc','Closing the panel keeps the clock running. Miss two turns in a row and you forfeit.'))
+    foot.append(el('small','',s.mine?'Locked in · '+s.mine+' · Waiting for rival':'Tap a move or press 1, 2, 3 · Ties cost 8 HP each'),action('Yield','yield'))
+    content.append(moves,foot,el('small','desc','Two missed turns in a row forfeit the duel. The clock keeps running if you leave.'))
   }
   send()
 }

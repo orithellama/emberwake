@@ -23,6 +23,8 @@ import {habitat,lairs,speciesHP,trainingGrounds} from './frontier-ecology.js'
 import {activeTool,selected} from './disciplines.js'
 import {huntDelay} from './respawn.js'
 import {ranks,lairState} from './lairs.js'
+import {encounterSite,encounterSites,raidQuests,raidEntries,raidComplete} from './encounter-sites.js'
+import {raiderGroup,raiderHP} from './raiders.js'
 import {vaultHint} from './campaign.js'
 import {frontierSprite} from './art/frontier-fauna.js'
 import {fishGuide,fishingGround} from './fish-species.js'
@@ -34,7 +36,7 @@ import {walkable,surfaceAt} from './art/terrain.js'
 import {previewColor,sampleRows,bloomreach,meadowGreen,biomeInk} from './map-terrain.js'
 import {wards} from './districts.js'
 import {icon} from './art/icons.js'
-import {discovered,location,exploredPlaces,secondsLeft,travelBlock,unlit} from './waypoints.js'
+import {revivalHere,discovered,location,exploredPlaces,secondsLeft,travelBlock,unlit} from './waypoints.js'
 import {atlasCommand,applyAtlasCommand} from './atlas-input.js'
 
 const ink='#1a122c',cream='#fff5cf',gold='#ffd25d',mint='#7df4e7'
@@ -715,6 +717,14 @@ function placeList(game,body,close,point,quick=false){
         })
         row.append(button(game,'Edit',()=>{edit(p);input.focus();input.select()}),remove)
       }else if(!here)row.append(button(game,'Save',()=>{edit(p);input.focus()}))
+      if(tab==='Explored'&&s.seen[zoneKey(p.r,p.i,p.j)]===true){
+        const chosen=revivalHere(s,p)
+        const bind=button(game,chosen?'Respawn ✓':'Set respawn',()=>{
+          if(submitAtlas(game,'respawn',{r:p.r,i:p.i,j:p.j}))draw()
+        })
+        bind.disabled=chosen
+        row.append(bind)
+      }
       const go=teleportButton(game,close,p,here?'Here':'Teleport')
       if(here){go.disabled=true;go.classList.remove('atlasTravel')}
       row.append(go);list.append(row)
@@ -784,7 +794,7 @@ export function galaxyPanel(game,body,close){atlas(game,body,close,true,null,bod
 // never populate a remote area, move its enemies or mark it as explored.
 function regionAtlas(game,field,inspect,refresh,threats,rods){
   const {s}=game
-  const layers={borders:false,works:false,hunts:false,caves:true,towns:true,fishing:!!rods.length,biomes:false,pins:true,quest:true,stones:true,saved:true}
+  const layers={borders:false,works:false,hunts:false,raids:true,caves:true,towns:true,fishing:!!rods.length,biomes:false,pins:true,quest:true,stones:true,saved:true}
   const stage=el('div','atlasExplorer'),side=el('aside','atlasDetails')
   const bar=el('div','atlasFilters'),legend=el('div','atlasLayers'),facts=el('div','atlasRegion')
   const quick=el('div','atlasQuick'),section=el('div','atlasNotes')
@@ -810,6 +820,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
   const works=publicWorks(s)
   let lessons
   function destinations(id){
+    if(id==='raids')return encounterSites(s)
     if(id==='pins')return [s.pin,...s.waypoints].filter(p=>p?.r===s.r)
     if(id==='caves')return [zone(...game.goals.cave),zone(...game.goals.dungeon)]
     if(id==='borders')return s.realms[s.r].sites
@@ -936,7 +947,9 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
       b.setAttribute('aria-pressed',String(layers[id]))
       if(id==='pins'||id==='works')b.nextSibling.disabled=!destinations(id).length
     }
-    const info=regionInfo(z),pack=habitat(z).filter(o=>o!==lair?.boss),water=shore(z)
+    const raid=encounterSite(z)
+    const wild=raid?[]:habitat(z).filter(o=>o!==lair?.boss)
+    const info=regionInfo(z),pack=[...(raiderGroup(z,raid)||[]),...wild],water=shore(z)
     const block=el('div','atlasBiome')
     block.style.setProperty('--biome',biomeInk(z,info))
     block.append(el('strong','',info.name),el('small','',info.climate+' · '+info.material))
@@ -966,7 +979,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
           layers.hunts=true
           inspect(target.i,target.j,'hunts')
         },'atlasSpecies atlasNearby')
-        const monster=habitat(target)[0],text=el('div')
+        const monster=raiderGroup(target)?.[0]||habitat(target)[0],text=el('div')
         text.append(el('span','',monster.name),el('small','',areaName(target)+' · '+target.i+', '+(-target.j)))
         b.append(portrait(monster),text,el('span','','›'))
         hunting.append(b)
@@ -975,7 +988,8 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     for(const species of pack){
       const line=el('div','atlasSpecies'),desc=el('div')
       const damage=species.veteran?' · '+(species.damage+z.r*2)+' damage':''
-      desc.append(el('span','',species.name),el('small','',speciesHP(z,species)+' HP'+damage+' · '+species.attack))
+      const hp=species.shape==='raider'?raiderHP(z,species):speciesHP(z,species)
+      desc.append(el('span','',species.name),el('small','',hp+' HP'+damage+' · '+species.attack))
       line.append(portrait(species),desc);hunting.append(line)
     }
     if(focus==='hunts')section.prepend(hunting)
@@ -1018,6 +1032,11 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     if(lair)section.prepend(bossCard(lair,false),el('div','atlasRegionTip',
       lair.status==='Defeated'?'This boss is gone for good. Only the guards return.':
       lair.status?'Your settlement keeps this boss away.':lair.boss.hint))
+    if(raid){
+      const job=raidEntries(game).find(e=>e.id===raid.id)
+      section.prepend(el('div','atlasHeading',job.type),el('div','atlasCivic',job.title+' · '+job.status),
+        el('div','atlasRegionTip',job.objective+' · '+job.detail))
+    }
     if(z.type==='dungeon')section.prepend(el('div','atlasHeading',game.w.boss),el('div','atlasRegionTip',vaultHint(game)))
     for(const rod of rods.filter(l=>l.i===z.i&&l.j===z.j)){
       const row=el('div','atlasRod'),label=el('div')
@@ -1047,6 +1066,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     roster.append(el('small','','Set a pin on a live lair. The mint arrow follows its boss until defeat. Damage is shown before armor.'))
   }
   const layerOptions=[
+    ['raids','Raids','skull','raid site'],
     ['works','Public works','hammer','construction project'],['hunts','Hunts','sword','hunting region'],['caves','Caves','crystal','cave or dungeon'],
     ['towns','Towns','house','settlement'],['fishing','Fishing','fish','fishing spot'],
     ['biomes','Biomes','flower','biome'],['pins','Pins','map','pin or saved point'],['borders','Borders','shield','province']
@@ -1112,6 +1132,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   const localWorld=onFrontier(s)?'planet'+s.frontier:'realm'+s.r
   const rods=s.fishing.lines.filter(o=>rodWorld(o)===localWorld)
   const lairAt=(i,j)=>threats.find(site=>site.i===i&&site.j===j)
+  const raids=encounterSites(s)
   const inspector=continuous&&regionAtlas(game,field,inspect,refresh,threats,rods)
   const layers=inspector.layers
   const markers=[]
@@ -1137,6 +1158,8 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     const held=pinned(i,j)
     let detail=quest(i,j)?mission:[tag,active()?'Here':stone?'Waystone':seen(i,j)?'Visited':'Unexplored'].join(' · ')
     if(lair)detail=lair.boss.name+' · '+(lair.status||'World boss')
+    const raid=encounterSite(z)
+    if(raid)detail=raidQuests[raid.kind].type+' · '+raidQuests[raid.kind].title
     if(z.type==='dungeon')detail=game.w.boss+' · '+vaultHint(game)
     if(held)detail='Following pin · '+detail
     const clear=held||active()&&pinHere()
@@ -1277,7 +1300,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
         }
       }
       if(layers.hunts){
-        const creature=habitat(z)[0]
+        const creature=raiderGroup(z)?.[0]||habitat(z)[0]
         if(creature)badge('sword',x,y,z,'#a84355','hunts',frontierSprite(creature,2))
       }
     }
@@ -1356,7 +1379,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       if(seen(i,j)){
         disk(b,x,y,2,'#20183299');disk(b,x,y,1,'#ffecb6')
       }
-      if(sx>=148&&!icons[z.type]&&!layers.biomes&&!wards.includes(z.type)&&!lairAt(i,j))titleAt(b,areaName(z),x,y+sy*.30,'#f9dfbe',15)
+      if(sx>=148&&!icons[z.type]&&!layers.biomes&&!wards.includes(z.type)&&!lairAt(i,j)&&!encounterSite(z))titleAt(b,areaName(z),x,y+sy*.30,'#f9dfbe',15)
     }
     const follow=pinHere()?(layers.pins?[s.pin.i,s.pin.j]:null):layers.quest&&target
     if(follow){
@@ -1394,6 +1417,16 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       disk(b,px,py,Math.ceil(size*.54),ink)
       disk(b,px,py,Math.ceil(size*.54)-2,home?'#425784':'#584067')
       b.drawImage(pics[home?'warp':icons[z.type]||'compass'],px-size/2,py-size/2,size,size)
+    }
+    if(layers.raids)for(const p of raids){
+      const {i,j,name,kind}=p,[x,y]=coord(i,j),size=sx<27?14:22
+      const q=raidQuests[kind],tint=raidComplete(s,p)?mint:'#ffae7b'
+      const image={bandits:'sword',pirates:'house',island:'compass',graveyard:'skull'}[kind]
+      markers.push({i,j,x,y,name,short:q.type,tint,mode:'raids',half:size/2+2})
+      disk(b,x,y,size/2+2,ink)
+      disk(b,x,y,size/2,tint)
+      disk(b,x,y,size/2-2,'#613b54')
+      b.drawImage(pics[image],x-size/2,y-size/2,size,size)
     }
     // Boss markers stay visible even when regular hunting grounds are hidden.
     for(const site of threats){

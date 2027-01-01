@@ -10,6 +10,7 @@ import {skillThreshold} from '../public/progression.js'
 const reload=g=>new Game(JSON.parse(JSON.stringify(g.s)))
 function garden(r=0){
   const g=new Game({...newGame(413),r})
+  g.s.skill.wood=skillThreshold(99)
   g.jump(0,0,35,40)
   return g
 }

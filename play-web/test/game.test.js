@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
+import {harvestStack} from '../public/harvests.js'
 import { W, H, generate, layout, areaAt } from '../public/world.js'
 import { walkable } from '../public/art/terrain.js'
 import { worlds, relics } from '../public/lore.js'
@@ -188,9 +191,15 @@ test('four guardian chapters can be completed through interactions and restored 
   assert.equal(g.goal()[0],campaign.at(-1).name)
 })
 
+function trainForTrees(g,count){
+  const trees=g.zone.objects.filter(o=>o.kind==='tree'&&!o.gone).slice(0,count)
+  g.s.skill.wood=skillThreshold(Math.max(...trees.map(o=>woodLevel(harvestStack(g.s,o)))))
+}
+
 test('reloading preserves harvests, opened chests, equipment and placed camp without duplicating loot', () => {
   const session = play()
   let g = session.game
+  trainForTrees(g,6)
   const tree = use(g, 'tree')
   for(let n=1;n<6;n++)use(g,'tree')
   const ore = use(g, 'ore')
@@ -224,6 +233,7 @@ test('reloading preserves harvests, opened chests, equipment and placed camp wit
 test('camp checkpoint revives the player after lethal damage with the inventory intact', () => {
   const session = play()
   const g = session.game
+  trainForTrees(g,2)
   use(g, 'tree')
   use(g, 'tree')
   g.jump(...g.goals.city)

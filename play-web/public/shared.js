@@ -8,6 +8,7 @@ import { paintPlayerLabels,playerAt } from './player-labels.js'
 import { play } from './sound.js'
 import { exchange,requestGoods } from './exchange-goods.js'
 import { harvestRange } from './regrowth.js'
+import {wildApproach,wildRules} from './wilderness.js'
 
 const labels={coin:'Crowns',wood:'Quay oak',ore:'Tide iron',tonic:'Tonics',shard:'Shards'}
 const icons={coin:'coin',wood:'wood',ore:'ore',tonic:'potion',shard:'crystal'}
@@ -48,7 +49,7 @@ export function sharedPages(){
       {Members:'Up to 16',Alliances:'No friendly fire'},'Members deposit Quay supplies and trade goods in the guild bank. Only the leader can distribute them. Two different donors unlock +10 max HP. Defeat four expedition guardians together for +2 raid damage. Allied guilds share territory bonuses. When a leader leaves, the next member takes over.'],
     ['arena','Beacon Hill territories','skull','Confirm PvP to enter Beacon Hill. Hold any marked ring with your guild for eight seconds. Rival pilots inside interrupt the capture. Allies share each territory’s perk.',
       {Beacon:'+2 crowns per bounty',Tidewell:'+15 HP per tonic',Redoubt:'+3 raid damage',Defeat:'No inventory loss'},'Beacon Hill is sanctioned PvP. Territory fights grant no skull. Return to the village to leave.'],
-    ['wilderness','The Wilderness','skull','Choose Teleports → Wilderness on the map or PvP in Lantern Quay. Confirm with Enter Wilderness. Outside the bank ring, tap a rival to target them. Press Attack or Space to fire. Each hit marks the attacker with a skull for one real hour from the latest hit, even across sign-outs.',
+    ['wilderness','The Wilderness','skull','Choose Teleports → Wilderness on the map or PvP in Lantern Quay. Confirm with Enter Wilderness. Outside the bank ring, tap a rival or select Target attacker. Press Attack or Space to approach and fire. Even in retaliation, each hit renews your skull for one real hour across sign-outs. Cease fire to stop, To bank to take shelter or Village to leave.',
       {Reach:'96 px',Cooldown:'0.6 seconds',Defeat:'Lose 10% of carried Quay crowns, or 25% with a skull. Banked funds are safe.'},'Guards attack marked pilots at Lantern Quay, in towns and at ports. Take shelter inside a bank or its mint ring. In other towns, dodge the red circle. Guard shots deal 24 plus three times your local level before armor.'],
     ['bank','Bank sanctuaries','coin','Lantern Quay and the Wilderness share one personal vault. Stand inside a mint ring and select Bank to deposit or withdraw whole stacks of supplies.',
       {Protection:'No attacks in or out',Storage:'Per pilot and world'},'Private PvP servers allow combat at banks. The town vault is separate from the bank in your personal campaign. Banked crowns stay safe on defeat.'],
@@ -214,11 +215,24 @@ function scene(canvas,locations) {
     }
     if(s.zone==='wilderness'){
       for(let i=0;i<30;i++)dot(g,(i*151+time/48)%500,280-(i*27+time/32)%280,'#ffa457',1,2)
-      label(250,18,'Wilderness · PvP','#ff9480',16)
+      const me=s.players.find(p=>p.id===s.id)
+      label(250,18,me.safe?'Safe · Bank sanctuary':'Danger · PvP active',me.safe?'#97ffe3':'#ff9480',16)
+      label(62,18,'Village to exit','#ffe299',14)
+      if(target&&!me.safe){
+        g.setLineDash([4,5])
+        circle(me.x,me.y,s.wildReach,'#ffd78399','#ffd7830a')
+        g.setLineDash([])
+      }
     }
     if(s.bank){
       const {x,y,radius}=s.bank
-      circle(x,y,radius,'#89ffe3','#3adcac40')
+      if(s.zone==='wilderness'&&s.mode!=='pvp'){
+        g.setLineDash([7,4])
+        circle(x,y,radius+3,'#ff775f','#ff775f12')
+        g.setLineDash([])
+      }
+      if(s.mode==='pvp')circle(x,y,radius,'#ff947e','#ff5b4133')
+      else circle(x,y,radius,'#89ffe3','#3adcac40')
       sprite(g,picture('bank'),x,y-24)
       label(x,y-65,s.mode==='pvp'?'Bank · PvP':'Bank · Safe',s.mode==='pvp'?'#ff9697':'#97ffe3',14)
     }
@@ -270,7 +284,8 @@ function scene(canvas,locations) {
         if(!q||distance(p,q)>83)q={x,y,dir:0}
         const dx=x-q.x,dy=y-q.y
         if(Math.hypot(dx,dy)>1)q.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?0:2)
-        q.x+=dx*.32;q.y+=dy*.32
+        const smooth=me&&s.zone==='wilderness'?.65:.32
+        q.x+=dx*smooth;q.y+=dy*smooth
         x=q.x;y=q.y;dir=q.dir
         locations.set(p.id,q)
       }
@@ -339,7 +354,7 @@ function projectsPanel(host,s,send) {
 }
 function quantity(label){
   const el=n('input')
-  el.type='number';el.min=1;el.max=999;el.value='1';el.setAttribute('aria-label',label)
+  el.type='number';el.inputMode='numeric';el.min=1;el.max=999;el.value='1';el.required=true;el.setAttribute('aria-label',label)
   return el
 }
 const inventory=(...bags)=>[...new Set(bags.flatMap(b=>Object.keys(b)))].map(k=>[k,goodsName(k)])
@@ -375,7 +390,7 @@ function transferPanel(host,s,send,guild){
   if(leader)actions.append(member)
   if(leader||!bank)actions.append(withdraw)
   host.append(form,stock,actions,n('div',bank?'Only the leader can grant bank stock to a member.':
-    'Move spares here to trade. Use To pack to claim purchases. Equipped gear and two health tonics stay with you.','desc'))
+    'Use To pack to claim purchases. Direct trades can use spares from your pack. Equipped gear and two health tonics stay with you.','desc'))
   if(bank)for(const entry of guild.ledger)
     host.append(row((entry.qty<0?'Granted to ':'From ')+entry.member,amount(entry.item,Math.abs(entry.qty))+' · '+new Date(entry.at).toLocaleString()))
 }
@@ -420,10 +435,18 @@ function priceChart(host,snapshot,item){
   g.stroke()
   host.append(chart,n('div','Last '+prices.length+' public trades · Oldest to newest','desc'))
 }
+function funding(s,item,qty,direct){
+  const held=s.me.bag[item]||0,spare=direct?s.pack?.[item]||0:0
+  const packQty=Math.max(0,qty-held)
+  return {available:held+spare,details:packQty>spare?'Need '+amount(item,packQty-spare)+' more':
+    packQty?amount(item,packQty)+' from backpack':'',
+    command:packQty&&packQty<=spare?{fromPack:true,packQty}:{}}
+}
 function tradingPanel(host,s,send,buyer,owner) {
-  const goods=inventory(labels,s.me.bag).map(([item,name])=>[item,name+' ×'+s.me.bag[item]])
   const people=s.players.filter(o=>o.id!==s.id)
-  const stores=s.exchange||complete(s.projects[1])
+  if(s.tradeTarget&&!people.some(p=>p.id===s.tradeTarget.id))people.push(s.tradeTarget)
+  const stores=!buyer&&(s.exchange||complete(s.projects[1]))
+  const notices=n('div'),filters=n('div','','actions'),claims=n('div')
   host.append(n('h3',buyer?'Trade with '+buyer.name:'Quay Exchange'),n('div',s.me.bag.coin+' Quay crowns available','desc'))
   if(stores){
     const name=n('input')
@@ -433,18 +456,26 @@ function tradingPanel(host,s,send,buyer,owner) {
     form.append(name,button('Name shop',()=>send('shop',{name:name.value})))
     host.append(form)
   }
-  if(s.pack){
+  if(buyer){
+    host.append(notices)
+    for(const [key,qty] of Object.entries(s.me.bag))if(key.startsWith('pack:')&&qty){
+      const count=Math.min(qty,999)
+      claims.append(row(amount(key,qty),'At exchange',button('Claim '+count,()=>send('collect',{item:key,qty:count}))))
+    }
+    if(claims.childElementCount<=2)host.append(claims)
+  }else if(s.pack){
     transferPanel(host,s,send)
     host.append(n('h3','Trade offers'))
   }
   const targets=people.map(o=>[o.id,'Trade with '+o.name+' · '+o.id.slice(0,5)])
   if(stores)targets.unshift(['','Sell for crowns'],['buy','Buy supplies'],['auction','Auction · 10 minutes'])
-  if(!stores)host.append(n('div','Build the market to open a shop. Direct offers work with any pilot in Lantern Quay.','desc'))
+  if(buyer)host.append(n('div','Free trade · Your offer is held for up to 24 hours. Cancel anytime before acceptance. Returns go to the exchange.','desc'))
+  else if(!stores)host.append(n('div','Build the market to open a shop. Direct offers work with any pilot in Lantern Quay.','desc'))
   else host.append(n('div','2 crowns per listing · 5% seller tax rounded down · Direct trades are free. Prices cover the whole lot.','desc'))
   if(buyer&&!people.some(p=>p.id===buyer.id)){
-    host.append(n('div','Waiting for '+buyer.name+' to enter Lantern Quay.','serverNotice'))
+    host.append(n('div','Waiting for '+buyer.name+' to come online.','serverNotice'))
   }else if(targets.length) {
-    const who=picker('Buyer',targets),sell=picker('Offer item',goods),ask=picker('Requested item',Object.entries(labels))
+    const who=picker('Buyer',targets),sell=picker('Offer item',[]),ask=picker('Requested item',Object.entries(labels))
     const search=n('input')
     search.type='search'
     search.placeholder='Find requested goods or forged gear'
@@ -452,12 +483,39 @@ function tradingPanel(host,s,send,buyer,owner) {
     if(buyer){
       who.value=buyer.id
       who.disabled=true
+      who.hidden=true
     }else if(s.exchange&&s.projects&&!complete(s.projects[1])&&people.length)who.value=people[0].id
     const qty=quantity('Offer quantity'),price=quantity('Requested quantity')
-    sell.value=s.exchangeDelta?.qty<0?s.exchangeDelta.item:'wood'
-    price.value='3'
-    const post=button('Post offer',()=>send(who.value==='auction'?'auction':'list',
-      {item:sell.value,qty:+qty.value,want:ask.value,price:+price.value,buyer:who.selectedIndex<(stores?3:0)?null:who.value}),true)
+    const preview=n('div','','tradePreview desc')
+    const personal=()=>!stores||who.selectedIndex>=3
+    const post=button('Post offer',()=>{
+      const direct=personal(),fund=funding(s,sell.value,+qty.value,direct)
+      send(!direct&&who.value==='auction'?'auction':'list',
+        {item:sell.value,qty:+qty.value,want:ask.value,price:+price.value,buyer:direct?who.value:null,...fund.command})
+    },true)
+    const all=button('Max',()=>{qty.value=qty.max;validate()})
+    const validate=()=>{
+      const key=sell.value,count=+qty.value,direct=personal(),fund=funding(s,key,count,direct)
+      const fee=!direct&&key==='coin'?2:0
+      qty.max=Math.max(0,Math.min(999,fund.available-fee))
+      all.disabled=!+qty.max
+      const problem=!key?'Gather supplies to make an offer.':!ask.value?'Choose a requested item.':
+        key===ask.value?'Choose two different items.':!direct&&s.me.bag.coin<2?'Listing fee · 2 crowns':
+        count>fund.available?fund.details:!qty.validity.valid||!price.validity.valid?'Enter whole quantities within your available stock.':''
+      post.disabled=!!problem
+      preview.textContent=problem||(direct?'Give '+amount(key,count)+' · Get '+amount(ask.value,+price.value)+
+        (fund.details?'\n'+fund.details:''):'')
+    }
+    const stock=()=>{
+      const direct=personal(),previous=sell.value||(s.exchangeDelta?.qty<0?s.exchangeDelta.item:'wood')
+      const goods=inventory(labels,s.me.bag,direct?s.pack||{}:{}).map(([key,name])=>{
+        const {available}=funding(s,key,0,direct)
+        return [key,name+' ×'+available,available]
+      }).filter(([,,n])=>!direct||n)
+      sell.replaceChildren(...goods.map(choice))
+      if(goods.some(([key])=>key===previous))sell.value=previous
+      if(!goods.length)sell.add(new Option('No spare goods',''))
+    }
     const second=n('span','For')
     const direct=()=>{
       const shop=stores&&who.selectedIndex<3,buy=shop&&who.value==='buy',timed=shop&&who.value==='auction'
@@ -471,24 +529,30 @@ function tradingPanel(host,s,send,buyer,owner) {
       const previous=ask.value
       ask.replaceChildren(...choices.map(choice))
       if(choices.some(([key])=>key===previous))ask.value=previous
-      post.disabled=!choices.length
+      if(!shop&&ask.value===sell.value&&choices.length>1)ask.value=choices.find(([key])=>key!==sell.value)[0]
       if(!choices.length)ask.add(new Option('No matches',''))
       if(buy)sell.value='coin'
       else if(shop){ask.value='coin';if(sell.value==='coin')sell.value='wood'}
       post.textContent=timed?'Start auction':buy?'Place buy order':'Post offer'
       second.textContent=timed?'Min.':'For'
+      validate()
     }
-    who.onchange=search.oninput=direct;direct()
+    who.onchange=()=>{stock();direct()}
+    qty.oninput=price.oninput=ask.onchange=sell.onchange=validate
+    search.oninput=direct
+    stock();direct()
     const bid=n('div','','marketForm')
-    bid.append(n('span','Offer'),sell,qty,second,ask,price)
-    host.append(who,search,bid,post)
+    const controls=n('div','','actions')
+    controls.append(all,post)
+    bid.append(n('span','Give'),sell,qty,second,ask,price)
+    host.append(who,search,bid,preview,controls)
   }
-  host.append(n('p','Orders reserve your offer for 24 hours. Auction bids are binding. Outbid players get their crowns back immediately.','desc'))
-  const notices=n('div'),filters=n('div','','actions')
+  if(!buyer)host.append(n('p','Orders reserve your offer for 24 hours. Auction bids are binding. Outbid players get their crowns back immediately.','desc'))
+  else if(claims.childElementCount>2)host.append(claims)
   const item=picker('Market item',[['','All goods']]),shop=picker('Player shop',[['','All shops']])
   let selected=owner?.id||'',latest
   if(stores){filters.append(shop,item);host.append(filters)}
-  host.append(notices)
+  if(!buyer)host.append(notices)
   const render=snap=>{
     latest=snap
     notices.replaceChildren()
@@ -507,6 +571,7 @@ function tradingPanel(host,s,send,buyer,owner) {
     if(stores&&product)priceChart(notices,snap,product)
     let shown=0
     for(const o of snap.orders) {
+      if(buyer&&(!o.buyer||o.owner!==buyer.id&&o.buyer!==buyer.id))continue
       if(shop.value&&o.owner!==shop.value||item.value&&o.item!==item.value&&o.want!==item.value)continue
       shown++
       const mine=o.owner===snap.id
@@ -527,13 +592,16 @@ function tradingPanel(host,s,send,buyer,owner) {
           amount(o.item,o.qty)+' · '+(o.hasBid?'High bid ':'Starts at ')+amount('coin',o.price),...options))
         continue
       }
+      let terms=amount(o.item,o.qty)+' for '+amount(o.want,o.price)
       if(!mine) {
-        const accept=button(o.buyer?'Accept':o.item==='coin'?'Sell':'Buy',()=>send('take',{order:o.id}),true)
-        accept.disabled=(snap.me.bag[o.want]??0)<o.price
+        const fund=funding(snap,o.want,o.price,!!o.buyer)
+        const accept=button(o.buyer?'Accept':o.item==='coin'?'Sell':'Buy',()=>send('take',{order:o.id,...fund.command}),true)
+        accept.disabled=fund.available<o.price
+        if(o.buyer)terms='Get '+amount(o.item,o.qty)+' · Give '+amount(o.want,o.price)+(fund.details?'\n'+fund.details:'')
         options.push(accept)
       }
       if(mine||o.buyer)options.push(button(mine?'Cancel':'Decline',()=>send('cancel',{order:o.id})))
-      notices.append(row(info,amount(o.item,o.qty)+' for '+amount(o.want,o.price),...options))
+      notices.append(row(info,terms,...options))
     }
     if(!shown)notices.append(n('div','No open offers.','desc'))
     if(stores){
@@ -553,29 +621,54 @@ function tradingPanel(host,s,send,buyer,owner) {
 
 // Compare prices and consign backpack goods from the main world. Only
 // ledger commands go over the wire. No traveller enters the Quay scene.
-export function openExchange(root,rpc,owner,back){
+export function openExchange(root,rpc,owner,back,buyer){
   sharedStyles()
   const host=n('div','','frontBody'),note=n('div','Opening the order book…','serverNotice')
-  let busy=false,sequence,update
+  let busy=false,sequence,update,stamp,orderStamp,timer,queued,previousOrders
+  note.setAttribute('role','status')
   const refresh=async(kind,extra)=>{
-    if(busy)return
+    if(!host.isConnected)return
+    if(busy){
+      // A click during a background read must be delivered exactly once.
+      if(kind&&!host.inert){queued=[kind,extra];host.inert=true}
+      return
+    }
+    clearTimeout(timer)
     busy=true
+    if(kind)host.inert=true
     try{
       const command=kind?{kind,...extra,sequence:sequence+1}:undefined
-      const s=await rpc({op:'exchange',command})
-      if(!root.isConnected)return
-      note.textContent=s.notice||'Listings and purchases are shared across this world.'
-      if(!update||sequence!==s.me.sequence){
+      const s=await rpc({op:'exchange',command,tradeTarget:buyer?.id})
+      if(!host.isConnected)return
+      if(!update||kind)note.textContent=s.notice||(buyer?'Private offers · Updates automatically':'Listings and purchases are shared across this world.')
+      else if(buyer&&previousOrders?.some(o=>!s.orders.some(active=>active.id===o.id)))
+        note.textContent='Offer closed · Check your exchange balance for proceeds or returns.'
+      previousOrders=s.orders
+      const peer=buyer?s.players.find(p=>p.id===buyer.id):s.players
+      const key=JSON.stringify([s.pack,s.me.bag,s.me.shop,peer])
+      if(key!==stamp){
+        stamp=key
+        orderStamp=null
         host.replaceChildren()
-        update=tradingPanel(host,s,refresh,null,owner)
+        update=tradingPanel(host,s,refresh,buyer,owner)
       }
       sequence=s.me.sequence
-      update(s)
+      const orders=JSON.stringify(s.orders)
+      if(!buyer||orderStamp!==orders){orderStamp=orders;update(s)}
     }catch(error){note.textContent=error.message}
-    finally{busy=false}
+    finally{
+      busy=false
+      host.inert=false
+      if(queued){
+        const args=queued
+        queued=null
+        void refresh(...args)
+      }else if(buyer&&host.isConnected)timer=setTimeout(()=>refresh(),1400)
+    }
   }
   const tools=n('div','','actions')
-  tools.append(button('‹ Players',back),button('Refresh offers',()=>refresh()))
+  tools.append(button('‹ Players',back))
+  if(!buyer)tools.append(button('Refresh offers',()=>refresh()))
   root.append(tools,note,host)
   void refresh()
 }
@@ -731,7 +824,7 @@ function sharedStyles(){
     document.head.append(css)
   }
 }
-export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initial}={}) {
+export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initial,backLabel}={}) {
   sharedStyles()
   root.replaceChildren()
   root.classList.add('frontier')
@@ -754,7 +847,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     timer=setTimeout(poll,Math.max(4,started+100-performance.now()))
   }
   let view='',renderKey='',tickShop,serial=0,noticeUntil=0,shopData=''
-  const returnBtn=button(social?'‹ Teleports':'‹ Friends',leave)
+  const returnBtn=button(backLabel??(social?'‹ Teleports':'‹ Friends'),leave)
   const village=button('Village',()=>go('village'))
   const raid=button('Raid',()=>go('raid'))
   const trip=button('Expedition',()=>go('expedition'))
@@ -763,6 +856,16 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
   const help=button('?',()=>sheet('help'))
   help.title='Lantern Quay help'
   const action=button('Gather',interact,true)
+  const shelter=button('To bank',()=>{
+    if(s?.zone!=='wilderness')return
+    sheet('');keys.clear();auto=false;targetId=null;sweep=null;aim=s.bank
+    expedite()
+  })
+  const retaliate=button('Target attacker',()=>{
+    const p=s?.players.find(o=>o.attacker&&rival(o))
+    if(p){sheet('');selectTarget(p)}
+  })
+  shelter.hidden=retaliate.hidden=true
   const heal=button('Tonic',()=>order('tonic'))
   const build=button('Build',()=>sheet('build'))
   let contact,tradeWith=buyer
@@ -775,7 +878,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
   info.append(hp,title)
   toolbar.append(returnBtn,village,raid,trip,pvp,help)
   stage.append(board,panel)
-  footer.append(action,heal,eclipse,build,offers,guild)
+  footer.append(action,retaliate,shelter,heal,eclipse,build,offers,guild)
   if(social)footer.append(chat)
   root.append(toolbar,info,bag,stage,status,footer)
   panel.hidden=true
@@ -807,11 +910,11 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     panel.hidden=!view
     if(!view||!s)return
     if(view==='social'&&renderKey)return
-    const peers=s.players.map(o=>[o.id,o.name,o.guild])
+    const peers=view==='trade'&&tradeWith?s.tradeTarget||s.players.find(p=>p.id===tradeWith.id)?.id:s.players.map(o=>[o.id,o.name,o.guild])
     const stamp=JSON.stringify([view,peers,view==='help'?s.expedition.leaders:null,view==='guild'?[s.guilds,s.me.bag]:null,view==='build'?[s.projects,s.me.bag,s.me.power]:null,
       view==='trade'?[s.pack,s.me.bag,s.me.shop,s.projects[1].count]:null,
       view==='arena'?s.territories.map(p=>[p.owner,p.allied]):null,view==='bank'?[s.me.bag,s.me.vault]:null,
-      view==='target'?s.players.map(p=>[p.zone,p.ally,p.safe,p.skulled,p.wanted]):null])
+      view==='target'?s.players.map(p=>[p.zone,p.ally,p.safe,p.skulled,p.wanted,p.attacker]):null])
     if(stamp!==renderKey) {
       renderKey=stamp
       tickShop=null
@@ -848,8 +951,8 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
       }
       if(view==='target'){
         const rivals=s.players.filter(rival)
-        host.append(n('h3','Choose a target'),n('p',rivals.length?(s.mode==='pvp'?'Select a pilot, then press Attack.':'Select a pilot, then press Attack. A hit marks you for one hour.'):'No rivals outside the bank.'))
-        for(const p of rivals)host.append(row(p.name,p.wanted?'Wanted · 12 crowns':p.skulled?'Skulled':'Unmarked',button('Target',()=>{sheet('');selectTarget(p)})))
+        host.append(n('h3','Choose a target'),n('p',rivals.length?(s.mode==='pvp'?'Select a pilot, then press Attack.':'Attack approaches and fires. Even retaliation marks you for one hour.'):'No rivals available. Choose Village to leave.'))
+        for(const p of rivals)host.append(row(p.name,(p.attacker?'Attacked you · ':'')+(p.wanted?'Wanted · 12 crowns':p.skulled?'Skulled':'Unmarked'),button('Target',()=>{sheet('');selectTarget(p)})))
       }
       if(view==='eclipse'||view==='help'){
         const entry=sharedPages().find(o=>o.name==='Eclipse vault')
@@ -869,10 +972,11 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
         for(const entry of sharedPages())host.append(n('h3',entry.name),n('p',entry.description+' '+entry.source))
       }
       if(view==='arena'){
-        host.append(n('h3','Wilderness'),
-          n('p',s.mode==='pvp'?'All zones allow PvP, even bank rings. No skull penalty.':'Outside the bank ring, pilots can attack you. Hitting a rival gives you a skull for one hour. City guards then attack you outside the bank. On defeat you lose 10% of carried Quay crowns, or 25% with a skull. Bank valuables first.'),
-          button('Enter Wilderness',()=>go('wilderness'),true),
-          n('h3','Enter Beacon Hill?'),
+        const wild=s.zone==='wilderness'
+        host.append(n('h3','Wilderness'),n('p',wildRules(s)),
+          button(wild?'Leave Wilderness':'Enter Wilderness',()=>go(wild?'village':'wilderness'),true))
+        if(s.players.some(o=>o.id===s.id&&o.atBank))host.append(button('Open bank',()=>sheet('bank')))
+        host.append(n('h3','Enter Beacon Hill?'),
           n('p','Other pilots can attack you here. Hold a ring with your guild for eight seconds. Allies share each bonus. Defeat returns you to the village with all your supplies.'),
           button('Enter PvP',()=>go('arena'),true),button('Stay here',()=>sheet('')))
         for(const p of s.territories)host.append(row(p.name+' · '+(p.owner||'Unclaimed'),p.perk+(p.allied?' · Active':'')))
@@ -896,14 +1000,24 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
   }
   function selectTarget(p){
     auto=false
+    if(s.zone==='wilderness'){
+      if(s.players.some(o=>o.id===s.id&&o.safe))return message('Leave the bank ring before targeting a rival.')
+      aim=null;stop=true;expedite()
+    }
     targetId=rival(p)?p.id:null
     if(!targetId)return message(p.safe?'This pilot is safe in the bank.':'Allies cannot be targeted.')
-    message('Target · '+p.name+(s.mode==='pvp'?' · Attack to fire':' · Attack to fire and receive a skull'))
+    action.textContent='Attack'
+    message(p.name+(s.mode==='pvp'?' · Attack to fire':' · Attack to approach and fire · A hit marks you for 1 hour'))
   }
   function interact() {
     if(!s||view)return
     expedite()
     const me=s.players.find(o=>o.id===s.id)
+    if(s.zone==='wilderness'&&targetId&&!me.safe){
+      auto=!auto;aim=null;stop=true;noticeUntil=0
+      action.textContent=auto?'Cease fire':'Attack'
+      return
+    }
     if(s.mode==='pvp'&&targetId){auto=!auto;return}
     if(me.atBank||me.safe)return sheet('bank')
     if(s.zone==='wilderness'&&!targetId)return sheet('target')
@@ -943,11 +1057,14 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     if(me.slash?.at && me.slash.at!==previous?.players.find(o=>o.id===s.id)?.slash?.at)play('gun')
     const peaceful=s.zone==='village'
     const wild=s.zone==='wilderness',target=s.players.find(p=>p.id===targetId&&rival(p))
+    shelter.hidden=!wild||me.atBank
+    retaliate.hidden=!wild||!s.players.some(o=>o.attacker&&o.id!==targetId&&rival(o))
+    if(wild&&previous?.zone===s.zone&&me.safe!==previous.players.find(o=>o.id===s.id)?.safe)noticeUntil=0
     pvp.hidden=s.mode==='pve'
     if((wild||s.mode==='pvp'&&targetId)&&(me.safe||!target)){auto=false;targetId=null}
     if(view==='bank'&&!me.atBank&&!me.safe||view==='target'&&me.safe)sheet('')
     for(const [b,z] of [[raid,'raid'],[trip,'expedition'],[village,'village'],[pvp,'arena']]){
-      b.classList.toggle('primary',s.zone===z)
+      b.classList.toggle('primary',s.zone===z||wild&&b===village)
       b.disabled=s.zone===z
     }
     build.hidden=offers.hidden=guild.hidden=!peaceful
@@ -967,7 +1084,8 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     if(received>noticeUntil)status.textContent=s.mode==='pvp'?
       (target?'Target · '+target.name+' · '+(distance(me,target)>s.wildReach?'Move closer':auto?'Firing':'Attack to fire'):'PvP everywhere · Tap a rival to target them. Banks are exposed.'):me.safe?'Safe inside the bank ring · No attacks in or out':
       peaceful&&me.skulled?'Guards deal '+s.watch.damage+' damage · Return to the bank!':
-      wild?(target?'Target · '+target.name+' · '+(distance(me,target)>s.wildReach?'Move closer':auto?'Firing':'Attack to fire'):'PvP · Tap a rival or choose Target · Hits mark you for 1 hour'):
+      wild?(target?target.name+' · '+Math.ceil(distance(me,target))+' px · '+(!auto?'Attack to approach and fire':distance(me,target)<=s.wildReach?'Firing':wildApproach(s,me,target)?'Approaching':'Move around the bank'):
+        !retaliate.hidden?'Target attacker to fight back · A hit marks you for 1 hour':'PvP · Tap a rival or choose Target · Hits mark you for 1 hour'):
       peaceful?'Tap a resource to gather · Tap ground to walk':s.zone==='eclipse'||s.zone==='expedition'?s.expedition.hint:s.zone==='arena'?
       'PvP active · Hold a ring with your guild for 8s':'Attack within 96 px · Move out of red circles'
     updatePanel()
@@ -1026,6 +1144,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     if(s.zone==='wilderness'||s.mode==='pvp'){
       const pilot=hit(target)
       if(pilot)return selectTarget(pilot)
+      if(s.zone==='wilderness'){auto=false;targetId=null}
       if(s.mode==='pvp'&&targetId){targetId=null;auto=false}
     }
     if(s.zone==='village'){
@@ -1049,7 +1168,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     if(e.repeat)return
     if(k===' '||k==='e')interact()
     else if(k==='q')order('tonic')
-    else {keys.add(k);aim=null;sweep=null;expedite()}
+    else {keys.add(k);aim=null;sweep=null;if(s?.zone==='wilderness')auto=false;expedite()}
   }
   window.addEventListener('keydown',keyboard,{capture:true,...options})
   window.addEventListener('keyup',keyboard,{capture:true,...options})
@@ -1066,6 +1185,12 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     urgent=false
     started=performance.now()
     let move=aim
+    const firing=auto&&s?.zone==='wilderness'&&!!targetId
+    if(firing&&!move&&!keys.size){
+      const me=s.players.find(o=>o.id===s.id)
+      move=wildApproach(s,me,s.players.find(o=>o.id===targetId&&rival(o)))
+      stop=true
+    }
     if(s && keys.size) {
       const me=s.players.find(o=>o.id===s.id)
       const held=(k,v)=>Number(keys.has(k)||keys.has(v))
@@ -1075,7 +1200,8 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     }
     try{
       const sent=pending
-      const result=await rpc({op:'frontier',move,stop,attack:auto,target:targetId,command:sent,trade:view==='trade'})
+      const result=await rpc({op:'frontier',move,stop,attack:auto,target:targetId,quickStrike:firing,command:sent,trade:view==='trade',
+        tradeTarget:view==='trade'?tradeWith?.id:undefined})
       if(stopped)return
       if(sent&&result.me.sequence>=sent.sequence)pending=null
       if(!move)stop=false

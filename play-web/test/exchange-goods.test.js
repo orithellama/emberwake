@@ -27,8 +27,57 @@ function fixture(){
     send()
     return {id:person.id,send,act,s}
   })
-  return {a,b,c,restart,advance:ms=>{t+=ms},get world(){return world}}
+  return {a,b,c,restart,advance:ms=>{t+=ms},get world(){return world},incoming:id=>host.incoming(id)}
 }
+
+test('direct orders draw only the confirmed shortfall and never spend on failed, stale or third-party input',()=>{
+  const f=fixture(),{a,b,c}=f,item='pack:ironbark',want='pack:manaPotion'
+  a.s.bag.ironbark=5
+  b.s.bag.manaPotion=c.s.bag.manaPotion=3
+  a.act('consign',{item,qty:1})
+  const give={buyer:b.id,item,qty:3,want,price:2,fromPack:true,packQty:2}
+  for(const bad of [{buyer:a.id},{buyer:null,want:'coin'},{want:item},{qty:0},{packQty:3},{fromPack:1},{packQty:9,qty:10}]){
+    const failed=a.act('list',{...give,...bad})
+    assert.equal(failed.exchangeDelta,undefined)
+    assert.equal(failed.orders.length,0)
+    assert.equal(failed.me.bag[item],1)
+    assert.equal(a.s.bag.ironbark,4)
+  }
+  const sent=a.act('list',give),order=sent.orders[0].id
+  assert.deepEqual(sent.exchangeDelta,{item,qty:-2})
+  assert.equal(a.s.bag.ironbark,2)
+  assert.deepEqual(f.incoming(b.id),[{id:a.id,name:'Ari',order}])
+  assert.deepEqual(f.incoming(c.id),[])
+  const take={order,fromPack:true,packQty:2}
+  assert.equal(c.act('take',take).exchangeDelta,undefined)
+  assert.equal(c.s.bag.manaPotion,3)
+  assert.equal(b.act('take',{...take,packQty:1}).exchangeDelta,undefined)
+  assert.equal(b.s.bag.manaPotion,3)
+  assert.deepEqual(b.act('take',take).exchangeDelta,{item:want,qty:-2})
+  assert.equal(b.act('take',take).exchangeDelta,undefined)
+  assert.deepEqual(f.incoming(b.id),[])
+  assert.equal(b.s.bag.manaPotion,1)
+  f.restart()
+  assert.equal(b.send().me.bag[item],3)
+  assert.equal(a.send().me.bag[want],2)
+})
+
+test('declined and expired pack offers release escrow exactly once into the exchange',()=>{
+  const f=fixture(),{a,b}=f,item='pack:ironbark'
+  a.s.bag.ironbark=2
+  const give={buyer:b.id,item,qty:1,want:'coin',price:1,fromPack:true,packQty:1}
+  const order=a.act('list',give).orders[0].id
+  b.act('cancel',{order})
+  b.act('cancel',{order})
+  assert.equal(a.send().me.bag[item],1)
+  assert.deepEqual(f.incoming(b.id),[])
+  a.act('collect',{item,qty:1})
+  a.act('list',give)
+  f.advance(86400000)
+  assert.deepEqual(f.incoming(b.id),[])
+  assert.equal(a.send().me.bag[item],1)
+  assert.equal(a.s.bag.ironbark,1)
+})
 
 test('direct barter moves exact campaign goods once, including across restart and replay',()=>{
   const f=fixture(),{a,b,c}=f
@@ -158,7 +207,7 @@ test('official Quay resources deplete for all visitors and return together',()=>
 
 // Exercise the actual world sessions, campaign host and checkpoint writes.
 // These RPCs do not require the browser input handlers or a release build.
-async function preparedStore(){
+async function preparedStore(barter=false){
   const store=memoryStore([1])
   const owner='fixture'
   await store.acquire(1,owner)
@@ -167,6 +216,11 @@ async function preparedStore(){
   const data=new Game(a.campaign).s
   data.bag.ironbark=4
   await store.saveCampaign('a',data)
+  if(barter){
+    const buyer=new Game(b.campaign).s
+    buyer.bag.manaPotion=3
+    await store.saveCampaign('b',buyer)
+  }
   let state
   const host=createFrontier({seed:413,records:new Map([[a.id,a],[b.id,b]]),hidden:()=>false,onSave:s=>{state=s}})
   host.handle(a,{})
@@ -180,6 +234,38 @@ async function preparedStore(){
 }
 const boot=(store,onFault=assert.fail)=>hostWorlds({store,ids:[1],onFault,
   engine:{template:'<html><body></body></html>',engine:(_, {state})=>({game:new Game(state)})}})
+
+test('two official field pilots barter from backpacks, restart, and replay without entering the Quay',async()=>{
+  const store=await preparedStore(true),item='pack:ironbark',want='pack:manaPotion'
+  let host=await boot(store)
+  const join=name=>host.worlds.get(1).join(name.toLowerCase(),name)
+  const trade=(seat,command)=>seat.rpc({op:'exchange',command})
+  try{
+    let a=await join('Ari'),b=await join('Bran')
+    const buyer=(await trade(b)).id
+    assert.ok((await trade(a)).players.some(p=>p.id===buyer))
+    const offer={kind:'list',sequence:1,buyer,item,qty:3,want,price:2,fromPack:true,packQty:3}
+    const sent=await trade(a,offer)
+    assert.deepEqual(sent.exchangeDelta,{item,qty:-3})
+    const privateView=await b.rpc({op:'exchange',tradeTarget:sent.id})
+    assert.deepEqual(privateView.players,[{id:sent.id,name:'Ari'}])
+    assert.deepEqual(privateView.sales,[])
+    assert.equal(privateView.orders[0].id,sent.orders[0].id)
+    const accept={kind:'take',sequence:1,order:sent.orders[0].id,fromPack:true,packQty:2}
+    assert.deepEqual((await trade(b,accept)).exchangeDelta,{item:want,qty:-2})
+    await Promise.all([a.leave(),b.leave()])
+    await host.close()
+    host=await boot(store)
+    a=await join('Ari')
+    b=await join('Bran')
+    assert.equal(a.welcome.campaign.bag.ironbark,1)
+    assert.equal(b.welcome.campaign.bag.manaPotion,1)
+    assert.equal((await trade(a,offer)).me.bag[want],2)
+    assert.equal((await trade(b,accept)).me.bag[item],3)
+    assert.deepEqual((await trade(b)).orders,[])
+    await Promise.all([a.leave(),b.leave()])
+  }finally{await host.close()}
+})
 
 for(const op of ['frontier','exchange'])test(op+' · official sessions commit each backpack transfer with escrow and preserve an offline seller’s proceeds',async()=>{
   const store=await preparedStore(),item='pack:ironbark'
@@ -212,7 +298,7 @@ for(const op of ['frontier','exchange'])test(op+' · official sessions commit ea
   }finally{await host.close()}
 })
 
-test('a rejected exchange checkpoint leaves both inventories intact on reconnect',async()=>{
+for(const kind of ['consign','list'])test('a rejected '+kind+' checkpoint leaves both inventories intact on reconnect',async()=>{
   const store=await preparedStore(),item='pack:ironbark'
   let failures=0
   let host=await boot(store,()=>{failures++})
@@ -223,9 +309,12 @@ test('a rejected exchange checkpoint leaves both inventories intact on reconnect
   }
   try{
     const a=await host.worlds.get(1).join('ari','Ari')
-    await assert.rejects(a.rpc({op:'frontier',command:{kind:'consign',item,qty:3,sequence:1}}),/Failed atomic save/)
+    const b=kind==='list'?await host.worlds.get(1).join('bran','Bran'):null
+    const terms=b?{buyer:(await b.rpc({op:'exchange'})).id,want:'coin',price:5,fromPack:true,packQty:3}:{}
+    await assert.rejects(a.rpc({op:b?'exchange':'frontier',command:{kind,item,qty:3,sequence:1,...terms}}),/Failed atomic save/)
     assert.equal(failures,1)
     await a.leave()
+    await b?.leave()
     await host.close()
     store.checkpoint=save
     host=await boot(store)
@@ -233,6 +322,7 @@ test('a rejected exchange checkpoint leaves both inventories intact on reconnect
     const result=await again.rpc({op:'frontier',trade:true})
     assert.equal(result.pack[item],4)
     assert.equal(result.me.bag[item],undefined)
+    assert.deepEqual(result.orders,[])
     await again.leave()
   }finally{await host.close()}
 })

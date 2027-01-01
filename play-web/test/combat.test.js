@@ -2,6 +2,8 @@ import {harvestStack} from '../public/harvests.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
 import {advanceShots} from '../public/combat.js'
 import {areaAt,monsters} from '../public/world.js'
 
@@ -71,6 +73,16 @@ test('woodcutting takes four or five timed chops, preserves progress and pays on
     let g=new Game(newGame(seed))
     const tree=g.zone.objects.find(o=>o.kind==='tree')
     const id=harvestStack(g.s,tree)
+    const required=skillThreshold(woodLevel(id))
+    if(required){
+      g.s.skill.wood=required-1
+      g.gather(tree)
+      assert.equal(tree.cuts,0,id+' below its Woodcutting threshold')
+      assert.equal(g.s.chops[tree.id],undefined)
+      assert.equal(g.s.bag[id],0)
+      assert.equal(g.cd,0)
+    }
+    g.s.skill.wood=required
     sizes.add(tree.hardness)
     g.gather(tree);g.gather(tree)
     assert.equal(tree.cuts,1)

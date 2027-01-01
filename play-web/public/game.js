@@ -1,3 +1,4 @@
+import {cuttingBonus,woodBlock} from './harvest-levels.js'
 import {initNurseries,populateNursery,inspectBed,treeHabitat} from './nursery.js'
 import {restoreEncounter} from './encounter.js'
 import {guildGrounds,harvestSeam,harvestCow} from './guild-grounds.js'
@@ -12,7 +13,7 @@ import {prepareHunt,retire,refreshHunt,trackHarvest} from './respawn.js'
 import {shapeCavern,tickCavern,clearGallery,readEcho,depthAt} from './caverns.js'
 import {tickVents} from './high-country.js'
 import {fieldAction} from './field-jobs.js'
-import {onFrontier,planetStory,returnToOrbit} from './frontier.js'
+import {onFrontier,planetStory,returnToOrbit,resumeSurface} from './frontier.js'
 import * as sea from './ocean.js'
 import {populateEcology,tickEcology,richVein} from './frontier-ecology.js'
 import {braceDamage} from './wildlife.js'
@@ -27,8 +28,8 @@ import {rollWindow} from './counterplay.js'
 import {initHotbar} from './hotbar.js'
 import {plants,initPlants,harvestId,brews} from './botany.js'
 import {initDisciplines,selected,wandPower,hasRangedWeapon} from './disciplines.js'
-import {nextXP,skillLevel,xpCurve,migrateProgression,manaGrowth,masterySteps} from './progression.js'
-import {initWaypoints,publicStone,teleport} from './waypoints.js'
+import {nextXP,skillLevel,xpCurve,xpCap,migrateProgression,manaGrowth,masterySteps} from './progression.js'
+import {initWaypoints,publicStone,teleport,revivalSurface,revivalLanding} from './waypoints.js'
 import {hitsBase,occupiedBase} from './obstacles.js'
 import * as mates from './companions.js'
 import {populateCamp,useCamp,tickCamp,quickFire,CLEARED} from './build.js'
@@ -51,11 +52,14 @@ import {bankRefuge,enterWatch,marked,tickWatch} from './city-watch.js'
 import {service} from './services.js'
 import {steer,graze,advanceBolts,crawlerAttack,moves} from './enemies.js'
 import {worlds, relics, intro} from './lore.js'
-import {W,H,layout,areaName,generate,zoneKey,distance,monsters,isThreat,resources,solid,fixedBox} from './world.js'
+import {W,H,hash,layout,areaName,generate,zoneKey,distance,monsters,isThreat,resources,solid,fixedBox} from './world.js'
 import {footprint} from './art/footprints.js'
 import {walkable,surfaceAt} from './art/terrain.js'
 import {contract} from './contracts.js'
 import {combatPerks,normalizeHero} from './hero.js'
+import {populateRaiders,plunderRaider} from './raiders.js'
+import {placeSlayerMaster} from './slayer.js'
+import {populateEncounterSite,useSiteObject,siteKill} from './encounter-sites.js'
 import {initKeepsakes,siteMarkers,caseAction,takePassage,losePurse,recoverPurse} from './keepsakes.js'
 import {trainTravel,travelPace,wardFactor,spiritStrike} from './specialist-skills.js'
 import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon,weaponSkills,matchedSet} from './gear.js'
@@ -223,9 +227,10 @@ export class Game{
     state.waystones??={}
     if(state.continent)migrateEstates(state)
     initWaypoints(state)
+    if(state.revival&&!revivalSurface(state,state.revival))delete state.revival
     state.chops??={}
     if(!['sword','gun','staff'].includes(state.style))state.style='sword'
-    state.mastery=Object.fromEntries(['sword','staff','gun'].map(id=>[id,Math.min(1e6,Math.max(0,Number(state.mastery?.[id])||0))]))
+    state.mastery=Object.fromEntries(['sword','staff','gun'].map(id=>[id,Math.min(xpCap,Math.max(0,Number(state.mastery?.[id])||0))]))
     migrateProgression(state)
     initGear(state)
     state.hero=normalizeHero(state)
@@ -325,13 +330,21 @@ export class Game{
           if(o.kind==='letter')o.prompt='Read survey log'
         }
       }
+      placeSlayerMaster(s,z)
       dressCitizens(z)
       if(s.continent&&(inside==='cave'||inside==='dungeon'||z.depth))shapeCavern(z)
+      const orchardSeen=new Set()
       for(const o of z.objects){
         if(!inside&&s.continent&&!onFrontier(s)&&(resources.includes(o.kind)||o.kind==='peak')){
           o.habitat=terrains[climateSample(s.seed,s.r,i+o.x/W,j+o.y/H)&15]
         }
         if(!inside&&(o.kind==='tree'||o.kind==='log'))o.habitat=treeHabitat(z,o.x,o.y,o.habitat||z.biome)
+        // Favor Heartwood around the starting meadows. Change the variant
+        // before rendering so the canopy always agrees with the reward.
+        if(!inside&&s.r===0&&!onFrontier(s)&&o.kind==='tree'&&o.habitat==='meadow'){
+          if(orchardSeen.has(o.v&3)&&hash(z.seed,o.x,o.y,341)%2===0)o.v=0
+          orchardSeen.add(o.v&3)
+        }
         if(o.kind==='rock'||o.kind==='ore')richVein(s,z,o)
         if(!inside&&!o.native&&resources.includes(o.kind))o.specialty=fieldYield(z,o)?.id
         if(o.kind==='tree'||o.kind==='ore'&&!o.native){
@@ -342,7 +355,7 @@ export class Game{
         if(!s.changes[o.id])continue
         // Older terrain used these object indices for resources or foes.
         // Harvest and kill flags can never remove public fixtures.
-        if(o.waystone||o.doorway||o.role||o.merchant||o.smith||o.station||
+        if(o.waystone||o.slayerMaster||o.doorway||o.role||o.merchant||o.smith||o.station||
             ['market','palace','bank','cave','dungeon'].includes(o.kind)){
           delete s.changes[o.id]
           delete s.chops[o.id]
@@ -363,10 +376,12 @@ export class Game{
       populateCamp(s,z)
       populateLoot(this,z)
       if(s.parking)placeShip(s,z)
+      populateEncounterSite(this,z)
       populateEcology(this,z)
       guildGrounds(s,z)
       populateExpedition(this,z)
       populateNursery(s,z)
+      populateRaiders(this,z)
       markElites(s,z)
       prepareHunt(this,z)
       restoreResidents(s,z)
@@ -420,6 +435,27 @@ export class Game{
       if(s.inside==='dungeon'&&!this.p.dungeon)this.emit('toast',this.w.boss+' · '+vaultHint(this))
       this.emit('save')
     }
+  }
+  revive(){
+    const {s}=this,p=s.revival
+    if(p&&revivalSurface(s,p)){
+      if(resumeSurface(s,p.surface)){
+        this.zones.clear()
+        s.waystones??={};s.chops??={}
+        initRealms(s)
+        if(s.continent)migrateEstates(s)
+        initWaypoints(s)
+      }
+      // A landing is recomputed on every death. A tree, building or foe
+      // may since have occupied the original ground.
+      const safe=revivalLanding(this,p)
+      if(safe)return this.jump(p.i,p.j,safe.x,safe.y,'',p.r)
+      this.emit('toast','No safe ground there · Returning to port')
+      return this.jump(0,0,0,-42,'',p.r)
+    }
+    delete s.revival
+    const camp=s.respawn?.r===s.r?s.respawn:{i:0,j:0,x:0,y:-42,inside:''}
+    this.jump(camp.i,camp.j,camp.x,camp.y,camp.inside)
   }
   jump(i,j,x=0,y=0,inside='',r=this.s.r){
     this.lastBiome=this.zone.biome
@@ -540,7 +576,7 @@ export class Game{
   get action(){
     const o=this.nearby
     if(!o&&!nearestLine(this)&&mates.companionPrompt(this))return mates.companionPrompt(this)
-    if(!o&&sea.afloat(this))return 'Skiff · Dive or fish'
+    if(!o&&sea.afloat(this))return [0,14].includes(this.s.frontier)?'Skiff · Dive or fish':'Coastal skiff · Fish'
     if(!o||this.ground==='water'&&resources.includes(o.kind)){
       const cast=fishPrompt(this)
       if(cast)return cast
@@ -552,6 +588,8 @@ export class Game{
     if(o.merchant||o.kind==='market')return storePrompt(this,o)
     if(o.prompt)return o.prompt
     if(resources.includes(o.kind)){
+      const blocked=o.kind==='tree'&&woodBlock(this.s,harvestStack(this.s,o))
+      if(blocked)return this.itemName(harvestStack(this.s,o))+' · '+blocked
       const verb={tree:'Chop',ore:'Mine',log:'Take'}[o.kind]||'Pick'
       const yieldText=o.hardness?' ×1 · '+o.cuts+'/'+o.hardness+' hits':o.kind==='log'?' ×1':''
       return verb+' '+this.itemName(harvestStack(this.s,o))+yieldText
@@ -590,6 +628,8 @@ export class Game{
     if(o.gone||!resources.includes(type)||this.zone.cavern&&!clearGallery(this.zone.cavern,s.x,s.y,o.x,o.y))return
     if(o.story)return
     const base=harvestId(type,s.r),id=harvestStack(s,o)
+    const blocked=type==='tree'&&woodBlock(s,id)
+    if(blocked)return this.emit('toast',this.itemName(id)+' · '+blocked)
     if(!fitsPack(s,{[id]:1}))return this.emit('toast',packFull)
     if(type==='tree'||type==='ore'){
       if(this.cd>0)return
@@ -627,6 +667,7 @@ export class Game{
     if(type==='tree')o.kind='stump'
     else o.gone=true
     this.pop(o,'+'+amount+' '+this.itemName(id)+' '+(mineral&&s.drops.harvest%4===0?earnMoney(this,type):''));this.xp(8+(mineral?this.harvestBonus(skill):0),skill)
+    if(type==='tree'&&cuttingBonus(id))this.train('woodcutting',cuttingBonus(id))
     if(this.starfall&&mineral)this.xp(4,skill)
     fieldAction(this,'harvest',{type,id})
     this.sound(skill==='wood'?'chop':skill==='ore'?'mine':'loot')
@@ -649,6 +690,7 @@ export class Game{
     if(o.grave)return recoverPurse(this)
     if(o.clue)return caseAction(this,o)
     if(o.tunnel)return takePassage(this,o)
+    if(o.siteObject)return useSiteObject(this,o)
     if(o.trail)return useLandmark(this,o)
     if(o.echo)return readEcho(this,o)
     if(o.saga||o.cacheId)return readChapter(this,o)
@@ -682,6 +724,7 @@ export class Game{
       if(onFrontier(s)){book.library[0]=w.subtitle;book.inn[0]=w.tip}
       this.dialog(titles[o.exhibit],book[o.exhibit][o.v],undefined,{scene:{kind:o.exhibit,label:'Inside '+this.w.name,phase:'Exhibit'}});return
     }
+    if(o.slayerMaster){this.skillGuide='slayer';this.skillActivity={};return this.emit('panel','skills')}
     if(o.service||landmarks.includes(k)){service(this,o.service||k);return}
     if(o.encounter){
       discover(this,o.memorial?this.zone.objects.find(v=>v.encounter&&!v.memorial):o)
@@ -728,10 +771,10 @@ export class Game{
       }
       this.emit('dialog',{title:'Treasure found',body:msg,treasure})
     }else if(k==='fire'){
-      this.s.respawn={i:s.i,j:s.j,r:s.r,x:o.x,y:o.y+6,inside:s.inside}
+      if(!s.revival)this.s.respawn={i:s.i,j:s.j,r:s.r,x:o.x,y:o.y+6,inside:s.inside}
       s.hp=this.max;s.minutes+=120-15*masterySteps(s.skill.fire);this.hurt=3;adv.rest(this)
-      this.emit('toast','Rested  ·  Camp checkpoint saved');this.sound('heal')
-      if(s.fishing.held.some(n=>n>0))this.dialog('By the fire','You feel rested. Your checkpoint is set.',[['Cook a meal',()=>cook(this)],['Continue',()=>{}]],{scene:{kind:'camp',label:'Campfire',phase:'Rested'}})
+      this.emit('toast',s.revival?'Rested · Respawn unchanged':'Rested  ·  Camp checkpoint saved');this.sound('heal')
+      if(s.fishing.held.some(n=>n>0))this.dialog('By the fire',s.revival?'Rested. Respawn at '+s.revival.name:'You feel rested. Your checkpoint is set.',[['Cook a meal',()=>cook(this)],['Continue',()=>{}]],{scene:{kind:'camp',label:'Campfire',phase:'Rested'}})
     }else if(k==='letter'){
       this.mark(o);o.gone=true;p.letter=true;this.xp(15);this.sound('level')
       advanceSurveyPin(this)
@@ -809,7 +852,7 @@ export class Game{
       s.camps[this.zone.key]=camp
       this.zone.objects=this.zone.objects.filter(o=>!o.placed)
       this.zone.objects.push({...camp,kind:'fire',placed:true,id:this.zone.key+'@camp'})
-      s.respawn={i:s.i,j:s.j,r:s.r,x:camp.x,y:camp.y+(s.inside||!s.continent?3:6),inside:s.inside}
+      if(!s.revival)s.respawn={i:s.i,j:s.j,r:s.r,x:camp.x,y:camp.y+(s.inside||!s.continent?3:6),inside:s.inside}
       s.hp=this.max
       updateNight(this,0)
     }else if(recipe.output)this.gain(recipe.output,plan.quantity||1)
@@ -985,6 +1028,7 @@ export class Game{
   defeat(enemy,assisting=false){
     if(enemy.gone)return
     if(enemy.kind==='cow')return harvestCow(this,enemy)
+    siteKill(this,enemy)
     if(enemy.wildDanger||enemy.ambush!=null)expeditionKill(this,enemy)
     if(enemy.retinue){
       enemy.gone=true
@@ -997,7 +1041,7 @@ export class Game{
     else if(enemy.incident)eventKill(this,enemy)
     const lair=enemy.native?.lair
     const major=lair||enemy.profile
-    const training=enemy.elite?Math.max(3,Math.min(15,Math.ceil(enemy.max/120))):enemy.native?.veteran?Math.max(2,Math.min(10,Math.floor(enemy.max/200))):1
+    const training=enemy.elite?Math.max(3,Math.min(15,Math.ceil(enemy.max/120))):enemy.native?.veteran?Math.max(2,Math.min(10,Math.floor(enemy.max/200))):enemy.raider?.rank||1
     this.train('hunting',major?180:enemy.crawler?25:10*training)
     fieldAction(this,'defeat',enemy)
     if(!enemy.raid&&!enemy.incident&&!enemy.nightborn&&!assisting)retire(this,enemy)
@@ -1015,6 +1059,7 @@ export class Game{
     const gain=enemy.boss||major?earnMoney(this,'guardian'):s.kills%4===0?earnMoney(this,'monster'):''
     if(gain)this.pop({...enemy,y:enemy.y-14},gain,'#aaf4dc')
     const groundLoot=(item,count)=>placeLoot(this,item,count,enemy)
+    plunderRaider(this,enemy,groundLoot)
     const rare=findRare(this,enemy.boss||enemy.profile?'guardian':enemy.nightborn?'night':'',groundLoot)
     if(rare)this.pop({...enemy,y:enemy.y-28},rare,'#fff291')
     const drop=dropGear(s,enemy.boss||major?'guardian':'monster',groundLoot)
@@ -1090,8 +1135,9 @@ export class Game{
       for(let k=1;k<=n;k++){
         const u=k===n?x:s.x+(x-s.x)*k/n,v=k===n?y:s.y+(y-s.y)*k/n
         const i=Math.floor((u+W/2)/W),j=Math.floor((v+H/2)/H)
-        const block=terrainBlock(i||j?this.at(s.i+i,s.j+j):z,u-W*i,v-H*j)
-        if(block&&!sea.canSail(this,block))return this.showBarrier(block)
+        const cell=i||j?this.at(s.i+i,s.j+j):z
+        const block=terrainBlock(cell,u-W*i,v-H*j)
+        if(block&&!sea.canSail(this,block,cell))return this.showBarrier(block)
       }
     }
     if(!z.inside&&(x>=W/2||x< -W/2||y>=H/2||y< -H/2)){
@@ -1104,7 +1150,7 @@ export class Game{
       // Transfer the live actors, retaining their original loot IDs.
       const safe=next.estateName||wards.includes(next.type)||next.type==='harbor'
       if(!safe){
-        const chase=z.objects.filter(o=>isThreat(o)&&!o.native?.lair&&!o.raid&&!o.retinue&&!o.guardPost&&o.ambush==null&&o.alert>this.time&&distance(o,s)<74)
+        const chase=z.objects.filter(o=>isThreat(o)&&!o.raider&&!o.native?.lair&&!o.raid&&!o.retinue&&!o.guardPost&&o.ambush==null&&o.alert>this.time&&distance(o,s)<74)
         for(const e of chase){
           z.objects.splice(z.objects.indexOf(e),1)
           next.objects=next.objects.filter(o=>o.id!==e.id)
@@ -1155,13 +1201,12 @@ export class Game{
       this.fallen-=dt
       if(this.fallen<=0){
         this.fallen=0
-        const camp=s.respawn?.r===s.r?s.respawn:{i:0,j:0,x:0,y:-42,inside:''}
         s.hp=this.max;adv.rest(this)
-        this.jump(camp.i,camp.j,camp.x,camp.y,camp.inside)
+        this.revive()
         this.hurt=4
         if(s.skullUntil)enterWatch(this,true)
         const purse=s.keepsakes.purse
-        this.dialog('Back by the fire',purse?'Equipment protected. Recover '+purse.coin+' crowns at your grave outside '+purse.place+'. Open J → Quests → Lost purse for directions or pay a recovery fee at a bank.':'Moth’s bell calls you back to safety. Your belongings are intact. Try a stronger weapon, or dodge with Shift.')
+        this.dialog(s.revival?'Back at '+s.revival.name:'Back by the fire',purse?'Equipment protected. Recover '+purse.coin+' crowns at your grave outside '+purse.place+'. Open J → Quests → Lost purse for directions or pay a recovery fee at a bank.':'Moth’s bell calls you back to safety. Your belongings are intact. Try a stronger weapon, or dodge with Shift.')
         this.emit('save')
       }
       return

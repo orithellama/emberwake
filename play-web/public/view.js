@@ -9,6 +9,7 @@ import {paintPlayerLabels,playerAt} from './player-labels.js'
 import {threatFX,threatLabel,relicLight} from './art/bloodsteel.js'
 import {sealCircle,courtAura,relicBurst} from './art/thrones.js'
 import {trailSprite,cistern,trailGlint} from './art/expeditions.js'
+import {raidSprite} from './art/raid-sites.js'
 import {footfalls} from './art/footfalls.js'
 import {abyss,caveEffects,cavernGate,caveObject} from './art/caverns.js'
 import {fieldMaterials} from './regions.js'
@@ -648,6 +649,7 @@ export class View{
       else if(hero&&afloat(game))item.image=skiffSprite(game)
       else if(hero&&s.companions.riding&&!s.inside)item.image=ridingSprite(game,item,f,dir,pose,art)
       else if(o.bed)item.image=bedSprite(s,o,item.cell,art)
+      else if(o.siteObject)item.image=raidSprite(o,s.r,f)
       else if(o.trail)item.image=trailSprite(o,s,f)
       else if(o.caravan)item.image=coachSprite(o.facing,o.wheel,s.r)
       else if(o.kind==='peak'&&(o.habitat==='tundra'||o.habitat==='highlands'&&!s.r)){
@@ -839,7 +841,7 @@ export class View{
       if(o.stunned>0){
         for(let k=0;k<3;k++)rect(x+Math.cos(k*2+t*7)*9,y-image.height+Math.sin(k*2+t*7)*3,2,2,'#a4fcff')
       }else if(o.state==='windup'&&o.aim){
-        const danger=o.elite||o.native?.veteran||o.native?.lair||o.guardPost
+        const danger=o.elite||o.raider||o.native?.veteran||o.native?.lair||o.guardPost
         if(danger){
           // Follow the actual wind-up, including quick second strikes.
           const left=Math.max(0,Math.min(1,(o.until-t)/Math.max(.01,o.until-o.windup)))
@@ -878,7 +880,7 @@ export class View{
           rect(xx-v,yy,v*2+1,1,'#fffaaf');rect(xx,yy-v,1,v*2+1,'#fffce8')
         }
       }
-      if(enemies.has(o.kind)&&o.kind!=='cow'&&!o.profile&&!o.cuts&&!(o.stunned>0)&&o.state!=='windup'&&Math.hypot(x-cx,y-cy)<(o.elite?140:78)){
+      if(enemies.has(o.kind)&&o.kind!=='cow'&&!o.profile&&!o.cuts&&!(o.stunned>0)&&o.state!=='windup'&&Math.hypot(x-cx,y-cy)<(o.elite||o.raider?.leader?140:78)){
         const {text,color,weak}=threatLabel(game,o,fightingLevel)
         const top=y-image.height-(o.hp<o.max?12:6)
         this.text(text,x,top,color,11)
@@ -908,7 +910,7 @@ export class View{
         }
       }
       if(o.hp&&o.hp<o.max){
-        const width=o.native?.lair||o.profile||o.boss?42:o.elite||o.native?.veteran?28:19,xx=x-Math.floor(width/2),yy=y-image.height-5
+        const width=o.native?.lair||o.profile||o.boss||o.raider?.leader?42:o.elite||o.native?.veteran?28:19,xx=x-Math.floor(width/2),yy=y-image.height-5
         rect(xx-1,yy-1,width+2,4,'#29132d');rect(xx,yy,round(width*o.hp/o.max),2,'#ff465b')
       }
       if(o.service||o.merchant||o.kind==='letter'||(o.kind==='angel'&&!game.p.letter)||(o.kind==='villager'&&z.type==='village'&&!o.resident&&!game.p.job?.done)){

@@ -290,7 +290,8 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           if(body.op==='frontier'||body.op==='exchange'){
             if(body.op==='exchange'&&!official)fail(403,'Use Lantern Quay on a private world.')
             if(duels.busy(player.id)&&!body.exit)fail(409,'Finish your duel in Sunscar Pit first.')
-            const exchangeRequest=official&&(body.command?.kind==='consign'||body.command?.kind==='collect')
+            const exchangeRequest=official&&(body.command?.kind==='consign'||body.command?.kind==='collect'||
+              (body.command?.kind==='list'||body.command?.kind==='take')&&body.command.fromPack===true)
             // Wait before touching either ledger. From the final lease
             // check through checkpoint() we own the next database write.
             if(exchangeRequest){
@@ -324,6 +325,10 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           if(['chat','inspect','social','request','accept','block','remove','decline','unblock','rename','tradeInvite','report','partyInvite','partyJoin','partyDecline','partyLeave','aid','visit','doors'].includes(body.op)){
             if(body.op==='aid'&&(duels.busy(player.id)||duels.busy(body.target)))fail(409,'Finish dueling before healing.')
             const result=await people.rpc(key,player,body,frontier)
+            if(body.op==='social'){
+              result.offers=official?frontier.incoming(player.id):[]
+              result.duel=duels.invitation(player.id)
+            }
             if(body.op==='rename'){
               if(pilot.campaign.hero)pilot.campaign.hero.name=player.name
               if(simulation){simulation.state.hero.name=player.name;dirty=true}

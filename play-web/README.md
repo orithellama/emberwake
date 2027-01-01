@@ -1,6 +1,6 @@
 # Emberwake · The Lost Letters
 
-[Play online](https://emberwake.world/) · [Highscores](https://emberwake.world/highscores) · [Download v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) · [Live wiki](https://wiki.emberwake.world/) · [Text guides](docs/wiki/README.md) · [Features](#what-you-can-do) · [All 27 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Play online](https://emberwake.world/) · [Highscores](https://emberwake.world/highscores) · [Download v3.1.0](https://github.com/orithellama/emberwake/releases/download/v3.1.0/Emberwake-v3.1.0.zip) · [Live wiki](https://wiki.emberwake.world/) · [Text guides](docs/wiki/README.md) · [Features](#what-you-can-do) · [All 36 skills](#all-27-skills) · [Play](#play) · [iPhone](PLAY.md#move-to-mobile) · [Player guide](PLAY.md) · [Nature guide](docs/nature.md) · [Controls](#controls) · [Hosting](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
 
@@ -10,6 +10,8 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s tr
 
 ## What you can do
 
+[World v1.0](docs/releases/world-v1.0.md) starts a new official ladder with 36 skills, Slayer masters, plunder sites on every planet and one personal respawn choice.
+
 [Version 3.1.0 · Changing Skies](docs/releases/v3.1.0.md) brings local forecasts, storm warnings, mana potions and eight customizable shortcuts. The illustrated wiki now opens each entry on its own page. [See the previous release](docs/releases/v3.0.0.md) for the introduction of native crops, elite hunts and first contact.
 
 **Read the player wiki on GitHub** · [Harvesting and crafting](docs/wiki/Harvesting.md) · [Combat and gear](docs/wiki/Combat.md) · [Planets and travel](docs/wiki/Travel.md) · [Weather](docs/wiki/Weather.md) · [Settlements and trade](docs/wiki/Settlements.md) · [Quests and skills](docs/wiki/Adventure.md)
@@ -17,7 +19,7 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s tr
 | Activity | How it plays |
 | --- | --- |
 | [Story and quests](PLAY.md#quests-dungeons-and-loot) | Follow 82 chapters across 20 worlds. Defend villages, sneak past patrols and influence five orders. Discover four endings, 40 guild quests and 125 order commissions. |
-| [My courier](PLAY.md#design-your-courier) | Choose a name and colors, earn titles and 27 mastery capes, and specialize at combat level 10. Track all 7,296 equipment designs. |
+| [My courier](PLAY.md#design-your-courier) | Choose a name and colors, earn titles and 36 mastery capes, and specialize at combat level 10. Track all 7,296 equipment designs. |
 | [Wild expeditions](PLAY.md#wild-expeditions) | Descend into a ruined keep, follow a shipwreck chart, hunt elite packs, solve a temple or help a stranded courier. Defend or rob a caravan. |
 | [Exploration](PLAY.md#explore-bloomreach) | Track hunts through mountain mist, explore caves and dive to sunken cities. Mark places on the map and teleport to explored destinations every 24 minutes. |
 | [Combat](PLAY.md#learn-a-spell-or-weapon) | Watch for windups, counter flanking packs, exploit weaknesses and inflict bleeding, poison, frost or burns. Mix swords, shields, guns, bows, crossbows, wands and staffs with 60 spells across ten schools. |
@@ -35,18 +37,18 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s tr
 
 **G → Forge → Outfits** previews [15 sets](docs/images/outfits.png) of mage robes, ranger leathers, knight plate, gunner rigs and space suits. Pick a piece to compare gains and losses against your gear.
 
-## All 27 skills
+## All 36 skills
 
 Open **Skills** with **K** or tap your health bar. Tap the portrait for **My courier**. Select a skill to see levels 1–99, XP thresholds and upcoming unlocks. Your courier level advances separately.
 
 | Group | Skills |
 | --- | --- |
-| Combat | Swordsmanship, Archery, Magic, Defense, Stealth, Summoning, Combat |
+| Combat | Swordsmanship, Archery, Marksmanship, Magic, Slayer, Prayer, Necromancy, Defense, Stealth, Summoning, Combat |
 | Gathering | Woodcutting, Mining, Fishing, Farming, Hunting, Herbalism |
-| Artisan | Smithing, Alchemy, Cooking, Construction, Tailoring, Enchanting, Crafting, Firemaking |
-| Advanced | Engineering, Piloting, Robotics, Archaeology, Astronomy, Diplomacy |
+| Artisan | Smithing, Alchemy, Cooking, Construction, Tailoring, Enchanting, Crafting, Firemaking, Fletching, Medicine |
+| Advanced | Engineering, Piloting, Robotics, Archaeology, Astronomy, Diplomacy, Agility, Thieving, Sailing |
 
-Fell trees for Woodcutting, mine veins for Mining and light fires for Firemaking. Start Construction by sawing braces in the Guild workshop or repairing a district in **War & aid → Public works**. Harvest a bed to train Farming. Process its crop in **Craft → Nature** for 12 Crafting XP per batch. Each of the 24 professions unlocks a supply recipe at level 2. [How training works](PLAY.md#train-your-skills)
+Fell trees for Woodcutting, mine veins for Mining and light fires for Firemaking. Start Construction by sawing braces in the Guild workshop or repairing a district in **War & aid → Public works**. Harvest a bed to train Farming. Process its crop in **Craft → Nature** for 12 Crafting XP per batch. Each of the 33 professions unlocks a supply recipe at level 2. [How training works](PLAY.md#train-your-skills)
 
 ## The Kingdoms That Time Forgot
 
@@ -177,7 +179,7 @@ Open **Menus** with **N** or tap the grid. Press **L** for **Realm**. Build a te
 - **Build mode** opens with **Z**. Choose **Camp** for a tent, fire and equipment or **Settlement** for permanent buildings. Tap to preview a location or use **Find spot**, then confirm with **Place**. Drag to pan in Settlement. **Move** relocates your structures for free. **Dismantle** recovers half the timber and ore, rounded down. **Clear land** lets you remove individual stumps, rocks, fallen logs and ordinary ore deposits for crowns. Select a target to see the cost before paying. **Done**, **Esc** and **Z** close the toolbar.
 - **My settlement** opens with **U**. Name a settlement and build up to 11 plots per world. Add a market and a branch of Crown Bank. Hire villagers, assign jobs and feed them in **People**. Collect local deliveries and treasury income in **Ledger**. Walls and sentries defend against raids.
 - **Growth** shows the requirements for each stage from homestead to civilization. Grow crops, tend livestock, hire workers, collect taxes and build a spaceport. Town plots appear on the ground. Civic projects appear in the skyline and ledger.
-- **Professions** tracks 24 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
+- **Professions** tracks 33 skills up to level 99. Press **K** to see how to train each skill while playing. Level 2 opens a workshop recipe. Workshop recipes make supplies and award no XP.
 - **Gathering** gives one piece per tree, log or vein. Higher Herbalism levels increase wild plant yields. Trees and ore return in 2–6 minutes, logs and wild plants in 1–3. Look up [times by material](docs/wiki/Harvesting.md). Paid land clearance is permanent.
 - **Fish → Journal** lists 120 species across 30 fishing grounds. At a fire, cook a meal, prepare rations or cut bait from the catch.
 - **Fish → Lines** manages three rods across all planets. Ditching a rod loses its catch. Craft a replacement in the same panel for 2 wood and 1 ordinary ore.

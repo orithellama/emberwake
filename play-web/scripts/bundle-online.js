@@ -19,7 +19,9 @@ export async function bundleOnline(stage){
   for(const page of ['index','worlds','highscores','title','my-servers']){
     const file=join(stage,page+'.html')
     const styles=[],preload=new Set()
+    // The hosted world and the downloadable solo client have separate releases.
     let html=(await readFile(file,'utf8'))
+      .replace(/(<span id="version">)v[\d.]+/,'$1World v1.0')
       .replace(/<link rel="modulepreload" href="\.\/three\.\w+\.js">\s*/g,'')
       .replace(/<link rel="stylesheet" href="\.?\/([\w-]+\.css)">\s*/g,(_,name)=>{
         styles.push(readFile(join(stage,name),'utf8'))

@@ -118,7 +118,7 @@ export function trailSprite(o,s,f){
 
 export function trailGlint(g,list,s,t,glow,q){
   for(const {o,x,y,image,offscreen} of list){
-    if(!o.trail||offscreen)continue
+    if(offscreen||!o.trail&&(!o.siteObject||o.lit||o.kind==='sign'))continue
     const top=y-image.height-4+(q>1?Math.round(Math.sin(t*3+x)*2):0)
     const tint=o.trail==='rift'?'#ff5454':o.lit?'#6affed':gold
     if(q>1)glow(x,top,10,tint+'6c')

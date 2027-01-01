@@ -83,7 +83,7 @@ export async function community(store,id,roster){
     if(p.events.length>=50)p.events.shift()
     p.events.push(event)
   }
-  const notice=(target,text)=>send(online.get(target),{kind:'notice',text})
+  const notice=(target,text,kind='notice')=>send(online.get(target),{kind,text})
   function announce(text,author){
     for(const p of online.values())if(!author||!hidden(p,{id:author}))
       send(p,{kind:'notice',text:'World · '+text,from:author})

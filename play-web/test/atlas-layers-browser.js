@@ -96,8 +96,8 @@ async function check(browser,width,height,state){
   assert.deepEqual(pin,{r:s.r,i:fixture.goals.cave[0],j:fixture.goals.cave[1]})
   assert.equal(seen[zoneKey(pin.r,pin.i,pin.j)],undefined)
   if(mobile)await press(button('Layers'))
-  assert.equal(await at('.atlasLayer').count(),8)
-  for(const id of ['biomes','hunts','towns','caves','pins','fishing','works','borders']){
+  assert.equal(await at('.atlasLayer').count(),9)
+  for(const id of ['biomes','hunts','towns','caves','pins','fishing','works','borders','raids']){
     const b=at('[data-layer="'+id+'"]'),was=await b.getAttribute('aria-pressed')
     await press(b)
     assert.notEqual(await b.getAttribute('aria-pressed'),was)

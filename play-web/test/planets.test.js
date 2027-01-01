@@ -3,6 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {weather} from '../public/climate.js'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
 import {Expedition} from '../public/space.js'
 import {biomes,enterPlanet,returnToOrbit,planetSeed,scanSites} from '../public/frontier.js'
 import {surveys} from '../public/starfields.js'
@@ -126,6 +128,7 @@ test('harvesting gives one native material and refining separately can reveal it
     }
     assert.ok(source)
     const id=harvestStack(s,source),before=s.bag[id]
+    if(source.kind==='tree')s.skill.wood=skillThreshold(woodLevel(id))
     for(let n=0;n<source.hardness;n++){
       game.cd=0
       game.gather(source)

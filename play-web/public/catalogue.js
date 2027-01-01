@@ -182,13 +182,13 @@ export function guidePages() {
     {'Combat level':'Average Combat twice, Defense once and the highest weapon skill once. Round down.',Paths:'At combat level 10, switch while safe. Only the drawn weapon activates its path.',
       Necromancer:'Magic restores 4% of direct damage as HP.',Paladin:'Sword grants 6% resistance.',Assassin:'Sword grants 5% critical and 3% dodge.',Gunslinger:'Gun grants 6% accuracy and 4 damage.',Hawkeye:'Bow grants 4% accuracy and 5% critical.',
       'Matching helmet, torso and legs':'Mage +6 damage · Knight +5% resistance · Ranger +5% accuracy and +2% dodge · Gunner +5% critical · Astronaut +3% resistance and +3% dodge'},
-    'Wear a title under Awards. Each of the 36 skills grants a cape at level 99. Your cape and colors stay with you across worlds.',
+    'Wear a title under Awards. Each of the 36 skills grants a cape at level 99 (9,999,999 XP). Your cape and colors stay with you across worlds.',
     ['guide-skills','guide-gear','guide-outfits','guide-training','guide-combat','guide-harvesting'])
   add('harvesting','Wood, ore & the harvest log',['icon','axe'],
-    'Check the name above the action button. Each tree, fallen log or ore vein gives one piece of that material. Look for Ironbark in the Deep forest, Rainvine in the Orchid jungle and Frostpine in Whitepine Reach. Pick up loose logs for quick campfire fuel.',
-    {'Tree or vein':'8 base XP on the last strike. Guild copper and iron start at 12 XP.',Log:'8 Woodcutting XP',
+    'Begin with Heartwood in the meadows. Open Skills → Woodcutting to see the trees you can cut, including trees grown in a bed. Each tree, fallen log or ore vein gives one piece of that material. Look for Ironbark in the Deep forest, Rainvine in the Orchid jungle and Frostpine in Whitepine Reach. Pick up loose logs for quick campfire fuel.',
+    {'Tree or vein':'Heartwood and ordinary veins start at 8 XP. Harder trees award more Woodcutting XP. Guild copper and iron start at 12 XP.',Log:'8 Woodcutting XP',
       'Tree regrowth':'Heartwood takes '+harvestMinutes('tree','wood')+' minutes, Ironbark '+harvestMinutes('tree','ironbark')+' and Rainvine '+harvestMinutes('tree','rainvine')+'. Look up a material to see its return time.',
-      Clock:'Shared resources keep growing while you’re offline. Personal timers count active play.',
+      Trade:'Species, local stock and import demand affect timber offers. Merchants can run out of money.',Clock:'Shared resources keep growing while you’re offline. Personal timers count active play.',
       'Skill bonus':'+1 XP at each of levels 6, 11 and 16 in Woodcutting or Mining.',
       Equipment:'+1 XP per matching tool point, up to 3 XP. Bark splitter adds 1 XP for trees and Ember bearing adds 1 XP for veins.',
       Plants:'Herbalism adds an extra item at each of levels 6, 11 and 16.'},
@@ -250,7 +250,7 @@ export function guidePages() {
   pages.push({
     id:'guide-skills',name:'Skills and training',category:'Guides',art:['icon','book'],
     description:'Press K or tap your health bar. Open a skill to see levels 1–99, XP thresholds and rewards. Select Unlocks only to skip levels without a new reward. Open Activities to take Slayer contracts, launch fishing boats, bind shades or make offerings. Each of the nine activity challenges awards a field tool. Equip one at a time. Fell trees for Woodcutting, mine veins for Mining and light fires for Firemaking. For Construction, saw braces in the Guild workshop, put up a tent or repair a district in War & aid → Public works.',
-    stats:{Skills:Object.values(refs).flat().length,Levels:'1–99','Level 2':skillThreshold(2)+' XP','Courier level':'Advances separately'},
+    stats:{Skills:Object.values(refs).flat().length,Levels:'1–99','Level 2':skillThreshold(2)+' XP','Level 99':'9,999,999 XP','Courier level':'Advances separately'},
     refs,source:'At level 2 each of the '+trades.length+' professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. At levels 10, 25, 50, 75 and 99, most professions unlock batches of 2, 3, 5, 10 and 25. Tailoring and Enchanting raise the lining and rune limits. Combat increases damage, Crafting yields more tonics and Firemaking shortens camp rests.',
     related:['guide-courier','skill-level','guide-guilds','guide-trials','guide-combat','guide-menus']
   })
@@ -262,7 +262,7 @@ export function guidePages() {
   add('shelter','Campfires & night demons',['entity','fire',0,0],
     'Tap the fire shortcut (6 by default) to light a campfire. Return to its shelter to banish night demons and crawlers and reset exposure. A nearby fire across a region boundary still counts.',
     {Fuel:'2 pieces of any wood',Protection:n.shelter+' px','Maximum glow':n.campGlow+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
-    'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal, advance two hours and set a checkpoint. Your next quick fire in this area replaces the last one.',
+    'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal and advance two hours. A selected respawn region takes priority over the fire. Your next quick fire in this area replaces the last one.',
     ['recipe-fire','creature-night-demon','creature-night-crawler','guide-respawn'])
   pages.push(...combatPages())
   add('counter','Buying and selling',['icon','coin'],
@@ -319,18 +319,18 @@ export function guidePages() {
     'Build City walls from My settlement or Growth → Projects. Wall sections leave gates and paths clear. A raid that breaches your defenses costs ten happiness points and can drain your treasury. Post sentries or hire guards from the barracks.',
     ['guide-villagers','domain-wall','domain-barracks','civic-civic'])
   add('respawn','Respawn & checkpoints',['entity','shrine',0,0],
-    'A fall returns you to a safe point in your current realm with full health and your belongings. Use My settlement → Respawn to select home, a crafted camp or the ship landing.',
+    'Open Map → Places → Explored and choose Set respawn. In My settlement → Respawn you can also pick a region on another planet, your house, camp or ship landing. A fall restores health. Check your journal for any dropped purse.',
     {Settlement:'U',Camp:'Quick slot 6 by default',Bunk:'4 hours of rest',Home:'8 hours of rest'},
-    'Resting at a fire or sleeping in the cabin changes your checkpoint. A checkpoint in another realm defaults to the current landing site.',
+    'One region stays selected across planets until you replace it. You wake on clear ground near its stone or center. A region must be visited on foot or by ship before you can choose it.',
     ['station-bunk','guide-housing','guide-shelter'])
   add('maps','Maps, gravity & fast travel',['icon','map'],
     'Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Places → Cities and Teleports show the same public towns for everyone. Pin an unvisited city for directions. Choose Places → Save here to mark an outdoor spot. Teleport requires a lit waystone. Saved spots take you to that stone, except for exact harbor arrivals. Recall returns to your parked ship. Map → Places → Routes lists paid caravans, sailing links and free Agility passes. Depart from cities, towns and harbors.',
     {Teleport:'Lit waystone · Outdoors and out of combat',Supplies:'Guards → City hall · Taxed daily specialty bundles and provincial aid',Recharge:'24 real minutes shared by Teleport, Recall and waystones, even across reloads',Recall:'Return to your ship',Galaxy:'Take off → Ascend → Chart → Warp',Gravity:'Lower gravity lengthens dodges',Vesper:'Shuttle from the capital'},
-    'Find waystones at the main settlements and a few remote crossings. A retired stone keeps its visit and your bookmarks. Travel to that spot on foot. A roadside fire sets a checkpoint when you rest. Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.',
+    'Find waystones at the main settlements and a few remote crossings. A retired stone keeps its visit and your bookmarks. Travel to that spot on foot. A roadside fire sets a local checkpoint unless you have selected a region. Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.',
     ['place-waystone','planet-vesper','quest-drive','ship-launch','ship-orbits','space-cruise','flight-pirate'])
   add('coop','Friends & co-op',['icon','portal'],
-    'On an official world, open the map, choose Teleports and select Trade & raids to visit Lantern Quay. Trade directly with another pilot or pool supplies at your guild bank. For self-hosted co-op, run npm run friends and share the private invitation.',
-    {Menu:'P or Menus → Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Online friends only','Lantern Quay':'Each tree gives one Quay oak and each vein one Tide iron.'},
+    'On World 1 press P and choose Trade beside a name to send a private offer. Review trade shows both sides before you accept. Select a pilot and choose Challenge to duel, or open Duel Arena → Quick match. Choose Wilderness for open PvP. Map → Teleports → Trade & raids takes you to the guild bank at Lantern Quay. For self-hosted co-op, run npm run friends and share the private invitation.',
+    {Menu:'P or Menus → Friends','Heal pair':'Up to 12 HP each',Range:'90 steps in the same area',Cooldown:'30 seconds',Chat:'Nearby players, party or private messages between friends','Lantern Quay':'Each tree gives one Quay oak and each vein one Tide iron.'},
     'The host can read chat. Messages clear on disconnect. You follow the same story as in solo play. Your chapters, decisions and gear stay in your own Friends save. Leave the session to return to solo play.',
     ['shared-frontier','shared-market','shared-guild','shared-wilderness','shared-bank','guide-trials','skill-heal','guide-saves'])
   add('saves','Settings & local saves',['icon','gear'],

@@ -1,3 +1,5 @@
+import {initSlayer,slayerKill} from './slayer-data.js'
+export {hunts} from './slayer-data.js'
 // Append new disciplines after the original cape indices. Their materials
 // use existing stacks, so older inventories and bank slots stay valid.
 export const courses=[
@@ -7,7 +9,7 @@ export const courses=[
   ['Thieving','Advanced','coin','Approach a resident outdoors, then pick pockets. At higher levels crack market tills and bank locks.',
     'Fence trinkets',{ore:1},{coin:4},
     'The quiet quarter','Lift 3 purses or crack locks',3,'Silk gloves','Earn 5 more crowns from each theft.'],
-  ['Slayer','Combat','skull','Take a contract, hunt the specified enemies and collect your pay. At Slayer 12, lure the Pale Collector into the wild.',
+  ['Slayer','Combat','skull','Take a field contract or visit Slayer masters at the landing, village and capital. Hunt the assigned targets to earn marks and advance in rank.',
     'Prepare a lure',{wood:1,shroom:1},{bait:2},
     'The last watch','Finish 2 contracts',2,'Warden’s seal','Earn double contract pay.'],
   ['Prayer','Combat','sun','Offer flowers at a shrine or chapel to protect yourself from incoming blows. Stronger rites last longer.',
@@ -46,7 +48,7 @@ export const bows=[
 const distance=n=>Number.isFinite(n)&&n>=0&&n<200?n:0
 const clean=(n,max=1e9)=>Number.isSafeInteger(n)&&n>0?Math.min(n,max):0
 export function initCourses(s){
-  const old=s.lessons||{},contract=old.contract
+  const old=s.lessons||{}
   const now=Number.isFinite(s.workMinutes)?s.workMinutes:s.minutes||0
   const deadline=(n,max)=>Number.isFinite(n)&&n>0?Math.min(n,now+max):0
   const progress={},claimed={}
@@ -58,9 +60,8 @@ export function initCourses(s){
     steps:distance(old.steps),wake:distance(old.wake),souls:clean(old.souls,99),
     ward:clean(old.ward,20),shade:clean(old.shade,25),curse:old.curse===true,antidote:clean(old.antidote,6),
     voyage:deadline(old.voyage,300),island:clean(old.island,islands.length),discoveries:clean(old.discoveries,2**islands.length-1),
-    catch:clean(old.catch,1000),theft:deadline(old.theft,30),aid:deadline(old.aid,60),
-    contract:typeof contract?.kind==='string'&&Object.hasOwn(hunts,contract.kind)?
-      {kind:contract.kind,count:clean(contract.count,hunts[contract.kind].need)}:null}
+    catch:clean(old.catch,1000),theft:deadline(old.theft,30),aid:deadline(old.aid,60)}
+  initSlayer(s,old)
 }
 export function objective(s,id,n=1){
   const d=s.lessons
@@ -69,19 +70,12 @@ export function objective(s,id,n=1){
 export function wearing(s,id){
   return s.lessons?.equipped===id&&s.lessons.claimed[id]===true
 }
-export const hunts={
-  patrol:{name:'Road patrol',level:1,need:3,pay:24,xp:18,detail:'Defeat 3 monsters.',matches:()=>true},
-  night:{name:'Night watch',level:3,need:3,pay:65,xp:42,detail:'Defeat 3 night demons beyond the firelight.',matches:e=>e.nightborn||e.crawler},
-  elite:{name:'Beyond the border',level:7,need:5,pay:150,xp:96,detail:'Defeat 5 elites, veterans or guardians.',matches:e=>e.elite||e.native?.veteran||e.native?.lair||e.boss||e.champion},
-  quarry:{name:'The Pale Collector',level:12,need:1,pay:260,xp:360,detail:'Use bait in the wild to lure and defeat the Pale Collector, an elite wraith.',matches:e=>e.quarry===true}
-}
+// A respawn is a fresh actor, even when its permanent spawn ID is reused.
+const credited=new WeakSet()
 export function specialistKill(game,e){
   const d=game.s.lessons
-  if(!d||e.gone||e.kind==='cow'||e.kind==='pilot'||e.incident||e.raid)return
+  if(!d||!e||e.gone||e.kind==='cow'||e.kind==='pilot'||e.incident||e.raid||credited.has(e))return
+  credited.add(e)
   d.souls=Math.min(99,d.souls+1)
-  const c=d.contract,hunt=c&&hunts[c.kind]
-  if(!hunt||c.count>=hunt.need||!hunt.matches(e))return
-  c.count++
-  game.train('slayer',hunt.xp+game.rank('slayer')*2)
-  if(c.count===hunt.need)game.emit('toast','Contract complete · Skills → Slayer → Activities')
+  slayerKill(game,e)
 }

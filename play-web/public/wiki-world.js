@@ -22,10 +22,12 @@ import { crawlerAttack, moves } from './enemies.js'
 import { bloomEnemies } from './bloomreach-enemies.js'
 import { frontierPacks, seams, cavePacks } from './frontier-ecology.js'
 import {bestiary,ranges} from './wildlife.js'
+import {raiders} from './raider-roster.js'
 import {champions,ranks} from './lairs.js'
 import {huntDelay} from './respawn.js'
 import {harvestMinutes,harvestRange} from './regrowth.js'
 import { surveys } from './starfields.js'
+import {raidQuests} from './encounter-sites.js'
 
 const sprite=(kind,v=0,r=0)=>['entity',kind,v,r]
 const icon=name=>['icon',name]
@@ -35,6 +37,26 @@ const clock=minutes=>String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(m
 const huntingHours=clock(nightRules.hunt)+'–'+clock(nightRules.dawn)
 
 function surveyWildlife(add){
+  const plunder={
+    bandit:['Bandit camps','Heartwood, star ore or tonic','Amberheart resin'],
+    pirate:['Pirate villages and islands','Star ore, mana potion or aether','Starheart'],
+    skeleton:['Graveyards and islands','Star ore, aether or mana potion','Eclipse pearl'],
+    zombie:['Graveyards','Glowshroom, sunleaf or tonic','Eclipse pearl'],
+    wolfZombie:['Graveyards and islands','Sunleaf, aether or tonic'],
+    dragonZombie:['Islands','Aether, mana potion or tonic','Eclipse pearl']
+  }
+  for(const [i,e] of Object.values(raiders).entries()){
+    const [site,loot,prize]=plunder[e.family]
+    const stats={Rank:e.rank,'Base HP':e.hp,Attack:e.attack,'Base hit':e.damage,
+      Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s',Spoils:loot,Respawn:'5 minutes',
+      Scaling:'48 HP per realm after Bloomreach, plus 76 HP on survey planets.'}
+    if(e.rank>=3&&prize)stats['As site leader']='Two supplies, '+e.rank*4+' extra crowns and a 1 in 6 chance of '+prize+'.'
+    if(e.followUp)stats['Next warning']=e.followUp+' s'
+    if(e.brace)stats.Guard=Math.round(e.brace*100)+'% physical reduction while winding up'
+    add('creature-'+e.id,e.name,'Creatures',sprite('raider',i),site+' · Check the local quests on each planet.',
+      e.hint+(e.bolt&&!e.flies?' Trees and rocks can block the volley.':'')+
+      ' Site leaders rally the pack below 65% health. Other pack members drop an extra supply on one kill in three.',stats)
+  }
   const tactics={
     tuskboar:'Let it line up the horns. Step sideways near a rock or tree. If the charge hits cover, you have a moment to strike.',
     reedstalker:'Wait for the ring to settle and leave the landing zone. The leap only hurts when it touches down.',
@@ -506,6 +528,10 @@ function ships(add){
 
 function quests(add){
   const quest=(key,name,art,location,detail,stats,spoiler)=>add('quest-'+key,name,'Quests',art,location,detail,stats,spoiler)
+  for(const [kind,q] of Object.entries(raidQuests)){
+    quest('raid-'+kind,q.title,icon(q.art),q.type+' · Atlas → Layers → Raids',q.detail,
+      {Objective:q.task,Guard:q.leader,Reward:q.coin+' crowns and '+q.xp+' XP',Limit:'Once on each of the 20 planets'})
+  }
   quest('investigations','Letters from the Abbey',sprite('letter'),'J → Quest log · Four home planets',
     'Visit the Abbey northeast of the capital. Read the sealed letter, then head northwest of the capital to the Garrison to solve the cipher. Follow the hidden passage to the village. You can retry a puzzle. Your final choice on each planet is permanent.',
     {Aid:'Village supplies and 120 Diplomacy XP',Profit:'150 crowns and 120 Thieving XP',Shortcut:'Walk between the Garrison and village once solved'})

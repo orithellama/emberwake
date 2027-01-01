@@ -1,6 +1,7 @@
 import {roamer} from './roaming.js'
 import {surface,hitFlash} from './actors.js'
 import {wildSprite} from './wild-monsters.js'
+import {raiderSprite} from './raiders.js'
 
 // Species definitions live for the entire session. Keep only recent cels
 // across all native species and ranks instead of one permanent sheet each.
@@ -24,7 +25,7 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
   const {color:c,shade:d,shape,crest}=native
   const large=shape==='giant'||shape==='mammoth'
   // Leave headroom for antlers and wing tips without moving the foot origin.
-  const canvas=native.yield?surface(31,19,left):
+  const canvas=native.family==='dragonZombie'?surface(59,52,left,true,2,5):native.yield?surface(31,19,left):
     surface(large?55:native.wild?45:43,large?48:native.wild?42:40,left,true,2,5)
   const {box:b,line:l,poly:p,oval:o,finish}=canvas
   const t=f*PI/6,wind=action==='windup',rush=action==='rush'
@@ -43,7 +44,9 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
     l('Y',4,h+4+lift,10,h+3,17,h+5)
     for(let i=0;i<native.veteran;i++)b('F',6+i*2,h-1+round(lift*(1-i/3)),1,2)
   }
-  if(shape==='cavern'){
+  if(shape==='raider'){
+    raiderSprite(canvas,native,f,action)
+  }else if(shape==='cavern'){
     const v=y-2-(native.flies?3+lift:0),dx=rush?3:0
     const light=wind?'F':c
     if(native.form==='widow'){

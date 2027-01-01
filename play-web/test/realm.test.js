@@ -36,9 +36,9 @@ test('33 workshop recipes unlock through field XP and never award character or s
     assert.equal(g.s.xp,levelXP)
     const after={...g.s.bag,...g.s.workshop}
     for(const [k,n] of Object.entries(gain))assert.equal(after[k]-before[k],n,id)
-    g.train(id,1e6)
+    g.train(id,9_999_999)
     assert.equal(g.rank(id),99)
-    assert.equal(points(g.s,id),48*98*98)
+    assert.equal(points(g.s,id),9_999_999)
   }
   g.s.bag.ore=0
   const snapshot=structuredClone(g.s)

@@ -21,6 +21,7 @@ test('each world has its own timber, minerals, flowers, mushrooms and industry',
   const names=new Set(),economies=new Set()
   for(let n=0;n<20;n++){
     const g=visit(n),s=g.s
+    s.skill.wood=9_999_999
     economies.add(industry(s)[0])
     for(const kind of ['tree','ore','flower','shroom']){
       const id=rawId(s,kind)

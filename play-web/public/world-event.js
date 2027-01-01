@@ -1,25 +1,10 @@
-import {region} from './world.js'
+export {eventSite} from './expedition-chart.js'
 import {champions} from './lairs.js'
 import {landscape} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
 
 const quarter=15*60*1000
 const names=['Ashen Marauder','Starweaver','Comet Drake','Crown of Night']
-const sites=new Map()
-// Use the same quiet clearing every time. The scheduled guardian is
-// independent of the story vault and all sixteen permanent lair flags.
-export function eventSite(seed){
-  if(sites.has(seed))return sites.get(seed)
-  for(let d=4;d<=8;d++)for(let j=-d;j<=d;j++)for(let i=-d;i<=d;i++){
-    if(Math.max(Math.abs(i),Math.abs(j))!==d)continue
-    const z=region(seed,0,i,j)
-    if(z.type!==z.biome)continue
-    const site={i,j,r:0}
-    if(sites.size>=32)sites.clear()
-    sites.set(seed,site)
-    return site
-  }
-}
 export function eventSchedule(now){
   const wave=Math.floor(now/quarter),until=wave*quarter+300000,active=now<until
   const index=active?wave:wave+1

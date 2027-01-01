@@ -41,6 +41,7 @@ Open K and select a skill to see its XP thresholds. Choose Unlocks only to see r
 - **Skills** 36
 - **Levels** 1–99
 - **Level 2** 48 XP
+- **Level 99** 9,999,999 XP
 - **Courier level** Advances separately
 
 At level 2 each of the 33 professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. At levels 10, 25, 50, 75 and 99, most professions unlock batches of 2, 3, 5, 10 and 25. Tailoring and Enchanting raise the lining and rune limits. Combat increases damage, Crafting yields more tonics and Firemaking shortens camp rests.
@@ -164,13 +165,13 @@ Three correct actions in a row earn 110 + 120 + 130 points. Finish layer one wit
 
 ## Friends & co-op
 
-On an official world, open the map, choose Teleports and select Trade & raids to visit Lantern Quay. Trade directly with another pilot or pool supplies at your guild bank. For self-hosted co-op, run npm run friends and share the private invitation.
+On World 1 press P and choose Trade beside a name to send a private offer. Review trade shows both sides before you accept. Select a pilot and choose Challenge to duel, or open Duel Arena → Quick match. Choose Wilderness for open PvP. Map → Teleports → Trade & raids takes you to the guild bank at Lantern Quay. For self-hosted co-op, run npm run friends and share the private invitation.
 
 - **Menu** P or Menus → Friends
 - **Heal pair** Up to 12 HP each
 - **Range** 90 steps in the same area
 - **Cooldown** 30 seconds
-- **Chat** Online friends only
+- **Chat** Nearby players, party or private messages between friends
 - **Lantern Quay** Each tree gives one Quay oak and each vein one Tide iron.
 
 The host can read chat. Messages clear on disconnect. You follow the same story as in solo play. Your chapters, decisions and gear stay in your own Friends save. Leave the session to return to solo play.
@@ -248,7 +249,7 @@ Beacon Hill is sanctioned PvP. Territory fights grant no skull. Return to the vi
 
 ## The Wilderness
 
-Choose Teleports → Wilderness on the map or PvP in Lantern Quay. Confirm with Enter Wilderness. Outside the bank ring, tap a rival to target them. Press Attack or Space to fire. Each hit marks the attacker with a skull for one real hour from the latest hit, even across sign-outs.
+Choose Teleports → Wilderness on the map or PvP in Lantern Quay. Confirm with Enter Wilderness. Outside the bank ring, tap a rival or select Target attacker. Press Attack or Space to approach and fire. Even in retaliation, each hit renews your skull for one real hour across sign-outs. Cease fire to stop, To bank to take shelter or Village to leave.
 
 - **Reach** 96 px
 - **Cooldown** 0.6 seconds

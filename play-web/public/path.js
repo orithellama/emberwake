@@ -102,7 +102,6 @@ function geometry(game,path){
   const maps=new Map(),s=game.s
   const start=pos(s,s)
   const airborne=flying(game)&&s.continent&&path.mode!=='cast'
-  const skiff=canSail(game,'water')
   let barrier=false,cliff=false
   function local(i,j){
     const key=(i-s.i)+9*(j-s.j)
@@ -125,7 +124,7 @@ function geometry(game,path){
         }
       }
     }
-    const index={cell,grid}
+    const index={cell,grid,skiff:canSail(game,'water',cell)}
     maps.set(key,index)
     return index
   }
@@ -133,7 +132,7 @@ function geometry(game,path){
     if(airborne)return true
     const i=tile(x,W),j=tile(y,H)
     if(s.inside&&(i!==s.i||j!==s.j))return false
-    const {cell,grid}=local(i,j)
+    const {cell,grid,skiff}=local(i,j)
     const u=x-W*i,v=y-H*j
     if(cell.continent&&!cell.inside){
       const block=terrainBlock(cell,u,v)
@@ -301,7 +300,7 @@ export function pointTo(game,point,object,cell=game.zone){
     if(monsters.includes(o.kind))mode='fight'
     else if(['rock','stump','peak'].includes(o.kind)||props.includes(o.kind)&&!o.caravan&&!o.story&&!o.relief)mode='approach'
     else mode='use'
-  }else if(!canSail(game,'water')&&surfaceAt(point.x,point.y,cell.seed,cell.r,cell.inside,cell.type==='harbor',cell)==='water')mode='cast'
+  }else if(!canSail(game,'water',cell)&&surfaceAt(point.x,point.y,cell.seed,cell.r,cell.inside,cell.type==='harbor',cell)==='water')mode='cast'
   // A tap on the vertical face has no standing position. Avoid searching
   // thousands of nodes for it, while still routing taps above or below it.
   else if(!flying(game)&&terrainBlock(cell,point.x,point.y)==='cliff'){

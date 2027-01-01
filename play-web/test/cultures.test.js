@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
 import {planetSeed} from '../public/frontier.js'
 import {surveys} from '../public/starfields.js'
 import {culture,dressCitizens} from '../public/cultures.js'
@@ -103,6 +105,7 @@ test('40 additional jobs use local harvests, revisitable letters and mutually ex
   for(const [i,d] of dispatches.entries()){
     let g=world(i)
     const item=rawId(g.s,d.node)
+    if(d.node==='tree')g.s.skill.wood=skillThreshold(woodLevel(item))
     const [,,project,message]=fieldJobs(g)
     titles.add(project.title);titles.add(message.title)
     const needed=2+i%2

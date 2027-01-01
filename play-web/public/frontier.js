@@ -126,6 +126,39 @@ export function returnToOrbit(s){
   return true
 }
 
+// A chosen return point can only reopen an existing surface. Do not invoke
+// the arrival gifts, quest rewards or flight logic when recovering a pilot.
+export function surfaceRecord(s,index){
+  if(index===(s.frontier??-1))return s
+  if(index===-1)return s.campaign
+  if(Number.isInteger(index)&&surveys[index])return s.surfaces?.[index]
+}
+export function resumeSurface(s,index){
+  const next=surfaceRecord(s,index)
+  if(!next||next===s)return false
+  const previous=snapshot(s)
+  // Park the departing surface outdoors, even after a dungeon death.
+  const port=s.parking?.r===s.r?s.parking:{i:0,j:0,x:-94,y:-62}
+  Object.assign(previous,{i:port.i,j:port.j,x:port.x,y:port.y+24,inside:''})
+  delete previous.threshold
+  delete previous.overflight
+  if(onFrontier(s)){
+    s.surfaces??={}
+    s.surfaces[s.frontier]=previous
+  }else s.campaign=previous
+  restore(s,next)
+  if(index===-1){
+    delete s.campaign
+    delete s.frontier
+  }else{
+    delete s.surfaces[index]
+    s.frontier=index
+  }
+  if(s.space)s.space.location=''
+  delete s.inOrbit
+  return true
+}
+
 export function planetStory(s){
   const b=biomes[s.frontier],spec=surveys[s.frontier],w=worlds[s.r]
   const name=s.planetName||spec.type

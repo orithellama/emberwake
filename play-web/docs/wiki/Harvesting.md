@@ -4,11 +4,12 @@
 
 ## Wood, ore & the harvest log
 
-Check the name above the action button. Each tree, fallen log or ore vein gives one piece of that material. Look for Ironbark in the Deep forest, Rainvine in the Orchid jungle and Frostpine in Whitepine Reach. Pick up loose logs for quick campfire fuel.
+Begin with Heartwood in the meadows. Open Skills → Woodcutting to see the trees you can cut, including trees grown in a bed. Each tree, fallen log or ore vein gives one piece of that material. Look for Ironbark in the Deep forest, Rainvine in the Orchid jungle and Frostpine in Whitepine Reach. Pick up loose logs for quick campfire fuel.
 
-- **Tree or vein** 8 base XP on the last strike. Guild copper and iron start at 12 XP.
+- **Tree or vein** Heartwood and ordinary veins start at 8 XP. Harder trees award more Woodcutting XP. Guild copper and iron start at 12 XP.
 - **Log** 8 Woodcutting XP
 - **Tree regrowth** Heartwood takes 2 minutes, Ironbark 3 and Rainvine 4. Look up a material to see its return time.
+- **Trade** Species, local stock and import demand affect timber offers. Merchants can run out of money.
 - **Clock** Shared resources keep growing while you’re offline. Personal timers count active play.
 - **Skill bonus** +1 XP at each of levels 6, 11 and 16 in Woodcutting or Mining.
 - **Equipment** +1 XP per matching tool point, up to 3 XP. Bark splitter adds 1 XP for trees and Ember bearing adds 1 XP for veins.

@@ -1,6 +1,8 @@
-import {ingredientPlan} from './harvests.js'
+import {woodLevel,cuttingBonus} from './harvest-levels.js'
+import {ingredientPlan,harvestCatalogue} from './harvests.js'
 import {workshopMinutes,batchRecipe} from './professions.js'
 import {hunts,islands,bows} from './skill-courses.js'
+import {masterPosts,slayerRanks,familyNames,slayerTrophies} from './slayer-data.js'
 import {routeUnlocks} from './travel-routes.js'
 import {disciplines} from './disciplines.js'
 import {guildQuests,guildRecipes,guildLabel,guildIngredients,ingredientName} from './guild-data.js'
@@ -19,7 +21,9 @@ const bill=cost=>Object.entries(cost).map(([id,n])=>n+' '+guildLabel(id)).join('
 const activities={
   agility:[[1,'Vault forward','Jump 44 px on foot for 12 stamina.']],
   thieving:[[1,'Lift a purse','Approach a villager.'],[3,'Open a market till','Approach a market.'],[8,'Crack a vault lock','Approach a bank.']],
-  slayer:Object.values(hunts).map(h=>[h.level,h.name,h.detail]),
+  slayer:Object.values(hunts).map(h=>[h.level,h.name,(h.master?
+    masterPosts[h.master].location+' · '+slayerRanks[h.rank].name+' rank · ':'Field · ')+h.detail+
+    (h.families?' '+h.families.map(f=>familyNames[f]).join(' · ')+'.':'')+' '+h.marks+' marks.']),
   prayer:[[1,'Light a candle','Offer a flower to protect against 2 hits.'],[4,'Temple vigil','Offer 2 flowers and an aether to protect against 8 hits.']],
   fletching:[[1,'Cut arrows','1 timber → 1 quiver'],[3,'Tip bolts','2 timber and 1 ore → 3 quivers'],[7,'Cut barbed arrows','3 timber, 2 ore and 1 hide → 6 quivers'],
     ...bows.map(r=>[r.level,r.name,bill(r.cost)+' · '+r.xp+' XP. Weapons also require Archery to equip.'])],
@@ -44,6 +48,13 @@ export function skillUnlocks(t,s){
   add(99,t.name+' mastery cape','star','Courier → Awards · Wear this woven cape.')
   if(t.quest){
     add(1,t.quest,'star','Activities · '+t.goal+' to equip '+t.tool+'. '+t.effect)
+    if(t.id==='slayer')for(const post of Object.values(masterPosts)){
+      const rank=slayerRanks[post.rank]
+      add(post.level,post.title,post.art,post.location+' master · '+rank.name+' rank ('+rank.marks+' lifetime marks). '+post.brief)
+    }
+    if(t.id==='slayer')for(const [key,trophy] of Object.entries(slayerTrophies)){
+      add(hunts[key].level,trophy.name,trophy.art,'Complete “'+hunts[key].name+'” once. '+trophy.effect)
+    }
     for(const [n,title,detail] of activities[t.id]||[])add(n,title,t.art,'Activities · '+detail)
     for(const r of routeUnlocks)if(r.skill===t.id)add(r.level,r.name,'map','Map → Places → Routes · Up to '+r.range+' regions.')
     milestones.forEach((level,i)=>{
@@ -123,6 +134,9 @@ export function skillUnlocks(t,s){
   }
   for(const q of guildQuests)if(q.levels[t.id])add(q.levels[t.id],q.title,'mail',
     q.tier+' guild quest · '+q.patron+'. See Guild quests for all requirements.')
+  if(t.id==='woodcutting')for(const m of harvestCatalogue){
+    if(m.node==='tree'&&m.index!==20)add(woodLevel(m.id),m.name,'axe',m.origin+' · '+(8+cuttingBonus(m.id))+' base XP per tree · Loose logs need level 1')
+  }
   if(['woodcutting','mining','herbalism'].includes(t.id)){
     for(const n of [1,2,3])add(1+5*n,t.id==='herbalism'?'+'+n+' per harvest':'+'+n+' XP per '+(t.id==='mining'?'vein':'tree'))
   }

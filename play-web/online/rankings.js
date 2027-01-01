@@ -1,6 +1,6 @@
 import {scoreSkills,skillName} from '../public/score-skills.js'
 import {points} from '../public/professions.js'
-import {skillLevel} from '../public/progression.js'
+import {skillLevel,currentSkillXP} from '../public/progression.js'
 import {acts,campaign} from '../public/kingdoms.js'
 import {guildQuests} from '../public/guild-data.js'
 import {stories} from '../public/lodge-data.js'
@@ -11,7 +11,7 @@ const skillsById=scoreSkills.map(id=>({id,name:skillName(id)}))
 
 export function skillSummary(s){
   return skillsById.map(({id,name})=>{
-    const xp=points(s,id)
+    const xp=currentSkillXP(points(s,id),s.xpCurve)
     return {id,name,level:skillLevel(xp),xp}
   })
 }
@@ -28,7 +28,7 @@ export function publicProgress(s){
   const errands=[0,1,2,3].filter(i=>s.progress?.[i]?.job?.done===true).length
   const royal=Number(s.crown?.stage===8)
   const legends=stories.filter(({id})=>s.ledger?.stories?.[id]?.done===true).length
-  const quests=chapter+guild+errands+royal+legends
+  const quests=chapter+guild+errands+royal+legends+count(s.raidClears,80)
   const commissions=Array.isArray(s.journey?.orders?.steps)?
     s.journey.orders.steps.slice(0,25).reduce((sum,v)=>sum+count(v,5),0):0
   return {skills,total,quests,guild,errands,royal,legends,commissions,chapter,chapters:campaign.length,story,
@@ -71,14 +71,14 @@ export function findRankedPilot(profiles,name){
 }
 
 const projection=`
-        select c.pilot_id, p.name, d.skill, d.mastery, d.professions, d.guild, d.kills,
+        select c.pilot_id, p.name, d."xpCurve", d."raidClears", d.skill, d.mastery, d.professions, d.guild, d.kills,
           jsonb_build_object('xp',d.fishing->'xp','cooking',d.fishing->'cooking') as fishing,
           jsonb_build_object('step',d.journey->'step','orders',jsonb_build_object('steps',d.journey#>'{orders,steps}')) as journey,
           jsonb_build_object('stage',d.crown->'stage') as crown,
           jsonb_build_object('bossKills',d.ledger->'bossKills','stories',d.ledger->'stories','completed',d.ledger->'completed') as ledger,
           jsonb_build_array(d.progress->0->'job',d.progress->1->'job',d.progress->2->'job',d.progress->3->'job') as jobs
         from emberwake.campaigns c join emberwake.pilots p on p.id=c.pilot_id
-        cross join lateral jsonb_to_record(c.data) as d(skill jsonb,mastery jsonb,professions jsonb,guild jsonb,
+        cross join lateral jsonb_to_record(c.data) as d("xpCurve" integer,"raidClears" integer,skill jsonb,mastery jsonb,professions jsonb,guild jsonb,
           kills jsonb,fishing jsonb,journey jsonb,crown jsonb,ledger jsonb,progress jsonb)`
 
 function summary(s){

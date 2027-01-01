@@ -1,4 +1,6 @@
 import {courseById,objective,wearing,hunts,islands,bows} from './skill-courses.js'
+import {masterPosts,slayerRanks,slayerRecord,slayerPay,slayerShop,slayerWorld,completeSlayer} from './slayer-data.js'
+import {nearbyMaster,slayerSites} from './slayer.js'
 import {rank,afford,describe,transfer,points} from './professions.js'
 import {costPlan,ingredientPlan} from './harvests.js'
 import {fitsPack,packFull,adjustStack} from './pack.js'
@@ -66,7 +68,7 @@ export function spiritStrike(g,enemy){
 }
 
 const seconds=(s,time)=>Math.max(0,Math.ceil((time-s.workMinutes)/2))
-const near=(g,kinds)=>!g.s.inside&&g.zone.objects.some(o=>!o.gone&&kinds.includes(o.kind)&&distance(g.s,o)<64)
+const near=(g,kinds)=>!g.s.inside&&g.zone.objects.some(o=>!o.gone&&!o.slayerMaster&&kinds.includes(o.kind)&&distance(g.s,o)<64)
 const landing=g=>!g.s.inside&&g.zone.type==='harbor'
 const dock=g=>landing(g)||!g.s.inside&&g.zone.type==='quays'
 const crossbows=slots.findIndex(slot=>slot.id==='crossbow')
@@ -120,11 +122,19 @@ function buildOffers(g,id){
     }
   }
   if(id==='slayer'){
-    const c=d.contract
+    const c=d.contract,master=nearbyMaster(g),record=slayerRecord(s)
     if(!c)for(const [key,h] of Object.entries(hunts)){
-      add(key,h.name,h.level,h.detail+' Pay · '+h.pay*(bonus?2:1)+' crowns.','',()=>{d.contract={kind:key,count:0}})
+      const {coin,xp,marks}=slayerPay(s,h,bonus)
+      const issue=!h.master?'':record.index<h.rank?'Reach '+slayerRanks[h.rank].name+' rank.':
+        master!==h.master?'Visit '+masterPosts[h.master].title+'.':
+        !slayerSites(s,h).length?'No hunting grounds on this world.':''
+      add(key,h.name,h.level,h.detail+' '+coin+' crowns · '+marks+' marks · '+xp+' XP on completion.',issue,()=>{
+        d.contract=h.master?{kind:key,count:0,world:slayerWorld(s),tally:{}}:{kind:key,count:0}
+        if(s.pin?.quest==='slayer')s.pin=null
+      })
     }else{
       const h=hunts[c.kind],done=c.count>=h.need
+      const {coin,xp,marks}=slayerPay(s,h,bonus)
       const active=c.kind==='quarry'&&activeQuarry(g)
       if(c.kind==='quarry'&&!done){
         const spot=!active&&quarrySpot(g)
@@ -135,13 +145,25 @@ function buildOffers(g,id){
               id:g.zone.key+'@collector',quarry:true,phase:0,alert:g.time+6,elite:{name:'Pale Collector',color:'#bff9ff'}})
           },{bait:1})
       }
-      add('claim','Collect pay',1,h.name+' · '+c.count+'/'+h.need+'. '+h.detail,done?'':'Complete the contract first.',()=>{
-        d.contract=null;objective(s,id);g.train(id,30*h.level)
-      },{},{coin:h.pay*(bonus?2:1)})
-      if(!done)add('abandon','Abandon',1,'Lose this contract’s progress.','',()=>{
+      const issue=!done?'Complete the contract first.':h.master&&master!==h.master?'Return to '+masterPosts[h.master].title+'.':''
+      add('claim','Collect pay',1,h.name+' · '+c.count+'/'+h.need+' · '+coin+' crowns · '+marks+' marks · '+xp+' XP.',issue,()=>{
+        completeSlayer(s,c)
+        objective(s,id);g.train(id,xp)
+        const after=slayerRecord(s)
+        if(after.index>record.index)g.emit('toast','Slayer rank · '+after.rank.name)
+      },{},{coin})
+      if(!done)add('abandon','Abandon',1,'Lose this contract’s progress and reset your streak.','',()=>{
         if(active)active.target.gone=true
         d.contract=null
+        d.slayer.streak=0
+        if(s.pin?.quest==='slayer')s.pin=null
       })
+    }
+    for(const r of slayerShop){
+      add(r.id,r.name,1,r.marks+' marks · '+describe(r.gain),
+        record.balance<r.marks?'Earn '+(r.marks-record.balance)+' more marks.':'',()=>{
+          d.slayer.spent+=r.marks
+        },{},r.gain)
     }
   }
   if(id==='prayer'){

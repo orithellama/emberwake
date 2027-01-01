@@ -12,6 +12,7 @@ import {guildQuests,guildRecipes,guildLabel} from './guild-data.js'
 import {stories} from './lodge-data.js'
 import {thrones} from './mythics.js'
 import {trophies} from './bosses.js'
+import {raidQuests,encounterSites} from './encounter-sites.js'
 
 const seed=413
 function surface(world){
@@ -416,6 +417,15 @@ function sideRoute(p){
 // Register IDs from the same data that generates the catalogue. Resolve the
 // actual directions only when the player opens a page.
 const routes=new Map()
+for(const [kind,q] of Object.entries(raidQuests)){
+  routes.set('quest-raid-'+kind,()=>{
+    const site=encounterSites(surface(0)).find(p=>p.kind===kind)
+    return route('All 20 planets',q.type+' · '+site.name+' '+coordinates([site.i,site.j])+' on Bloomreach',[
+      'Open J → Quest log and track “'+q.title+'” on the current planet.',
+      q.detail,q.leader+'. '+q.finish+'.'
+    ],q.coin+' crowns and '+q.xp+' XP per planet')
+  })
+}
 campaign.forEach((entry,i)=>{
   const build=()=>chapterRoute(i)
   routes.set('kingdoms-chapter-'+(i+1),build)

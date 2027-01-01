@@ -1,3 +1,4 @@
+import {timberValue} from './harvest-levels.js'
 import {borderSeats,layout,hash,monsters,solid,distance} from './world.js'
 import {worlds} from './lore.js'
 import {onFrontier,planetStory} from './frontier.js'
@@ -288,12 +289,13 @@ export function advanceWorld(g){
 function marketRates(s,key,site){
   const a=realm(s)
   const [,output,need]=industry(s),resource=key==='wood'?'tree':key
+  const value=key==='wood'?goods.wood+timberValue(localIngredient(s,key))-timberValue('wood'):goods[key]
   const demand=need===resource?1.32:output===resource?.8:1
   const scarcity=site.v?.rule==='rival'?1.25:site.v?.agreement&&roadOpen(a,site)?0.92:1
   const local=demand*scarcity*(1+(90-site.health)/165)*(a.war?1.18:1)*(domainInfo(s).blockade?1.28:1)
   return (stock,level)=>{
     const favor=clamp(a.rep/600+(level-1)*.003,-.12,.18)
-    const base=goods[key]*local*clamp(1.7-stock*.03,.62,1.7)
+    const base=value*local*clamp(1.7-stock*.03,.62,1.7)
     const buy=Math.max(2,Math.ceil(base*(1-favor)))
     return {buy,sell:Math.min(buy-1,Math.max(1,Math.floor(base*(.55+favor/2))))}
   }

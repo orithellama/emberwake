@@ -1,5 +1,6 @@
 import {shoals} from './fish-species.js'
 import {disciplines} from './disciplines.js'
+import {woodLevel,cuttingBonus} from './harvest-levels.js'
 import {raw,harvestCatalogue} from './harvests.js'
 import {seams} from './frontier-ecology.js'
 import {refinement} from './refining.js'
@@ -42,8 +43,8 @@ function cropStats(id){
 function wildStats({id,node,name,index}){
   const minutes=kind=>harvestMinutes(kind,id)+' min'
   if(index===20&&node==='tree')return {Harvest:'1 '+name+' per log',Return:minutes('log'),Experience:'8 Woodcutting XP'}
-  if(node==='tree')return {Harvest:'1 '+name+' per tree or log',Strikes:'4–5 per tree · 1 action per log',Return:'Tree · '+minutes('tree')+' / Log · '+minutes('log'),
-    Experience:'8–15 Woodcutting XP per tree · 8 per log'}
+  if(node==='tree')return {Woodcutting:'Level '+woodLevel(id)+' · Loose logs at level 1',Harvest:'1 '+name+' per tree or log',Strikes:'4–5 per tree · 1 action per log',Return:'Tree · '+minutes('tree')+' / Log · '+minutes('log'),
+    Experience:(8+cuttingBonus(id))+'–'+(15+cuttingBonus(id))+' Woodcutting XP per tree · 8 per log'}
   if(node==='ore')return {Harvest:'1 '+name+' per vein',Strikes:seams[index-4]?4:3,Return:minutes('ore'),Experience:'8–15 Mining XP'}
   if(index===20)return {Habitat:'No wild patch or growing bed on Vesper'}
   return {Harvest:'1–4 per patch · +1 at Herbalism 6, 11 and 16',Return:minutes(node),Experience:'8 Herbalism XP'}

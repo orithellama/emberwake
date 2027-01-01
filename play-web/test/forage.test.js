@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
 import {generate,layout,areaName,resources,monsters} from '../public/world.js'
 import {landscape,terrainBlock} from '../public/art/continents.js'
 import {footprint} from '../public/art/footprints.js'
@@ -52,6 +54,7 @@ test('a partly cut tree from a denser save can still be finished exactly once',(
   const game=new Game(newGame(413)),z=game.at(-2,1)
   const old=z.objects.find(o=>o.kind==='tree'&&o.gone)
   assert.ok(old)
+  game.s.skill.wood=skillThreshold(woodLevel('ironbark'))
   game.s.chops[old.id]=2
   const loaded=new Game(structuredClone(game.s))
   loaded.jump(z.i,z.j)

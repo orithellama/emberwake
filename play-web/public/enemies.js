@@ -36,7 +36,7 @@ function windup(e,p,t,ux,uy,d,second=false){
   const a=e.aim={x:ux,y:uy,length:Math.min(p.range+8,d+(e.kind==='slime'?3:23)),second}
   // Wounded lair keepers close the gaps in the first pattern. Rotate
   // only when the new warning starts, never while the player dodges.
-  const turn=second&&p.lair&&e.hp<e.max/2
+  const turn=second&&(p.rotate||p.lair&&e.hp<e.max/2)
   const alternate=e.swings%2===1
   if(second&&p.aftershock){
     a.length=0
@@ -146,6 +146,7 @@ function rally(game,e,radius){
   let side=1
   for(const o of game.zone.objects){
     if(o.gone||o===e||o.rival||o.kind==='cow'||o.profile||o.boss||o.champion||o.story||o.native?.lair)continue
+    if(!!o.raider!==!!e.raider||o.raider?.site!==e.raider?.site)continue
     if(!monsters.includes(o.kind)||distance(e,o)>radius||e.native?.faction&&o.native?.faction!==e.native.faction)continue
     o.alert=Math.max(o.alert||0,game.time+2.6)
     o.flankUntil=game.time+1.6
@@ -187,8 +188,13 @@ export function steer(game,e,dt,playerDistance){
       for(const ray of a.rays){
         game.fx.push({bolt:true,x:e.x,y:e.y-9,dx:ray.x,dy:ray.y,speed,ttl,life:ttl,caster:e,color:p.color,damage:p.damage})
       }
-      if(p.followUp&&!a.second&&d<=p.reach)windup(e,p,t,ux,uy,d,true)
-      else recover(e,p,t)
+      // A wounded dragon tracks the dodge a third time. Each salvo is
+      // telegraphed separately, including after a host correction.
+      const third=p.family==='dragonZombie'&&e.hp<e.max/2&&a.second&&!a.third
+      if(p.followUp&&(!a.second||third)&&d<=p.reach){
+        windup(e,p,t,ux,uy,d,true)
+        if(third)e.aim.third=true
+      }else recover(e,p,t)
       game.sound(e.kind==='thornling'?'bow':'staff')
     }else if(p.pulse||a.second&&p.aftershock){
       const hit=burst(game,e,p,e.x+a.x*a.length,e.y+a.y*a.length)
@@ -242,12 +248,13 @@ export function steer(game,e,dt,playerDistance){
     if(!harbor)rally(game,e,68)
   }
   if(active&&!harbor&&!e.rival&&e.hp<e.max){
-    if(e.elite?.name==='Warden'&&!e.called){
+    if(!e.called&&(e.elite?.name==='Warden'||e.raider?.leader&&e.hp<e.max*.65)){
       e.called=true
       rally(game,e,176)
       game.pop(e,'Rally!','#ffc564')
     }
-    if((e.elite||e.native)&&!p.lair&&!e.story&&!e.champion&&!e.incident&&!e.fled&&e.hp<.3*e.max){
+    if((e.elite||e.native)&&!p.lair&&!e.story&&!e.champion&&!e.incident&&!e.fled&&e.hp<.3*e.max&&
+      (!e.raider||p.family==='bandit'||p.family==='pirate')){
       e.fled=true
       e.retreatUntil=t+1.15
       rally(game,e,96)
@@ -288,6 +295,13 @@ export function advanceBolts(game,dt){
   for(const fx of game.fx){
     if(!fx.bolt||fx.life<=0)continue
     const step=dt*(fx.speed||105)
+    // Ground crews fire physical volleys. Trees, wreckage and gravestones
+    // provide cover, while flying dragons can breathe fire above them.
+    if(fx.caster?.raider&&!fx.caster.native.flies&&
+      hitsBase(game.zone,fx.x,fx.y+9,fx.x+fx.dx*step,fx.y+9+fx.dy*step,true,1)){
+      fx.life=0
+      continue
+    }
     if(game.zone?.cavern&&!clearGallery(game.zone.cavern,fx.x,fx.y+9,fx.x+fx.dx*step,fx.y+9+fx.dy*step)){
       fx.life=0
       continue

@@ -6,7 +6,7 @@ import {once} from 'node:events'
 import {chromium} from 'playwright'
 
 const port='4378',origin='http://127.0.0.1:'+port,errors=[]
-const server=fork(new URL('../server.js',import.meta.url),['--online-local','--dist'],{silent:true,env:{PORT:port}})
+const server=fork(new URL('../server.js',import.meta.url),['--online-local',...process.env.DUEL_SOURCE?[]:['--dist']],{silent:true,env:{PORT:port}})
 server.stderr.pipe(process.stderr)
 let browser
 const button=(page,name)=>page.getByRole('button',{name})
@@ -37,7 +37,17 @@ try{
   })
   browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--enable-unsafe-swiftshader']})
   const [a,b]=await Promise.all([pilot('Fennec',1220),pilot('Falcon',820)])
+  await button(a,'Challenge').waitFor()
+  for(const p of [a,b]){
+    await button(p,'‹ Teleports').waitFor()
+    await p.keyboard.press('Escape')
+    await p.keyboard.press('p')
+  }
+  await a.getByRole('button',{name:'Falcon',exact:true}).click()
   await button(a,'Challenge').click()
+  await a.getByText('Waiting for Falcon…').waitFor()
+  await b.locator('.pilotRequests').getByRole('button',{name:'Review duel'}).click()
+  await button(b,'‹ Players').waitFor()
   await button(b,'Accept').click()
   for(let turn=1;turn<=4;turn++){
     await a.getByText('Round '+turn+'/9').waitFor()
@@ -47,6 +57,26 @@ try{
   }
   await a.getByText('Victory · Knockout',{exact:true}).waitFor()
   await b.getByText('Defeat · Knockout',{exact:true}).waitFor()
+  await button(a,'Rematch · Practice').click()
+  await b.getByText('Fennec wants a rematch!').waitFor()
+  await button(b,'Accept').click()
+  await a.getByText('Round 1/9').waitFor()
+  await a.keyboard.press('1')
+  await a.getByText('Locked in · strike').waitFor()
+  await b.keyboard.press('2')
+  await b.getByText('Round 2/9').waitFor()
+  await button(b,'Yield').click()
+  for(const p of [a,b])await button(p,'Back to challengers').click()
+  await button(a,'Quick match').click()
+  await button(a,'Cancel search').click()
+  await button(a,'Quick match').click()
+  await a.getByText('Finding a rival…').waitFor()
+  await button(b,'Quick match').click()
+  for(const p of [a,b]){
+    await p.getByText('Round 1/9').waitFor()
+    assert.equal(await p.locator('.pitBanner strong').textContent(),'Practice')
+  }
+  await button(a,'Yield').click()
   const page=await browser.newPage({viewport:{width:420,height:500}})
   page.on('pageerror',error=>errors.push(error.message))
   page.setDefaultTimeout(21000)
@@ -68,7 +98,7 @@ try{
   await page.waitForTimeout(200)
   assert.equal(await page.evaluate(()=>before.row===document.querySelector('#scores tr')),true)
   assert.deepEqual(errors,[])
-  console.log('Two pilots, four rounds, knockout, ranked wins, silent updates and retained focus passed.')
+  console.log('Two pilots, knockout, rematch, keyboard moves, quick match, rank protection and retained focus passed.')
 }finally{
   await browser?.close()
   if(server.exitCode===null){

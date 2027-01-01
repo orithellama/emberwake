@@ -1,3 +1,4 @@
+import {woodLevel} from './harvest-levels.js'
 import {moves} from './enemies.js'
 import {localCargo} from './cargo.js'
 import {raw,rawId,planetIndex,costPlan} from './harvests.js'
@@ -77,7 +78,7 @@ export function offer(s,p,id){
   const item=raw[id],node=item?.node??basic[id]
   if(!node||(!Object.hasOwn(basic,id)&&!Object.hasOwn(raw,id))||!s.bag[id]||id===rawId(s,node)||item?.index===planetIndex(s))return
   const wanted=industry(s)[2]===node
-  const unit=wanted?3:1
+  const unit=(wanted?3:1)+(node==='tree'?Math.floor(woodLevel(id)/8):0)
   return {id,node,wanted,unit,can:present(s,p)&&!p.v.mode&&p.v.reserve>=unit&&
     (s.money[localMint(s)]||0)+unit<=1e9}
 }

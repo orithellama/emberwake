@@ -4,11 +4,14 @@ import {rank,trades,label} from './professions.js'
 import {skillName} from './score-skills.js'
 import {pad} from './airfield.js'
 import {guildSites} from './guild.js'
-import {rawId} from './harvests.js'
+import {rawId,harvestStack,available} from './harvests.js'
+import {woodBlock,woodLevel} from './harvest-levels.js'
 import {nativeCrops,plots,plotLabel} from './nursery.js'
 import {habitat} from './frontier-ecology.js'
 import {waterKind} from './art/continents.js'
 import {rodWorld} from './fishing.js'
+import {masterAt,slayerSites} from './slayer.js'
+import {slayerTarget} from './slayer-data.js'
 
 // Look up existing facilities and contracts. Opening the atlas must never
 // generate a playable zone, reveal fog, or advance a trade or a quest.
@@ -29,6 +32,40 @@ function waterIn(z){
     if(waterKind(z,x,y))return true
   }
   return false
+}
+
+// Directions are relative to the center of the landing. Loose logs of
+// any species need only level 1. Standing trees have individual gates.
+function timberGuide(s,landing){
+  const need=Math.max(0,2-available(s,'wood'))
+  const ready='You have two timber.'
+  if(!landing)return {
+    wood:'Pick up fallen logs for 8 Woodcutting XP each, or chop a tree within your level.',
+    fire:need?'Gather '+need+' fallen '+(need===1?'log.':'logs.'):ready
+  }
+  const logs=[],trees=[]
+  for(const o of landing.objects){
+    if(o.gone||o.story)continue
+    if(o.kind==='log')logs.push(o)
+    if(o.kind==='tree'){
+      const id=harvestStack(s,o)
+      if(!woodBlock(s,id))trees.push({x:o.x,y:o.y,id,level:woodLevel(id)})
+    }
+  }
+  trees.sort((a,b)=>b.level-a.level)
+  const where=o=>(Math.abs(o.y)<45?'':o.y<0?'north':'south')+(Math.abs(o.x)<45?'':o.x<0?'west':'east')||'center'
+  const fallen=n=>'Pick up '+(n===1?'a fallen log':'fallen logs')+' ('+logs.slice(0,n).map(where).join(', ')+')'
+  const chop=o=>'Chop '+label(o.id)+' ('+where(o)+')'
+  const wait='Wait for fallen logs to return.'
+  const wood=[]
+  if(logs.length)wood.push(fallen(logs.length)+' for 8 Woodcutting XP each.')
+  if(trees.length)wood.push(chop(trees[0])+' at Woodcutting '+trees[0].level+'. The last chop grants XP.')
+  const fire=[]
+  if(!need)fire.push(ready)
+  if(need&&logs.length)fire.push(fallen(Math.min(need,logs.length))+'.')
+  for(const tree of trees.slice(0,Math.max(0,need-logs.length)))fire.push(chop(tree)+'.')
+  if(need>logs.length+trees.length)fire.push(wait)
+  return {wood:wood.join(' ')||wait,fire:fire.join(' ')}
 }
 
 export function skillDestinations(game,hunt,water){
@@ -69,8 +106,9 @@ export function skillDestinations(game,hunt,water){
     add('construction',here(site.i,site.j),status+work.name+' · '+work.detail+' · War & aid → Public works')
     list.at(-1).work=work
   }
-  add('woodcutting',harbor,'Fell the trees around the landing. The last chop grants Woodcutting XP and one piece of timber.')
-  add('fire',harbor,'Gather two pieces of timber. Move to clear, dry ground and choose Craft → Camp → Light a campfire for 15 Firemaking XP.')
+  const timber=timberGuide(planet,game.zones?.get(harbor.key))
+  add('woodcutting',harbor,timber.wood)
+  add('fire',harbor,timber.fire+' On clear, dry ground choose Craft → Camp → Light a campfire for 15 Firemaking XP.')
   add('mining',guild?here(...guildSites.copper):harbor,guild?
     'Mine the guild copper seams west of the landing. The final strike gives 12 base Mining XP.':
     'Mine '+ore+' near the landing. The final strike gives 8 base Mining XP.')
@@ -93,11 +131,20 @@ export function skillDestinations(game,hunt,water){
   add('swordsmanship',hunting,'Land sword strikes on the local patrol. Hits train Swordsmanship even before the enemy falls.')
   add('archery',hunting,'Hit a patrol with a bow or crossbow. Each hit trains Archery.')
   add('marksmanship',hunting,'Draw your pistol in Skills → Marksmanship → Activities. Gun hits train Marksmanship.')
-  const contract=s.lessons?.contract?.kind
-  add('slayer',hunting,contract==='quarry'?'In Skills → Slayer → Activities, spend one bait to lure the Pale Collector in the wild.':
+  const task=slayerTarget(s),contract=task?.id
+  const master=task?.done&&task.master&&masterAt(s,task.master)
+  const pinnedMaster=!task&&s.pin?.quest==='slayer'&&s.pin.r===s.r&&['harbor','village','city']
+    .map(key=>masterAt(s,key)).find(m=>m.i===s.pin.i&&m.j===s.pin.j)
+  const grounds=slayerSites(s,task)
+  const target=grounds.find(p=>s.pin?.quest==='slayer'&&s.pin.i===p.i&&s.pin.j===p.j)||grounds[0]
+  if(pinnedMaster)add('slayer',here(pinnedMaster.i,pinnedMaster.j),'Visit '+pinnedMaster.name+' near the main road. '+pinnedMaster.title+' · '+pinnedMaster.brief)
+  else if(master)add('slayer',here(master.i,master.j),task.name+' complete. Talk to Slayer master '+master.name+' near the main road to collect your pay.')
+  else if(target)add('slayer',here(target.i,target.j),task.name+' · '+task.count+' / '+task.need+' · '+target.name+' · '+target.targets+'. Open Skills → Slayer → Activities for more hunting grounds.')
+  else add('slayer',hunting,task?.done?'Contract complete. Collect your pay in Skills → Slayer → Activities.':
+    contract==='quarry'?'In Skills → Slayer → Activities, spend one bait to lure the Pale Collector in the wild.':
     contract==='night'?'Hunt night demons beyond the firelight. Collect your pay in Skills → Slayer → Activities.':
     contract==='elite'?'Hunt five veterans, elites or guardians. Use Train → Hunts to locate veterans. Collect your pay in Skills → Slayer → Activities.':
-    'Accept Road patrol in Skills → Slayer → Activities. Defeat three monsters and collect your pay there.')
+    'Accept Road patrol in Skills → Slayer → Activities and defeat three monsters. Visit Masters to track a landing, village or capital contract.')
   add('necromancy',hunting,'Defeat a monster for a soul fragment. In Skills → Necromancy → Activities, bind a shade to strike alongside you.')
   add('agility',haven,'Travel here on foot outdoors. Every 200 pixels earns Agility XP. See Map → Places → Routes for shortcuts.')
   const theft=rank(s,'thieving')
@@ -105,7 +152,7 @@ export function skillDestinations(game,hunt,water){
     theft>=3?'Stand near the market. In Skills → Thieving → Activities, open a market till for 36 XP.':
     'Stand near a villager. In Skills → Thieving → Activities, lift a purse. Wait 15 seconds of play before trying again.')
   add('prayer',harbor,'Gather one '+bloom+'. Stand by the waystone west of the ship and light a candle in Skills → Prayer → Activities.')
-  add('fletching',harbor,'Fell a tree. Choose Skills → Fletching → Activities → Cut arrows to make a quiver for 12 XP.')
+  add('fletching',harbor,'Bring one timber from a fallen log or an unlocked tree. Choose Skills → Fletching → Activities → Cut arrows to make a quiver for 12 XP.')
   add('sailing',harbor,'Choose Skills → Sailing → Activities and launch a fishing boat for two timber. Return to unload your catch after 30 seconds of play.')
   add('medicine',harbor,'Gather one '+bloom+'. While hurt, choose Skills → Medicine → Activities → Apply bandage for 12 XP.')
   add('magic',hunting,'Equip a staff or wand and hit a patrol with spells. Each Magic level raises maximum mana.')

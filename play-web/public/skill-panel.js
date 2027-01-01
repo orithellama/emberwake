@@ -9,6 +9,8 @@ import {ingredientPlan} from './harvests.js'
 import {courseById} from './skill-courses.js'
 import {activities as offers,performActivity} from './specialist-skills.js'
 import {skills} from './game.js'
+import {slayerPanel} from './slayer-panel.js'
+import {slayerRecord,slayerTarget,hunts} from './slayer-data.js'
 
 // The other eight field and weapon skills already back a profession.
 const field=[
@@ -113,6 +115,12 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     }
     const notes=node('skillNotes')
     notes.append(xp,node('skillDescription',t.desc))
+    if(t.id==='slayer'){
+      const record=slayerRecord(s),task=slayerTarget(s)
+      notes.append(node('skillLabel',record.rank.name+' · '+record.balance+' marks'),
+        node('skillRecipe',record.total+' contracts · Streak '+record.streak))
+      if(task)notes.append(node('slayerDetail',task.name+' · '+task.count+' / '+task.need))
+    }
     if(t.quest){
       const count=t.id==='marksmanship'?Math.min(t.need,t.xp):s.lessons.progress[t.id]
       const reward=s.lessons.claimed[t.id]?t.tool+(s.lessons.equipped===t.id?' · Equipped':' · Unlocked'):
@@ -154,24 +162,27 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     detail.replaceChildren(open,top,notes,actions)
     if(guide)showGuide(t,milestones,open)
   }
-  function showActivities(t,message='',scroll=0){
+  function showActivities(t,message='',scroll=0,view={}){
     stage.querySelector('.levelGuide')?.remove()
     const book=el('section','levelGuide skillActivities'),tools=node('levelTools'),list=node('levelList')
     const equipped=courseById[s.lessons.equipped]
-    const notice=node('activityStatus',message||'Field tool · '+(equipped?.tool||'None equipped'))
+    const notice=node('activityStatus',message||(t.id==='slayer'?'':'Field tool · '+(equipped?.tool||'None equipped')))
     notice.setAttribute('role','status')
     tools.append(node('levelHeading','Activities'),btn('Levels 1–99',()=>{
       book.remove()
       inspect(t,true)
     },''))
-    for(const offer of offers(game,t.id)){
+    const items=offers(game,t.id)
+    function offerRow(offer){
       const row=node('levelEntry'),meta=node('levelMeta')
       const doIt=btn(offer.name,()=>{
         if(!book.isConnected)return
         const error=performActivity(game,t.id,offer.key)
         const xp=progress(s,t.id).xp-t.xp
         game.skillGuide=t.id
-        game.skillActivity={message:error||offer.name+' ✓'+(xp?' · +'+xp+' XP':''),scroll:list.scrollTop}
+        const changed=t.id==='slayer'&&!error&&(hunts[offer.key]||['claim','abandon'].includes(offer.key))
+        const result=changed&&hunts[offer.key]?'Accepted · '+offer.name:offer.name+' ✓'
+        game.skillActivity={message:error||result+(xp?' · +'+xp+' XP':''),scroll:changed?0:list.scrollTop,view:changed?{tab:'jobs'}:view}
         openPanel('skills')
       },'action')
       doIt.disabled=!!offer.issue
@@ -180,10 +191,17 @@ export function skillPanel(game,body,{btn,el,openPanel}){
       row.append(meta,node('levelInfo',offer.description))
       if(offer.bill)row.append(node('activityCost',offer.bill))
       if(offer.issue)row.append(node('activityIssue',offer.issue))
-      if(offer.key==='reward'&&!offer.issue)list.prepend(row)
-      else list.append(row)
+      return row
     }
-    book.append(tools,notice,list)
+    if(t.id==='slayer')slayerPanel(game,{book,tools,list,notice,btn,el,meter,items,offerRow,view})
+    else{
+      for(const offer of items){
+        const row=offerRow(offer)
+        if(offer.key==='reward'&&!offer.issue)list.prepend(row)
+        else list.append(row)
+      }
+      book.append(tools,notice,list)
+    }
     stage.append(book)
     list.tabIndex=0
     list.scrollTop=scroll
@@ -298,7 +316,7 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     const t=rows.find(t=>t.id===game.skillGuide)
     delete game.skillGuide
     if(t)inspect(t,true)
-    if(t?.quest&&game.skillActivity)showActivities(t,game.skillActivity.message,game.skillActivity.scroll)
+    if(t?.quest&&game.skillActivity)showActivities(t,game.skillActivity.message,game.skillActivity.scroll,game.skillActivity.view)
     delete game.skillActivity
   }
 }

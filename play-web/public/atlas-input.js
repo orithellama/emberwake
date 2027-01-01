@@ -1,6 +1,6 @@
 import {takePassage,travelModes} from './passage.js'
 import {pad} from './airfield.js'
-import {editPoint,savePoint,location} from './waypoints.js'
+import {editPoint,savePoint,location,setRevival} from './waypoints.js'
 import {hasCouncil} from './city-hall.js'
 import {worlds} from './lore.js'
 import {W,H,zoneKey,region} from './world.js'
@@ -16,7 +16,7 @@ export function atlasCommand(action,point,name=''){
 
 export function validAtlasCommand(a){
   const [,action,ref,name]=a
-  if(a.length!==4||!['passage','travel','save','rename','remove','pin','unpin'].includes(action)||
+  if(a.length!==4||!['respawn','passage','travel','save','rename','remove','pin','unpin'].includes(action)||
      !Array.isArray(ref)||typeof name!=='string'||name.length>32)return false
   if(action==='unpin')return !ref.length&&!name
   if(!ref.length)return action==='save'
@@ -24,7 +24,7 @@ export function validAtlasCommand(a){
   if(!Number.isInteger(r)||!worlds[r]||!Number.isInteger(i)||!Number.isInteger(j)||
      Math.abs(i)>1e7||Math.abs(j)>1e7)return false
   if(action==='passage')return ref.length===3&&travelModes.includes(name)
-  if(action==='pin')return ref.length===3&&!name
+  if(action==='pin'||action==='respawn')return ref.length===3&&!name
   if(ref.length===3)return action==='travel'||action==='save'
   return ref.length===5&&Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=W/2&&Math.abs(y)<=H/2
 }
@@ -52,6 +52,7 @@ export function applyAtlasCommand(game,[,action,ref,name]){
   if(!ref.length)return savePoint(game,name)
   const [r,i,j,x,y]=ref
   let point={r,i,j}
+  if(action==='respawn')return ref.length===3&&!name&&setRevival(game,point)
   if(action==='passage')return ref.length===3&&takePassage(game,point,name)
   if(ref.length===5){
     const saved=s.waypoints.find(p=>p.r===r&&p.i===i&&p.j===j&&p.x===x&&p.y===y)

@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, newGame } from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
+import {harvestStack} from '../public/harvests.js'
 import { buildIssue, clearObstacle, placeCamp, packCamp, tickCamp, populateCamp, useCamp, buildPages } from '../public/build.js'
 import { nightState } from '../public/night.js'
 import { landscape, onRoute } from '../public/art/continents.js'
@@ -70,7 +73,8 @@ test('chopped stumps persist until paid clearance, and the exact same ground sup
   const tree=g.zone.objects.find(o=>!o.gone&&o.kind==='tree'&&o.x===152)
   const {x,y,id}=tree
   Object.assign(g.s,{x:x-32,y})
-  while(tree.kind==='tree'&&tree.cuts<tree.hardness){g.cd=0;g.gather(tree)}
+  g.s.skill.wood=skillThreshold(woodLevel(harvestStack(g.s,tree)))
+  for(let n=0;n<tree.hardness;n++){g.cd=0;g.gather(tree)}
   assert.equal(tree.kind,'stump')
   const loaded=game(structuredClone(g.s)),s=loaded.s
   const stump=loaded.zone.objects.find(o=>o.id===id)

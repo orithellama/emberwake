@@ -25,6 +25,8 @@
 .frontBody .actions input{width:auto}
 .frontBody .marketForm{display:grid;grid-template-columns:auto 1fr minmax(72px,100px);gap:7px;align-items:center;margin:10px 0}
 .frontBody .marketForm input{min-width:0}
+.frontBody .tradePreview:not(:empty){margin:7px 0;padding:7px 10px;border-left:3px solid var(--lip);background:var(--ink);color:var(--cream)}
+.frontBody[inert]{opacity:.72}
 .frontBody .row{padding-block:7px}
 .frontBody .marketChart{display:block;width:100%;height:auto;margin:8px 0;border:1px solid var(--lip);border-radius:5px}
 .houseVisit{display:block;width:min(100%,560px);height:auto;margin:8px auto;cursor:crosshair;image-rendering:pixelated;border:2px solid var(--lip)}

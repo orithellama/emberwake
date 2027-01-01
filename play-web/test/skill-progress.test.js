@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {woodBlock} from '../public/harvest-levels.js'
+import {harvestStack} from '../public/harvests.js'
 import {practice,progress,xpCap} from '../public/professions.js'
 import {supply} from '../public/adventure.js'
 import {makeGuild} from '../public/guild.js'
@@ -50,7 +52,8 @@ test('processing wood trains the chosen skill and preserves prior ranks across s
 
 test('completed harvests unlock workshops and repeated recipes cannot train',()=>{
   const game=new Game(newGame(10)),s=game.s
-  const tree=game.zone.objects.find(o=>o.kind==='tree')
+  const tree=game.zone.objects.find(o=>o.kind==='tree'&&!o.gone&&!woodBlock(s,harvestStack(s,o)))
+  assert.ok(tree)
   const read=()=>progress(s,'woodcutting')
   for(let i=0;i<tree.hardness;i++){
     assert.equal(read().xp,0)

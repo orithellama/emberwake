@@ -20,7 +20,7 @@ test('survey journals and settlements use local names and progress on every plan
     const [main,...entries]=questEntries(g)
     assert.equal(main.id,'main')
     assert.equal(main.title,campaignTitle)
-    assert.deepEqual(entries.map(o=>o.id),['local','scan','dispatch'])
+    assert.deepEqual(entries.map(o=>o.id),['local','scan','dispatch',...['bandits','pirates','graveyard','island'].map(kind=>'raid-'+(i+4)+'-'+kind)])
     assert.deepEqual(entries[0].target,g.goals.village)
     assert.equal(entries[0].done,false)
     g.p.letter=true

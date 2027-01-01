@@ -11,6 +11,7 @@ import {trophies,surveyBosses} from './bosses.js'
 import {contractEntry} from './contracts.js'
 import {crownNote} from './crown.js'
 import {expeditionEntries} from './expeditions.js'
+import {raidEntries} from './encounter-sites.js'
 import {fieldEntries,guideEntries} from './field-guide.js'
 import {realm,incident,incidentPrize} from './realms.js'
 import {label} from './professions.js'
@@ -50,7 +51,7 @@ export function questEntries(game){
     main.rewards.push(['relic',worlds[e.world].sigil],[trophy.icon,trophy.name])
     main.bonus=trophy.power
   }
-  return [main,...(onFrontier(s)?localQuests(game):realmQuests(game)),...sideJournal(game)]
+  return [main,...(onFrontier(s)?localQuests(game):realmQuests(game)),...sideJournal(game),...raidEntries(game)]
 }
 
 function realmQuests(game){

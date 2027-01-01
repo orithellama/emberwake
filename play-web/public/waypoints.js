@@ -1,3 +1,4 @@
+import {surfaceRecord} from './frontier.js'
 import {pad} from './airfield.js'
 import {W,H,zoneKey,areaAt,areaName,isThreat,distance,hash,region,generate} from './world.js'
 import {announce} from './realms.js'
@@ -155,6 +156,45 @@ export function travelBlock(game,target){
   return ''
 }
 
+// Map choices carry tile IDs only. The server chooses the title, planet
+// and safe ground from the actual visited surface, including parked ones.
+export function revivalSurface(s,p){
+  if(!validTile(p)||!Number.isInteger(p.surface)||p.surface< -1)return
+  const data=surfaceRecord(s,p.surface)
+  if(!data||p.surface!==-1&&p.r!==data.r)return
+  if(data.seen?.[key(p)]===true)return data
+}
+export function setRevival(game,{r,i,j},surface=game.s.frontier??-1){
+  const {s}=game,p={surface,r,i,j},data=revivalSurface(s,p)
+  if(!data||s.inOrbit||s.flight||game.fallen||s.hp<=0)return false
+  const view={...data,frontier:surface<0?undefined:surface}
+  const name=location(view,p).name+' · '+(view.planetName||worlds[r].name)
+  s.revival={...p,name}
+  game.emit('save')
+  game.emit('toast','Respawn set · '+name)
+  return true
+}
+export function revivalHere(s,p,surface=s.frontier??-1){
+  return s.revival?.surface===surface&&sameTile(s.revival,p)
+}
+export function revivalOptions(s){
+  const list=[]
+  for(const surface of new Set([s.frontier??-1,-1,...Object.keys(s.surfaces||{}).map(Number)])){
+    const data=surfaceRecord(s,surface)
+    if(!data)continue
+    const view={...data,frontier:surface<0?undefined:surface}
+    for(const id of Object.keys(data.seen).reverse()){
+      if(!id.endsWith(':'))continue
+      const [r,i,j]=id.split(':').map(Number),p={r,i,j,surface}
+      if(key(p)===id&&revivalSurface(s,p))list.push({...p,name:location(view,p).name,world:view.planetName||worlds[r].name})
+    }
+  }
+  return list
+}
+export function revivalLanding(game,p){
+  const a=currentStone(game.s,p)
+  return landing(game,{r:p.r,i:p.i,j:p.j,x:a?.x??0,y:a?.y??(p.i||p.j?0:-42)})
+}
 export function landing(game,p){
   const {s}=game,origin=s.r
   // Build the destination with its own active events and quest state. Do

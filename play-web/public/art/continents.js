@@ -1,4 +1,5 @@
 import {climateSample} from '../geography.js'
+import {encounterSite} from '../encounter-land.js'
 import {onStreet} from './footprints.js'
 import {trails} from './trails.js'
 import {watershed} from './watershed.js'
@@ -158,6 +159,7 @@ function field(z){
   if(saved)return saved
   const seed=hash(z.worldSeed,z.r,15),realm=z.r
   const archipelago=z.frontier===0||z.frontier===14
+  const raid=encounterSite(z)
   const zones=new Map(),sites=new Map(),nodes=new Map()
   // Nearby cell offsets fit compact integer keys. The climate calculation
   // reads these maps multiple times per node, including on sparse charts.
@@ -287,6 +289,29 @@ function field(z){
           38-Math.hypot(Math.max(0,Math.abs(px)-160),py-112))
       }
       open=Math.max(home,Math.min(island,inlet))
+    }
+    // The pirate port and its offshore island share one navigable sound.
+    // Both sides evaluate the channel in port coordinates, including the
+    // sampling lattice across the seam. Fade back before the outer edges.
+    if(raid){
+      const u=x-X,v=y-Y
+      const bay=raid.kind==='pirates'||raid.kind==='island'
+      const a=u+(raid.kind==='island'?W:0)
+      const fade=Math.min(1,(201-Math.abs(v))/28,bay?Math.min(a+265,W+265-a)/33:(260-Math.abs(u))/30)
+      if(fade>0){
+        const beach=patch*10+grain*4
+        const natural=Math.max(open,home)
+        let ground=Math.max(natural,166-Math.hypot(u*.72,v)+beach)
+        if(bay){
+          const quay=162-Math.hypot((a+24)*.74,v)+beach
+          const cay=143-Math.hypot((a-W)*.76,v)+beach+9*Math.sin(v/33)
+          const sound=Math.hypot((a-459)*.48,v)-205+beach
+          ground=Math.max(quay,cay,Math.min(natural,sound),-51)
+        }
+        open=lerp(natural,ground,smooth(fade))
+        home=lerp(home,Math.min(open,80),smooth(fade))
+        if(bay)home=Math.min(home,open)
+      }
     }
     const n={
       climate,biome:archipelago?(z.frontier===14?3:biomeIndex%2?1:5):biomeIndex,lawn,

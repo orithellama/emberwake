@@ -19,6 +19,7 @@ import {siteArt} from './art/ocean.js'
 import {cavernGate} from './art/caverns.js'
 import {frontierPacks,seams,cavePacks} from './frontier-ecology.js'
 import {bestiary} from './wildlife.js'
+import {raiders} from './raider-roster.js'
 import {champions} from './lairs.js'
 import {frontierSprite} from './art/frontier-fauna.js'
 import {guardianSprite} from './art/guardians.js'
@@ -62,8 +63,8 @@ export function wikiArt(kind,variant=0,realm=0){
     return img
   }
   const boss=Object.hasOwn(bosses,k)&&bosses[k][variant]
-  if(boss||k==='cavern'||k==='native'||k==='seam'||k==='wild'||k==='lair'){
-    const native=boss?null:k==='cavern'?cavePacks[variant]:k==='lair'?champions[realm][variant]:k==='wild'?bestiary[realm][variant]:k==='seam'?seams[variant]:frontierPacks[variant][realm]
+  if(boss||k==='raider'||k==='cavern'||k==='native'||k==='seam'||k==='wild'||k==='lair'){
+    const native=boss?null:k==='raider'?Object.values(raiders)[variant]:k==='cavern'?cavePacks[variant]:k==='lair'?champions[realm][variant]:k==='wild'?bestiary[realm][variant]:k==='seam'?seams[variant]:frontierPacks[variant][realm]
     // A card and its open article coexist. Keep the shared sprite in the
     // renderer cache and give each DOM container an independent canvas.
     const frame=boss?guardianSprite(boss,2):frontierSprite(native,2),image=document.createElement('canvas')

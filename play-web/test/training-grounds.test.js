@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {monsters} from '../public/world.js'
 import {trainingGrounds} from '../public/frontier-ecology.js'
+import {raiderGroup} from '../public/raiders.js'
 import {planetSeed} from '../public/frontier.js'
 import {surveys} from '../public/starfields.js'
 
@@ -19,6 +20,7 @@ test('training previews match the ordinary spawns on all 20 worlds and leave the
     assert.equal(game.zones.size,loaded)
     assert.ok(pack(game.zone).every(e=>!e.native?.veteran))
     for(const [index,{z,low,high}] of sites.entries()){
+      assert.equal(raiderGroup(z),null)
       const enemies=pack(game.at(z.i,z.j))
       assert.ok(enemies.length>=2)
       assert.ok(low>220)

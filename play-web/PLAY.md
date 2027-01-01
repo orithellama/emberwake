@@ -364,11 +364,11 @@ Open **J → Guild quests → Hunter lodge**. Accept **The broken fence** on Blo
 
 ### Train your skills
 
-Press **K** or tap your portrait. Choose one of 27 skills to see field activities and every XP threshold from level 1 to 99. Choose **Unlocks only** to browse rewards or **My level** to return to your progress. Search the wiki for **Skills and training** to browse all four groups.
+Press **K** or tap your portrait. Choose one of 36 skills to see field activities and every XP threshold from level 1 to 99 (9,999,999 XP). Choose **Unlocks only** to browse rewards or **My level** to return to your progress. Search the wiki for **Skills and training** to browse all four groups.
 
-Direct hits give **3 weapon skill XP**. Bows, crossbows and guns train Archery. Earn an extra point for every 4 HP removed from elites, 5 from bosses, lair keepers or veterans, or 12 from other native creatures with at least 100 maximum HP. The bonus counts whole groups per hit. Overkill and damage over time give no bonus. For example, a 60 HP hit on an elite earns 18 XP.
+Direct hits give **3 weapon skill XP**. Bows and crossbows train Archery. Guns train Marksmanship. Earn an extra point for every 4 HP removed from elites, 5 from bosses, lair keepers or veterans, or 12 from other native creatures with at least 100 maximum HP. The bonus counts whole groups per hit. Overkill and damage over time give no bonus. For example, a 60 HP hit on an elite earns 18 XP.
 
-At 8 XP each, six trees or logs earn the 48 Woodcutting XP for **Split timber**. Ordinary veins grant 8 Mining XP. Guild copper and iron grant 12. On a tree or vein, the last strike earns up to 7 additional XP. Swing timing and yield stay fixed. Logs always give 8 XP.
+At 8 XP each, six Heartwood trees or loose logs earn the 48 Woodcutting XP for **Split timber**. Ordinary veins grant 8 Mining XP. Guild copper and iron grant 12. Better trees have higher Woodcutting requirements and award more XP. Tools, training and field kits can add up to 7 XP on top of the species reward. Swing timing and yield stay fixed. Logs always give 8 XP.
 
 - **Skill level** adds 1 XP at each of levels 6, 11 and 16 in Woodcutting or Mining.
 - **Equipment** adds 1 XP per matching tool point, up to 3 XP.

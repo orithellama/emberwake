@@ -354,7 +354,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       const g=current()
       if(session.mode!=='pve'&&!foundPit&&!g.s.inside&&localBiome(g.s,g.zone)==='desert'){
         foundPit=true
-        toast('Desert duels · M → Teleports → Duel Arena')
+        toast('Sunscar Pit · P → Duel Arena')
       }
       if(roster?.root.isConnected)roster.paint(online)
       else roster=null
@@ -413,20 +413,20 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     }
   }
 
-  function travel(place,buyer){
+  function travel(place,buyer,returnTo=back){
     roster=null
     exitFrontier?.()
     exitFrontier=null
-    const arena=place==='arena',wilderness=place==='wild'
+    const arena=place==='arena',wilderness=place==='wild',backLabel=returnTo===show?'‹ Players':'‹ Teleports'
     const body=activity(arena?'Duel Arena':wilderness?'Wilderness':'Lantern Quay')
     body.classList.add('friends')
-    if(arena)duelPanel(body,{rpc,session,show:back,el,btn})
-    else exitFrontier=enterFrontier(body,rpc,back,{social,buyer,wilderness,initial:place})
+    if(arena)duelPanel(body,{rpc,session,show:returnTo,el,btn,opponent:buyer,backLabel})
+    else exitFrontier=enterFrontier(body,rpc,returnTo,{social,buyer,wilderness,initial:place,backLabel})
   }
-  function shop(owner){
-    const root=activity('Player exchange')
+  function shop(owner,buyer){
+    const root=activity(buyer?'Direct trade':'Player exchange')
     root.classList.add('friends')
-    openExchange(root,rpc,owner,show)
+    openExchange(root,rpc,owner,show,buyer)
   }
   function visit(owner=session){
     const root=activity(owner===session?'My house':owner.name+' · House visit')
@@ -501,6 +501,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     body.append(head)
     const shortcuts=el('div','actions')
     if(!server)shortcuts.append(btn('Exchange',()=>shop()))
+    if(session.mode!=='pve')shortcuts.append(btn('Duel Arena',()=>travel('arena',null,show)),btn('Wilderness',()=>travel('wild',null,show)))
     shortcuts.append(btn('World board',board),btn('Raid',()=>travel('raid')),btn('My house',()=>visit()))
     body.append(shortcuts)
     if(saveHint){
@@ -516,7 +517,10 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     }
     const pilots=el('div')
     body.append(pilots)
-    social.mount(pilots,{trade:buyer=>travel('town',buyer),shop:server?null:shop,visit,
+    social.mount(pilots,{
+      trade:server?buyer=>travel('town',buyer,show):buyer=>shop(null,buyer),
+      challenge:session.mode==='pve'?null:opponent=>travel('arena',opponent,show),
+      shop:server?null:shop,visit,
       aid:async p=>'Restored '+(await rpc({op:'aid',target:p.id})).hp+' HP to '+p.name+'.',...next})
     next=null
     roster={root:body,paint(online){

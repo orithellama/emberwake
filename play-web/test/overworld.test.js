@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
+import {harvestStack} from '../public/harvests.js'
 import {areaKey,population,surfaceReplica} from '../public/living.js'
 import {clearObstacle,CLEARED} from '../public/build.js'
 import {overworld} from '../online/overworld.js'
@@ -21,6 +24,7 @@ test('one public harvest survives a reconnect and world restart, then regrows fo
   const a=connect(world,'a'),b=connect(world,'b')
   const tree=a.find('tree'),another=b.find('tree')
   assert.equal(tree.id,another.id)
+  a.g.s.skill.wood=b.g.s.skill.wood=skillThreshold(woodLevel(harvestStack(a.g.s,tree)))
   b.g.gather(another)
   assert.equal(another.cuts,1)
   chop(a.g,tree)
@@ -57,7 +61,10 @@ test('a delayed pre-harvest packet cannot restore a predicted Ironbark or restar
   let t=25000
   const world=overworld(null,()=>t)
   const server=game(),client=game(),replica=surfaceReplica()
-  for(const g of [server,client])g.jump(1,-1)
+  for(const g of [server,client]){
+    g.s.skill.wood=skillThreshold(woodLevel('ironbark'))
+    g.jump(1,-1)
+  }
   const {seat}=connect(world,'a',server)
   replica.attach(client)
   const oldPacket=seat.sync(),before=replica.checkpoint(client)
@@ -167,6 +174,7 @@ test('a paid clearing stays personal after the shared harvest timer expires',()=
   const world=overworld(null,()=>now)
   const a=connect(world,'a'),b=connect(world,'b')
   const tree=a.find('tree')
+  a.g.s.skill.wood=skillThreshold(woodLevel(harvestStack(a.g.s,tree)))
   chop(a.g,tree)
   b.seat.before(b.g)
   Object.assign(a.g.s,{x:tree.x-28,y:tree.y})

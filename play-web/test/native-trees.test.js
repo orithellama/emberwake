@@ -14,7 +14,7 @@ import {refreshHunt} from '../public/respawn.js'
 function expert(game){
   const {s}=game
   s.level=25
-  s.skill.ore=s.skill.wood=skillThreshold(90)
+  s.skill.ore=s.skill.wood=skillThreshold(99)
   s.gear.kit_forest=s.gear.kit_badlands=1
   s.armory.owned=[230,270].map(id=>({id,count:1}))
   s.armory.equipped={pick:230,axe:270}

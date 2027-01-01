@@ -78,10 +78,10 @@ export function operate(game,o){
       game.jump(s.i,s.j,0,85,'moon')
       return
     case 'bunk':
-      s.respawn={i:s.i,j:s.j,r:s.r,inside:'cabin',x:-124,y:58}
+      if(!s.revival)s.respawn={i:s.i,j:s.j,r:s.r,inside:'cabin',x:-124,y:58}
       s.hp=game.max;s.minutes+=240
       game.sound('heal');game.emit('save')
-      return game.dialog('Crew quarters','You sleep for four hours. Your ship is now your respawn point on this planet.')
+      return game.dialog('Crew quarters',s.revival?'Rested four hours. Respawn at '+s.revival.name:'You sleep for four hours. Your ship is now your respawn point on this planet.')
     case 'extract':{
       const day=Math.floor(s.minutes/1440)
       if(game.p.extracted===day)return game.dialog('Vacuum still','The vial is empty. Return tomorrow for another sample.')

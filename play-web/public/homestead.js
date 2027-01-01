@@ -1,3 +1,4 @@
+import {revivalOptions,revivalHere,setRevival} from './waypoints.js'
 import {available,costPlan,ingredientPlan,localYield,raw} from './harvests.js'
 import {footprint,onStreet} from './art/footprints.js'
 import { W, H, hash, region, legacyRegion, generate, zoneKey, monsters, distance, fixedBox } from './world.js'
@@ -623,6 +624,7 @@ export function setReturn(game,choice) {
     if (!camp) return false
     s.respawn = camp
   }
+  delete s.revival
   game.emit('save')
   return true
 }
@@ -759,16 +761,23 @@ export function estatePanel(game,body,show,close,build){
   if(page==='Respawn'){
     const home = estateAnchor(s), current = s.respawn?.r === s.r ? s.respawn : null
     function choice(image,label,detail,key,point) {
-      const active = point ? current && current.i===point.i && current.j===point.j && current.inside===point.inside && distance(current,point)<4 : !current
+      const active = !s.revival&&(point ? current && current.i===point.i && current.j===point.j && current.inside===point.inside && distance(current,point)<4 : !current)
       const b = button(active?'Selected':'Set',()=>{ if (setReturn(game,key)) show() },!active)
       b.disabled = !!active
       body.append(row(image,label,detail,b))
     }
-    body.append(el('p','','Choose where to wake after falling in '+game.w.name+'. Resting at a fire changes this point.'))
+    body.append(el('p','',s.revival?'Respawn · '+s.revival.name+' · '+s.revival.i+', '+(-s.revival.j):
+      'Choose a local checkpoint or select a discovered region below. A region stays selected across planets, even when you rest.'))
     if (home) choice(art('house',s.r),town.name,'Your front door','home',home)
     choice(icon('warp'),'Moth','Landing site','ship',null)
     for (const c of camps(s)) choice(icon('fire'),'Camp · '+c.i+', '+(-c.j),c.inside || 'Wilderness',zoneKey(c.r,c.i,c.j,c.inside),c)
-    if (!Object.keys(s.camps).length) body.append(el('small','','Craft a campfire to add another return point.'))
+    body.append(el('h3','','Discovered regions'))
+    for(const p of revivalOptions(s)){
+      const chosen=revivalHere(s,p,p.surface)
+      const b=button(chosen?'Selected':'Set',()=>{if(setRevival(game,p,p.surface))show()},!chosen)
+      b.disabled=chosen
+      body.append(row(icon('compass'),p.name,p.world+' · '+p.i+', '+(-p.j),b))
+    }
     return
   }
   const banner=el('div','townBanner'), summary=el('div','townSummary')

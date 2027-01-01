@@ -6,6 +6,8 @@ import {paths,sets} from './hero.js'
 import {actions,defaults} from './hotbar.js'
 import {manaGrowth,skillThreshold} from './progression.js'
 import {regalia,regaliaGear,uniforms} from './regalia.js'
+import {familyNames,hunts,masterPosts,slayerRanks,slayerShop,slayerTrophies} from './slayer-data.js'
+import {describe} from './professions.js'
 
 const title=name=>name[0].toUpperCase()+name.slice(1)
 const percent=value=>Math.round(value*100)+'%'
@@ -74,9 +76,25 @@ export function combatPages(){
       Example:'Removing 60 HP earns 18 XP on an elite, 15 on a veteran or 8 on a large native.',
       'Skill level 2':skillThreshold(2)+' XP','Combat level 10':'Open My courier → Paths while safe. Draw the matching weapon to activate its bonus.'},
     'Kills train Combat separately. A critical strike multiplies base damage by 1.5. Sword criticals also cause three seconds of bleeding. Check My courier → Stats for accuracy, critical chance and dodge.',
-    ['skill-combat','skill-sword','skill-bow','skill-gun','skill-staff','guide-elites','guide-skills','guide-courier','adventure-sneak','adventure-edge'],
+    ['skill-combat','skill-sword','skill-bow','skill-gun','skill-staff','guide-elites','guide-slayer','guide-skills','guide-courier','adventure-sneak','adventure-edge'],
     {Paths:paths.slice(1).map(path=>[path.name+' · '+path.label+' · '+path.detail])})
 
+  const assignments={}
+  for(const [id,h] of Object.entries(hunts)){
+    const post=masterPosts[h.master]
+    const title=post?post.location+' · '+post.title:'Field contracts'
+    const gate=post?' · '+slayerRanks[h.rank].name:''
+    const targets=h.families?' '+h.families.map(f=>familyNames[f]).join(' / ')+'.':''
+    const trophy=slayerTrophies[id]
+    ;(assignments[title]??=[]).push(['Lv. '+h.level+gate+' · '+h.name+' · '+h.detail+targets+' '+h.pay+' crowns and '+h.marks+' marks.'+
+      (trophy?' First completion · '+trophy.name+'. '+trophy.effect:'')])
+  }
+  assignments['Mark shop']=slayerShop.map(r=>[r.name+' · '+r.marks+' marks · '+describe(r.gain)])
+  add('slayer','Slayer masters & contracts',['icon','skull'],
+    'Open Skills → Slayer → Activities. Take one field contract anywhere or choose Masters and track a post. Speak to the master near the central road. The endless horde counts any combination of 500 zombies, wolf zombies and dragon zombies. Skeletons count toward undead assignments.',
+    Object.fromEntries(slayerRanks.map(r=>[r.name,r.marks+' lifetime marks · +'+r.bonus+' Slayer XP per assigned kill'])),
+    'Track a matching hunting ground under Contract. Kills count across planets. Return to any post of the issuing guild to collect pay. Every fifth hand-in adds 50% to the crown reward and every tenth doubles it. Abandoning a contract resets the streak. Spend marks in Rewards without losing rank.',
+    ['profession-slayer','profession-necromancy','guide-training','guide-maps'],assignments)
   add('elites','Elite enemies & rare drops',['gear',7288],
     'A glowing diamond marks an elite. A red ! warns of an enemy at least eight combat levels above you. Dodge Bloodfang, use a special against Fleetfoot and draw a Warden away from its allies.',
     {...Object.fromEntries(eliteKinds.map(e=>[e.name,e.trait])),

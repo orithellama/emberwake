@@ -1,4 +1,5 @@
 import {charterCity,charterName} from './city-charters.js'
+import {encounterSite} from './encounter-land.js'
 import {terrains,climateSample,originalClimate} from './geography.js'
 import {footprint} from './art/footprints.js'
 import {palace,orbitLayout} from './orbit.js'
@@ -194,6 +195,8 @@ export function areaName(zone){
   if(inside==='moon')return 'Vesper · Moon City'
   if(inside==='cabin')return 'Crew deck'
   if(zone.estateName&&!inside)return zone.estateName
+  const raid=encounterSite(zone)
+  if(raid)return raid.name
   if(roomKind(inside))return titles[roomKind(inside)]
   if(!inside&&zone.frontier===15&&neonDistricts[type])return neonDistricts[type]
   const districts={quays:'Merchant Row',fort:'Northgate',arts:'Bell Quarter',ward:'Hearth Ward',haven:['Rosegate','Ashgate','Frostgate','Dusk Gate'][r],orchards:'West Orchard',fields:'East Farmlands'}
@@ -360,6 +363,7 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,f
       landing(z,objects,add)
       fitGardens(z,objects,ground)
       clearScenery(z,objects,ground,chops,first)
+      landingLogs(z,objects,ground,add)
       return {...z,objects}
     }
   }else if(['city','village','outpost'].includes(type)){
@@ -537,6 +541,26 @@ const lots={
 }
 export const fixedBox=o=>lots[o.kind]||(o.doorway?[solid[o.kind]+12,90]:
   monsters.includes(o.kind)||o.kind==='villager'||o.kind==='angel'?[9,15]:undefined)
+
+// Two fallen logs let a new visitor light a fire even when every native
+// tree is locked. Append after thinning to preserve all saved harvest IDs.
+function landingLogs(z,objects,ground,add){
+  let need=2-objects.filter(o=>o.kind==='log'&&!o.gone).length
+  const box=footprint({kind:'log'})
+  // On ocean planets only a narrow strip of shore can be dry. Sweep
+  // outward in small steps, leaving the center open for the first camp.
+  for(let r=140;r<=260&&need>0;r+=8){
+    for(let a=0;a<Math.PI*2&&need>0;a+=8/r){
+      const x=Math.round(r*Math.cos(a)),y=Math.round(r*Math.sin(a))
+      if(Math.abs(y)>190||Math.hypot(x,y+42)<128)continue
+      if(ground?.clearBase&&!ground.clearBase(z,x,y,10,box,'log'))continue
+      if(objects.some(o=>!o.gone&&(Math.hypot(x-o.x,y-o.y)<(o.kind==='log'?80:23)||
+          overlaps(x,y,box,o,footprint(o)||fixedBox(o)||[7,12]))))continue
+      add('log',x,y)
+      need--
+    }
+  }
+}
 
 // Keep props in their own lot. Search along planted rows first so an
 // obstructed fence does not jump to the opposite side of the district.

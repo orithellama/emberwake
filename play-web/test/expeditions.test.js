@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
 import {biomeAt,region,W,H} from '../public/world.js'
 import {landscape,mapMaterial,terrainBlock} from '../public/art/continents.js'
 import {fieldYield,fieldRecipes,planetRecipes,localMint,attuned} from '../public/regions.js'
@@ -35,6 +37,7 @@ test('Bloomreach climbs to snow through woodland and alpine slopes over continuo
 
 test('a regional harvest grants a stack and crafting spends it once',()=>{
   const game=new Game(newGame(413)),s=game.s
+  s.skill.wood=skillThreshold(woodLevel('ironbark'))
   let n=0
   for(let j=-4;j<=4&&n<2;j++)for(let i=-5;i<=5&&n<2;i++){
     if(biomeAt(s.seed,0,i,j)!=='forest')continue

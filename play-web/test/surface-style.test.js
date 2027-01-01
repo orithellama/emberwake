@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
+import {woodLevel} from '../public/harvest-levels.js'
+import {harvestStack} from '../public/harvests.js'
 import {surveys} from '../public/starfields.js'
 import {spriteSize} from '../public/art/footprints.js'
 import {biomeSprite} from '../public/art/biome-sprites.js'
@@ -131,6 +134,7 @@ test('a felled tree retains its exact canopy and pivots at the cut with the root
   for(const z of worlds){
     const game=new Game(Object.assign(newGame(413),z))
     const tree=game.zone.objects.find(o=>o.kind==='tree')
+    game.s.skill.wood=skillThreshold(woodLevel(harvestStack(game.s,tree)))
     const [width,height]=spriteSize('tree',tree.v),src={width,height}
     const standing=biomeSprite(src,tree,game.zone)
     game.s.x=tree.x-20

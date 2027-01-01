@@ -16,7 +16,7 @@ test('courier levels require 160 XP, then 50 more each time, with surplus carrie
 })
 
 test('all skill meters and ranks agree immediately before and after each threshold',()=>{
-  assert.deepEqual([1,2,3,4,5,10,99].map(skillThreshold),[0,48,192,432,768,3888,460992])
+  assert.deepEqual([1,2,3,4,5,10,99].map(skillThreshold),[0,48,192,432,768,3888,9_999_999])
   for(let level=2;level<=99;level++){
     const xp=skillThreshold(level)
     assert.equal(skillLevel(xp-1),level-1)
@@ -58,4 +58,30 @@ test('legacy saves keep ranks, fractional progress, selected techniques and fish
   for(const key of ['xp','level','skill','mastery','professions','fishing','arts']){
     assert.deepEqual(reloaded[key],s[key],key)
   }
+})
+
+test('curve 2 preserves every earned rank, including high-level ranks shared with high scores',async()=>{
+  const {currentSkillXP}=await import('../public/progression.js')
+  const {skillSummary}=await import('../online/rankings.js')
+  for(let n=1;n<=99;n++){
+    const base=48*(n-1)**2
+    assert.equal(currentSkillXP(base,2),skillThreshold(n))
+    if(n<99){
+      const half=base+24*(2*n-1)
+      assert.equal(skillLevel(currentSkillXP(half,2)),n)
+      assert.ok(Math.abs(skillProgress(currentSkillXP(half,2)).fraction-.5)<.001)
+    }
+  }
+  const s=new Game(newGame(413)).s
+  Object.assign(s,{xpCurve:2,level:43,xp:112})
+  s.mastery.staff=48*79**2+243
+  s.skill.wood=48*98**2
+  s.professions.marksmanship=48*39**2
+  s.fishing.xp=48*68**2
+  const summary=skillSummary(s)
+  const g=new Game(s)
+  assert.deepEqual([s.level,s.xp,g.rank('magic'),g.rank('woodcutting'),g.rank('marksmanship'),g.rank('fishing')],[43,112,80,99,40,69])
+  assert.equal(s.skill.wood,xpCap)
+  assert.ok(s.mastery.staff>1e6)
+  assert.deepEqual(skillSummary(new Game(structuredClone(s)).s),summary)
 })

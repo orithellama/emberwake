@@ -1,4 +1,5 @@
 import {gameKey} from './game-keys.js'
+import {seaSite} from './encounter-land.js'
 import {localIngredient,recordHarvest} from './harvests.js'
 import {harvestMinutes} from './regrowth.js'
 import {W,H,hash,random} from './world.js'
@@ -11,14 +12,17 @@ const {round,max,min,hypot,floor,cos,sin,abs}=Math
 const clamp=(n,a,b)=>max(a,min(b,n))
 const kit=s=>s.space?.kit||{}
 const fitted=(s,mode)=>kit(s)[mode]===true||mode==='dive'&&kit(s).sub===true
-export const canSail=({s},block)=>block==='water'&&!s.inside&&(s.frontier===0||s.frontier===14)&&kit(s).skiff!==false
+const openSea=s=>s.frontier===0||s.frontier===14
+export const canSail=({s,zone},block,cell=zone)=>block==='water'&&!s.inside&&(openSea(s)||seaSite(cell))&&kit(s).skiff!==false
 export const afloat=g=>canSail(g,'water')&&g.ground==='water'
-const canDive=(g,mode)=>afloat(g)&&riverDepth(g.zone,g.s.x,g.s.y)===2&&
+const canDive=(g,mode)=>openSea(g.s)&&afloat(g)&&riverDepth(g.zone,g.s.x,g.s.y)===2&&
   (mode==='dive'||mode==='sub')&&fitted(g.s,mode)
 
 export function skiffMenu(game,fish){
   if(!afloat(game))return
   const s=game.s,deep=riverDepth(game.zone,s.x,s.y)===2
+  if(!openSea(s))return game.dialog('Coastal skiff','The village lies west and the island east. Sail onto either beach to step ashore. Diving equipment needs an open-ocean planet.',
+    [['Fishing',fish],['Keep sailing',()=>{}]])
   const actions=[]
   const copy=[deep?'There are city lights below the keel. Your skiff will tow you back when you surface.':'Sail past the pale shallows into dark blue water to dive.']
   for(const [mode,label,task] of [['dive','Diving suit','Swim into archives and wrecks.'],['sub','Submarine','Drill seams. Leave the hatch in your built-in suit.']]){

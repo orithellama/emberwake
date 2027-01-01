@@ -285,7 +285,7 @@ export function placeCamp(game,type,x,y,flip=false){
   }
   if(fire){
     mirrorFire(s,z)
-    s.respawn=checkpoint(fire)
+    if(!s.revival)s.respawn=checkpoint(fire)
     s.hp=game.max
     updateNight(game,0)
   }
@@ -438,6 +438,7 @@ export function useCamp(game,o){
   if(p.type==='tent'){
     const buttons=[['Set checkpoint',()=>{
       if(!here(game,o))return
+      delete s.revival
       s.respawn=checkpoint(p);changed(game,'Tent checkpoint set','heal')
     }]]
     const night=()=>s.minutes%1440>=1200||s.minutes%1440<360
@@ -445,9 +446,10 @@ export function useCamp(game,o){
       if(!night()||!game.canRest())return game.emit('toast','Wait until night and clear nearby threats')
       if(!spend('shroom',1))return
       s.minutes+=((360-s.minutes%1440)+1440)%1440
-      rest(game);nourish(game,12);s.hp=game.max;s.respawn=checkpoint(p)
+      rest(game);nourish(game,12);s.hp=game.max
+      if(!s.revival)s.respawn=checkpoint(p)
       updateNight(game,0)
-      changed(game,'Dawn · Rested and set checkpoint','heal')
+      changed(game,s.revival?'Dawn · Respawn unchanged':'Dawn · Rested and set checkpoint','heal')
     }])
     return game.dialog('Trail tent','Sleep safely from 20:00 until dawn. A hot supper costs one mushroom.',[...buttons,['Leave',()=>{}]])
   }

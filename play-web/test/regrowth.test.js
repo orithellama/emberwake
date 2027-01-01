@@ -8,7 +8,7 @@ import {capacity,stacks} from '../public/pack.js'
 import {skillThreshold} from '../public/progression.js'
 import {rawId,harvestStack} from '../public/harvests.js'
 
-const fresh=(r=0)=>new Game({...newGame(413),r})
+const fresh=(r=0)=>{const g=new Game({...newGame(413),r});g.s.skill.wood=skillThreshold(99);return g}
 const reload=g=>new Game(JSON.parse(JSON.stringify(g.s)))
 function node(g,kind,specialty){
   const o=g.zone.objects.find(o=>!o.gone&&!o.story&&!o.guildOre&&o.kind===kind&&o.specialty===specialty)
@@ -89,7 +89,7 @@ test('a labeled tree or vein pays exactly one despite tool, skill and field kit 
     g.jump(i,j)
     const o=node(g,kind,key),local=rawId(s,kind),before=s.bag[local]
     assert.ok(g.action.includes(g.itemName(key)))
-    s.skill.wood=s.skill.ore=s.skill.gather=skillThreshold(6)
+    s.skill.ore=s.skill.gather=skillThreshold(6)
     s.gear.kit_forest=s.gear.kit_badlands=1
     s.armory.owned=[200,240].map(id=>({id,count:1}))
     s.armory.equipped={axe:240,pick:200}

@@ -15,7 +15,7 @@ const old={
 }
 export const groups=['Gathering','Artisan','Combat','Advanced']
 const entries=[
-  ['Woodcutting','axe','Fell a tree or gather a fallen log for 8 XP. Trees give extra XP at levels 6, 11 and 16.','Split timber',{wood:1},{planks:3}],
+  ['Woodcutting','axe','Start with Heartwood or fallen logs. Unlock tougher trees for more XP. Logs give 8 XP.','Split timber',{wood:1},{planks:3}],
   ['Mining','pick','Mine veins for 8 XP or guild copper and iron for 12 XP. Earn extra XP at levels 6, 11 and 16. You can also mine asteroids.','Pan for aether',{ore:2},{crystal:1}],
   ['Fishing','fish','Cast up to three lines near water. Return to the floats and collect fish for XP.','Set eel traps',{wood:1},{rations:2}],
   ['Farming','flower','Plant native crops in Craft → Nature. Harvest beds or tend crops and livestock at home.','Collect seed',{flower:1},{seed:4}],

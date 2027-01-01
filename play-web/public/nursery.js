@@ -1,5 +1,6 @@
 import {skillLevel} from './progression.js'
 import {raw,rawId,harvestCatalogue,planetIndex,recordHarvest} from './harvests.js'
+import {woodBlock} from './harvest-levels.js'
 import {groves,orchard} from './timber.js'
 import {plants} from './botany.js'
 import {regions} from './regions.js'
@@ -143,6 +144,7 @@ export function tend(g,bed,action){
     bed.due=Math.floor(s.minutes)+crop.minutes
   }else if(action==='harvest'){
     if(stage(s,bed)!=='ready')return plotLabel(s,bed)
+    if(crop.node==='tree'&&woodBlock(s,bed.id))return woodBlock(s,bed.id)
     const n=crop.node==='tree'?1:2
     if(!adjustStack(s,bed.id,n))return packFull
     bed.due=0

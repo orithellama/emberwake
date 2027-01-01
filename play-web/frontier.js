@@ -243,13 +243,14 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     dirty=false
     lastSave=now()
   }
-  function report(id,message) {
+  function report(id,message,kind) {
     const a=live.get(id)
     if(a){a.notice=message;a.serial++}
-    else notice(id,message)
+    else notice(id,message,kind)
   }
   function travel(a,zone) {
     if(zone!=='eclipse')delete a.run
+    delete a.lastAttacker
     const hunt=zone==='raid'||zone==='expedition'||zone==='eclipse'
     const x=hunt?64:249,y=hunt?145:zone==='arena'?238:banks[zone].y
     Object.assign(a,{zone,x,y,dest:null,walking:false,firing:false,target:null,slash:null,pvpAt:0})
@@ -294,9 +295,15 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       damage(target,Math.ceil(attack(p,true)*.75))
       return
     }
-    if(!a.firing||a.input<t-750||p.strikeReady>t||a.cool>t||!target||target===a||
-       target.zone!=='wilderness'||!seen(a.id,target.id)||allies(p.guild,pilot(target.id).guild)||
-       inBank(a)||inBank(target)||distance(a,target)>wildReach)return
+    if(inBank(a))delete a.lastAttacker
+    if(!a.firing)return
+    if(a.input<t-750||!target||target===a||target.zone!=='wilderness'||!seen(a.id,target.id)||
+       allies(p.guild,pilot(target.id).guild)||inBank(a)||inBank(target)){
+      a.firing=false
+      a.target=null
+      return
+    }
+    if(p.strikeReady>t||a.cool>t||distance(a,target)>wildReach)return
     const fresh=!(p.skullUntil>t)
     p.skullUntil=t+skullDuration
     p.strikeReady=a.cool=t+strikeDelay
@@ -309,6 +316,8 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     // immediately returns to the Wilderness and renews their skull.
     const outlaw=pilot(target.id)
     const posted=wanted(outlaw,t)&&(!a.user.party||a.user.party!==target.user.party)
+    // For the victim's target picker only. A hit never starts a counterattack.
+    target.lastAttacker={id:a.id,at:t}
     damage(target,Math.ceil(attack(p,true)*.75))
     if(target.zone==='village'&&posted){
       outlaw.bountyReady=t+skullDuration
@@ -546,7 +555,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     if(dirty&&t-lastSave>=1200)save()
   }
 
-  function market(id,c,t) {
+  function market(id,c,t,fund) {
     const p=pilot(id)
     if(c.kind==='shop'){
       if(!stallName(c.name)||!stallName(c.name.trim()))return 'Use 3–24 letters, numbers or spaces.'
@@ -563,7 +572,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
         if(typeof buyer!=='string'||buyer===id||!present(buyer)||!seen(id,buyer))return 'Choose an online pilot.'
       } else if(!exchange&&!ready(1)||want!=='coin'&&item!=='coin')return 'Build the market before opening a shop.'
       if(world.orders.filter(o=>o.owner===id).length>=4)return 'Cancel a listing first. Four offers per pilot.'
-      if((p.bag[item]??0)<qty)return 'Not enough '+goodsName(item)+'.'
+      if((p.bag[item]??0)<qty&&!(buyer&&fund(item,qty)))return 'Not enough '+goodsName(item)+'.'
       if(!buyer) {
         if(p.bag.coin<2+(item==='coin'?qty:0))return 'Set aside 2 crowns for the listing fee.'
         p.bag.coin-=2
@@ -573,7 +582,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
         ...(auction?{auction:true}:{}),until:t+(auction?600000:86400000)})
       if(auction)return 'Bidding open for ten minutes.'
       if(item==='coin'&&!buyer)return 'Buy order posted. Crowns reserved for one day.'
-      if(buyer)report(buyer,name(id)+' sent a trade offer.')
+      if(buyer)report(buyer,name(id)+' sent a trade offer. Open Players → Review trade.','trade')
       return buyer?'Offer sent. Goods held until traded or returned.':'Stock listed for one day.'
     }
     const order=world.orders.find(o=>o.id===c.order)
@@ -600,7 +609,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       return 'High bid · '+c.amount+' crowns held'
     }
     if(c.kind!=='take')return 'Choose a listing to trade.'
-    if((p.bag[order.want]??0)<order.price)return 'Insufficient '+goodsName(order.want)+'.'
+    if((p.bag[order.want]??0)<order.price&&!(order.buyer&&fund(order.want,order.price)))return 'Insufficient '+goodsName(order.want)+'.'
     const earned=(item,n)=>item==='coin'&&!order.buyer?n-marketTax(n):n
     const ownerNet=earned(order.want,order.price),buyerNet=earned(order.item,order.qty)
     adjust(p.bag,order.want,-order.price)
@@ -701,7 +710,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     if(!other.requests.includes(g.id))other.requests.push(g.id)
     return 'Alliance proposed.'
   }
-  function command(a,c,t) {
+  function command(a,c,t,fund) {
     const id=a.id,p=pilot(id)
     if(c.kind==='travel') {
       if(mode==='pve'&&['arena','wilderness'].includes(c.zone))return 'PvP is disabled here.'
@@ -720,7 +729,7 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       travel(a,c.zone)
       if(c.zone==='expedition')return sector(world.expedition).hint
       if(mode==='pvp'&&c.zone!=='arena')return 'Open PvP · Tap a rival to target them, even at banks.'
-      if(c.zone==='wilderness')return 'Bank sanctuary · PvP starts outside the ring.'
+      if(c.zone==='wilderness')return 'Safe at the bank · Cross the ring for PvP · Village to exit'
       if(c.zone==='village'&&p.skullUntil>t)return 'Skulled · Stay inside the bank ring to avoid guards.'
       return c.zone==='arena'?'Territory PvP · Return to the village to leave.':c.zone==='raid'?'Fight together. Move out of red circles.':'Welcome to Lantern Quay.'
     }
@@ -777,12 +786,18 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
       pay(p,bill);p.power++
       return 'Weapon tempered · +4 damage'
     }
-    if(['list','cancel','take','auction','bid','shop'].includes(c.kind))return market(id,c,t)
+    if(['list','cancel','take','auction','bid','shop'].includes(c.kind))return market(id,c,t,fund)
     if(['hall','banner','found','joinGuild','leaveGuild','invite','pact','break','guildDeposit','guildGrant'].includes(c.kind))return society(id,c)
     return 'Unknown activity.'
   }
-  function listings(id){
-    return world.orders.filter(o=>(!o.buyer||o.buyer===id||o.owner===id)&&seen(id,o.owner)&&(!o.buyer||seen(id,o.buyer)))
+  function incoming(id){
+    const t=now()
+    return world.orders.filter(o=>o.buyer===id&&o.until>t&&seen(id,o.owner))
+      .map(o=>({id:o.owner,name:name(o.owner),order:o.id}))
+  }
+  function listings(id,target){
+    return world.orders.filter(o=>(!target||o.buyer&&(o.buyer===target||o.owner===target))&&
+      (!o.buyer||o.buyer===id||o.owner===id)&&seen(id,o.owner)&&(!o.buyer||seen(id,o.buyer)))
       .map(({bidder,...o})=>({...o,leading:bidder===id,hasBid:!!bidder,name:name(o.owner),
         shop:pilot(o.owner).shop,recipient:o.buyer?name(o.buyer):null}))
   }
@@ -799,6 +814,8 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     const players=[...live.values()].filter(a=>seen(id,a.id)&&a.run===me.run).map(a=>{
       const q=pilot(a.id)
       return {id:a.id,name:name(a.id),sunbreaker:!!q.eclipseClears,zone:a.zone,x:a.x,y:a.y,walking:a.walking,hit:a.hit,slash:a.slash,
+        attacker:me.lastAttacker?.id===a.id&&me.lastAttacker.at>t-8000&&a.zone==='wilderness'&&
+          !inBank(a)&&!inBank(me)&&!allies(q.guild,p.guild),
         hp:q.hp,max:maximum(q),guild:q.guild,ally:allies(q.guild,p.guild),wanted:wanted(q,t)&&!me.user?.party?.has(a.user),
         party:!!me.user?.party&&me.user.party===a.user?.party,
         skulled:q.skullUntil>t,safe:mode!=='pvp'&&inBank(a),atBank:inBank(a),guardShot:a.guardShot?.at>t-300?a.guardShot:null}
@@ -833,6 +850,9 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     const {id}=user,t=now(),remote=body.op==='exchange'
     if(remote&&(!exchange||!campaign||active(id)))fail(409,'Finish your current activity first.')
     if(body.exit===true){leave(id);return {}}
+    // Cancel held fire before the next tick can resolve another shot.
+    const previous=live.get(id)
+    if(!remote&&previous?.zone==='wilderness'&&body.attack===false)previous.firing=false
     tick(t)
     if(!remote&&!live.has(id)) {
       if(!world.people[id]){world.people[id]=newPilot();dirty=true}
@@ -853,8 +873,22 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     a.firing=body.attack===true&&(mode==='pvp'||!inBank(a))
     a.target=a.firing&&typeof body.target==='string'?body.target:null
     a.input=t
+    // Explicit first press can resolve in this reply. The same range,
+    // cooldown and sanctuary checks apply to held fire on later ticks.
+    if(!remote&&a.zone==='wilderness'&&mode!=='pve'&&body.quickStrike===true&&a.firing)wilderness(a,t)
     const c=body.command
     let exchangeDelta,notice
+    // Only a validated direct order can draw the exact shortfall shown by
+    // the client. No campaign mutation before all order checks have passed.
+    function fund(item,qty){
+      const missing=qty-(p.bag[item]??0)
+      if(c.fromPack!==true||c.packQty!==missing||!campaign||!exchange?.name(item)||a.zone!=='village')return false
+      const delta={item,qty:-missing}
+      if(!exchange.move(campaign,delta))return false
+      adjust(p.bag,item,missing)
+      exchangeDelta=delta
+      return true
+    }
     function transfer(){
       if(!exchange||!campaign||a.zone!=='village')return 'Visit the Quay Exchange in town on an official world.'
       const {item,qty}=c
@@ -870,16 +904,20 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     if(c&&Number.isSafeInteger(c.sequence)&&c.sequence===p.sequence+1) {
       p.sequence=c.sequence
       if(c.kind==='consign'||c.kind==='collect')notice=transfer()
-      else if(remote)notice=['list','cancel','take','auction','bid','shop'].includes(c.kind)?market(id,c,t):'Choose an exchange action.'
-      else notice=command(a,c,t)
+      else if(remote)notice=['list','cancel','take','auction','bid','shop'].includes(c.kind)?market(id,c,t,fund):'Choose an exchange action.'
+      else notice=command(a,c,t,fund)
       if(!remote)report(id,notice)
       dirty=true
       save()
     }
+    // A live two-player trade doesn't need a world roster or price history.
+    const target=typeof body.tradeTarget==='string'?body.tradeTarget:null
     const result=remote?{id,t,notice,me:{sequence:p.sequence,bag:p.bag,shop:p.shop},exchange:true,
-      players:[...records.keys()].filter(key=>present(key)&&seen(id,key)).map(key=>({id:key,name:name(key)})),
-      orders:listings(id),sales:world.sales.slice(),pack:exchange.pack(campaign)}:snapshot(id,t,body.trade===true)
+      players:(target?[target]:[...records.keys()]).filter(key=>present(key)&&seen(id,key)).map(key=>({id:key,name:name(key)})),
+      orders:listings(id,target),sales:target?[]:world.sales.slice(),pack:exchange.pack(campaign)}:snapshot(id,t,body.trade===true)
     if(exchangeDelta)result.exchangeDelta=exchangeDelta
+    if(!remote&&body.trade===true&&target&&seen(id,target)&&present(target))
+      result.tradeTarget={id:target,name:name(target)}
     if(!remote&&exchange&&campaign&&body.trade===true&&a.zone==='village')result.pack=exchange.pack(campaign)
     return result
   }
@@ -909,5 +947,5 @@ export function createFrontier({mode='official',dir,seed,now=Date.now,records,hi
     world.duels=standings
     dirty=true
   }
-  return {handle,leave,active,save,cancelBetween,nearby,recordDuels,courier,board}
+  return {handle,leave,active,save,cancelBetween,nearby,recordDuels,courier,board,incoming}
 }

@@ -6,11 +6,18 @@
 
 Your sister Nell vanished seven years ago. Her mailship **Moth** just landed in a meadow on Bloomreach. The child in the hold says it’s been nine days.
 
-Explore planets, develop 27 skills, uncover hidden letters and build a settlement. Play through your own story alongside other couriers. Form parties, join a guild, trade at the Quay Exchange or enter the duel arena. [Explore all the game features and skills](play-web/README.md).
+Explore planets, develop 36 skills, uncover hidden letters and build a settlement. Play through your own story alongside other couriers. Form parties, join a guild, trade at the Quay Exchange or enter the duel arena. [Explore all the game features and skills](play-web/README.md).
 
 **Playing on a second device?** Open [Worlds](https://emberwake.world/worlds) where you signed in by email, then choose **Pair device**. Use **Scan QR code** on the new device and confirm the four digits on the first one.
 
+## World v1.0
+
+All World 1 testers start at level 1 with a fresh pack and a new story. Keep your pilot name and appearance. [Read the launch notes](play-web/docs/releases/world-v1.0.md).
+
 ## Things to try in World 1
+
+- Find the landing’s Slayer master, hunt undead packs and raid the pirate village for a chart to the lighthouse.
+- Set one return point in **Map → Places → Explored**. Open **My settlement → Respawn** for regions on other planets.
 
 - Hunt a roaming monster together. Each contributor earns their own loot roll. Trees and ore disappear for everyone and grow back in place.
 - Take a warrant from Master Fen in **Quests → Guild quests → Hunter lodge**. Follow treasure maps, hatch guardian pets and complete planetary diaries.

@@ -242,3 +242,14 @@
 .skillActivities .activityStatus{color:var(--mint);font-size:.94em}
 .skillActivities .levelEntry{padding-block:10px}
 .readingLevels .skillActions{flex-wrap:wrap}
+
+.slayerBook .levelList>.activityStatus,.slayerBook .levelList>.levelTabs{margin-bottom:7px}
+.slayerBook .activityStatus:empty{display:none}
+.slayerBook .levelReward{color:var(--gold);padding-top:0}
+.slayerBook .levelReward strong{font-weight:400}
+.slayerBook .levelEntry>.action,.slayerBook .levelEntry>.meter,.slayerBook .activityStatus{margin-top:5px}
+.slayerBook .levelEntry{padding-block:8px}
+.slayerBook .levelMeta button{min-width:0;white-space:normal}
+.slayerBook .levelNumber{flex:none;text-align:right}
+.slayerDetail{font-size:.91em;color:var(--mint);margin-top:4px}
+.slayerBalance{font-size:.91em;color:var(--gold);margin-bottom:8px}

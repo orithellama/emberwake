@@ -193,7 +193,7 @@ export function dressCitizens(z,door){
   let slot=0
   for(const o of z.objects){
     if(!['villager','angel','king','guard','lunar'].includes(o.kind))continue
-    if(o.civic||o.employee!==undefined)continue
+    if(o.civic||o.slayerMaster||o.employee!==undefined)continue
     const variant=hash(district,slot,801)
     const office=o.station||o.role
     const personal=c.names[(district+slot)%c.names.length]
