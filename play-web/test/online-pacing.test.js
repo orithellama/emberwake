@@ -12,7 +12,9 @@ function pilot(wait){
   const engine=(_, {state})=>({game:{s:state},step(){state.steps++},release(){state.releases++}})
   const host=campaignHost({template:'<html><body></body></html>',engine},
     {xp:0,level:1,steps:0,releases:0},clock,wait??advance)
-  return {host,clock,advance,metrics:latencyMonitor(clock)}
+  // Start the mock clock on a minute boundary so a real clock rollover
+  // cannot split one simulated second across two history buckets.
+  return {host,clock,advance,metrics:latencyMonitor(clock,{epochMs:0})}
 }
 
 test('bunched gameplay waits for elapsed time, including on the first frame after a long pause',async()=>{
