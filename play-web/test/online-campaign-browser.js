@@ -200,8 +200,22 @@ try{
   }
   await press('m')
   await click('Teleports')
+  await page.evaluate(()=>{
+    const loading=new MutationObserver(()=>{
+      const stats=document.querySelector('.frontier .frontStats')
+      if(!stats)return
+      const buttons=[...stats.parentElement.querySelectorAll('.frontBar button')]
+      window.quayLoading={
+        tradeDisabled:buttons.find(b=>b.textContent==='Trade')?.disabled,
+        backDisabled:buttons.find(b=>b.textContent==='‹ Teleports')?.disabled
+      }
+      loading.disconnect()
+    })
+    loading.observe(document.body,{childList:true,subtree:true})
+  })
   await click('Trade & raids')
   await click('Trade')
+  assert.deepEqual(await page.evaluate(()=>window.quayLoading),{tradeDisabled:true,backDisabled:false})
   const item=page.getByLabel('Backpack item',{exact:true})
   await item.waitFor()
   const key=(await item.inputValue()).slice(5)

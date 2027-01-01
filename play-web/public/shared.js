@@ -880,6 +880,9 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
   stage.append(board,panel)
   footer.append(action,retaliate,shelter,heal,eclipse,build,offers,guild)
   if(social)footer.append(chat)
+  // Leave is always available, even while waiting for the first world snapshot.
+  const controls=[...toolbar.children,...footer.children].filter(b=>b!==returnBtn)
+  for(const b of controls)b.disabled=true
   root.append(toolbar,info,bag,stage,status,footer)
   panel.hidden=true
   function leave() {dispose();back()}
@@ -1040,6 +1043,7 @@ export function enterFrontier(root,rpc,back,{social,buyer,wilderness=false,initi
     s=data
     received=performance.now()
     const me=s.players.find(o=>o.id===s.id)
+    if(!previous)for(const b of controls)b.disabled=false
     if(!previous||s.zone!==previous.zone) {
       auto=false;aim=null;sweep=null;targetId=null;keys.clear();sheet('')
       if(buyer&&s.zone==='village'){tradeWith=buyer;buyer=null;sheet('trade')}
