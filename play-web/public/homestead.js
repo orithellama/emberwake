@@ -1,6 +1,6 @@
 import {available,costPlan,ingredientPlan,localYield,raw} from './harvests.js'
 import {footprint,onStreet} from './art/footprints.js'
-import { W, H, hash, region, zoneKey, monsters, distance, fixedBox } from './world.js'
+import { W, H, hash, region, legacyRegion, generate, zoneKey, monsters, distance, fixedBox } from './world.js'
 import { shops } from './districts.js'
 import { townscape } from './art/townscape.js'
 import { scenery } from './art/scenery.js'
@@ -10,7 +10,8 @@ import { icon } from './art/icons.js'
 import { actor } from './art/actors.js'
 import { occupiedBase } from './obstacles.js'
 import { fitsPack,packFull } from './pack.js'
-import { directive,realm,works,refreshSite } from './realms.js'
+import { announce,directive,realm,works,refreshSite } from './realms.js'
+import { expeditionSites } from './expeditions.js'
 import { seats,civicIssue } from './provinces.js'
 import { jobs,employee,hireLimit,mealsNeeded,countJob } from './household.js'
 import { dressCitizens } from './cultures.js'
@@ -70,26 +71,129 @@ function fits(z,plots,p,clear=dry) {
   return clear(z,x,y+22)
 }
 
+// Keep the entire settlement together. If no region can take the original
+// layout (e.g. on a chain of small islands), try three rows of dry lots.
+function newLot(s,origin,plots){
+  const {r,frontier}=origin
+  const crops=s.nurseries?.[frontier==null?r:4+frontier]||[]
+  const keep=[...expeditionSites(origin),...crops]
+  const camps=Array.isArray(s.outposts)?s.outposts.slice(0,256):[]
+  for(const p of [s.parking,s.adventure?.generator,...camps]){
+    if(p?.r===r)keep.push(p)
+  }
+  const slots=[]
+  for(const x of [0,-104,104,-208,208])for(const y of [0,-126,126])slots.push({x,y})
+  let layout
+  function search(compact,ranges){
+    layout=plots
+    return surveyLand(origin,z=>usable(z,compact),compact?slots[0]:plots[0],ranges)
+  }
+  function usable(z,compact){
+    if(!wilderness(z)||s.camps?.[z.key]||s.pack?.floor?.[z.key]||s.waystones[z.key]||keep.some(p=>atTown(z,p)))return false
+    if(compact){
+      if(!vacantPlot(z,0,0))return false
+      const open=slots.filter(p=>vacantPlot(z,p.x,p.y)&&levelGround(z,p.x,p.y+30))
+      if(open.length<plots.length)return false
+      layout=[]
+      for(const slot of open){
+        const p={...plots[layout.length],...slot}
+        if(fits(z,layout,p,vacantPlot)&&clearFoundation(z,p))layout.push(p)
+        if(layout.length===plots.length)break
+      }
+      if(layout.length!==plots.length||layout[0].x||layout[0].y)return false
+    }else if(!plots.every(p=>fits(z,[],p,vacantPlot)&&levelGround(z,p.x,p.y+30)))return false
+    const area=generate(s.seed,r,z.i,z.j,'',true,landscape,s.chops,frontier)
+    if(crossesCamp(area,layout)||area.objects.some(o=>!o.gone&&['chest','peak','fire'].includes(o.kind)&&
+      layout.some(p=>Math.abs(o.x-p.x)<extent(p.kind)+25&&Math.abs(o.y-p.y)<65)))return false
+    return compact||layout.every(p=>clearFoundation(z,p))
+  }
+  // Check nearby land before searching the outer reaches of an ocean.
+  const to=search(false,[32])||search(true,[32])||search(false,[64,128])||search(true,[64,128])
+  if(to)return {to,layout}
+}
+
+function relocate(s,origin,town){
+  const {r,key}=origin,from=position(r,town),lot=newLot(s,origin,town.plots)
+  const here=p=>p?.r===r&&atTown(p,from)
+  const doorstep=p=>here(p)&&!p.inside&&distance(p,from)<4
+  const home=doorstep(s.respawn)||(!s.respawn&&s.estates[r].returnHome===true)
+  // A retired marker must never light a new public stone on the same tile.
+  delete s.waystones[key]
+  s.seen[key]=true
+  if(!lot){
+    town.pending=true
+    if(home){
+      town.returnHome=true
+      s.respawn=null
+    }
+    return
+  }
+  const {to,layout}=lot
+  if(here(s.threshold)){
+    const n=town.plots.findIndex(p=>p.x===s.threshold.x&&p.y+21===s.threshold.y)
+    if(n>=0)s.threshold={...to,x:layout[n].x,y:layout[n].y+21}
+  }
+  Object.assign(town,{i:to.i,j:to.j,plots:layout})
+  const dest=position(r,town),id=zoneKey(r,to.i,to.j)
+  s.waystones[id]={...dest,name:town.name}
+  s.seen[id]=true
+  if(home)s.respawn=dest
+  if(here(s.pin)&&!s.pin.quest&&!s.pin.dispatch&&s.pin.fish===undefined)Object.assign(s.pin,to)
+  for(const p of Array.isArray(s.waypoints)?s.waypoints:[])if(doorstep(p))Object.assign(p,dest)
+  if(here(s)&&!s.inOrbit&&!s.flight&&!s.overflight){
+    if(!s.inside)Object.assign(s,dest)
+    else if(town.plots.some(p=>s.inside==='room-'+p.kind))Object.assign(s,to)
+  }
+  for(const p of town.plots){
+    const floor=s.pack?.floor,room='room-'+p.kind,old=key+room
+    if(!Array.isArray(floor?.[old]))continue
+    floor[id+room]=Array.isArray(floor[id+room])?floor[id+room].concat(floor[old]):floor[old]
+    delete floor[old]
+  }
+  const a=s.realms[r]
+  announce(a,a.beat,town.name+' moved from '+from.i+', '+(-from.j)+' to '+to.i+', '+(-to.j)+' to clear protected land. Your home waystone has moved too.')
+}
+
 // A save supplies just a bounded list of plot coordinates, timestamps and
 // known plan IDs. Construct every runtime object from scratch.
 const loaded = new WeakMap()
+export function estateAnchor(s,r=s.r){
+  const t=s.estates?.[r]
+  return t?.plots?.length&&!t.pending?{...position(r,t),name:t.name}:null
+}
 function estates(s) {
   if (s.estates && loaded.get(s) === s.estates) return s.estates
+  return migrateEstates(s)
+}
+export function migrateEstates(s){
   const saved = s.estates, clean = {}
   for (let r=0;r<4;r++) {
     const t = saved?.[r]
     if (!Array.isArray(t?.plots) || !integer(t.i,1e7) || !integer(t.j,1e7)) continue
     const z = region(s.seed,r,t.i,t.j,r===s.r?s.frontier:undefined)
-    if (!wilderness(z)) continue
+    const origin={...z,seed:s.seed,realms:s.realms}
+    const first=t.plots[0]
+    if(first?.kind!=='house'||!fits(z,[],first,()=>true))continue
+    const protectedLot=s.continent&&foundingIssue(origin,first.x,first.y)
+    // Today's town or landmark may have replaced genuine wilderness.
+    // Never import a fabricated settlement in a permanent harbor.
+    if(!wilderness(z)){
+      if(!protectedLot||z.type==='harbor')continue
+      const prior=legacyRegion(s.seed,r,t.i,t.j)
+      if(prior.type!==prior.biome&&!s.waystones[z.key]&&!t.pending)continue
+    }
     const town = {i:t.i,j:t.j,name:validName(t.name)||names[0],plots:[]}
     for (const p of t.plots.slice(0,Object.keys(plans).length)) {
       if (typeof p?.kind !== 'string' || !Object.hasOwn(plans,p.kind) || !ready(town.plots.length ? town : null,p.kind)) continue
       // Keep a previously valid building when a river widens. New builds
       // must still pass the live shoreline check in site().
-      if (!fits(z,town.plots,p) && !fits(z,town.plots,p,oldBank)) continue
+      if(protectedLot){
+        if(!fits(z,town.plots,p,()=>true))continue
+      }else if(!fits(z,town.plots,p)&&!fits(z,town.plots,p,oldBank))continue
       const last = Number.isSafeInteger(p.last) && p.last >= 0 && p.last <= now(s) ? p.last : now(s)
       town.plots.push({kind:p.kind,x:p.x,y:p.y,last})
     }
+    if(protectedLot)relocate(s,origin,town)
     if (town.plots.length) clean[r] = town
   }
   s.estates = clean
@@ -129,7 +233,7 @@ function crossesCamp(z,plots){
 
 export function populateEstate(s,z) {
   const t = estates(s)[z.r]
-  if (!t || !wilderness(z) || !atTown(z,t) || z.estateSize) return
+  if (!t || t.pending || !wilderness(z) || !atTown(z,t) || z.estateSize) return
   const d = s.realms[z.r].d
   z.estateName = t.name
   // Both terrain texture and surface caches use estateSize. A move
@@ -239,9 +343,19 @@ export function renameEstate(game,input){
   return ''
 }
 
+function clearFoundation(z,{kind,x,y}){
+  const w=extent(kind)-6
+  for(let dx=-w;dx<=w;dx+=5)for(let dy=-23;dy<=16;dy+=5){
+    if(!vacantPlot(z,x+dx,y+dy))return false
+  }
+  return true
+}
+const protectedHome=(s,t)=>t&&(t.pending?'Your settlement is awaiting relocation.':foundingIssue(s,t.plots[0].x,t.plots[0].y))
 function site(game,kind,auto=false) {
   const {s,zone:z} = game, town = estates(s)[s.r]
   if (town && !atTown(s,town)) return 'Return to '+town.name+' to expand.'
+  const reserved=protectedHome(s,town)
+  if(reserved)return reserved
   if (s.inside) return 'Step outside to build.'
   if (!wilderness(z)) return 'Leave town and find open wilderness away from landmarks.'
   if (!levelGround(z,s.x,s.y)) return 'Step onto level, dry land to build.'
@@ -306,6 +420,8 @@ function editIssue(game,town){
   if(s.inside||!wilderness(z))return 'Choose open wilderness outside towns and landmarks'
   if(z.r!==s.r||!atTown(z,s)||game.fallen||game.victory)return 'Cannot build now'
   if(town&&!atTown(s,town))return 'Return to '+town.name+' to edit your village'
+  const reserved=protectedHome(s,town)
+  if(reserved)return reserved
   if(!levelGround(z,s.x,s.y))return 'Stand on level, dry land'
   if(z.objects.some(o=>!o.gone&&monsters.includes(o.kind)&&o.alert>game.time&&distance(s,o)<80))return 'Finish the fight first'
   return ''
@@ -331,9 +447,8 @@ export function estateSiteIssue(game,kind,x,y,moving=false){
   const old=plots.find(p=>p.kind===kind)
   if(moving&&old.x===x&&old.y===y)return 'Choose a new location'
   if(!integer(x,W/2-58)||!integer(y,H/2-55))return 'Keep the plot inside this area'
-  // The house is the settlement center. Retain old homes within the protected
-  // radius, but never let a legal house move across the line to bypass it.
-  if(kind==='house'&&(!moving||!foundingIssue(s,old.x,old.y))){
+  // Every house move must leave the settlement center on legal land.
+  if(kind==='house'){
     const issue=foundingIssue(s,x,y)
     if(issue)return issue
   }
@@ -354,9 +469,7 @@ export function estateSiteIssue(game,kind,x,y,moving=false){
   const ground=terrainOnly(z)
   const invalid='Find dry, level land off paths and bridges'
   if(!fits(ground,[],p,vacantPlot)||!levelGround(ground,x,y+30))return invalid
-  for(let dx=6-width;dx<=width-6;dx+=5)for(let dy=-23;dy<=16;dy+=5){
-    if(!vacantPlot(ground,x+dx,y+dy))return invalid
-  }
+  if(!clearFoundation(ground,p))return invalid
   if(crossesCamp(z,moving?plots.map(q=>q===old?p:q):[...plots,p]))return 'Keep the village lane clear'
   return ''
 }
@@ -475,7 +588,7 @@ function earnings(s,t,collect=false) {
 
 export function collectEstate(game) {
   const {s} = game, t = estates(s)[s.r]
-  if (!atTown(s,t)) return {}
+  if (!atTown(s,t)||t.pending) return {}
   if(!fitsPack(s,earnings(s,t))){
     game.emit('toast',packFull)
     return {}
@@ -504,7 +617,7 @@ function camps(s) {
 export function setReturn(game,choice) {
   const {s} = game, t = estates(s)[s.r]
   if (choice === 'ship') s.respawn = null
-  else if (choice === 'home' && t) s.respawn = position(s.r,t)
+  else if (choice === 'home' && t&&!t.pending) s.respawn = position(s.r,t)
   else {
     const camp = camps(s).find(c => zoneKey(c.r,c.i,c.j,c.inside) === choice)
     if (!camp) return false
@@ -644,7 +757,7 @@ export function estatePanel(game,body,show,close,build){
   }
   const run=(cmd,arg)=>result(directive(game,cmd,arg))
   if(page==='Respawn'){
-    const home = town && position(s.r,town), current = s.respawn?.r === s.r ? s.respawn : null
+    const home = estateAnchor(s), current = s.respawn?.r === s.r ? s.respawn : null
     function choice(image,label,detail,key,point) {
       const active = point ? current && current.i===point.i && current.j===point.j && current.inside===point.inside && distance(current,point)<4 : !current
       const b = button(active?'Selected':'Set',()=>{ if (setReturn(game,key)) show() },!active)
@@ -667,6 +780,10 @@ export function estatePanel(game,body,show,close,build){
     game.emit('toast',name+' marked on your map.')
   })
   banner.append(art('house',s.r),summary)
+  if(town?.pending){
+    body.append(el('p','townError',town.name+' is awaiting open land. Your plots and charter are saved. We will search again on reload.'))
+    return
+  }
   if(town){
     summary.append(el('b','',town.name+' · '+title(game)),
       el('small','',town.plots.length+(town.plots.length===1?' plot':' plots')+' · '+d.workers+' hired · '+town.i+', '+(-town.j)))

@@ -182,7 +182,7 @@ J → Quest log → Planet survey · Outdoors at the original pad, out of combat
 
 ## Maps, gravity & fast travel
 
-Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Choose Places → Save here to mark an outdoor spot. Teleport requires a lit waystone. Saved spots take you to that stone, except for exact harbor arrivals. Recall returns to your parked ship. Map → Places → Routes lists paid caravans, sailing links and free Agility passes. Depart from cities, towns and harbors.
+Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Places → Cities and Teleports show the same public towns for everyone. Pin an unvisited city for directions. Choose Places → Save here to mark an outdoor spot. Teleport requires a lit waystone. Saved spots take you to that stone, except for exact harbor arrivals. Recall returns to your parked ship. Map → Places → Routes lists paid caravans, sailing links and free Agility passes. Depart from cities, towns and harbors.
 
 - **Teleport** Lit waystone · Outdoors and out of combat
 - **Supplies** Guards → City hall · Taxed daily specialty bundles and provincial aid
@@ -192,4 +192,4 @@ Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Choose Pla
 - **Gravity** Lower gravity lengthens dodges
 - **Vesper** Shuttle from the capital
 
-Find waystones at the main settlements and a few remote crossings. A roadside fire sets a checkpoint when you rest. Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.
+Find waystones at the main settlements and a few remote crossings. A retired stone keeps its visit and your bookmarks. Travel to that spot on foot. A roadside fire sets a checkpoint when you rest. Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.

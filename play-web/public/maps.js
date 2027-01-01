@@ -1,5 +1,6 @@
 import {charterCity} from './city-charters.js'
 import {routeCities,departureIssue,departures} from './passage.js'
+import {settlementDirectory} from './settlement-directory.js'
 import {cityInfo} from './city-hall.js'
 import {currentChapter,firstVisit} from './kingdoms.js'
 import {worlds} from './lore.js'
@@ -569,7 +570,7 @@ function chargeClock(game,body,tabs){
   refresh()
 }
 
-function placeList(game,body,close,point){
+function placeList(game,body,close,point,quick=false){
   const {s}=game,places=exploredPlaces(s)
   const panel=el('section','atlasPlaces'),form=el('form','atlasEditor'),filters=el('div','tabs placeFilters')
   panel.dataset.localControl=''
@@ -582,7 +583,7 @@ function placeList(game,body,close,point){
   submit.type='submit'
   const cancel=button(game,'Cancel',()=>edit())
   form.append(input,submit,cancel)
-  let routes,editing,tab=s.waypoints.length?'Saved':'Explored'
+  let routes,directory,editing,tab=quick?'Cities':s.waypoints.length?'Saved':'Explored'
   function edit(target){
     editing=target
     const rename=s.waypoints.includes(target)
@@ -602,46 +603,100 @@ function placeList(game,body,close,point){
     game.sound('ui');search.value='';edit();tab='Saved';draw()
     status.textContent='Saved · '+name
   }
+  function pinButton(z){
+    const pinned=s.pin?.i===z.i&&s.pin?.j===z.j&&s.pin?.r===z.r
+    return button(game,pinned?'Unpin':'Pin',()=>{
+      const top=list.scrollTop
+      if(submitAtlas(game,pinned?'unpin':'pin',pinned?null:z)){
+        draw()
+        list.scrollTop=top
+      }
+    })
+  }
+  function ticketsFor(z,issue){
+    const tickets=el('div','routeTickets'),trips=departures(game,z)
+    if(!trips.length)tickets.append(el('small','','Travel via a nearer stop, or follow a pin.'))
+    else if(issue&&tab==='Cities')tickets.append(el('small','ticketIssue',issue))
+    for(const t of trips){
+      const b=button(game,t.name,()=>{if(submitAtlas(game,'passage',z,t.mode))close()})
+      b.dataset.mode=t.mode
+      b.disabled=!!(issue||t.issue)
+      const fare=t.price?t.price+' crowns':'Free'
+      b.title=issue||t.issue||t.name
+      b.append(el('small','',(t.issue?t.issue+' · ':'')+fare+' · '+t.time+' min'))
+      tickets.append(b)
+    }
+    return tickets
+  }
   function timetable(query){
     routes??=routeCities(s)
     const issue=departureIssue(game)
     status.textContent=issue||s.bag.coin+' crowns · Agility '+game.rank('agility')+' · Sailing '+game.rank('sailing')+' · Fares include local tax'
     for(const z of routes){
-      const c=cityInfo(s,z),name=c?.name||game.w.name+' harbor',coords=z.i+', '+(-z.j)
+      const c=cityInfo(s,z),name=location(s,z).name,coords=z.i+', '+(-z.j)
       const role=c?.role||'Landing & ferry',climate=regionInfo(z).climate
       if(query&&![name,role,climate,c?.shop,c?.ruler,coords].join(' ').toLowerCase().includes(query))continue
-      const row=el('div','placeRow routeRow'),details=el('div','atlasCopy'),tickets=el('div','routeTickets')
+      const row=el('div','placeRow routeRow'),details=el('div','atlasCopy')
       const here=z.i===s.i&&z.j===s.j
       details.append(el('strong','',name+(here?' · Here':'')),el('small','',role+' · '+climate+' · '+coords))
       if(c)details.append(el('small','',c.shop+' · '+c.duty+'% tax · '+c.state))
       row.append(icon(z.type==='harbor'?'warp':'house'),details)
-      if(!here){
-        const pinned=s.pin?.i===z.i&&s.pin?.j===z.j&&s.pin?.r===z.r
-        row.append(button(game,pinned?'Unpin':'Pin',()=>{
-          if(submitAtlas(game,pinned?'unpin':'pin',pinned?null:z))draw()
-        }))
-        const trips=departures(game,z)
-        for(const t of trips){
-          const b=button(game,t.name,()=>{if(submitAtlas(game,'passage',z,t.mode))close()})
-          b.dataset.mode=t.mode
-          b.disabled=!!(issue||t.issue)
-          const fare=t.price?t.price+' crowns':'Free'
-          b.title=issue||t.issue||t.name
-          b.append(el('small','',(t.issue?t.issue+' · ':'')+fare+' · '+t.time+' min'))
-          tickets.append(b)
-        }
-        if(!trips.length)tickets.append(el('small','','Travel via a nearer stop, or follow a pin.'))
-        row.append(tickets)
-      }
+      if(!here)row.append(pinButton(z),ticketsFor(z,issue))
       list.append(row)
     }
     if(!list.childElementCount)list.append(el('p','','No matching routes.'))
+  }
+  function cities(query){
+    directory??=settlementDirectory(s,places,quick)
+    let group
+    for(const p of directory){
+      const {r,i,j,type,name,route,kind}=p,world=s.planetName||worlds[r].name
+      const coords=i+', '+(-j),here=s.r===r&&s.i===i&&s.j===j
+      // Match whole word starts so “lit” doesn't also select “unlit”.
+      const matches=(' '+p.status.toLowerCase()).includes(' '+query)
+      if(query&&!matches&&![name,coords,world,kind].join(' ').toLowerCase().includes(query))continue
+      if(group!==p.group){
+        group=p.group
+        list.append(el('div','directoryGroup',group==='public'?world+' · Public destinations':
+          group==='nearby'?'Nearby towns':group==='stones'?'Lit trail waystones':'Other visits'))
+      }
+      const row=el('div','placeRow cityRow'),details=el('div','atlasCopy')
+      row.dataset.group=group
+      const status=el('span','',p.status)
+      const info=el('small','',(['visited','stones'].includes(group)?world+' · ':'')+kind+' · '+coords+' · ')
+      info.append(status)
+      details.append(el('strong','',name+(here?' · Here':'')),info)
+      row.append(icon(type==='harbor'||type==='waystone'?'warp':'house'),details)
+      if(!here&&s.r===r)row.append(pinButton(p))
+      if(!quick&&!here&&discovered(s,p))row.append(button(game,'Save',()=>{edit(p);input.focus()}))
+      if(!here&&route){
+        let tickets
+        const show=button(game,'Tickets',()=>{
+          if(tickets){tickets.remove();tickets=null}
+          else{
+            tickets=ticketsFor(route,departureIssue(game))
+            row.append(tickets)
+            tickets.scrollIntoView({block:'nearest'})
+          }
+          show.setAttribute('aria-expanded',String(!!tickets))
+        })
+        show.setAttribute('aria-expanded','false')
+        row.append(show)
+      }
+      if(p.lit){
+        status.className='litStone'
+        if(!here)row.append(teleportButton(game,close,p))
+      }
+      list.append(row)
+    }
+    if(!list.childElementCount)list.append(el('p','',query?'No matching destinations.':'Explore a town to add it here.'))
   }
   function draw(){
     list.replaceChildren()
     for(const b of filters.querySelectorAll('button'))b.classList.toggle('current',b.textContent===tab)
     const query=search.value.trim().toLowerCase()
     if(tab==='Routes')return timetable(query)
+    if(tab==='Cities'&&s.continent)return cities(query)
     const items=tab==='Saved'?s.waypoints:tab==='Cities'?places.filter(o=>wards.includes(o.type)):places
     for(const p of items){
       const world=s.planetName||worlds[p.r].name
@@ -666,13 +721,23 @@ function placeList(game,body,close,point){
     }
     if(!list.childElementCount)list.append(el('p','',query?'No matching places.':tab==='Saved'?'Use Save here to remember a favorite spot.':'Explore a town to add it here.'))
   }
+  search.oninput=draw
+  if(quick){
+    panel.classList.add('quickTravel')
+    search.placeholder='Find a city or lit waystone'
+    filters.append(search)
+    panel.append(filters,list)
+    body.append(panel)
+    draw()
+    return
+  }
   const names=['Saved','Cities','Explored']
   if(s.continent)names.push('Routes')
   for(const name of names)filters.append(button(game,name,()=>{
-    if(tab==='Routes')edit()
+    if(tab==='Routes'||tab==='Cities'||name==='Cities')edit()
     tab=name;search.value='';list.scrollTop=0;draw()
+    if(tab==='Cities'&&s.continent)status.textContent='Pin a town, buy a ticket or light its waystone in person to teleport.'
   },''))
-  search.oninput=draw
   filters.append(search);panel.append(form,status,filters,list);body.append(panel)
   edit(point);draw()
 }
@@ -692,8 +757,11 @@ function atlas(game,body,close,galaxy,point,helm,destinations){
     b.setAttribute('aria-pressed',String(galaxy===value));tabs.append(b)
   }
   body.append(tabs)
-  if(galaxy==='teleports')return destinations(body)
-  if(galaxy==='places')placeList(game,body,close,point)
+  if(galaxy==='teleports'){
+    destinations(body)
+    placeList(game,body,close,null,true)
+  }
+  else if(galaxy==='places')placeList(game,body,close,point)
   else if(galaxy){
     tabs.append(count)
     galaxyChart(game,body,close,count,choose)

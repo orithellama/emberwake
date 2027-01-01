@@ -310,7 +310,7 @@ function geography(add){
   const place=(id,name,kind,where,text,stats,r=0)=>add('place-'+id,name,'Places',sprite(kind,r,r),where,text,stats)
   place('charter','Charter cities','city','Map → Places → Routes',
     'Some old relay sites now have a council, regional guard and local trade. Talk to a guard to learn the ruler, law and daily request. Bring relief supplies and ask for directions to a landmark. Shortages and occupation can change your plans.',
-    {Travel:'Caravan, Agility or Sailing',Construction:'Keep player settlements 4,500 pixels away',Trade:'Check local duties before buying'})
+    {Travel:'Caravan, Agility or Sailing',Construction:'Build at least 4,500 pixels from cities and outside boss lairs. Check town news for any moved home',Trade:'Check local duties before buying'})
   place('harbor','Landing site','ship','Center of each chart',
     'Moth starts northwest of the crossing. Look northeast for the keepsake chest and south for the inn and bakery. After landing elsewhere, use the Ship marker on your map to find your berth.',{Coordinates:'0, 0',Waystone:'Already lit'})
   worlds.forEach((world,r)=>{

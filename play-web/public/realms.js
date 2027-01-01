@@ -130,7 +130,7 @@ export function initRealms(s){
   })
   for(const r of s.realms.keys())registerLand(s,r)
 }
-function announce(a,beat,line){
+export function announce(a,beat,line){
   a.news.unshift({at:beat*180,line})
   if(a.news.length>20)a.news.length=20
 }
@@ -222,7 +222,7 @@ function advanceRealm(s,r,a,beat){
       from.stock[key]-=qty;to.stock[key]+=qty
     }
   }
-  if(!s.estates?.[r])return
+  if(!s.estates?.[r]||s.estates[r].pending)return
   siegeTick(s,r,a,beat,roll,protection(s,d)-3*outposts(a),announce)
   d.morale=clamp(d.morale+(d.tax<=10?3:d.tax>20?-5:0),0,100)
 }
@@ -234,7 +234,7 @@ export function workTick(s,dt){
   s.workMinutes+=dt*2
   const beat=Math.floor(s.workMinutes/180)
   if(beat<=before)return
-  for(const [r,a] of s.realms.entries())if(s.estates?.[r])payroll(s,r,a,beat)
+  for(const [r,a] of s.realms.entries())if(s.estates?.[r]&&!s.estates[r].pending)payroll(s,r,a,beat)
 }
 function payroll(s,r,a,beat){
   const d=a.d,event=incidentAt(s,r,season(s)),blockade=event.kind===3&&!event.done
@@ -466,7 +466,7 @@ function schedule(s){
   if(domainInfo(s).blockade)return null
   const t=clamp(s.minutes/180-a.beat,0,1)
   const home=s.estates?.[s.r]
-  if(home&&b%2&&a.d.routes.length){
+  if(home&&!home.pending&&b%2&&a.d.routes.length){
     const site=a.sites[a.d.routes[Math.floor(b/2)%a.d.routes.length]]
     if(site&&roadOpen(a,site)){
       const wagon=roadShipment(s,home,site,t)
@@ -495,6 +495,7 @@ export function directive(g,action,index=0){
   const activeSite=p&&p.i===s.i&&p.j===s.j
   const project=works.find(w=>w.id===action)
   let log=''
+  if(t?.pending&&!['repairs','relief','treaty','aid','wait'].includes(action))return 'Your settlement is awaiting relocation.'
   if(!g.canRest())return 'Leave combat first.'
   if(action==='repairs')return repairDistrict(g,index)
   if(civicOrders.has(action)){

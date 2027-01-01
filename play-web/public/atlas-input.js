@@ -1,8 +1,9 @@
 import {takePassage,travelModes} from './passage.js'
 import {pad} from './airfield.js'
-import {editPoint,savePoint} from './waypoints.js'
+import {editPoint,savePoint,location} from './waypoints.js'
+import {hasCouncil} from './city-hall.js'
 import {worlds} from './lore.js'
-import {W,H,zoneKey} from './world.js'
+import {W,H,zoneKey,region} from './world.js'
 import {lairAt,lairState} from './lairs.js'
 
 // The atlas is zoomable. Replay a selection, never the screen position
@@ -39,6 +40,12 @@ export function applyAtlasCommand(game,[,action,ref,name]){
     }
     if(s.pin?.fish!==undefined)s.fishing.track=null
     s.pin=action==='pin'?{r,i,j}:null
+    if(s.pin){
+      // The host computes settlement labels from the same surface as the
+      // atlas. A pin never carries a client-supplied name or unlock.
+      const z=region(s.seed,r,i,j,s.frontier)
+      if(z.type==='harbor'||hasCouncil(z))s.pin.title=location(s,z).name
+    }
     game.emit('save')
     return true
   }

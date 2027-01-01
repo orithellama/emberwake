@@ -107,10 +107,10 @@ export function ratify(game){
   if(s.inside||!s.continent||z.r!==s.r||z.i!==s.i||z.j!==s.j||!game.canRest())return 'Return outdoors and leave combat.'
   if(t?(t.i!==s.i||t.j!==s.j):!wilderness(z))return t?'Return home to sign.':'Choose open wilderness to buy a land deed.'
   if(next.issue)return next.issue
-  if(!t){
-    const issue=foundingIssue(s)
-    if(issue)return issue
-  }
+  const center=t?.plots[0]||s
+  const issue=foundingIssue(s,center.x,center.y)
+  if(issue)return issue
+  if(t?.pending)return 'Your settlement is awaiting relocation.'
   if(!transfer(s,{coin:next.fee}))return 'Insufficient crowns.'
   const d=s.realms[s.r].d
   d.charter=next.index

@@ -28,11 +28,11 @@ import {initHotbar} from './hotbar.js'
 import {plants,initPlants,harvestId,brews} from './botany.js'
 import {initDisciplines,selected,wandPower,hasRangedWeapon} from './disciplines.js'
 import {nextXP,skillLevel,xpCurve,migrateProgression,manaGrowth,masterySteps} from './progression.js'
-import {initWaypoints,teleport} from './waypoints.js'
+import {initWaypoints,publicStone,teleport} from './waypoints.js'
 import {hitsBase,occupiedBase} from './obstacles.js'
 import * as mates from './companions.js'
 import {populateCamp,useCamp,tickCamp,quickFire,CLEARED} from './build.js'
-import {spaceColonies} from './space.js'
+import {spaceColonies,outerSystem} from './space.js'
 import {initScarcity,findRare,rares} from './scarcity.js'
 import * as adv from './adventure.js'
 import {initBook,rank,train,label} from './professions.js'
@@ -45,8 +45,8 @@ import {initCrown} from './crown.js'
 import {initUpgrades} from './upgrades.js'
 import {shipNames} from './flight.js'
 import {ready,reachable,besideShip,placeShip} from './airfield.js'
-import {populateEstate,refreshEstate,manageEmployee} from './homestead.js'
-import {titles,props,landmarks,wards} from './districts.js'
+import {migrateEstates,populateEstate,refreshEstate,manageEmployee} from './homestead.js'
+import {titles,props,landmarks,wards,roomKind} from './districts.js'
 import {bankRefuge,enterWatch,marked,tickWatch} from './city-watch.js'
 import {service} from './services.js'
 import {steer,graze,advanceBolts,crawlerAttack,moves} from './enemies.js'
@@ -197,7 +197,13 @@ export class Game{
   constructor(state,emit=()=>{},time=0){
     if(state.journey===undefined)startAtWreck(state)
     delete state.saga
-    if(onFrontier(state))state.fieldRecord??={}
+    if(onFrontier(state)){
+      state.fieldRecord??={}
+      if(Number.isInteger(state.campaign?.seed)){
+        const body=outerSystem(state.campaign.seed).find(o=>o.kind==='planet'&&o.index===state.frontier)
+        if(body)state.planetName=body.name
+      }
+    }
     initJourney(state)
     initKeepsakes(state)
     state.huntTime=Number.isFinite(state.huntTime)&&state.huntTime>0?state.huntTime:0
@@ -215,6 +221,7 @@ export class Game{
     initScarcity(state);initBook(state);initGuild(state);initRealms(state)
     state.continent=state.continent===true
     state.waystones??={}
+    if(state.continent)migrateEstates(state)
     initWaypoints(state)
     state.chops??={}
     if(!['sword','gun','staff'].includes(state.style))state.style='sword'
@@ -247,6 +254,18 @@ export class Game{
     }
     this.cd=0;this.hurt=0;this.dash=0;this.dashCD=0;this.walking=false;this.face=[0,1]
     this.stride=9;this.foot=0;this.wet=0
+    // An old town can have been replaced or its streets redrawn. Rebind
+    // the return door before opening an interior from a saved session.
+    const shop=roomKind(state.inside),door=state.threshold
+    if(state.continent&&shop&&door&&!door.underkeep){
+      const doors=this.at(state.i,state.j).objects.filter(o=>o.doorway&&o.kind===shop&&!o.gone)
+      const nearest=doors.sort((a,b)=>distance(a,door)-distance(b,door))[0]
+      if(nearest)state.threshold={r:state.r,i:state.i,j:state.j,x:nearest.x,y:nearest.y+21}
+      else{
+        Object.assign(state,{inside:'',x:0,y:0})
+        delete state.threshold
+      }
+    }
     this.loadArea(false)
     if(state.hp<=0)this.fallen=.5
   }
@@ -321,6 +340,14 @@ export class Game{
         }
         if(o.kind==='letter'&&this.p.letter)o.gone=true
         if(!s.changes[o.id])continue
+        // Older terrain used these object indices for resources or foes.
+        // Harvest and kill flags can never remove public fixtures.
+        if(o.waystone||o.doorway||o.role||o.merchant||o.smith||o.station||
+            ['market','palace','bank','cave','dungeon'].includes(o.kind)){
+          delete s.changes[o.id]
+          delete s.chops[o.id]
+          continue
+        }
         if(!o.story&&resources.includes(o.kind)&&s.changes[o.id]!==CLEARED){
           // Older seeds can have a harvested node omitted by today's density cap.
           if(o.gone){delete s.changes[o.id];continue}
@@ -662,7 +689,7 @@ export class Game{
     }
     if(o.waystone){
       if(!s.waystones[this.zone.key]){
-        s.waystones[this.zone.key]={i:s.i,j:s.j,r:s.r,x:o.x,y:o.y+14,name:areaName(this.zone)}
+        s.waystones[this.zone.key]=publicStone(s,s)||{i:s.i,j:s.j,r:s.r,x:o.x,y:o.y+14,name:areaName(this.zone)}
         this.xp(28);this.sound('warp')
         this.emit('toast','Waystone lit  ·  Travel here from the map')
         this.fx.push({x:o.x,y:o.y-9,nova:55,color:'#bfefff',life:.65,ttl:.65})

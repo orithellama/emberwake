@@ -471,16 +471,18 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   }
   function destinations(body){
     const paths=el('div','waystoneRoutes')
-    for(const [id,title,art,desc] of [
-      ['town','Trade & raids','coin','Meet other players at Lantern Quay. Trade, join a guild or start a raid.'],
-      ['arena','Duel Arena','sun','Challenge another player in Sunscar Pit. Ranked duels use equal gear.'],
-      ['wild','Wilderness','skull','Open PvP. Attack another player and city guards hunt you for one hour.']
+    for(const [id,title,art,caption,desc] of [
+      ['town','Trade & raids','coin','Lantern Quay','Meet other players at Lantern Quay. Trade, join a guild or start a raid.'],
+      ['arena','Duel Arena','sun',server?'Private duels':'Ranked duels','Challenge another player in Sunscar Pit. Ranked duels use equal gear.'],
+      ['wild','Wilderness','skull','Open PvP','Open PvP. Attack another player and city guards hunt you for one hour.']
     ]){
       if(session.mode==='pve'&&id!=='town')continue
       const route=btn('',()=>travel(id),'waystoneRoute')
       route.setAttribute('aria-label',title)
+      route.dataset.activity=id
+      route.title=server&&id==='arena'?'Private duel · No official ranking.':session.mode==='pvp'&&id==='wild'?'Every zone allows PvP. No skull penalty.':desc
       const label=el('span')
-      label.append(el('strong','',title),el('small','',server&&id==='arena'?'Private duel · No official ranking.':session.mode==='pvp'&&id==='wild'?'Every zone allows PvP. No skull penalty.':desc))
+      label.append(el('strong','',title),el('small','',caption))
       route.append(icon(art),label,el('span','routeArrow','›'))
       paths.append(route)
     }

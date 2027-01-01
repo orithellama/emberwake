@@ -1,5 +1,8 @@
 import {pad} from './airfield.js'
-import {W,H,zoneKey,areaAt,areaName,isThreat,distance,hash} from './world.js'
+import {W,H,zoneKey,areaAt,areaName,isThreat,distance,hash,region,generate} from './world.js'
+import {announce} from './realms.js'
+import {estateAnchor} from './homestead.js'
+import {landscape} from './art/continents.js'
 import {surfaceAt,walkable} from './art/terrain.js'
 import {occupiedBase} from './obstacles.js'
 import {driveLock,routeLock} from './kingdoms.js'
@@ -15,7 +18,55 @@ const sameTile=(a,b)=>a.r===b.r&&a.i===b.i&&a.j===b.j
 const key=p=>zoneKey(p.r,p.i,p.j)
 const cleanName=name=>typeof name==='string'?name.trim().replace(/\s+/g,' ').slice(0,32):''
 
+// Only the generated map determines where a public stone exists. Keep
+// geometry separate from a character's lit flags and personal bookmarks.
+const geometry=new Map()
+function stonePosition(s,z){
+  if(z.type==='harbor')return {x:0,y:-42}
+  if(!['city','haven','village','outpost','waystone'].includes(z.type))return null
+  const id=s.seed+':'+(s.frontier??'-')+':'+z.key
+  if(!geometry.has(id)){
+    const zone=generate(s.seed,z.r,z.i,z.j,'',true,landscape,undefined,s.frontier)
+    const stone=zone.objects.find(o=>o.waystone)
+    if(geometry.size>=512)geometry.delete(geometry.keys().next().value)
+    geometry.set(id,stone?{x:stone.x,y:stone.y+14}:null)
+  }
+  return geometry.get(id)
+}
+function placeName(s,z){
+  if(z.type==='harbor'&&Number.isInteger(s.frontier)&&s.planetName)return s.planetName
+  return s.realms?.[z.r]?.sites.find(t=>t.i===z.i&&t.j===z.j)?.name||areaName(z)
+}
+export function publicStone(s,p){
+  if(!s.continent||!validTile(p)||Number.isInteger(s.frontier)&&p.r!==s.r)return null
+  const {r,i,j}=p,z=region(s.seed,r,i,j,s.frontier),at=stonePosition(s,z)
+  return at?{r,i,j,...at,name:placeName(s,z)}:null
+}
+function currentStone(s,p){
+  const home=estateAnchor(s,p.r)
+  return home&&sameTile(home,p)?home:publicStone(s,p)
+}
+function synchronizeStones(s){
+  const live={},retired=worlds.map(()=>0)
+  for(const [id,p] of Object.entries(s.waystones)){
+    if(!validPoint(p)||id!==key(p)||Number.isInteger(s.frontier)&&p.r!==s.r)continue
+    const anchor=currentStone(s,p)
+    if(anchor)live[id]=anchor
+    // A discontinued stone retains the visit and any custom bookmark,
+    // without providing a teleport to now-empty ground.
+    else{
+      s.seen[id]=true
+      retired[p.r]++
+    }
+  }
+  for(const [r,n] of retired.entries())if(n){
+    const a=s.realms[r]
+    announce(a,a.beat,n+(n===1?' waystone has':' waystones have')+' closed. Your visits and bookmarks remain. Open Map → Teleports to find current stops.')
+  }
+  s.waystones=live
+}
 export function initWaypoints(s){
+  if(s.continent)synchronizeStones(s)
   const now=Date.now()
   s.teleportReadyAt=Number.isSafeInteger(s.teleportReadyAt)?Math.max(0,Math.min(now+teleportDelay,s.teleportReadyAt)):0
   const saved=Array.isArray(s.waypoints)?s.waypoints:[]
@@ -30,15 +81,13 @@ export function discovered(s,p){
   return s.seen[key(p)]===true||!!(validPoint(stone)&&sameTile(stone,p))
 }
 function unlocked(s,r){
-  return r===s.r||!!(!driveLock(s)&&!routeLock(s,r)&&s.gear.warp&&(r===0||s.progress[r-1]?.boss))
+  return r===s.r||!Number.isInteger(s.frontier)&&!!(!driveLock(s)&&!routeLock(s,r)&&s.gear.warp&&(r===0||s.progress[r-1]?.boss))
 }
 export function location(s,{r,i,j}){
-  const stone=s.waystones[zoneKey(r,i,j)]
-  const type=areaAt(s.seed,r,i,j,s.continent,s.frontier)
-  const site=s.continent&&lairAt({r,i,j,worldSeed:s.seed,frontier:s.frontier})
-  const name=cleanName(stone?.name)||(site&&lairState(s,site)!=='Settled'?site.name:
-    s.realms?.[r]?.sites.find(t=>t.i===i&&t.j===j)?.name||
-    areaName({r,i,j,type,worldSeed:s.seed,continent:s.continent,frontier:s.frontier,seed:hash(s.seed,r,i,j,30)}))
+  const z=s.continent?region(s.seed,r,i,j,s.frontier):
+    {r,i,j,type:areaAt(s.seed,r,i,j,false),worldSeed:s.seed,seed:hash(s.seed,r,i,j,30)}
+  const {type}=z,site=s.continent&&lairAt(z),town=s.estates?.[r]
+  const name=!town?.pending&&town?.i===i&&town.j===j?town.name:site&&lairState(s,site)!=='Settled'?site.name:placeName(s,z)
   return {r,i,j,type,name}
 }
 export function exploredPlaces(s){
@@ -88,7 +137,10 @@ function anchor(s,p){
   if(sameTile(ship,p)&&p.x===ship.x&&p.y===ship.y+24)return p
   const stone=s.waystones[key(p)]
   if(!validPoint(stone)||!sameTile(stone,p))return null
-  return p.i||p.j?stone:p
+  if(!s.continent)return stone
+  const current=currentStone(s,p)
+  if(!current)return null
+  return p.i||p.j?current:p
 }
 export const unlit='No lit waystone here'
 export function travelBlock(game,target){

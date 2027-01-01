@@ -44,6 +44,13 @@
 .routeTickets button.action{display:flex;flex-direction:column;flex:1 1 auto;gap:2px;padding:5px 10px}
 .routeTickets button:disabled{opacity:1;background:#392a42;color:#cbb3c8;border-color:#624656}
 .routeTickets button:enabled small{color:var(--mint)}
+.cityRow{flex-wrap:wrap}
+.cityRow .atlasCopy{min-width:min(210px,54%)}
+.cityRow .litStone{color:var(--mint)}
+.cityRow button[aria-expanded=true]{border-color:var(--mint)}
+.cityRow .ticketIssue{flex-basis:100%;color:var(--gold)}
+.directoryGroup{margin:0 -10px;padding:6px 10px;background:#442f50;color:var(--cream);font-size:20px}
+.quickTravel .placeFilters{gap:0}
 .atlasName{overflow-wrap:anywhere}
 @media(max-width:620px),(max-height:500px),(orientation:portrait) and (pointer:coarse){
   .atlasPlaces{gap:4px}
@@ -434,21 +441,28 @@
 }
 
 /* Destinations on the waystone map. Each row is a single touch target. */
-#panel:has(.waystoneRoutes){width:min(650px,96dvw)}
-.waystoneRoutes{display:grid;gap:10px;padding:3px;overflow-y:auto;touch-action:pan-y}
+.waystoneRoutes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding-bottom:3px;touch-action:pan-y}
 .waystoneRoute{
-  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;
   background:linear-gradient(115deg,#442e50,#291e38);color:var(--gold);
   border:2px solid #795575;border-radius:6px;box-shadow:0 3px var(--ink);
-  text-align:left;padding:14px;touch-action:pan-y
+  text-align:left;padding:9px;touch-action:pan-y;min-width:0
 }
-.waystoneRoute:last-child{color:#ff987e;background:linear-gradient(115deg,#512a41,#2b1c34)}
+.waystoneRoute[data-activity=wild]{color:#ff987e;background:linear-gradient(115deg,#512a41,#2b1c34)}
 .waystoneRoute:hover,.waystoneRoute:focus-visible{border-color:currentColor;filter:brightness(1.16)}
-.waystoneRoute canvas{width:clamp(34px,6vw,52px);height:auto}
-.waystoneRoute strong{font-size:clamp(24px,3vw,30px);font-weight:400;text-shadow:var(--shadow)}
-.waystoneRoute small{display:block;color:#ecdcec;line-height:1.04;font-size:clamp(18px,2.4vw,22px);margin-top:4px}
+.waystoneRoute canvas{width:34px;height:auto}
+.waystoneRoute strong{font-size:23px;font-weight:400;text-shadow:var(--shadow)}
+.waystoneRoute small{display:block;color:#ecdcec;line-height:1.04;font-size:18px;margin-top:2px}
 .routeArrow{font-size:32px}
-@media(max-width:520px),(max-height:480px){
-  .waystoneRoutes{gap:7px}
-  .waystoneRoute{gap:8px;padding:6px 8px}
+@media(max-width:680px),(max-height:480px),(orientation:portrait) and (pointer:coarse){
+  .directoryGroup{font-size:17px;padding-block:4px}
+  .waystoneRoutes{gap:5px}
+  .waystoneRoute{grid-template-columns:auto 1fr;gap:6px;padding:4px 7px}
+  .waystoneRoute canvas{width:24px}
+  .waystoneRoute strong{font-size:18px}
+  .waystoneRoute small,.routeArrow{display:none}
+}
+@media(max-width:490px) and (pointer:fine){
+  .waystoneRoute{display:block;text-align:center}
+  .waystoneRoute canvas{display:none}
 }

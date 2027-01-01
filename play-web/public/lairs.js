@@ -103,6 +103,6 @@ export function lairAt(z){
 export function lairState(s,site){
   const town=s.estates?.[site.r]
   if(s.changes[site.id])return 'Defeated'
-  if(town?.i===site.i&&town.j===site.j)return 'Settled'
+  if(town?.i===site.i&&town.j===site.j&&!town.pending)return 'Settled'
   return ''
 }
