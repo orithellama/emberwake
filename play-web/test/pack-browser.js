@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
 import {nightWeapons,handNotes} from '../public/gear.js'
 import {capacity,packUpgrades,stacks} from '../public/pack.js'
 
@@ -38,7 +39,8 @@ async function visit(browser,width,height){
   Object.assign(s.bag,{wood:48,ore:11,flower:3,roseberry:2,dewpear:4,nightcurrant:2,coin:packUpgrades[0].coin+40})
   Object.assign(s.drops,{resin:3,pearl:2})
   Object.assign(s.workshop,{parts:5,bait:8})
-  s.mastery.staff=2000
+  for(const id of ['sword','staff','gun'])s.mastery[id]=skillThreshold(65)
+  s.professions.marksmanship=skillThreshold(65)
   s.fishing.held[2]=4
   s.fishing.meals[3]=2
   s.armory.stock.fill(1,0,4)
@@ -231,6 +233,8 @@ async function checkShelf(browser,width,height){
     const s=new Game(newGame(21)).s
     s.pack.tier=tier
     s.level=25
+    for(const id of ['sword','gun','staff'])s.mastery[id]=skillThreshold(65)
+    s.professions.marksmanship=skillThreshold(65)
     s.armory.owned=Array.from({length:capacity(s)-stacks(s).length},(_,id)=>({id,count:2}))
     await page.addInitScript(([k,s])=>localStorage.setItem(k,JSON.stringify(s)),[key,s])
     await page.goto(url)

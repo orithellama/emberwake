@@ -19,6 +19,7 @@
     "start": "node server.js",
     "friends": "node server.js --friends",
     "online": "node --env-file-if-exists=.env server.js --online --dist",
+    "ops:health": "node scripts/world-health.js",
     "online:check": "node --env-file-if-exists=.env online/check.js",
     "auth:templates": "node --env-file-if-exists=.env scripts/update-auth-templates.js",
     "online:local": "node server.js --online-local",

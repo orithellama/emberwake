@@ -21,7 +21,7 @@ function visit(world){
 const allWorlds=Array.from({length:4+surveys.length},(_,i)=>i)
 const point=z=>[z.i,z.j]
 
-test('all 27 skill pins match local resources and facilities on every planet without revealing or loading regions',()=>{
+test('all 36 skill pins match local resources and facilities on every planet without revealing or loading regions',()=>{
   for(const world of allWorlds){
     const g=visit(world),s=g.s
     g.train('fire',skillThreshold(6))
@@ -49,7 +49,7 @@ test('all 27 skill pins match local resources and facilities on every planet wit
     const zone=id=>g.at(...point(row(id).z))
     const objects=id=>zone(id).objects.filter(o=>!o.gone)
     for(const [id,kind] of Object.entries({smithing:'forge',craft:'library',diplomacy:'market',
-      woodcutting:'tree',mining:'ore',cooking:'fire',engineering:'ship',piloting:'ship'})){
+      prayer:'shrine',thieving:'villager',medicine:'flower',fletching:'tree',sailing:'tree',woodcutting:'tree',mining:'ore',cooking:'fire',engineering:'ship',piloting:'ship'})){
       assert.ok(objects(id).some(o=>o.kind===kind),world+' '+id)
     }
     assert.ok(objects('enchanting').some(o=>o.kind==='ore'&&refinement(harvestStack(s,o))?.node==='ore'))
@@ -60,11 +60,17 @@ test('all 27 skill pins match local resources and facilities on every planet wit
     }
     assert.ok(row('farming').hint.includes(g.itemName(rawId(s,'flower'))))
     assert.ok(row('enchanting').hint.includes(g.itemName(rawId(s,'ore'))))
-    assert.ok(objects('combat').some(isThreat))
+    for(const id of ['combat','slayer','marksmanship','necromancy'])assert.ok(objects(id).some(isThreat))
     const water=zone('fishing')
     assert.ok([0,100,-100,200,-200].some(x=>[0,-84,84,-168,168].some(y=>waterKind(water,x,y))))
     assert.ok(!s.seen[row('astronomy').z.key])
     assert.deepEqual(point(row('archaeology').z),g.goals.cave)
+    for(const [level,kind] of [[3,'market'],[8,'bank']]){
+      g.train('thieving',skillThreshold(level))
+      const next=skillDestinations(g).find(p=>p.id==='thieving')
+      assert.ok(g.at(...point(next.z)).objects.some(o=>o.kind===kind&&!o.gone),world+' '+kind)
+      assert.ok(next.hint.includes(kind))
+    }
   }
 })
 

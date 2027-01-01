@@ -1208,7 +1208,7 @@ if(headless){
       dismiss(){if(!modal.hidden)directory?dismissMenus():close()},
       atlas(command){
         if(modal.hidden||!['map','ship'].includes(panelName)||inFlight||game.building||game.fallen||game.victory)return
-        if(applyAtlasCommand(game,command)&&command[1]==='travel')close()
+        if(applyAtlasCommand(game,command)&&['travel','passage'].includes(command[1]))close()
       },
       pilot(name,x,y){pilot.active?.[name]?.(x,y)},
       step(x,y,held){

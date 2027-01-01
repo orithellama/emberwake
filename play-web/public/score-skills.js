@@ -1,9 +1,9 @@
 // Keep public leaderboard navigation independent of the game and art bundles.
 export const skillGroups={
-  Combat:['swordsmanship','archery','magic','defense','stealth','summoning','combat'],
+  Combat:['swordsmanship','archery','marksmanship','magic','slayer','prayer','necromancy','defense','stealth','summoning','combat'],
   Gathering:['woodcutting','mining','fishing','farming','hunting','herbalism'],
-  Artisan:['smithing','alchemy','cooking','construction','tailoring','enchanting','craft','fire'],
-  Advanced:['engineering','piloting','robotics','archaeology','astronomy','diplomacy']
+  Artisan:['smithing','alchemy','cooking','construction','tailoring','enchanting','craft','fire','fletching','medicine'],
+  Advanced:['engineering','piloting','robotics','archaeology','astronomy','diplomacy','agility','thieving','sailing']
 }
 export const scoreSkills=Object.values(skillGroups).flat()
 export const skillName=id=>({fire:'Firemaking',craft:'Crafting'})[id]||id[0].toUpperCase()+id.slice(1)

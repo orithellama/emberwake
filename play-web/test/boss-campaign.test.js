@@ -131,14 +131,14 @@ test('a solo courier can finish the early, middle and final fights using normal 
     const [g,boss]=encounter(id)
     const s=g.s
     s.level=level;s.hp=g.max;s.y=21
-    s.mastery.sword=skillThreshold(Math.max(1,Math.floor(level*.4)))
+    s.mastery.sword=skillThreshold(level)
     s.gear.blade=Math.min(3,Math.floor(level/3))
     if(level>=8){
       s.gear.shield=1;s.bag.potion=10
       s.adventure.outfit=id==='maw'?'mantle':'suit'
     }
     for(const slot of level>=8?[0,3,7,8,9,12]:[0,3]){
-      const code=design(0,slot,level>20?2:1,slot?3:0)
+      const code=design(0,slot,level>20?2:level>=10?1:0,slot?3:0)
       s.armory.owned.push({id:code,count:1})
       s.armory.equipped[gearInfo(code).slot]=code
     }

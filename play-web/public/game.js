@@ -56,7 +56,9 @@ import {footprint} from './art/footprints.js'
 import {walkable,surfaceAt} from './art/terrain.js'
 import {contract} from './contracts.js'
 import {combatPerks,normalizeHero} from './hero.js'
-import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon} from './gear.js'
+import {initKeepsakes,siteMarkers,caseAction,takePassage,losePurse,recoverPurse} from './keepsakes.js'
+import {trainTravel,travelPace,wardFactor,spiritStrike} from './specialist-skills.js'
+import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon,weaponSkills,matchedSet} from './gear.js'
 import {initPack,settlePack,packFull,fitsPack,populateLoot,placeLoot,takeLoot} from './pack.js'
 import {talk,roam,restoreResidents} from './town.js'
 import {trophies,threatened} from './bosses.js'
@@ -160,7 +162,7 @@ export function expandWorld(old){
 export const maxHP=s=>45+s.level*5+3*Math.min(5+masterySteps(s.professions?.tailoring),s.workshop?.lining||0)+15*(s.upgrades?.medbay||0)
 export {nextXP,skillLevel}
 const fieldSkills={wood:'woodcutting',ore:'mining',gather:'herbalism'}
-const weaponSkills={sword:'swordsmanship',gun:'archery',bow:'archery',staff:'magic'}
+
 export const sameZone=(z,s)=>z.key===zoneKey(s.r,s.i,s.j,s.inside)
 
 // An old save, checkpoint or waystone can intersect water or a rock wall.
@@ -197,6 +199,7 @@ export class Game{
     delete state.saga
     if(onFrontier(state))state.fieldRecord??={}
     initJourney(state)
+    initKeepsakes(state)
     state.huntTime=Number.isFinite(state.huntTime)&&state.huntTime>0?state.huntTime:0
     initCargo(state)
     initHarvests(state)
@@ -348,6 +351,7 @@ export class Game{
     const s=this.s
     this.blockedUntil=0
     this.current=this.at(s.i,s.j,s.inside)
+    siteMarkers(this)
     if(this.current.shop)dressCitizens(this.current,s.threshold)
     if(!mates.flying(this)&&!sea.afloat(this)&&(terrainBlock(this.current,s.x,s.y)||
       !announce&&s.continent&&!s.inside&&occupiedBase(this.current,s.x,s.y)))recoverGround(s,this.current)
@@ -361,6 +365,7 @@ export class Game{
     if(s.inside==='dungeon'&&this.isPinnedHere()&&!s.pin.quest)s.pin=null
     if(!s.inside&&this.isPinnedHere()){
       const keep=s.pin.dispatch?this.zone.objects.some(o=>o.story):s.pin.quest==='local'||
+        this.zone.objects.some(o=>!o.gone&&(s.pin.quest==='grave'&&o.grave||s.pin.quest==='case'&&o.clue))||
         !s.pin.quest&&s.pin.fish===undefined&&(this.lairChief||this.zone.type==='dungeon')
       if(!keep)s.pin=null
     }
@@ -414,6 +419,10 @@ export class Game{
     const s=this.s,[,pos,kind]=this.goal()
     if(this.zone.cabin||this.zone.moon)return null
     if(this.zone.shop)return this.zone.objects.find(o=>o.exit)
+    if(this.isPinnedHere()&&(s.pin.quest==='grave'||s.pin.quest==='case')){
+      const found=this.zone.objects.find(o=>!o.gone&&(s.pin.quest==='grave'?o.grave:o.clue))
+      if(found)return {...found,pin:true}
+    }
     const stage=chapterTarget(this)
     if(stage)return stage
     if(this.zone.depth)return this.zone.objects.find(o=>o.deeper||o.vault&&!o.v)
@@ -426,7 +435,7 @@ export class Game{
       const door=this.zone.objects.find(o=>o.kind==='dungeon'&&!o.gone)
       if(door)return {...door,pin:true}
     }
-    const chief=this.lairChief
+    const chief=this.lairChief||this.zone.objects.find(o=>o.worldBoss&&!o.gone)
     if(chief)return this.isPinnedHere()?{...chief,pin:true}:chief
     if(!pos)return null
     if(s.inside)return this.zone.objects.find(o=>!o.gone&&(s.inside===kind?o.kind==='shrine':kind==='guardian'&&s.inside==='dungeon'?o.boss:o.exit))
@@ -610,6 +619,9 @@ export class Game{
     if(o?.caravan){this.trader=o;return this.emit('panel','trade')}
     if(!o){this.emit('toast','Move closer to an object');return}
     const k=o.kind
+    if(o.grave)return recoverPurse(this)
+    if(o.clue)return caseAction(this,o)
+    if(o.tunnel)return takePassage(this,o)
     if(o.trail)return useLandmark(this,o)
     if(o.echo)return readEcho(this,o)
     if(o.saga||o.cacheId)return readChapter(this,o)
@@ -776,7 +788,7 @@ export class Game{
     }else if(recipe.output)this.gain(recipe.output,plan.quantity||1)
     else s.gear[id]=(s.gear[id]||0)+1
     const brewing=recipe.output==='potion'||recipe.output==='manaPotion'
-    if(id!=='fire')this.train(brewing?'alchemy':id==='warp'?'engineering':'smithing',15)
+    if(id!=='fire')this.train(brewing?'alchemy':id==='warp'?'engineering':id==='bow'?'fletching':'smithing',15)
     this.xp(15,id==='fire'?'fire':'craft');this.sound('mine')
     this.emit('toast',id==='fire'?'Camp lit  ·  Checkpoint saved':id==='blade'?weapons[s.gear.blade]+' equipped':plan.title+'  ·  Complete')
     this.emit('save')
@@ -829,6 +841,7 @@ export class Game{
     if(s.hp>=this.max&&(slot===3||!s.adventure.hunger))return this.emit('toast','Health is full')
     if(!s.bag[id])return this.emit('toast','No '+this.itemName(id)+' left')
     if(slot===4)adv.nourish(this,20)
+    if(id==='potion')this.train('medicine',8)
     this.gain(id,-1);this.heal(Math.min(this.max-s.hp,id==='potion'?36:14));this.emit('save')
   }
   attack(preferred){attack(this,preferred)}
@@ -842,14 +855,19 @@ export class Game{
     // A shortcut can cast another style without drawing its weapon. In
     // that case retain worn armor and tools, but no weapon's affixes.
     const s=this.s,tool=bow?'bow':style
-    const b=stats(s,!gathering&&drawnStyle(s)===tool?tool:''),bonus=skillLevel(s.mastery[bow?'gun':style])-1
+    const active=!gathering&&drawnStyle(s)===tool
+    const b=stats(s,active?tool:''),level=rank(s,weaponSkills[tool])
+    // Lifetime courier XP never substitutes for weapon practice. Even a
+    // fully upgraded workshop has a limited effect on a beginner's attacks.
     const runes=Math.min(s.workshop.rune,4+masterySteps(s.professions.enchanting))
-    const boost=(!gathering&&drawnStyle(s)===tool?combatPerks(s).power:0)+(this.blessing?.attack||0)+runes+2*masterySteps(s.skill.combat)+(attuned(s)?5:0)+
-      (gathering?0:bow?(s.gear.kit_rainforest?4:0):style==='gun'?(s.gear.kit_obsidian?4:0):style==='staff'?(s.gear.kit_elfwood?5:0):(s.gear.kit_highlands?4:0))
-    if(bow)return boost+9+s.level*2+b.gun+b.bow+bonus
-    if(style==='gun')return boost+5+s.level+bonus+Math.ceil(b.gun*.65)
-    if(style==='staff')return boost+13+2*s.level+bonus*2+b.magic
-    return boost+Math.round((9+s.gear.blade*7+s.level*2+b.attack+bonus)*(gathering?.55:1))
+    const general=(this.blessing?.attack||0)+runes+2*masterySteps(s.skill.combat)+(attuned(s)?5:0)
+    const kit={bow:'rainforest',gun:'obsidian',staff:'elfwood',sword:'highlands'}[tool]
+    const boost=(active?combatPerks(s).power:0)+Math.min(general+(!gathering&&s.gear['kit_'+kit]?(tool==='staff'?5:4):0),3+Math.floor(level/3))
+    const power=tool==='bow'?11+b.bow:tool==='gun'?6+Math.ceil(b.gun*.65):
+      tool==='staff'?15+b.magic:11+Math.min(s.gear.blade*7,7+level*2)+b.attack
+    const practice=(level-1)*(tool==='staff'?2:tool==='gun'?.9:1.6)
+    const set=active&&matchedSet(s,tool)
+    return Math.round((power+practice+boost)*(gathering?.55:set?1.1:1))
   }
   changeStyle(){
     const s=this.s,next=weaponStyles[(weaponStyles.indexOf(weaponStyle(s))+1)%weaponStyles.length]
@@ -920,6 +938,7 @@ export class Game{
       damage+=5
       if(--s.arrows<=0)tools.quiver--
     }
+    damage+=spiritStrike(this,enemy)
     damage=braceDamage(enemy,adv.outgoing(this,enemy,damage,style,element),style)
     const before=enemy.hp
     damage=applyDamage(this,enemy,damage);enemy.hit=.16;enemy.alert=this.time+3.4
@@ -957,6 +976,7 @@ export class Game{
     if(!enemy.raid&&!enemy.incident&&!enemy.nightborn&&!assisting)retire(this,enemy)
     if(this.starfall&&!enemy.boss&&!major)this.xp(10,'combat')
     enemy.gone=true;s.kills++
+    if(!assisting&&(major||enemy.boss))mates.rareCompanion(this)
     if(s.inside==='cave'||runOf(s))courtEvent(this,'hunt')
     const ttl=enemy.kind==='guardian'?.82:.55
     this.fx.push({profile:enemy.profile,native:enemy.native,defeat:enemy.crawler?'crawler':enemy.kind,x:enemy.x,y:enemy.y,v:enemy.v,dir:enemy.facing||0,life:ttl,ttl})
@@ -985,7 +1005,7 @@ export class Game{
       if(this.isPinnedHere()&&!s.pin.dispatch)s.pin=null
       groundLoot('crystal',5)
       this.sound('level')
-      this.victory={time:.84,title:enemy.native.name+' defeated',body:'Lair cleared · '+Math.floor(enemy.max/25)+' crowns · 5 aether · '+Math.round(enemy.max/10)+' Combat XP\n\n'+gain+' · '+drop}
+      this.victory={time:.84,title:enemy.native.name+' defeated',body:(enemy.worldBoss?'World boss defeated':'Lair cleared')+' · '+Math.floor(enemy.max/25)+' crowns · 5 aether · '+Math.round(enemy.max/10)+' Combat XP\n\n'+gain+' · '+drop}
       this.emit('freeze')
     }else if(enemy.boss&&!this.p.boss){
       this.p.boss=true;groundLoot('crystal',3);s.hp=this.max
@@ -1113,7 +1133,8 @@ export class Game{
         this.jump(camp.i,camp.j,camp.x,camp.y,camp.inside)
         this.hurt=4
         if(s.skullUntil)enterWatch(this,true)
-        this.dialog('Back by the fire','Moth’s bell calls you back to safety. Your belongings are intact. Try a stronger weapon, or dodge with Shift.')
+        const purse=s.keepsakes.purse
+        this.dialog('Back by the fire',purse?'Equipment protected. Recover '+purse.coin+' crowns at your grave outside '+purse.place+'. Open J → Quests → Lost purse for directions or pay a recovery fee at a bank.':'Moth’s bell calls you back to safety. Your belongings are intact. Try a stronger weapon, or dodge with Shift.')
         this.emit('save')
       }
       return
@@ -1132,7 +1153,7 @@ export class Game{
     }
     if(this.walking){
       const beforeX=s.x,beforeY=s.y
-      const step=dt*mates.rideSpeed(this)*adv.pace(this)*(this.blessing?.speed||1)*(this.dash>0?225:walkingSpeed(this.gravity)*(s.gear.boots?95/77:1)*(sea.afloat(this)?1.88:this.ground==='water'?.72:1))
+      const step=dt*travelPace(this,sea.afloat(this))*mates.rideSpeed(this)*adv.pace(this)*(this.blessing?.speed||1)*(this.dash>0?225:walkingSpeed(this.gravity)*(s.gear.boots?95/77:1)*(sea.afloat(this)?1.88:this.ground==='water'?.72:1))
       this.move(s.x+this.face[0]*step,s.y,true)
       this.move(s.x,s.y+this.face[1]*step,true)
       if(z!==this.zone)return
@@ -1144,6 +1165,7 @@ export class Game{
       }
       this.stride+=traveled;s.steps+=traveled
       const mounted=s.companions.riding&&!s.inside
+      if(!mounted&&traveled&&!this.dash)trainTravel(this,traveled,sea.afloat(this))
       const stride=mounted?24:16
       if(mates.flying(this)){
         // No hoofprints or splashes when the drake crosses a roof or river.
@@ -1221,7 +1243,7 @@ export class Game{
     const s=this.s,z=this.zone
     this.hurt=1.05;this.flashUntil=this.time+.45
     const danger=source?.kind==='pilot'?0:s.r*2+Math.floor(z.depth/2)
-    const loss=Math.max(1,Math.ceil((base+danger)*this.damageTakenFactor)-(attuned(s)?2:0))
+    const loss=Math.max(1,Math.ceil((base+danger)*this.damageTakenFactor*wardFactor(this,attacker))-(attuned(s)?2:0))
     if(attacker?.elite?.name==='Bloodfang'&&!attacker.gone){
       attacker.hp=Math.min(attacker.max,attacker.hp+Math.ceil(Math.min(s.hp,loss)/4))
     }
@@ -1241,6 +1263,7 @@ export class Game{
       this.sound('level');this.emit('save')
     }
     if(!s.hp){
+      losePurse(this)
       this.fallen=.76;this.walking=false;this.emit('freeze')
       this.fx.push({defeat:'hero',x:s.x,y:s.y,v:s.gear.blade,dir:s.dir,life:.76,ttl:.76})
       this.sound('defeat');return true

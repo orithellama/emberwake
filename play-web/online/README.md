@@ -83,6 +83,18 @@ The [sign-in page](https://emberwake.world/worlds) accepts an eight-digit code o
 
 ### Operations
 
+From a source checkout, run the read-only dashboard against a local online server or specify the public origin. It needs no login, database connection or environment file.
+
+```sh
+npm run ops:health
+npm run ops:health -- http://127.0.0.1:4360 --watch
+npm run ops:health -- https://emberwake.world
+```
+
+The default origin is `http://127.0.0.1:4360`. Use a bare HTTP or HTTPS origin. The dashboard rejects credentials, paths and query parameters. Watch mode refreshes every 15 seconds until Ctrl+C and retries failed reads. A single run exits with code 1 for unavailable endpoints, invalid samples or offline worlds, and 2 for invalid arguments.
+
+Each cell gives the sample count, p95 milliseconds and p99 milliseconds. The Live column covers the server process. Up to five completed active minutes appear separately in UTC. A dash means there were no samples. The world directory shows occupied seats and availability per world. Compare `bossActivity`, `bossReset` and `bossCorrection` counts with `simulation` and `heartbeat` latency to investigate a fight. `inputRejected` counts gameplay requests the server rate-limited. These are aggregate observations across sessions.
+
 Check [live timing samples](https://emberwake.world/api/performance) for p50, p95 and p99 over the last five minutes, up to 4,096 samples per category. [Performance history](https://emberwake.world/api/performance/history) covers every sample in completed active minutes during the last hour on this process. Each row includes its UTC start in epoch milliseconds and a sample count per category. A restart clears the in-memory timeline. Production logs also receive one `gameLatency` summary per active minute and a partial row on graceful shutdown. They contain no pilot identities, positions, messages or credentials.
 
 The in-game meter separates the total sync round trip from time spent on the server, including queueing. Its network estimate includes browser scheduling and socket delivery. In the server reports, `heartbeat` measures a WebSocket control round trip independently of ordered game actions. `sync` includes queue time, `syncWork` measures the sync handler and `queue` covers waiting across all operations. Check `loopDelay` for pauses affecting all players, and `save` for explicit checkpoints. Each category has its own population, so compare patterns across minutes instead of subtracting percentiles.
@@ -93,7 +105,11 @@ Run `npm run test:online:load -- --soak` to keep all 100 clients fighting for fo
 
 For combat lag, compare the HUD ping and FPS with `play` (total server time), `simulation` (input replay after pacing) and `inputWait` (deliberate pacing of early or bunched inputs). The counts for `predictionMismatch` and `predictionCheck` show how often the server found a difference and sent a correction. A retry can count twice. Categories with no recent samples are omitted.
 
-Review `emberwake.safety_events` in the SQL Editor for reports or repeated invalid actions. A report is an allegation. Review it before taking action. Set a mute by inserting or updating `pilot_id` and `until_at` in `emberwake.chat_mutes`. Mutes are checked within 15 seconds of the next message. Restore access by deleting the row. The game role cannot grant or remove mutes.
+### Private moderation review
+
+After migration 004, run the [read-only moderation report](../scripts/moderation-report.sql) in a restricted SQL Editor session with administrator access. Keep the output private. The query groups the last seven days of reports, distinct reporter counts, reasons, validation incidents and pending reviews by subject pilot ID. It includes all active mutes, even when the original report is older. One validation incident already represents several invalid or excessive actions. Check the underlying `emberwake.safety_events` rows before taking action. A report is an allegation, and a network backlog can contribute to rate limits.
+
+Set a mute by inserting or updating `pilot_id` and `until_at` in `emberwake.chat_mutes`. Mutes are checked within 15 seconds of the next message. Restore access by deleting the row. The game role cannot grant or remove mutes.
 
 ### Where player data lives
 

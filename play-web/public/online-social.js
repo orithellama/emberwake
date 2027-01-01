@@ -61,7 +61,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
       if(visible())active.messages()
     }
   }
-  function mount(root,{trade,pilot,chat}){
+  function mount(root,{trade,pilot,chat,aid,shop,visit}){
     root.classList.add('worldSocial')
     const nav=el('div','tabs'),pane=el('div','socialPane'),note=el('div','serverNotice')
     note.setAttribute('role','status')
@@ -165,7 +165,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
         const actions=el('div','actions')
         actions.append(btn(withCount('Party chat',unread.get('party')),()=>{mode='party';target=null;paint()},'action partyChat'),
           btn('Leave party',()=>send('partyLeave')))
-        pane.prepend(helper('Party · '+party.join(', ')),actions)
+        pane.prepend(helper('Party · '+party.length+'/8 · '+party.join(', ')),actions)
       }
       if(tab==='Players')pane.prepend(helper('Right-click or hold a pilot for actions. Press Enter for local chat.'))
     }
@@ -277,6 +277,14 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
           trade(p)
         },true).disabled=p.online===false
         add('Inspect',()=>inspect(p))
+        if(p.online!==false&&shop)add('View shop',()=>shop(p))
+        if(p.party&&aid)add('Heal teammate',async()=>{
+          if(busy)return
+          busy=true
+          try{note.textContent=await aid(p)}catch(error){note.textContent=error.message}
+          finally{busy=false}
+        },true)
+        if(p.visiting&&visit)add('Visit house',()=>visit(p))
         if(p.friend){
           add('Message',()=>{mode='dm';paint()})
           add('Remove friend',()=>send('remove',p.id))
@@ -292,7 +300,7 @@ export function socialPanel({rpc,session,toast,el,btn,onRename}){
           for(const reason of ['Harassment','Cheating','Spam'])add(reason,()=>send('report',p.id,reason))
           add('Cancel',paint)
         })
-        card.append(choices,helper('Meet in Lantern Quay to exchange supplies.'))
+        card.append(choices,helper(p.party&&aid?'Heal a nearby teammate with 12 mana in the field or one tonic in a raid.':'Invite up to seven other pilots to your party.'))
         pane.append(card)
       }else if(mode==='party'||mode==='dm'||tab==='Local chat')conversation(target)
       else if(tab==='Messages')threads()

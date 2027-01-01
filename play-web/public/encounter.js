@@ -1,5 +1,5 @@
 import {monsters} from './world.js'
-import {areaKey,population} from './living.js'
+import {areaKey,population,setWorldBoss} from './living.js'
 import {reinforcement} from './guardian-ai.js'
 import {fingerprint} from './campaign-input.js'
 
@@ -39,6 +39,7 @@ export function campaignCheckpoint(g,correction=false){
   const actors=[],ids=new Set()
   for(const o of z.objects){
     if(!o.id||o.gone||!(o.hp>0)||!monsters.includes(o.kind)||o.kind==='cow')continue
+    if(!correction&&o.worldBoss)continue
     if(!correction&&!majorEnemy(o)&&!o.retinue&&!o.guardPost&&!z.depth&&z.inside!=='dungeon')continue
     const actor=fields(o,actorFields)
     if(o.warning?.life>0)actor.warning=o.warning
@@ -57,13 +58,17 @@ export function campaignCheckpoint(g,correction=false){
       shots.push(shot)
     }
   }
-  return {...s,encounter:{area:areaKey(g),shared:correction&&!!g.living,player:fields(g,playerFields),actors,shots}}
+  const invasion=correction&&!z.invasion?.gone?z.invasion?.wave:undefined
+  return {...s,encounter:{area:areaKey(g),shared:correction&&!!g.living,invasion,player:fields(g,playerFields),actors,shots}}
 }
 
 export function restoreEncounter(g,frame){
   if(!frame||frame.area!==areaKey(g)||!Array.isArray(frame.actors))return
   // Capture clean shared spawns before overlaying mid-fight positions and effects.
-  if(frame.shared)population(g)
+  if(frame.shared){
+    population(g)
+    setWorldBoss(g,frame.invasion)
+  }
   const byId=new Map(g.zone.objects.map(o=>[o.id,o]))
   const restored=new Map()
   for(const row of frame.actors){

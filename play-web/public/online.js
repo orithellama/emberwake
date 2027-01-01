@@ -2,11 +2,12 @@ import {stepsPerSecond,checkInterval} from './campaign-input.js'
 import {predictionCheck} from './encounter.js'
 import {surfaceReplica} from './living.js'
 import {applyExchange} from './exchange-goods.js'
+import {medicineAid} from './specialist-skills.js'
 import {socketWindow} from './socket-window.js'
 import {inputPacer,syncDelay} from './game-traffic.js'
 import {updatePeers} from './friends.js'
 import {applyRoster} from './peer-wire.js'
-import {enterFrontier} from './shared.js'
+import {enterFrontier,openExchange,visitHouse} from './shared.js'
 import {icon} from './art/icons.js'
 import {courierPortrait} from './art/courier.js'
 import {socialPanel} from './online-social.js'
@@ -118,6 +119,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     location.replace(destination)
   }
   function rpc(data){
+    if(['exchange','rally','aid'].includes(data.op))sendInputs()
     if(data.op==='frontier'||data.op==='duel'){
       activityUntil=data.exit?0:performance.now()+700
       sendInputs()
@@ -163,10 +165,20 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       task.reject(Object.assign(Error(reply.error),{status:reply.status}))
     }else{
       const result=reply.result
-      if(task.op==='frontier'&&current()){
+      if((task.op==='frontier'||task.op==='exchange')&&current()){
         if(result.exchangeDelta)applyExchange(current().s,result.exchangeDelta)
         if(result.earned)current().xp(result.earned)
         if(result.me?.skullUntil)current().s.skullUntil=result.me.skullUntil
+      }
+      if(task.op==='aid'&&current()){
+        current().s.adventure.mana=result.mana
+        current().s.aidReady=result.aidReady
+        if(result.trained)medicineAid(current())
+      }
+      if(task.op==='rally'&&current()){
+        const {s}=current()
+        if(s.pin?.fish!==undefined)s.fishing.track=null
+        s.pin=result.pin
       }
       if(result.updates)result.players=applyRoster(rosters[task.op],result)
       task.resolve(result)
@@ -327,7 +339,7 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       if(area&&starfall!==area.starfall){
         starfall=area.starfall
         population?.classList.toggle('starfall',starfall)
-        if(starfall)toast('Starfall · +4 XP for wood and ore · +10 XP for hunts')
+        if(starfall)toast('Starfall · Check the Bloomreach hunt under P → World board')
       }
       if(wounded)correct(wounded,'hit')
       updatePeers(current(),players)
@@ -409,7 +421,53 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     const body=activity(arena?'Duel Arena':wilderness?'Wilderness':'Lantern Quay')
     body.classList.add('friends')
     if(arena)duelPanel(body,{rpc,session,show:back,el,btn})
-    else exitFrontier=enterFrontier(body,rpc,back,{social,buyer,wilderness})
+    else exitFrontier=enterFrontier(body,rpc,back,{social,buyer,wilderness,initial:place})
+  }
+  function shop(owner){
+    const root=activity('Player exchange')
+    root.classList.add('friends')
+    openExchange(root,rpc,owner,show)
+  }
+  function visit(owner=session){
+    const root=activity(owner===session?'My house':owner.name+' · House visit')
+    root.classList.add('friends')
+    visitHouse(root,rpc,owner,owner===session,show)
+  }
+  async function board(){
+    const body=activity('World board')
+    body.classList.add('friends')
+    body.append(btn('‹ Players',show))
+    const row=(title,detail,action)=>{
+      const block=el('div','row'),copy=el('div','info',title)
+      copy.append(el('div','desc',detail))
+      block.append(copy)
+      if(action)block.append(action)
+      body.append(block)
+    }
+    try{
+      const data=await rpc({op:'board'})
+      if(!body.isConnected)return
+      const time=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+      const e=data.schedule
+      if(e){
+        const {i,j}=e.site
+        const state=e.defeated?'Defeated · Next hunt at '+time(e.until+600000):e.active?'Live until '+time(e.until):'Appears at '+time(e.until)
+        row('World boss · '+e.name,state+' · Bloomreach '+i+', '+(-j)+' · Every 15 minutes for 5 minutes. Strike alongside other hunters to share rewards.',btn('Pin clearing',async()=>{
+          try{await rpc({op:'rally'});toast('Starfall clearing pinned')}catch(error){toast(error.message)}
+        }))
+      }
+      row('Eight-player parties','Invite teammates from Players or right-click a pilot. Clear one Expedition guardian to open the three-floor Eclipse raid for your party.',btn('Join raid',()=>travel('raid')))
+      row('Party dungeon · Eclipse','Enter an instance shared only by your party. Unqualified pilots start in Expedition.',btn('Group dungeon',()=>travel('eclipse')))
+      body.append(el('h3','','Weekly raid cup'))
+      row('Your score · '+data.score+'   ★ '+data.titles+' titles','Ends '+new Date(data.until).toLocaleString()+'. Paid guardian kills score 1 in Raid, 2 in Expedition and 3 in Eclipse. Winner earns 25 Quay crowns.')
+      for(const [i,p] of data.standings.entries())row((i+1)+' · '+p.name,p.score+' points')
+      if(!server){
+        body.append(el('h3','','Wanted · Wilderness'))
+        row(data.wanted.length?'12 crowns per bounty':'No posted bounties','Only active outlaws outside your party and alliance are posted. Each pays once an hour. Attacking a player marks you too.',btn('Wilderness',()=>travel('wild')))
+        for(const p of data.wanted)row(p.name,'Wanted until '+time(p.until))
+      }
+      body.append(btn('Refresh board',board))
+    }catch(error){toast(error.message)}
   }
   function destinations(body){
     const paths=el('div','waystoneRoutes')
@@ -439,6 +497,10 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     scores.href='/highscores';scores.target='_blank';scores.rel='noopener'
     if(!server)head.insertBefore(scores,head.lastChild)
     body.append(head)
+    const shortcuts=el('div','actions')
+    if(!server)shortcuts.append(btn('Exchange',()=>shop()))
+    shortcuts.append(btn('World board',board),btn('Raid',()=>travel('raid')),btn('My house',()=>visit()))
+    body.append(shortcuts)
     if(saveHint){
       const retry=btn('Retry save',async()=>{
         await saveNow()
@@ -452,7 +514,8 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
     }
     const pilots=el('div')
     body.append(pilots)
-    social.mount(pilots,{trade:buyer=>travel('town',buyer),...next})
+    social.mount(pilots,{trade:buyer=>travel('town',buyer),shop:server?null:shop,visit,
+      aid:async p=>'Restored '+(await rpc({op:'aid',target:p.id})).hp+' HP to '+p.name+'.',...next})
     next=null
     roster={root:body,paint(online){
       const summary=online+' online'

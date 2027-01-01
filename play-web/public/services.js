@@ -290,9 +290,9 @@ export function service(game, kind) {
           if (!game.p.boss) return reply('The empty ring waits for the '+w.sigil+'.')
           if (log.honor) return reply('The courier’s hand still points home.')
           log.honor = true
-          for (const id of ['sword','gun','staff']) s.mastery[id] += 12
+          for (const id of ['swordsmanship','archery','magic','marksmanship'])game.train(id,12)
           game.sound('level')
-          finish('The bronze hand lifts and points home. Your sigil glows warm in your pocket.\n\n+12 mastery XP in all three weapons.')
+          finish('The bronze hand lifts and points home. Your sigil glows warm in your pocket.\n\n+12 mastery XP in all four weapons.')
         }])
       break
   }

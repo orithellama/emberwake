@@ -261,7 +261,7 @@ function buildingsAndFacilities(add){
     ['spire','Vesper skyline','spire','Edges of the lunar plaza','Read the transmission reflected in the windows. The towers surround the still, relay and dock.','6 viewing points'],
     ['exchange','Lunar exchange','shrine','Vesper · Southeast plaza','Compare exchange rates, order forge stock or sign up for better prices. Your ship also has an exchange.','Regional currencies and Dark Matter'],
     ['fire','Campfire','fire','Settlements, landing sites and expedition floors 2 and 4','Stand within '+nightRules.shelter+' pixels to dispel night demons and crawlers. Ordinary monsters still attack. Rest for two hours to restore health, stamina and mana and set your checkpoint. Bring a fresh fish to cook.','2 heartwood · Firelight reaches up to '+nightRules.campGlow+' pixels'],
-    ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to set the landing point for its region. From a safe place outdoors, open the map to teleport to a visited area. Waystones and Recall share the 24 real minute recharge.','28 XP on discovery'],
+    ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to set the landing point for its region. From safe ground outdoors, teleport only to lit stones or Recall to your parked ship. Both share a 24 real minute recharge. Find paid caravans, sailing links and Agility shortcuts in Map → Places → Routes.','28 XP on discovery'],
     ['seal','Survey shrine seal','shrine','Survey planets · Caves and vaults','On a survey planet, find the local survey log in the village. Solve the cave shrine first and then the vault shrine to wake the local guardian. A wrong answer reveals a hint.','25 XP per seal'],
     ['chest','Treasure chest','chest','Wilderness, dungeons and landing sites','Inspect a chest to collect supplies and gear. A ship scanner improves each future haul. The three story chests in each realm also hold keepsakes.','7 crowns, 1 tonic, 1 aether and 12 XP before bonuses'],
     ['homestead','Homestead','house','Open, dry wilderness','Reach Construction 15 and use My settlement → Pin land to find wilderness at least 4,500 world pixels from town centers. Press U there to buy a deed for 500 crowns and name your settlement. A house sets a return point and waystone. Each of the eleven plots supports two hires, up to twenty villagers.','6 local timber, 2 local ore and 10 crowns'],
@@ -308,6 +308,9 @@ function geography(add){
     'Locate the lighthouse on the dive chart before taking a charge from the tidal dynamo. Carry the light to the tower. If the lamp goes out, return to the dynamo for a fresh charge.',
     {Timer:'14 seconds',Reward:'1 abyss pearl',Skill:'24 Engineering XP'}).related=['guide-ocean','space-survey-14','space-cargo-abysspearl']
   const place=(id,name,kind,where,text,stats,r=0)=>add('place-'+id,name,'Places',sprite(kind,r,r),where,text,stats)
+  place('charter','Charter cities','city','Map → Places → Routes',
+    'Some old relay sites now have a council, regional guard and local trade. Talk to a guard to learn the ruler, law and daily request. Bring relief supplies and ask for directions to a landmark. Shortages and occupation can change your plans.',
+    {Travel:'Caravan, Agility or Sailing',Construction:'Keep player settlements 4,500 pixels away',Trade:'Check local duties before buying'})
   place('harbor','Landing site','ship','Center of each chart',
     'Moth starts northwest of the crossing. Look northeast for the keepsake chest and south for the inn and bakery. After landing elsewhere, use the Ship marker on your map to find your berth.',{Coordinates:'0, 0',Waystone:'Already lit'})
   worlds.forEach((world,r)=>{
@@ -412,18 +415,19 @@ function skillsAndMoves(add){
   }
   const styles=[
     ['sword','Swordsmanship','Face the target before you swing. Press V or select Survival → Combat → Guard & stealth → Sneak. Strike an unaware ordinary enemy from behind for a 2.6× backstab and 8 Stealth XP, or time a guard to parry and counter. Sharpen the blade with one ore for 20 empowered hits.'],
-    ['gun','Archery','Bows, crossbows and guns train Archery. They gain one damage per mastery level after the first. The pistol fires quickly. Barrage prioritizes the nearest four targets.'],
+    ['bow','Archery','Craft a bow or equip a crossbow and train Archery with each direct hit. Higher ranks unlock stronger weapons.'],
+    ['gun','Marksmanship','Guns train Marksmanship. The pistol fires quickly. Barrage prioritizes the nearest four targets.'],
     ['staff','Magic','Cast with a staff or wand to train Magic. An arc can jump to a second enemy within 55 pixels for half damage. Starfall also stuns regular foes for 1.6 seconds.'],
   ]
   for(const [id,name,detail] of styles){
     const {special,range,delay,radius,limit,cost,mult}=disciplines[id][0]
-    const page=add('skill-'+id,name,'Skills',icon(id),'Starting weapon at 1 g · Fighting book',detail,{
+    const page=add('skill-'+id,name,'Skills',icon(id),id==='bow'?'Craft → Equipment · Fighting book':'Starting weapon at 1 g · Fighting book',detail,{
       Mastery:'3 XP per direct hit. Bonus XP depends on HP removed and target type. See Combat training.','XP thresholds':thresholds,Cost:cost+(id==='staff'?' mana':' stamina'),Reach:range+' px',Interval:delay+' s',Special:special,
       Radius:radius+' px',Targets:limit,Damage:mult+'× on special',Cooldown:'5 seconds, 2.5 with a tier 3 warp core'})
-    page.related=['guide-training','guide-techniques','guide-loadout','art-'+id,...(id==='gun'?['art-bow','art-crossbow']:[])]
+    page.related=['guide-training','guide-techniques','guide-loadout','art-'+id,...(id==='bow'?['art-crossbow']:[])]
   }
   for(const [tool,arts] of Object.entries(disciplines)){
-    const skill={sword:'Swordsmanship',staff:'Magic',gun:'Archery',bow:'Archery'}[tool]
+    const skill={sword:'Swordsmanship',staff:'Magic',gun:'Marksmanship',bow:'Archery'}[tool]
     const resource=tool==='staff'?' mana':' stamina'
     for(const entry of arts){
       const crossbow=entry.id==='crossbow'
@@ -442,7 +446,7 @@ function skillsAndMoves(add){
         Unlock:(crossbow?'Crossbow equipped or ':'')+skillThreshold(entry.level)+' '+skill+' XP',Cost:entry.cost+resource,Reach:entry.range+' px',...power,
         Special:entry.special+' · '+(tool==='staff'?24:20)+resource,'Special damage':entry.mult+'× normal per target',
         'Special reach':entry.radius+' px · '+entry.limit+' targets',...travel})
-      page.related=['guide-techniques','guide-hotbar','skill-'+(tool==='bow'?'gun':tool)]
+      page.related=['guide-techniques','guide-hotbar','skill-'+tool]
       if(entry.school)page.related.push('guide-casting','guide-reactions','guide-potions')
     }
   }
@@ -502,6 +506,12 @@ function ships(add){
 
 function quests(add){
   const quest=(key,name,art,location,detail,stats,spoiler)=>add('quest-'+key,name,'Quests',art,location,detail,stats,spoiler)
+  quest('investigations','Letters from the Abbey',sprite('letter'),'J → Quest log · Four home planets',
+    'Visit the Abbey northeast of the capital. Read the sealed letter, then head northwest of the capital to the Garrison to solve the cipher. Follow the hidden passage to the village. You can retry a puzzle. Your final choice on each planet is permanent.',
+    {Aid:'Village supplies and 120 Diplomacy XP',Profit:'150 crowns and 120 Thieving XP',Shortcut:'Walk between the Garrison and village once solved'})
+  quest('recovery','Lost purse',sprite('chest'),'J → Quest log · Lost purse',
+    'From courier level 5, a campaign death leaves a purse outdoors in the same region. Pin it and recover it for free. A second loss moves the full amount to the latest grave. Inside a bank, open Lost purse to recover it from anywhere for a fee.',
+    {Loss:'10% of carried crowns, at most 250 per death',Protected:'Bank deposits and equipment',Fee:'20% of the purse, rounded up',Wilderness:'Separate Quay loss of 10%, or 25% with a skull, without a grave'})
   const letters=quest('letters','Nell’s village letters',sprite('letter'),'Optional collection · J → Letters',
     'Nell left a letter beside a house in each of the four villages. Open your postbag to read her messages. Follow J → Story to awaken each realm’s guardian.',
     {Letters:worlds.length,Villages:worlds.map(w=>w.village).join(' · ')})

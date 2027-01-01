@@ -20,7 +20,7 @@ import { culture, relayHistory } from './cultures.js'
 import { cargo } from './cargo.js'
 import { gravityAt, walkingSpeed, dodgeTime } from './orbit.js'
 import { currencyNames } from './currency.js'
-import { gearCount, gearInfo, materials, tiers, forgeSkills, wearable, rightHand, handNotes, salvageYield, attackInterval, weaponTool } from './gear.js'
+import { gearCount, gearInfo, gearSkill, materials, tiers, forgeSkills, wearable, rightHand, handNotes, salvageYield, attackInterval, weaponTool } from './gear.js'
 import { itemPages } from './wiki-items.js'
 import { harvestMinutes } from './regrowth.js'
 import { worldPages } from './wiki-world.js'
@@ -76,6 +76,8 @@ function gearPage(id) {
   const g = gearInfo(id), mat = materials[g.material], realm = worlds[g.realm].name
   const lines = {}
   if(rightHand.includes(g.slot)){
+    const req=gearSkill(g)
+    if(req)lines[req.name+' level']=req.level
     lines.Hand='Right'
     lines['Weapon slot']={sword:'Melee',gun:'Gun',staff:'Magic',bow:'Ranged'}[weaponTool(g.slot)]
     lines['Attack interval']=Math.round(100*attackInterval(g))+'% of technique time'
@@ -180,7 +182,7 @@ export function guidePages() {
     {'Combat level':'Average Combat twice, Defense once and the highest weapon skill once. Round down.',Paths:'At combat level 10, switch while safe. Only the drawn weapon activates its path.',
       Necromancer:'Magic restores 4% of direct damage as HP.',Paladin:'Sword grants 6% resistance.',Assassin:'Sword grants 5% critical and 3% dodge.',Gunslinger:'Gun grants 6% accuracy and 4 damage.',Hawkeye:'Bow grants 4% accuracy and 5% critical.',
       'Matching helmet, torso and legs':'Mage +6 damage · Knight +5% resistance · Ranger +5% accuracy and +2% dodge · Gunner +5% critical · Astronaut +3% resistance and +3% dodge'},
-    'Wear a title under Awards. Each of the 27 skills grants a cape at level 99. Your cape and colors stay with you across worlds.',
+    'Wear a title under Awards. Each of the 36 skills grants a cape at level 99. Your cape and colors stay with you across worlds.',
     ['guide-skills','guide-gear','guide-outfits','guide-training','guide-combat','guide-harvesting'])
   add('harvesting','Wood, ore & the harvest log',['icon','axe'],
     'Check the name above the action button. Each tree, fallen log or ore vein gives one piece of that material. Look for Ironbark in the Deep forest, Rainvine in the Orchid jungle and Frostpine in Whitepine Reach. Pick up loose logs for quick campfire fuel.',
@@ -247,7 +249,7 @@ export function guidePages() {
   refs.Artisan.push(['Crafting','skill-craft'],['Firemaking','skill-fire'])
   pages.push({
     id:'guide-skills',name:'Skills and training',category:'Guides',art:['icon','book'],
-    description:'Press K or tap your health bar. Open a skill to see levels 1–99, XP thresholds and rewards. Select Unlocks only to skip levels without a new reward. Fell trees for Woodcutting, mine veins for Mining and light fires for Firemaking. For Construction, saw braces in the Guild workshop, put up a tent or repair a district in War & aid → Public works.',
+    description:'Press K or tap your health bar. Open a skill to see levels 1–99, XP thresholds and rewards. Select Unlocks only to skip levels without a new reward. Open Activities to take Slayer contracts, launch fishing boats, bind shades or make offerings. Each of the nine activity challenges awards a field tool. Equip one at a time. Fell trees for Woodcutting, mine veins for Mining and light fires for Firemaking. For Construction, saw braces in the Guild workshop, put up a tent or repair a district in War & aid → Public works.',
     stats:{Skills:Object.values(refs).flat().length,Levels:'1–99','Level 2':skillThreshold(2)+' XP','Courier level':'Advances separately'},
     refs,source:'At level 2 each of the '+trades.length+' professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. At levels 10, 25, 50, 75 and 99, most professions unlock batches of 2, 3, 5, 10 and 25. Tailoring and Enchanting raise the lining and rune limits. Combat increases damage, Crafting yields more tonics and Firemaking shortens camp rests.',
     related:['guide-courier','skill-level','guide-guilds','guide-trials','guide-combat','guide-menus']
@@ -322,8 +324,8 @@ export function guidePages() {
     'Resting at a fire or sleeping in the cabin changes your checkpoint. A checkpoint in another realm defaults to the current landing site.',
     ['station-bunk','guide-housing','guide-shelter'])
   add('maps','Maps, gravity & fast travel',['icon','map'],
-    'Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Open Places and choose Save here to name an exact outdoor spot. Edit or remove it under Saved. Search Cities or Explored to teleport to visited regions, including those in other unlocked worlds.',
-    {Teleport:'Outdoors and out of combat',Recharge:'24 real minutes shared by Teleport, Recall and waystones, even across reloads',Recall:'Return to your ship',Galaxy:'Take off → Ascend → Chart → Warp',Gravity:'Lower gravity lengthens dodges',Vesper:'Shuttle from the capital'},
+    'Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Choose Places → Save here to mark an outdoor spot. Teleport requires a lit waystone. Saved spots take you to that stone, except for exact harbor arrivals. Recall returns to your parked ship. Map → Places → Routes lists paid caravans, sailing links and free Agility passes. Depart from cities, towns and harbors.',
+    {Teleport:'Lit waystone · Outdoors and out of combat',Supplies:'Guards → City hall · Taxed daily specialty bundles and provincial aid',Recharge:'24 real minutes shared by Teleport, Recall and waystones, even across reloads',Recall:'Return to your ship',Galaxy:'Take off → Ascend → Chart → Warp',Gravity:'Lower gravity lengthens dodges',Vesper:'Shuttle from the capital'},
     'Find waystones at the main settlements and a few remote crossings. A roadside fire sets a checkpoint when you rest. Zoom in to find gold bridges over dark channels. You can wade in pale shallows. Cross deep water by bridge or sky drake. Listen for bubbling streams, quiet green lakes and waves at sea. Rain puddles dry up. Tap the bank to walk or tap water to fish. Leave combat and step outdoors to travel between waystones.',
     ['place-waystone','planet-vesper','quest-drive','ship-launch','ship-orbits','space-cruise','flight-pirate'])
   add('coop','Friends & co-op',['icon','portal'],

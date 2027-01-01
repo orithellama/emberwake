@@ -138,7 +138,7 @@ for(const [verdict,label,role,claim,item,n] of [
     const repeat=v.act(role,claim)
     repeat()
     assert.equal(s.bag[item],before+n)
-    if(verdict==='trial')assert.equal(s.mastery.gun,24)
+    if(verdict==='trial')assert.equal(s.professions.marksmanship,24)
     if(verdict==='broadcast')assert.equal(s.skill.craft,106)
     v.load()
     v.game.jump(0,0,0,-42,'',1)

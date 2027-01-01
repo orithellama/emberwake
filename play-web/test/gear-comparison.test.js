@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
 import {design,slots,gearInfo,equip,stats,maxMana,gearRequirement} from '../public/gear.js'
 import {gearChanges} from '../public/gear-comparison.js'
+import {skillThreshold} from '../public/progression.js'
 import {regaliaGear} from '../public/regalia.js'
 
 const piece=(slot,material=0,tier=0,rune=2)=>gearInfo(design(material,slots.findIndex(o=>o.id===slot),tier,rune))
 function pilot(...gear){
   const g=new Game(newGame(413))
   g.s.level=50
+  for(const id of ['sword','staff','gun'])g.s.mastery[id]=skillThreshold(65)
+  g.s.professions.marksmanship=skillThreshold(65)
   g.s.armory.owned=gear.map(item=>({id:item.id,count:1}))
   return g
 }

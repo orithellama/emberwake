@@ -1,3 +1,4 @@
+import {pad} from './airfield.js'
 import {W,H,zoneKey,areaAt,areaName,isThreat,distance,hash} from './world.js'
 import {surfaceAt,walkable} from './art/terrain.js'
 import {occupiedBase} from './obstacles.js'
@@ -79,17 +80,30 @@ export function editPoint(game,point,name){
   return true
 }
 
+// A bookmark can record any visited point. The only precise arrivals are
+// the ship's hatch and the protected landing harbor. Elsewhere even a
+// saved point must use the lit stone on its tile.
+function anchor(s,p){
+  const ship=pad(s)
+  if(sameTile(ship,p)&&p.x===ship.x&&p.y===ship.y+24)return p
+  const stone=s.waystones[key(p)]
+  if(!validPoint(stone)||!sameTile(stone,p))return null
+  return p.i||p.j?stone:p
+}
+export const unlit='No lit waystone here'
 export function travelBlock(game,target){
   const {s}=game
-  if(s.inside)return 'Step outside to teleport'
+  if(s.inside||s.flight||s.inOrbit)return 'Step outside to teleport'
   if(game.cd>0||!game.canRest())return 'Leave combat to teleport'
-  const p=destination(s,target)
-  if(!p)return 'Explore this region first'
+  const saved=destination(s,target)
+  if(!saved)return 'Explore this region first'
+  const p=anchor(s,saved)
+  if(!p)return unlit
   if(sameTile(s,p)&&distance(s,p)<2)return 'Already here'
   return ''
 }
 
-function landing(game,p){
+export function landing(game,p){
   const {s}=game,origin=s.r
   // Build the destination with its own active events and quest state. Do
   // not enter it, change the save or spend the cooldown until a spot fits.
@@ -116,7 +130,7 @@ export function teleport(game,target,now=Date.now()){
     game.emit('toast',error||'Teleport is recharging')
     return false
   }
-  const point=landing(game,destination(s,target))
+  const point=landing(game,anchor(s,destination(s,target)))
   if(!point){game.emit('toast','No safe landing nearby');return false}
   s.teleportReadyAt=now+teleportDelay
   game.sound('warp')

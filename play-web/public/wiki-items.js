@@ -79,7 +79,7 @@ const recipeNotes = {
   manaPotion: ['Steep two flowers in aether. Native flowers from different worlds can share a batch.',{Output:'1 mana potion'}],
   fire: ['A camp restores health and sets a return point. Rest there to cook fresh fish. A new fire replaces your earlier one in the same area.',
     {Healing:'Full',Rest:'120 minutes, down to 45 at Firemaking 99','Default slot':6}],
-  bow: ['Loose arrows of light without carrying ammunition. Bows, crossbows and pistols train Archery. At Archery 6, the Comet bow can use the Iron crossbow technique.',
+  bow: ['Loose arrows of light without carrying ammunition. Bows and crossbows train Archery. Pistols train Marksmanship. At Archery 6, the Comet bow can use the Iron crossbow technique.',
     {Range:disciplines.bow[0].range+' px',Interval:disciplines.bow[0].delay+' s','Default slot':7}],
   blade: ['Reheat your blade with ore and aether. Each temper adds seven damage to the previous blade.',{Ranks:3,Gain:'+7 per rank'}],
   shield: ['Fit a permanent plate under your coat. You can still carry a shield in your left hand. Its Guard bonus combines with the plate’s protection.',{Mitigation:'30%'}],

@@ -1,6 +1,7 @@
 import {enterFrontier} from './shared.js'
 import {portrait} from './art/portraits.js'
 import {updatePeers} from './peer-motion.js'
+import {medicineAid} from './specialist-skills.js'
 export {updatePeers}
 export {sharedPages} from './shared.js'
 
@@ -255,7 +256,7 @@ export function friends({current,onJoin,onLeave,show,toast,onlineHost=false}){
       await rpc({op,to},s.token)
       if(s!==session)return
       if(op==='block'||op==='remove'){history.delete(to);peer=null;show()}
-      if(op==='pulse')note.textContent='Pulse sent.'
+      if(op==='pulse')note.textContent=medicineAid(current())?'Pulse sent · Medicine training':'Pulse sent.'
       if(['request','accept','decline','unblock'].includes(op))note.textContent='Updated.'
     })
     const line=n('div','','row')

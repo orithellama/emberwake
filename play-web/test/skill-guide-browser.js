@@ -17,6 +17,7 @@ for(const [engine,width,height,touch] of [[chromium,1440,900,false],[chromium,10
     game.train('magic',skillThreshold(7)+35)
     game.train('astronomy',skillThreshold(99))
     const {s}=game
+    s.bag.wood=6
     const at=css=>page.locator(css)
     const click=b=>touch?b.tap():b.click()
     const press=name=>click(at('#panel').getByRole('button',{name,exact:true}))
@@ -68,9 +69,29 @@ for(const [engine,width,height,touch] of [[chromium,1440,900,false],[chromium,10
         assert.equal(await at('.levelReward').count(),skillUnlocks(t).length)
         assert.equal(await at('.levelEntry').count(),99)
         await check()
+        if(t.quest){
+          await press('Activities')
+          assert.ok((await at('[data-activity]').count())>=2)
+          assert.match(await at('.skillActivities').innerText(),new RegExp(t.quest))
+          await check()
+        }
         await press('All skills')
       }
     }else await press('All skills')
+    await click(at('[data-skill=fletching]'))
+    await press('Activities')
+    await check()
+    await press('Cut arrows')
+    assert.match(await at('.skillLifetime').innerText(),/12 total XP/)
+    assert.match(await at('.skillActivities').innerText(),/1\/5/)
+    await check()
+    for(let i=0;i<4;i++)await press('Cut arrows')
+    await press('Claim Feather knife')
+    assert.match(await at('.skillNotes').innerText(),/Feather knife · Equipped/)
+    await check()
+    await press('Levels 1–99')
+    assert.equal(await at('.levelEntry').count(),99)
+    await press('All skills')
     await click(at('[data-skill=construction]'))
     await check()
     await press('Saw braces')

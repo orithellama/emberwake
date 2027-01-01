@@ -10,8 +10,8 @@ import {label,progress} from './professions.js'
 const chapters={
   staff:['Magic','magic','Wands cast faster. Staves hit harder. Both train Magic.'],
   sword:['Melee','swordsmanship','Land blade hits to train Swordsmanship.'],
-  bow:['Ranging','archery','Bows and guns both train Archery.'],
-  gun:['Shooting','archery','Bows and guns both train Archery.']
+  bow:['Ranging','archery','Bows and crossbows train Archery.'],
+  gun:['Shooting','marksmanship','Guns train Marksmanship.']
 }
 const make=(tag,cls,text='')=>{
   const el=document.createElement(tag)

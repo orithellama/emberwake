@@ -14,8 +14,8 @@ const endings = {
     gift: 'Train with the guard once a day for 24 mastery XP in your equipped weapon and a tonic.',
     daily: 'Drill with Ives',
     grant(game) {
-      const {style, mastery} = game.s
-      mastery[style] += 24
+      const style=game.s.slot===6?'bow':game.s.style
+      game.train({gun:'marksmanship',sword:'swordsmanship',bow:'archery',staff:'magic'}[style],24)
       game.gain('potion', 1)
       return 'Ives lets you knock his hat off exactly once.\n\n+24 ' + style + ' mastery XP · 1 tonic'
     },

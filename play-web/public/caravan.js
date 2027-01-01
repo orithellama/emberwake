@@ -1,4 +1,4 @@
-import {W,H,region,areaAt} from './world.js'
+import {W,H,region,areaAt,hash} from './world.js'
 import {tradeRoad,landscape,terrainBlock} from './art/continents.js'
 import {span} from './art/bridges.js'
 import {occupiedBase} from './obstacles.js'
@@ -8,6 +8,24 @@ const routes=new WeakMap(),traffic=new WeakMap()
 let tradeRoutes
 export function useTradeRoutes(cache){tradeRoutes=cache}
 const bandOf=site=>floor(site.j/2)
+
+// Reference the same surveyed decks and dry saddles used by wagons.
+// The two banks report one river name even across a region boundary.
+const rivers=['Rosethread','Cinderflow','The Highwater','Greywash']
+const strands=['Bell','Green','White','Old','East','Red','Lost','Black','Silver','Low','Elder','North','Still','Sun','Long','Clear']
+const reaches=['rush','bourne','water','wash','flow','beck','run','brook']
+const gates=['Pilgrim','Foxglove','Wayfarer','Osprey','Crown','Beacon','Orchid','Copper','Twin Bells','Cairn','Gull','Wanderer']
+export function roadLandmark(z){
+  const band=round(z.j/2),x=z.i*W
+  const {crossings}=tradeRoad(z)
+  let near
+  for(const c of crossings(x-W*2,x+W*2,band))if(!near||abs(c.x-x)<abs(near.x-x))near=c
+  if(!near)return
+  const n=hash(z.worldSeed,z.r,band,1890)
+  const water=band||Number.isInteger(z.frontier)?strands[n&15]+reaches[n>>>4&7]:rivers[z.r]
+  const name=gates[hash(n,near.x,71)%gates.length]+(near.dry?' Pass':' Bridge')
+  return {name,water:near.dry?'':water,x:near.x,y:near.y,i:round(near.x/W),j:round(near.y/H),dry:near.dry}
+}
 
 // Use the outermost doorstep as the loading bay so a wagon does not
 // cut through later buildings. On northbound trips skirt the front wall.

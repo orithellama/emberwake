@@ -2,6 +2,41 @@ import {validName,fail} from './auth.js'
 import {gearInfo,gearCount,slots} from '../public/gear.js'
 import {skillSummary} from './rankings.js'
 import {W,H} from '../public/world.js'
+import {clearGallery} from '../public/caverns.js'
+import {medicineAid} from '../public/specialist-skills.js'
+
+const partyLimit=8
+const buildings=new Set(['house','well','garden','market','bank','forge','bakery','inn','chapel','library','guild'])
+function property(player){
+  const s=player.current?.()?.s
+  const realm=s?.campaign??s
+  const town=realm?.estates?.[realm.r]
+  if(!town?.plots?.some(o=>o.kind==='house'))return
+  // A visit never exports the owner's location, workers or storage.
+  return {name:town.name,r:realm.r,plots:town.plots.filter(o=>buildings.has(o.kind)).slice(0,11)
+    .map(({kind,x,y})=>({kind,x,y}))}
+}
+function mend(p,q,frontier){
+  if(!p.party||p===q||p.party!==q.party)fail(409,'Join the same party first.')
+  const healer=p.current?.(),patient=q.current?.(),a=healer?.s,b=patient?.s
+  if(!a||!b||frontier.active(p.id)||frontier.active(q.id)||a.hp<=0||b.hp<=0||
+    a.inOrbit||b.inOrbit||a.overflight||b.overflight||a.enteringOrbit||b.enteringOrbit||
+    a.r!==b.r||a.seed!==b.seed||a.frontier!==b.frontier||a.inside!==b.inside||
+    a.i!==b.i||a.j!==b.j||Math.hypot(a.x-b.x,a.y-b.y)>120||
+    healer.zone.cavern&&!clearGallery(healer.zone.cavern,a.x,a.y,b.x,b.y))
+    fail(409,'Stand within 120 px of your teammate in the same area.')
+  const hp=Math.min(30,patient.max-b.hp),now=Date.now()
+  if(hp<=0)fail(409,'Your teammate is already at full health.')
+  if(a.aidReady>now)fail(409,'Mend recharges in '+Math.ceil((a.aidReady-now)/1000)+'s.')
+  if(!(a.adventure.mana>=12))fail(409,'Mend costs 12 mana.')
+  a.adventure.mana-=12
+  a.aidReady=now+6000
+  b.hp+=hp
+  const trained=medicineAid(healer)
+  p.changed()
+  q.changed()
+  return {hp,mana:a.adventure.mana,aidReady:a.aidReady,trained}
+}
 
 const radius=140
 function audible(p,q,frontier){
@@ -49,6 +84,10 @@ export async function community(store,id,roster){
     p.events.push(event)
   }
   const notice=(target,text)=>send(online.get(target),{kind:'notice',text})
+  function announce(text,author){
+    for(const p of online.values())if(!author||!hidden(p,{id:author}))
+      send(p,{kind:'notice',text:'World · '+text,from:author})
+  }
   function enter(p,campaign){
     revision++
     p.events=[]
@@ -70,6 +109,7 @@ export async function community(store,id,roster){
   function leave(p){
     part(p)
     for(const q of online.values())if(q.invite?.by===p)delete q.invite
+    for(const q of online.values())if(q.visit?.owner===p)delete q.visit
     online.delete(p.id)
     revision++
   }
@@ -90,7 +130,7 @@ export async function community(store,id,roster){
       if(next==='block')blocked.push({id:key,name:target.name})
       if(hidden(p,target))continue
       const peer=online.get(key)
-      players.push({party:!!p.party&&p.party===peer?.party,invited:p.invite?.by===peer&&!!peer&&p.invite.until>Date.now(),id:key,name:target.name,online:online.has(key),friend:friends(p.id,key),
+      players.push({visiting:!!peer?.doors&&friends(p.id,key),party:!!p.party&&p.party===peer?.party,invited:p.invite?.by===peer&&!!peer&&p.invite.until>Date.now(),id:key,name:target.name,online:online.has(key),friend:friends(p.id,key),
         sent:next==='request',incoming:edge(key,p.id)==='request',frontier:frontier.active(key)})
     }
     return {players,blocked,party:p.party?[...p.party].map(q=>q.name):[]}
@@ -137,6 +177,13 @@ export async function community(store,id,roster){
   async function rpc(key,p,body,frontier){
     const {op,target}=body
     if(op==='social')return social(p,frontier)
+    if(op==='doors'){
+      if(body.open===true&&!property(p))fail(409,'Build a house in your current home realm first.')
+      p.doors=body.open===true
+      if(!p.doors)for(const q of online.values())if(q.visit?.owner===p&&q!==p)delete q.visit
+      revision++
+      return {open:p.doors}
+    }
     if(op==='partyLeave'){part(p);return {ok:true}}
     if(op==='chat'){
       if(store.muted&&!(p.muteChecked>Date.now())){
@@ -165,6 +212,35 @@ export async function community(store,id,roster){
     }
     const q=online.get(target)
     if(!q||hidden(p,q))fail(404,'Pilot unavailable.')
+    if(op==='visit'){
+      if(p!==q&&(!q.doors||!friends(p.id,q.id)))fail(403,'Visit a friend who has opened their house.')
+      const town=property(q),now=Date.now()
+      if(!town)fail(409,'Build a house in your current home realm first.')
+      let v=p.visit
+      if(v?.owner!==q||now-v.at>6000){
+        v=p.visit={owner:q,x:0,y:120,at:now}
+        if(p!==q&&!(p.visitNotice>now)){
+          notice(q.id,p.name+' is visiting '+town.name+'.')
+          p.visitNotice=now+30000
+        }
+      }
+      if(Number.isFinite(body.x)&&Number.isFinite(body.y)){
+        const dx=Math.min(250,Math.max(-250,body.x))-v.x,dy=Math.min(170,Math.max(-170,body.y))-v.y
+        const k=Math.min(1,Math.max(0,now-v.at)*.13/(Math.hypot(dx,dy)||1))
+        v.x+=dx*k;v.y+=dy*k
+      }
+      v.at=now
+      const guests=[]
+      for(const other of online.values())if(other.visit?.owner===q&&now-other.visit.at<=2500&&
+        (other===q||q.doors&&friends(other.id,q.id))&&!hidden(p,other))
+        guests.push({name:other.name,x:Math.round(other.visit.x),y:Math.round(other.visit.y),me:other===p})
+      return {town,guests,open:!!q.doors}
+    }
+    if(op==='aid'){
+      const result=mend(p,q,frontier)
+      notice(q.id,p.name+' restored '+result.hp+' HP.')
+      return result
+    }
     if(op==='report'&&q!==p){
       if(!['Harassment','Cheating','Spam'].includes(body.reason))fail(400,'Choose a report reason.')
       if(!store.safetyEvent)fail(503,'Reports are available on hosted servers.')
@@ -172,7 +248,7 @@ export async function community(store,id,roster){
       return {ok:true}
     }
     if(op==='partyInvite'&&q!==p){
-      if(q.party||p.party?.size>=4)fail(409,'Party unavailable.')
+      if(q.party||p.party?.size>=partyLimit)fail(409,'Party unavailable.')
       if(q.invite?.until>Date.now()&&q.invite.by!==p)fail(409,'That pilot has a pending invite.')
       q.invite={by:p,until:Date.now()+60000}
       notice(q.id,p.name+' invited you. Open Players → Join party.')
@@ -181,7 +257,7 @@ export async function community(store,id,roster){
     }
     if(op==='partyDecline'&&p.invite?.by===q){delete p.invite;revision++;return {ok:true}}
     if(op==='partyJoin'&&q!==p){
-      if(p.party||p.invite?.by!==q||p.invite.until<=Date.now()||q.party?.size>=4||
+      if(p.party||p.invite?.by!==q||p.invite.until<=Date.now()||q.party?.size>=partyLimit||
          q.party&&[...q.party].some(m=>hidden(m,p)))fail(409,'Invitation no longer available.')
       delete p.invite
       q.party??=new Set([q])
@@ -192,7 +268,7 @@ export async function community(store,id,roster){
       return {ok:true}
     }
     if(op==='tradeInvite'&&q!==p){
-      notice(q.id,p.name+' wants to trade. M → Teleports → Trade & raids.')
+      notice(q.id,p.name+' wants to trade. Meet at M → Teleports → Trade & raids.')
       return {ok:true}
     }
     if(op==='inspect'){
@@ -207,7 +283,8 @@ export async function community(store,id,roster){
     }
     fail(400,'Unknown action.')
   }
-  return {enter,leave,hidden,sync,rpc,friend:(p,q)=>friends(p.id,q.id),save(p,campaign){p.look=appearance(campaign)}}
+  return {enter,leave,hidden,sync,rpc,announce,notice,online:id=>online.has(id),
+    friend:(p,q)=>friends(p.id,q.id),save(p,campaign){p.look=appearance(campaign)}}
 }
 
 function message(text){

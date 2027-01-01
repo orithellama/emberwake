@@ -233,11 +233,12 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store,update,clien
         if(op==='chat')limit('chat',5,5000)
         if(op==='report')limit('report',3,300000)
         if(op==='partyInvite')limit('partyInvite',6)
+        if(['board','exchange','rally','visit','doors'].includes(op))limit('boards',10,1000)
         if(op==='tradeInvite')limit('tradeInvite',1,10000)
         if(op==='duel')limit('duel',8,1000)
         if(op==='inspect')limit('inspect',6,3000)
         if(['request','accept','decline','remove','block','unblock','rename'].includes(op))limit('social',15,30000)
-        if(op==='frontier'&&body.command)limit('actions',12,1000)
+        if((op==='frontier'||op==='exchange')&&body.command||op==='aid')limit('actions',12,1000)
         result=await seat.rpc(body,transport)
       }
       const packet={requestId,result}

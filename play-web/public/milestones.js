@@ -5,6 +5,7 @@ import {worlds,relics} from './lore.js'
 import {skillLevel,skillThreshold} from './progression.js'
 import {fieldbookData} from './wilds.js'
 import {surveys} from './starfields.js'
+import {courses} from './skill-courses.js'
 
 // A view of existing save records. Spending a resource or cooking a fish
 // must never revoke an achievement. No rewards or extra save keys here.
@@ -53,6 +54,11 @@ export function milestoneEntries(s){
     endings[s.journey.ending]?.[1],adventure,route,3)
 
   group='Skills'
+  const tools=courses.filter(t=>s.lessons?.claimed?.[t.id])
+  const nextCourse=courses.find(t=>!s.lessons?.claimed?.[t.id])
+  add('tools','Tools of the trade','boots','hero',tools.length,courses.length,
+    nextCourse?'Open Skills → '+nextCourse.name+' → Activities. '+nextCourse.goal+' and claim '+nextCourse.tool+'.':'',
+    'All nine field tools earned. Equip one at a time from its skill.','skills','Skills')
   const trained=['wood','ore','gather'].filter(k=>skillLevel(s.skill[k])>=2)
   add('gather','Living off the land','axe','hero',trained.length,3,
     !trained.includes('wood')?'Fell trees to reach Woodcutting Lv. 2. Train Mining and Herbalism to the same level.':
@@ -80,14 +86,15 @@ export function milestoneEntries(s){
     'Reach Combat Lv. 10 by defeating enemies and finishing guild patrols.',
     'You reached Combat Lv. 10. Look for tougher hunting grounds on your map.','skills','Skills')
   const schools=['sword','gun','staff'].map(k=>skillLevel(s.mastery?.[k]||0))
+  schools.push(skillLevel(s.professions?.marksmanship||0))
   add('schools','Three disciplines','grimoire','wraith',schools.filter(n=>n>=5).length,3,
-    'Train Swordsmanship, Archery and Magic to Lv. 5. Switch weapons and land hits with each style.',
-    'Your three weapon skills have all reached Lv. 5.','grimoire','Fighting book')
+    'Reach Lv. 5 in any three of Swordsmanship, Archery, Marksmanship and Magic. Switch weapons and land hits.',
+    'At least three weapon skills have reached Lv. 5.','grimoire','Fighting book')
   add('veteran','Hundred blades','skull','crawler',s.kills,100,
     'Defeat 100 enemies. Use the hunt markers on the world map to find new opponents.',
     'One hundred foes fell on your travels.','map','World map')
   add('master','Weapon master','staff','guardian',Math.max(...schools),20,
-    'Reach Lv. 20 in Swordsmanship, Archery or Magic. Use that attack style in combat.',
+    'Reach Lv. 20 in Swordsmanship, Archery, Marksmanship or Magic. Use that attack style in combat.',
     'Your strongest weapon skill reached level 20.','grimoire','Fighting book')
 
   group='Discovery'

@@ -129,3 +129,18 @@ test('Wilderness kills are unranked, never retarget, and return the victim to sa
   assert.equal(b.send().players.find(p=>p.id===b.id).safe,true)
   assert.equal(b.visit().zone,'village')
 })
+
+test('Wilderness defeat takes 10% of loose crowns or 25% while marked, once per death',()=>{
+  for(const marked of [false,true]){
+    const {a,b,tick,step,restart}=simulation()
+    a.send();b.send()
+    restart(world=>{world.people[b.id].bag.coin=100})
+    a.visit();b.visit();a.move(318);b.move(327);step(2300)
+    if(marked){b.fire(a);tick(600)}
+    for(let i=0;i<11;i++){a.fire(b);tick(600);b.send()}
+    assert.equal(b.send().me.defeats,1)
+    assert.equal(b.send().me.bag.coin,marked?75:90)
+    restart()
+    assert.equal(b.send().me.bag.coin,marked?75:90)
+  }
+})

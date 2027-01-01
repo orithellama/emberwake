@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {train} from '../public/professions.js'
 import { discover, fieldbook, fieldbookData } from '../public/wilds.js'
 
 const kinds = ['caravan', 'observatory', 'shipwreck', 'sanctuary', 'graveyard', 'oasis', 'watchpost', 'fair']
 function visit(seed = 41) {
   return {
-    s: { seed, hp: 15, xp: 0, skill: {}, bag: {}, fishing: { xp: 0 }, mastery: { sword: 3, gun: 8, staff: 0 } },
+    s: { seed, hp: 15, xp: 0, skill: {}, professions:{marksmanship:6}, bag: {}, fishing: { xp: 0 }, mastery: { sword: 3, gun: 8, staff: 0 } },
     max: 50,
     emit(type) { if (type === 'save') this.snapshot = JSON.stringify(this.s) },
     heal(n) { this.s.hp += n },
     gain(item, n) { this.s.bag[item] = (this.s.bag[item] ?? 0) + n },
     sound() {},
+    train(id,n) { return train(this.s,id,n) },
     xp(n, skill) {
       this.s.xp += n
       if (skill) this.s.skill[skill] = (this.s.skill[skill] || 0) + n
@@ -82,9 +84,11 @@ test('the letter and permanent mastery reward require all eight kinds, including
     if (id === 7) {
       assert.match(fieldbookData(g).title, /7\/8/)
       assert.deepEqual(g.s.mastery, { sword: 3, gun: 8, staff: 0 })
+      assert.equal(g.s.professions.marksmanship,6)
     }
   }
   assert.match(fieldbookData(g).title, /8\/8/)
   assert.match(fieldbookData(g).text, /All my love, Nell/)
   assert.deepEqual(g.s.mastery, { sword: 27, gun: 32, staff: 24 })
+  assert.equal(g.s.professions.marksmanship,30)
 })

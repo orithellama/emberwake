@@ -63,7 +63,7 @@ Native flowers and mushrooms can share a recipe. Equip your magic weapon before 
 
 ## Combat training & mastery XP
 
-Land direct hits to train Swordsmanship, Magic or Archery. Bows and guns share Archery. Each hit gives 3 XP, plus a bonus for whole groups of HP removed. Overkill, bleeding, poison and burns add no mastery XP.
+Land direct hits to train Swordsmanship, Magic, Archery or Marksmanship. Bows and crossbows use Archery. Firearms use Marksmanship. Each hit gives 3 XP, plus a bonus for whole groups of HP removed. Overkill, bleeding, poison and burns add no mastery XP.
 
 - **Elite** +1 XP per 4 damage
 - **Boss, lair keeper or veteran** +1 XP per 5 damage
@@ -134,7 +134,7 @@ In G → Forge → Outfits, choose your style and forge each piece separately. T
 | Mage | Stargazer · Courier 2 · Magic 3 | Tide oracle · Courier 10 · Magic 30 | Death · Courier 17 · Magic 72 |
 | Ranger | Greenbriar · Courier 2 · Archery 2 | Cloud hawk · Courier 10 · Archery 27 | Thorn queen · Courier 17 · Archery 75 |
 | Knight | Redwatch · Courier 2 · Swordsmanship 2 | Sunforge · Courier 10 · Swordsmanship 33 | Oathkeeper · Courier 17 · Swordsmanship 78 |
-| Gunner | Soot runner · Courier 2 · Archery 5 | Afterburn · Courier 10 · Archery 36 | Zero hour · Courier 17 · Archery 81 |
+| Gunner | Soot runner · Courier 2 · Marksmanship 5 | Afterburn · Courier 10 · Marksmanship 36 | Zero hour · Courier 17 · Marksmanship 81 |
 | Astronaut | Moonwalker · Courier 2 · Engineering 4 | Solar diver · Courier 10 · Engineering 29 | Event horizon · Courier 17 · Engineering 70 |
 
 ## Training at range
@@ -186,7 +186,7 @@ Use the level in your weapon skill to find an attack and its F special. Reach is
 
 - **Melee** Swordsmanship
 - **Ranging** Archery · bow or crossbow
-- **Shooting** Archery · gun
+- **Shooting** Marksmanship · gun
 - **Magic** 60 spells in 10 schools · staff or wand
 
 Open Y and select a chapter to equip a technique. A forged crossbow grants its own technique immediately. Once you reach Archery 6 you can use it with a bow too.

@@ -33,6 +33,7 @@ test('Broodmother survives a delayed correction and rejoin, then awards one kill
   const s=newGame(413)
   s.journey.step=campaign.findIndex(e=>e.boss==='brood')
   s.level=60
+  s.mastery={sword:48*59**2} // Swordsmanship 60, independently of courier level
   s.gear.shield=1
   s.gear.blade=3
   const start=new Game(s)

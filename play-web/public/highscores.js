@@ -6,6 +6,7 @@ import {adventureMetrics,skillGroups,skillName,scoreSkills,scoreMetric} from './
 const $=id=>document.getElementById(id)
 const fmt=n=>n.toLocaleString('en-US')
 const skillArt={
+  agility:'boots',thieving:'coin',slayer:'skull',prayer:'sun',fletching:'quiver',marksmanship:'gun',sailing:'compass',necromancy:'moon',medicine:'heart',
   swordsmanship:'sword',archery:'bow',magic:'staff',defense:'shield',stealth:'moon',summoning:'star',combat:'saber',
   woodcutting:'axe',mining:'pick',fishing:'fish',farming:'seed',hunting:'quiver',herbalism:'flower',
   smithing:'hammer',alchemy:'potion',cooking:'stew',construction:'house',tailoring:'armor',enchanting:'relic',craft:'planks',fire:'fire',

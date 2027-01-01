@@ -62,7 +62,7 @@ async function visit(browser,width,height){
   await press('Track quest')
   if(await at('#modal').isVisible())await press('Close')
   await click(at('#player'))
-  assert.equal(await at('.skillTile').count(),27)
+  assert.equal(await at('.skillTile').count(),36)
   await check('skills')
   await press('Gathering')
   await click(at('[data-skill=woodcutting]'))

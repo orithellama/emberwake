@@ -25,6 +25,7 @@ export function mantle({stamp},cape,rear,side,bob,tail){
       'dcbccbbbbccbcd','dhhhhhhhhhhhhd','..hd......dh..'
     ],trim)
     for(let k=0;k<5;k++)if(cape&(1<<k))stamp(7+2*k,23-bob,['e'],trim)
+    if(cape&32)stamp(10,18-bob,['ee'],trim)
   }else if(side){
     stamp(0,17-bob+Math.round(tail/2),['.....hhab','....ahbbc','...ahbbcd','..ahbbcd.','.ahbbcd..','ahbbcd...','hhhhd....'],trim)
   }else{

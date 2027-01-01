@@ -2,6 +2,7 @@ import {guildSupplies} from './guild-supplies.js'
 import {skillProgress,skillLevel,xpCap,manaGrowth,masterySteps,batchSizes} from './progression.js'
 import {fitsPack,packFull} from './pack.js'
 import {raw,costPlan,localYield,ingredientPlan} from './harvests.js'
+import {courses,initCourses,objective,specialistKill,wearing} from './skill-courses.js'
 import {skillName} from './score-skills.js'
 
 // The original harvesting, fishing and combat records remain the source of
@@ -27,7 +28,7 @@ const entries=[
   ['Tailoring','shield','Tan hides and stitch leather in the Guild workshop. Sew travel clothes in Survival. A lining raises maximum health.','Fit lining',{hide:2},{lining:1}],
   ['Enchanting','relic','Refine ore for aether and defeat night creatures. Bound runes raise damage on every weapon.','Inlay a rune',{crystal:2,ore:1},{rune:1}],
   ['Swordsmanship','sword','Strike with the blade. Mastery raises melee damage.','Counter drill',{coin:4},{focus:1}],
-  ['Archery','bow','Land hits with a bow, crossbow or gun. Hit an enemy to gain mastery.','Fletch a quiver',{wood:2},{quiver:1}],
+  ['Archery','bow','Land hits with a bow or crossbow. Guns train Marksmanship separately.','Pack a quiver',{wood:2},{quiver:1}],
   ['Magic','staff','Land spells with a wand or staff. Each Magic level adds '+manaGrowth.magic+' max mana. Each point of gear Magic adds '+manaGrowth.gear+' more. Only the active weapon counts toward mana.','Prepare a spell',{crystal:1},{focus:2}],
   ['Defense','shield','Block incoming hits or parry just before impact. Wards halve incoming damage.','Brace armor',{ore:1},{ward:1}],
   ['Stealth','moon','Sneak in Survival and ambush an unaware enemy. Use the bait recipe to tame animals.','Scout tracks',{coin:4},{bait:2}],
@@ -39,7 +40,10 @@ const entries=[
   ['Astronomy','compass','Map unexplored outdoor regions and align telescopes on other planets.','Chart a star',{crystal:1},{chart:2}],
   ['Diplomacy','mail','Trade at shops, bargain for higher offers, deliver relief or negotiate treaties in War & aid.','Broker an order',{wood:2,flower:1},{coin:7}]
 ]
-export const trades=entries.map(([name,art,desc,action,cost,gain],i)=>({id:name.toLowerCase(),name,art,desc,action,cost,gain,group:groups[Math.floor(i/6)]}))
+const original=entries.map(([name,art,desc,action,cost,gain],i)=>({id:name.toLowerCase(),name,art,desc,action,cost,gain,group:groups[Math.floor(i/6)]}))
+export const trades=[...original,...courses]
+// Cape numbers are persisted. Combat, Crafting and Firemaking occupy 25–27.
+export const capeOrder=[...original.map(t=>t.id),'combat','craft','fire',...courses.map(t=>t.id)]
 const byId=Object.fromEntries(trades.map(t=>[t.id,t]))
 const knownSkill=id=>Object.hasOwn(old,id)||Object.hasOwn(byId,id)
 export const workshopItems={
@@ -55,6 +59,7 @@ const labels={coin:'Crowns',flower:'Sunleaf',ore:'Star ore',wood:'Heartwood',shr
 export {xpCap}
 const clean=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,1e9):0
 export function initBook(s){
+  initCourses(s)
   const prev=s.professions
   s.professions=Object.fromEntries(trades.filter(t=>!old[t.id]).map(t=>[t.id,clean(prev?.[t.id])]))
   const stock=s.workshop
@@ -84,6 +89,7 @@ export function train(s,id,n){
   const [book,key]=account(s,id)
   const current=points(s,id),earned=Math.min(xpCap-current,n)
   if(earned)book[key]=current+earned
+  if(id==='medicine')objective(s,id)
   return earned
 }
 const purse=(s,k)=>Object.hasOwn(materials,k)?s.workshop:s.bag
@@ -105,6 +111,7 @@ export function supplies(s){
 // Harvesting awards its own skill at the node. Delivering supplies,
 // processing them or building with them is a separate action.
 export function fieldStudy(game,event,source){
+  if(event==='defeat')specialistKill(game,source)
   if(event==='explore'){
     if(!source.inside)game.train('astronomy',4)
     if(source.inside==='cave'||source.inside==='dungeon'||source.inside?.startsWith('deep')||
@@ -124,7 +131,9 @@ export function workshopBatches(s,id){
 }
 export function batchRecipe(s,t,count){
   const scaled=items=>Object.fromEntries(Object.entries(items).map(([k,n])=>[k,n*count]))
-  return {cost:scaled(t.cost),gain:localYield(s,scaled(t.gain))}
+  const gain=scaled(t.gain)
+  if(t.id==='marksmanship'&&wearing(s,t.id))gain.quiver*=2
+  return {cost:scaled(t.cost),gain:localYield(s,gain)}
 }
 export function practice(game,id,produce,count=1){
   const s=game.s,t=byId[id]
@@ -149,7 +158,7 @@ export function practice(game,id,produce,count=1){
 }
 export function professionPages(){
   return [...trades.map(t=>({id:'profession-'+t.id,name:t.name+' apprenticeship',category:'Skills',art:['icon',t.art],
-    description:t.desc,source:'Earn XP in the field. At level 2, open Menus → Professions → '+t.group+' to make supplies. These profession recipes award no XP. Guild quests → Workshop recipes earn XP.',
+    description:t.desc+(t.quest?' Skills → '+t.name+' → Activities · '+t.quest+' · '+t.goal+' to unlock '+t.tool+'. '+t.effect:''),source:'Earn XP in the field. At level 2, open Menus → Professions → '+t.group+' to make supplies. These profession recipes award no XP. Guild quests → Workshop recipes earn XP.',
     stats:{Levels:'1–99',Recipe:t.action,Cost:describe(t.cost),Result:describe(t.gain),'Work time':'30 minutes, down to 6 at level 96'}})),
     ...Object.entries(materials).filter(([id])=>!guildSupplies[id]).map(([id,[name,art,use]])=>({id:'workshop-'+id,name,category:'Materials',art:['icon',art],description:use+'. Stored in the workshop section of your backpack.',stats:{Uses:use},
       source:trades.filter(t=>t.gain[id]).map(t=>t.name+' level 2 · '+t.action).join(' or ')||'Track animals or browse the companions panel.'}))]

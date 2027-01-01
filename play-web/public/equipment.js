@@ -3,7 +3,7 @@ import {actor} from './art/actors.js'
 import {heroPose} from './art/motion.js'
 import {gearArt} from './wiki-art.js'
 import {compareGear,loadoutStats} from './gear-comparison.js'
-import {attackInterval,bonuses,drawnStyle,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,rightHand,weaponStyle,weaponStyles,weaponTool,tiers,handNotes} from './gear.js'
+import {attackInterval,bonuses,drawnStyle,matchedSet,equipLabel,gearRequirement,canEquip,equip,equippedWeapon,gearInfo,rightHand,weaponStyle,weaponStyles,weaponTool,tiers,handNotes} from './gear.js'
 import {hasRangedWeapon} from './disciplines.js'
 import {capacity,packUpgrades,stacks,upgradePack} from './pack.js'
 
@@ -130,6 +130,8 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
     const totals=bonuses(loadoutStats(s))
     const held=families[drawnStyle(s)]||(s.slot===1?'Axe':'Pickaxe')
     scroll.append(node('div','wearStats','Active gear · '+held+' · '+(totals||'No bonuses')))
+    const set=matchedSet(s)
+    if(set)scroll.append(node('div','wearNote',set.name+' · Full set · +10% '+set.skill+' damage'))
     const hint=weapons?handNotes[selected?.slot]||hints[tool]:hints[id]
     if(!choices.length){
       scroll.append(node('strong','',weapons&&available?'Standard weapon':'Empty slot'),node('div','wearNote',hint||'This armor protects you from incoming attacks.'),
@@ -142,6 +144,7 @@ export function equipment(game,left,right,{btn,openPanel,back,refresh,magic}){
       },'wearItem')
       const copy=node('span','',g.name)
       const allowed=canEquip(s,g.id)
+      copy.append(node('small','',equipLabel(g)))
       if(g.heirloom)copy.append(node('small','',g.rarity+' · '+g.passive))
       if(g.mythic)copy.append(node('small','',g.passive+' F · '+g.special+' · '+g.effect))
       if(g.uniform!=null)copy.append(node('small','',g.lore))

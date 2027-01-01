@@ -10,7 +10,7 @@ const lookup=s=>Object.fromEntries(milestoneEntries(s).map(row=>[row.id,row]))
 test('milestones read live achievements without granting rewards or modifying the save',()=>{
   const {s}=new Game(newGame(413))
   const before=structuredClone(s),rows=lookup(s)
-  assert.equal(Object.keys(rows).length,27)
+  assert.equal(Object.keys(rows).length,28)
   assert.ok(Object.values(rows).every(row=>!row.achieved&&row.hint&&row.panel&&row.link))
   assert.deepEqual(s,before)
   Object.assign(s.progress[0],{letter:true,boss:true})
@@ -24,6 +24,11 @@ test('milestones read live achievements without granting rewards or modifying th
   assert.ok(now['act-0'].achieved&&now.foes.achieved&&now.fire.achieved&&now.master.achieved&&now.species.achieved)
   assert.equal(now.veteran.count,17)
   assert.equal(now.schools.count,1)
+  s.professions.marksmanship=skillThreshold(20)
+  s.mastery.staff=skillThreshold(5)
+  assert.ok(lookup(s).schools.achieved)
+  s.mastery.gun=0
+  assert.ok(lookup(s).master.achieved)
   assert.equal(now.drive.panel,'craft')
   assert.equal(now.drive.count,1)
   s.gear.warp=1

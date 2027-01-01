@@ -38,19 +38,19 @@ Open J → Story to follow the gold arrow through the six acts. Clear a mint map
 
 Open K and select a skill to see its XP thresholds. Choose Unlocks only to see rewards.
 
-- **Skills** 27
+- **Skills** 36
 - **Levels** 1–99
 - **Level 2** 48 XP
 - **Courier level** Advances separately
 
-At level 2 each of the 24 professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. At levels 10, 25, 50, 75 and 99, most professions unlock batches of 2, 3, 5, 10 and 25. Tailoring and Enchanting raise the lining and rune limits. Combat increases damage, Crafting yields more tonics and Firemaking shortens camp rests.
+At level 2 each of the 33 professions unlocks a supply recipe in Menus → Professions. These recipes give no XP. For crafting XP use J → Guild quests → Workshop. At levels 10, 25, 50, 75 and 99, most professions unlock batches of 2, 3, 5, 10 and 25. Tailoring and Enchanting raise the lining and rune limits. Combat increases damage, Crafting yields more tonics and Firemaking shortens camp rests.
 
 | Group | Skills |
 | --- | --- |
-| Combat | Swordsmanship · Archery · Magic · Defense · Stealth · Summoning · Combat |
+| Combat | Swordsmanship · Archery · Magic · Defense · Stealth · Summoning · Slayer · Prayer · Marksmanship · Necromancy · Combat |
 | Gathering | Woodcutting · Mining · Fishing · Farming · Hunting · Herbalism |
-| Artisan | Smithing · Alchemy · Cooking · Construction · Tailoring · Enchanting · Crafting · Firemaking |
-| Advanced | Engineering · Piloting · Robotics · Archaeology · Astronomy · Diplomacy |
+| Artisan | Smithing · Alchemy · Cooking · Construction · Tailoring · Enchanting · Fletching · Medicine · Crafting · Firemaking |
+| Advanced | Engineering · Piloting · Robotics · Archaeology · Astronomy · Diplomacy · Agility · Thieving · Sailing |
 
 ## Guild quests and crafting
 
@@ -194,7 +194,7 @@ Choose Trade in Lantern Quay. On official worlds, select spare wood, ore, potion
 - **Expiry** 24 hours
 - **Price** 1–999 per lot
 
-After building the market, spend 2 Quay crowns per public listing to sell, post a buy order or auction a lot for ten minutes. Type at least two letters to search for forged gear. Listings stay open while you are away. Cancel to recover unsold stock. Bids stay reserved until outbid or settled. Auctions with bids cannot be cancelled.
+On official worlds open Players → Exchange from the field. Other hosts must build the market first. Public listings cost 2 Quay crowns and completed trades charge the seller 5% rounded down. Auctions last ten minutes. Bids stay reserved until outbid or settled. Listings stay open while you are away.
 
 ## Guilds & alliances
 
@@ -220,7 +220,7 @@ Strike the guardian within 30 seconds of victory to record a clear. Each circuit
 Defeat an Expedition guardian. In Expedition choose Eclipse, or use the ? menu. Invite your crew before entering. Each party gets a separate vault. Solo pilots can enter alone. Break the sentries first. At Glass Gate dodge diagonally, at Mirror Lake avoid healing the guardian, and at Black Sun spread out for the fast cross at half health.
 
 - **Floors** 3
-- **Party** 1–4 pilots
+- **Party** 1–8 pilots
 - **Relic** 1 in 8, guaranteed by clear 10
 
 Hit each guardian in its last 30 seconds and be present for each kill. Earn the Sunbreaker title and gold corona on your first clear. Nightglass Edge automatically adds 8 damage against Quay monsters. If everyone leaves, the run ends.
@@ -252,7 +252,7 @@ Choose Teleports → Wilderness on the map or PvP in Lantern Quay. Confirm with 
 
 - **Reach** 96 px
 - **Cooldown** 0.6 seconds
-- **Defeat** Keep supplies, no ranked wins
+- **Defeat** Lose 10% of carried Quay crowns, or 25% with a skull. Banked funds are safe.
 
 Guards attack marked pilots at Lantern Quay, in towns and at ports. Take shelter inside a bank or its mint ring. In other towns, dodge the red circle. Guard shots deal 24 plus three times your local level before armor.
 
@@ -263,7 +263,7 @@ Lantern Quay and the Wilderness share one personal vault. Stand inside a mint ri
 - **Protection** No attacks in or out
 - **Storage** Per pilot and world
 
-Private PvP servers allow combat at banks. The town vault is separate from the bank in your personal campaign. You keep all supplies on defeat.
+Private PvP servers allow combat at banks. The town vault is separate from the bank in your personal campaign. Banked crowns stay safe on defeat.
 
 ## Settings & local saves
 

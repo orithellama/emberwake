@@ -5,10 +5,31 @@ import {CLEARED} from './build.js'
 import {harvestBlocked} from './respawn.js'
 import {invalidateStreets} from './town.js'
 import {peerPosition} from './peer-motion.js'
+import {eventSite,eventSpawn} from './world-event.js'
 
 export const areaKey=(g,z=g.zone)=>[g.s.seed,g.s.frontier??'home',z.key].join(':')
 const indexed=new WeakMap()
 const sightings=new WeakMap()
+export function setWorldBoss(g,wave){
+  const z=g.zone
+  if(z.inside||z.r!==0||Number.isInteger(z.frontier)||!z.continent||z.estateName)return
+  const site=eventSite(g.s.seed)
+  if(!site||site.i!==z.i||site.j!==z.j)return
+  const spawns=population(g,z)
+  if(z.invasion?.wave===wave)return
+  if(z.invasion){
+    z.invasion.gone=true
+    spawns.delete(z.invasion.id)
+    z.objects=z.objects.filter(o=>o!==z.invasion)
+    delete z.invasion
+  }
+  if(wave==null)return
+  const o=eventSpawn(z,wave)
+  if(!o)return
+  z.objects.push(o)
+  z.invasion=o
+  spawns.set(o.id,{o,kind:o.kind,mob:true,down:false,base:{...o}})
+}
 export function population(g,z=g.zone){
   const known=indexed.get(z)
   if(known)return known
@@ -134,6 +155,7 @@ export function surfaceReplica(clock=()=>performance.now()){
   }
   function apply(g,z,packet,baseline){
     if(!packet||packet.area!==areaKey(g,z))return
+    setWorldBoss(g,packet.invasion)
     const sent=baseline?.zone===z?baseline.sent:null
     const spawns=population(g,z)
     const down=new Set(packet.down),now=clock()

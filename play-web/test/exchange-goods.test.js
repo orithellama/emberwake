@@ -181,11 +181,11 @@ async function preparedStore(){
 const boot=(store,onFault=assert.fail)=>hostWorlds({store,ids:[1],onFault,
   engine:{template:'<html><body></body></html>',engine:(_, {state})=>({game:new Game(state)})}})
 
-test('official sessions commit each backpack transfer with escrow and preserve an offline seller’s proceeds',async()=>{
+for(const op of ['frontier','exchange'])test(op+' · official sessions commit each backpack transfer with escrow and preserve an offline seller’s proceeds',async()=>{
   const store=await preparedStore(),item='pack:ironbark'
   let host=await boot(store)
   const join=name=>host.worlds.get(1).join(name.toLowerCase(),name)
-  const trade=(seat,command)=>seat.rpc({op:'frontier',trade:true,command})
+  const trade=(seat,command)=>seat.rpc({op,trade:op==='frontier',command})
   try{
     const seller=await join('Ari')
     const consign={kind:'consign',sequence:1,item,qty:3}

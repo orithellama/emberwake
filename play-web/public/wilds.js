@@ -155,7 +155,7 @@ export function fieldbookData(game) {
   const found = stamps(game.s)
   const text = kinds.map(kind => found.has(kind) ? routes[kind].fragment : '… ' + routes[kind].name + ' …').join('\n')
   const note = found.size === kinds.length
-    ? 'Letter restored · +24 mastery XP in all three weapons.'
+    ? 'Letter restored · +24 mastery XP in all four weapon styles.'
     : 'Finish one encounter of each kind to restore Nell’s letter and earn 24 XP in each weapon style.'
   const sites=kinds.map(kind=>{
     const {name,skill,opening,loot,shortcut,fragment,rest}=routes[kind]
@@ -173,14 +173,21 @@ export function fieldbook(game) {
   game.emit('panel','fieldbook')
 }
 
+// Hearsay from a city guard and a visit to the encounter must give the
+// landmark the same name, without loading a remote region to preview it.
+export function landmark(s,kind,id){
+  if(!Object.hasOwn(routes,kind))return
+  let seed=s.seed>>>0
+  for(const c of String(id))seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0
+  return {name:routes[kind].places[(seed>>>12)%routes[kind].places.length],seed}
+}
+
 export function discover(game, o) {
   const s = game.s, kind = o.encounter, id = o.id
   if (!Object.hasOwn(routes, kind)) return
   const site = routes[kind]
   if (!s.discoveries || typeof s.discoveries !== 'object' || Array.isArray(s.discoveries)) s.discoveries = {}
-  let seed = s.seed >>> 0
-  for (const c of String(id)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0
-  const name = site.places[(seed >>> 12) % site.places.length]
+  const {name,seed}=landmark(s,kind,id)
   const host = {observatory:'Astronomer',sanctuary:'Hearth keeper',graveyard:'Restless spirit',fair:'Paper prince'}[kind]
   const speaker = host && {name:host,role:kind==='sanctuary'?'chapel':kind==='graveyard'?'angel':'villager',variant:seed%4}
   const show = (text,buttons,phase='Complete') => game.dialog(name,text,buttons,
@@ -211,7 +218,7 @@ export function discover(game, o) {
     game.xp(16, site.skill === 'fish' ? undefined : site.skill)
     reward.push(`+16 ${skill} XP`)
     if (fresh && found.size + 1 === kinds.length) {
-      for (const style of ['sword', 'staff', 'gun']) s.mastery[style] += 24
+      for (const id of ['swordsmanship','archery','magic','marksmanship'])game.train(id,24)
       reward.push('Letter restored · +24 XP in every weapon style')
     } else if (fresh) reward.push(`Letter fragment ${found.size + 1}/${kinds.length}`)
     game.sound(fresh ? 'level' : 'loot')

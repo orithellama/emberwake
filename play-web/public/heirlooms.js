@@ -6,7 +6,7 @@ const relics=[
   ['Seal of the Last Judge','ring','Ring',2,'Defense',56,{magic:13,gun:10},'True aim · +8% accuracy.'],
   ['Serpent of the East','charm','Necklace',0,'Defense',60,{attack:10,gun:8,magic:8},'Venom · Critical strikes poison for five seconds.'],
   ['Eclipse Greatsword','sword','Sword',9,'Swordsmanship',86,{attack:57},'Sundering edge · Cut a bleeding wound on every hit.'],
-  ['Perihelion','gun','Gun',6,'Archery',89,{gun:60},'Overdrive · Reduce time between shots by 18%.'],
+  ['Perihelion','gun','Gun',6,'Marksmanship',89,{gun:60},'Overdrive · Reduce time between shots by 18%.'],
   ['Horizon String','bow','Bow',8,'Archery',92,{bow:61},'Briar tip · Every arrow poisons for five seconds.'],
   ['Axis of Winter','staff','Staff',10,'Magic',95,{magic:63},'Winter lock · Critical strikes freeze ordinary foes for two seconds.']
 ]

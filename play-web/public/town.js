@@ -1,3 +1,4 @@
+import {hasCouncil,councilDialog} from './city-hall.js'
 import {localIngredient,raw} from './harvests.js'
 import {letterOption} from './field-jobs.js'
 import {cityOrder,culture,civicPlace,speakerFor,customs} from './cultures.js'
@@ -479,6 +480,7 @@ export function talk(game, e) {
     const district=nearestSite(s)
     const orders=district?.v?.rule==='rival'?court.rival:district?.v?.rule==='crown'?'your crown':court.kingdom
     const show=()=>say(army+' · '+orders+'\nWe patrol the gates and defend the streets during raids. Anyone bearing a skull must stay inside the bank refuge.',[
+      ...(hasCouncil(game.zone)?[['City hall',()=>councilDialog(game,speaker,show)]]:[]),
       [faith,()=>customs(game,speaker,show)],...village,['Leave',()=>{}]
     ])
     return show()

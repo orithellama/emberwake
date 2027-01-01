@@ -1,6 +1,7 @@
 import {chromium,webkit} from 'playwright'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
+import {skillThreshold} from '../public/progression.js'
 import {gearInfo,nightWeapons} from '../public/gear.js'
 import {stacks} from '../public/pack.js'
 
@@ -137,6 +138,8 @@ async function check(browser,width,height){
   game.jump(...game.goals.city)
   const market=game.zone.objects.find(o=>o.kind==='market')
   Object.assign(v,{level:12,x:market.x,y:market.y+16,minutes:510})
+  for(const id of ['sword','staff','gun'])v.mastery[id]=skillThreshold(65)
+  v.professions.marksmanship=skillThreshold(65)
   const weapons=Object.fromEntries(nightWeapons.map(o=>[o.slot,o.id]))
   v.armory.owned=[...Object.values(weapons),wand].map(id=>({id,count:1}))
   await page.goto('about:blank')
@@ -172,7 +175,7 @@ async function check(browser,width,height){
     const id=String(weapons[tool])
     await at('#switch[data-gear="'+id+'"]').waitFor()
     assert.equal(await at('#hotbar .slot.active').getAttribute('data-gear'),id)
-    assert.match(await at('#mana b').innerText(),tool==='staff'?/\/ 171 MP$/:/\/ 133 MP$/)
+    assert.match(await at('#mana b').innerText(),tool==='staff'?/\/ 491 MP$/:/\/ 453 MP$/)
     const state=await saved()
     assert.equal(state.slot===6?'bow':state.style,tool)
     assert.deepEqual(state.armory.equipped,weapons)

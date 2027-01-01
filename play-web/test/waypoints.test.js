@@ -34,7 +34,7 @@ test('exact saved points are separate from the temporary pin and editable after 
   assert.deepEqual([h.s.r,h.s.i,h.s.j,h.s.x,h.s.y],[0,0,0,7.625,-45.5])
 })
 
-test('an explored city without a waystone is reachable and Recall shares a 24 real minute cooldown',()=>{
+test('only a lit city waystone enables travel and Recall shares a 24 real minute cooldown',()=>{
   const g=play(),s=g.s,[i,j]=g.goals.city,city={r:0,i,j}
   assert.equal(g.travel(city),false)
   assert.equal(s.teleportReadyAt,0)
@@ -43,8 +43,19 @@ test('an explored city without a waystone is reachable and Recall shares a 24 re
   g.jump(0,0,0,-42)
   assert.ok(!s.waystones[zoneKey(0,i,j)])
   assert.ok(exploredPlaces(s).some(p=>p.type==='city'))
+  assert.ok(savePoint(g,'Palace',{...city,x:111,y:111}))
+  assert.match(travelBlock(g,city),/lit waystone/)
+  assert.equal(g.travel(city),false)
+  assert.equal(g.travel(s.waypoints[0]),false)
+  assert.equal(s.teleportReadyAt,0)
+  g.jump(i,j)
+  const stone=g.zone.objects.find(o=>o.waystone)
+  g.move(stone.x,stone.y+10)
+  g.use(stone)
+  g.jump(0,0,0,-42)
   const now=Date.now(),end=now+24*60*1000
-  assert.ok(teleport(g,city,now))
+  assert.ok(teleport(g,s.waypoints[0],now))
+  assert.deepEqual([s.x,s.y],[stone.x,stone.y+14])
   assert.equal(g.zone.type,'city')
   assert.equal(s.teleportReadyAt,end)
   const h=reload(g)
@@ -62,6 +73,7 @@ test('each teleport revalidates realm access, combat, coordinates and the landin
   const g=play(),s=g.s,[i,j]=layout(s.seed,1,true).city
   const target={r:1,i,j}
   s.seen[zoneKey(1,i,j)]=true
+  s.waystones[zoneKey(1,i,j)]={...target,x:0,y:-14,name:'Furnace Row'}
   assert.equal(g.travel(target),false)
   s.progress[0].boss=true
   s.gear.warp=true
@@ -97,4 +109,17 @@ test('an obstructed destination falls back to open ground and a malformed save c
   assert.ok(!occupiedBase(h.zone,h.s.x,h.s.y,5))
   assert.notEqual(h.ground,'water')
   assert.deepEqual(h.s.waypoints,[p])
+})
+
+test('a parked ship permits Recall only to its verified hatch without a stone',()=>{
+  const g=play(),s=g.s
+  const [i,j]=g.goals.cave
+  g.jump(i,j)
+  s.parking={r:0,i,j,x:116,y:58}
+  g.jump(0,0,0,-42)
+  assert.equal(g.travel({...s.parking,y:81}),false)
+  assert.equal(g.travel({r:0,i,j}),false)
+  assert.ok(g.travel({...s.parking,y:82}))
+  assert.deepEqual([s.i,s.j],[i,j])
+  assert.ok(s.teleportReadyAt>Date.now())
 })

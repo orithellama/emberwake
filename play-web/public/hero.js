@@ -1,5 +1,5 @@
 import {skillLevel} from './progression.js'
-import {rank,trades} from './professions.js'
+import {rank,capeOrder} from './professions.js'
 import {skillName} from './score-skills.js'
 import {regalia,regaliaGear} from './regalia.js'
 import {validName as validPilotName} from './pilot-name.js'
@@ -18,7 +18,7 @@ export const sets={
 }
 export const combatLevel=s=>{
   const training=['sword','gun','staff'].map(k=>skillLevel(s.mastery?.[k]||0))
-  return Math.floor((skillLevel(s.skill?.combat||0)*2+Math.max(...training)+rank(s,'defense'))/4)
+  return Math.floor((skillLevel(s.skill?.combat||0)*2+Math.max(...training,rank(s,'marksmanship'))+rank(s,'defense'))/4)
 }
 export function titles(s){
   return [
@@ -32,14 +32,13 @@ export function titles(s){
   ]
 }
 export function masteries(s){
-  // The order is part of the saved cape selection.
-  return [...trades.map(t=>t.id),'combat','craft','fire'].map(id=>({name:skillName(id),level:rank(s,id)}))
+  return capeOrder.map(id=>({name:skillName(id),level:rank(s,id)}))
 }
 export const validCourierName=name=>typeof name==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,17}$/u.test(name)
 export function normalizeHero(s,raw=s.hero){
   const pick=(n,size)=>Number.isInteger(n)&&n>=0&&n<size?n:0
   const name=typeof raw?.name==='string'?raw.name.trim():''
-  const title=pick(raw?.title,7),cape=pick(raw?.cape,trades.length+4)
+  const title=pick(raw?.title,7),cape=pick(raw?.cape,capeOrder.length+1)
   return {name:validCourierName(name)||validPilotName(name)?name:'Courier',
     title:title&&titles(s)[title][2]?title:0,cape:cape&&masteries(s)[cape-1]?.level===99?cape:0,
     dye:pick(raw?.dye,6),mask:pick(raw?.mask,5),eyes:pick(raw?.eyes,6),

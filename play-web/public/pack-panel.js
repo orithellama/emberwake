@@ -10,7 +10,7 @@ import {items,manaPotionGain} from './game.js'
 import {supplies} from './wiki-items.js'
 import {plants,usePlant} from './botany.js'
 import {rarityOrder} from './heirlooms.js'
-import {gearInfo,gearRequirement,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,handNotes,maxMana} from './gear.js'
+import {gearInfo,gearRequirement,equipLabel,materials,tiers,bonuses,wearable as slots,canEquip,equip,forgePanel,canSalvage,salvage,salvageYield,handNotes,maxMana} from './gear.js'
 import {compareGear} from './gear-comparison.js'
 import {equipment,gearPlaces} from './equipment.js'
 import {workshopItems} from './professions.js'
@@ -41,9 +41,9 @@ export function describe({id,count}){
   if(kind==='gear'){
     const g=gearInfo(n)
     return {...item,gear:g,group:'Gear',name:g.name,color:g.color||tiers[g.tier].color,tier:rarityOrder.indexOf(g.rarity),
-      type:g.rarity+' · '+g.type+' · Lv. '+g.level,bonus:bonuses(g.bonus),
-      text:g.heirloom?g.passive+' · Requires '+g.skill+' '+g.need:g.mythic?g.passive+' · F '+g.special+' · '+g.effect+' · Requires '+g.skill+' '+g.need:
-        g.uniform!=null?g.skill+' '+g.need+' · '+g.lore:
+      type:g.rarity+' · '+g.type+' · '+equipLabel(g),bonus:bonuses(g.bonus),
+      text:g.heirloom?g.passive:g.mythic?g.passive+' · F '+g.special+' · '+g.effect:
+        g.uniform!=null?g.lore:
         g.guild?g.lore+' · Guild quests → Workshop':g.nightfire?'Crawler fire. Hits with this weapon burn for 5 damage each second for 4 seconds. Hitting again refreshes the burn.':handNotes[g.slot]||materials[g.material].lore}
   }
   if(kind==='metal')return {...item,name:materials[n].name,

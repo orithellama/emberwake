@@ -5,7 +5,7 @@ import {fieldMaterials} from './regions.js'
 import {rares} from './scarcity.js'
 import {plants} from './botany.js'
 import {adjustStack,fitsPack,packFull,stacks} from './pack.js'
-import {design,slots,gearInfo,gearCount,bonuses,tiers} from './gear.js'
+import {design,slots,gearInfo,gearCount,equipLabel,bonuses,tiers} from './gear.js'
 import {goods,localSupply,nearestSite,quoteTrade} from './realms.js'
 import {shopDay as day,shopKey,purseBalance,payShop,shortPurse} from './shop-purse.js'
 import {negotiatedSale} from './bargain.js'
@@ -94,7 +94,7 @@ export function category(id){
 export function details(id){
   if(id.startsWith('gear:')){
     const item=gearInfo(Number(id.slice(5)))
-    return item.rarity+' · '+item.type+' · Lv. '+item.level+' · '+bonuses(item.bonus)
+    return item.rarity+' · '+item.type+' · '+equipLabel(item)+' · '+bonuses(item.bonus)
   }
   if(cargo[id])return 'Cargo from '+cargo[id].origin+'. Check Planet cargo for premium buyers.'
   if(raw[id])return raw[id].source

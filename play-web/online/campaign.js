@@ -4,6 +4,7 @@ import {parseHTML} from 'linkedom'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {stepMs,stepsPerSecond,checkInterval,controlGroups,controlTypes,allowedKey} from '../public/campaign-input.js'
 import {campaignCheckpoint,predictionCheck} from '../public/encounter.js'
+import {observeBoss,bossReset} from './boss-watch.js'
 import {fail} from './auth.js'
 import {nextXP} from '../public/progression.js'
 import {validPilotInput} from '../public/flight-input.js'
@@ -207,6 +208,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
       // Re-read the shared area *after* pacing. From here to after() there
       // is no await: a second pilot cannot collect the same final hit.
       surface?.before(sim.game)
+      const combat=metrics&&observeBoss(sim.game)
       for(const [op,...a] of inputs){
         switch(op){
           case 'pilot':sim.pilot(...a);break
@@ -222,6 +224,10 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
         }
       }
       surface?.after(sim.game)
+      if(combat){
+        metrics.record('bossActivity',replayStart)
+        if(bossReset(sim.game,combat,duration))metrics.record('bossReset',replayStart)
+      }
       metrics?.record('simulation',replayStart)
       let earned=sim.game.s.xp-xp
       for(let n=level;n<sim.game.s.level;n++)earned+=nextXP({level:n})
@@ -242,6 +248,7 @@ export function campaignHost({template,engine},state,clock=()=>performance.now()
             const area=surface?.sync(true)
             if(area)reply.area=area
             metrics?.record('predictionMismatch',replayStart)
+            if(combat)metrics.record('bossCorrection',replayStart)
           }
         }
         recheck=regular && !!reply.state

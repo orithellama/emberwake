@@ -1,3 +1,6 @@
+import {charterCity} from './city-charters.js'
+import {routeCities,departureIssue,departures} from './passage.js'
+import {cityInfo} from './city-hall.js'
 import {currentChapter,firstVisit} from './kingdoms.js'
 import {worlds} from './lore.js'
 import {pad,launchIssue,reachable} from './airfield.js'
@@ -9,7 +12,8 @@ import {cargo,cargoArt} from './cargo.js'
 import {deepSky,planet,seal} from './space-chart.js'
 import {drawPlanet,surveyOffset} from './art/planet.js'
 import {atlasRelief} from './art/atlas.js'
-import {roadShipment} from './caravan.js'
+import {nearestSite} from './realms.js'
+import {roadShipment,roadLandmark} from './caravan.js'
 import {roadOpen} from './provinces.js'
 import {regionInfo} from './regions.js'
 import {cityOrder,culture} from './cultures.js'
@@ -29,7 +33,7 @@ import {walkable,surfaceAt} from './art/terrain.js'
 import {previewColor,sampleRows,bloomreach,meadowGreen,biomeInk} from './map-terrain.js'
 import {wards} from './districts.js'
 import {icon} from './art/icons.js'
-import {discovered,location,exploredPlaces,secondsLeft,travelBlock} from './waypoints.js'
+import {discovered,location,exploredPlaces,secondsLeft,travelBlock,unlit} from './waypoints.js'
 import {atlasCommand,applyAtlasCommand} from './atlas-input.js'
 
 const ink='#1a122c',cream='#fff5cf',gold='#ffd25d',mint='#7df4e7'
@@ -543,7 +547,8 @@ function teleportButton(game,close,point,label='Teleport'){
   const b=button(game,label,()=>{if(submitAtlas(game,'travel',point))close()},label==='Teleport'?'action primary':'action')
   b.dataset.localControl=''
   const reason=travelBlock(game,point)
-  b.title=reason||'Shares a 24 minute recharge with Recall and waystones'
+  if(reason===unlit)b.textContent='Unlit'
+  b.title=reason||'Arrive at the lit stone · Shares a 24 minute recharge with Recall'
   b.disabled=!!reason||secondsLeft(game.s)>0
   if(!reason)b.classList.add('atlasTravel')
   return b
@@ -577,7 +582,7 @@ function placeList(game,body,close,point){
   submit.type='submit'
   const cancel=button(game,'Cancel',()=>edit())
   form.append(input,submit,cancel)
-  let editing,tab=s.waypoints.length?'Saved':'Explored'
+  let routes,editing,tab=s.waypoints.length?'Saved':'Explored'
   function edit(target){
     editing=target
     const rename=s.waypoints.includes(target)
@@ -587,7 +592,7 @@ function placeList(game,body,close,point){
     input.disabled=submit.disabled=!target&&!!s.inside
     cancel.hidden=!target
     status.textContent=rename?'Enter a new name.':target?'Save '+target.name+' · '+target.i+', '+(-target.j):
-      s.inside?'Step outside to save a point or teleport.':'Save your exact position. Teleport and Recall share a 24 minute recharge.'
+      s.inside?'Step outside to save a point or teleport.':'Save any spot. Teleport to a lit waystone or recall your ship every 24 minutes.'
   }
   form.onsubmit=e=>{
     e.preventDefault()
@@ -597,10 +602,46 @@ function placeList(game,body,close,point){
     game.sound('ui');search.value='';edit();tab='Saved';draw()
     status.textContent='Saved · '+name
   }
+  function timetable(query){
+    routes??=routeCities(s)
+    const issue=departureIssue(game)
+    status.textContent=issue||s.bag.coin+' crowns · Agility '+game.rank('agility')+' · Sailing '+game.rank('sailing')+' · Fares include local tax'
+    for(const z of routes){
+      const c=cityInfo(s,z),name=c?.name||game.w.name+' harbor',coords=z.i+', '+(-z.j)
+      const role=c?.role||'Landing & ferry',climate=regionInfo(z).climate
+      if(query&&![name,role,climate,c?.shop,c?.ruler,coords].join(' ').toLowerCase().includes(query))continue
+      const row=el('div','placeRow routeRow'),details=el('div','atlasCopy'),tickets=el('div','routeTickets')
+      const here=z.i===s.i&&z.j===s.j
+      details.append(el('strong','',name+(here?' · Here':'')),el('small','',role+' · '+climate+' · '+coords))
+      if(c)details.append(el('small','',c.shop+' · '+c.duty+'% tax · '+c.state))
+      row.append(icon(z.type==='harbor'?'warp':'house'),details)
+      if(!here){
+        const pinned=s.pin?.i===z.i&&s.pin?.j===z.j&&s.pin?.r===z.r
+        row.append(button(game,pinned?'Unpin':'Pin',()=>{
+          if(submitAtlas(game,pinned?'unpin':'pin',pinned?null:z))draw()
+        }))
+        const trips=departures(game,z)
+        for(const t of trips){
+          const b=button(game,t.name,()=>{if(submitAtlas(game,'passage',z,t.mode))close()})
+          b.dataset.mode=t.mode
+          b.disabled=!!(issue||t.issue)
+          const fare=t.price?t.price+' crowns':'Free'
+          b.title=issue||t.issue||t.name
+          b.append(el('small','',(t.issue?t.issue+' · ':'')+fare+' · '+t.time+' min'))
+          tickets.append(b)
+        }
+        if(!trips.length)tickets.append(el('small','','Travel via a nearer stop, or follow a pin.'))
+        row.append(tickets)
+      }
+      list.append(row)
+    }
+    if(!list.childElementCount)list.append(el('p','','No matching routes.'))
+  }
   function draw(){
     list.replaceChildren()
     for(const b of filters.querySelectorAll('button'))b.classList.toggle('current',b.textContent===tab)
     const query=search.value.trim().toLowerCase()
+    if(tab==='Routes')return timetable(query)
     const items=tab==='Saved'?s.waypoints:tab==='Cities'?places.filter(o=>wards.includes(o.type)):places
     for(const p of items){
       const world=s.planetName||worlds[p.r].name
@@ -625,7 +666,12 @@ function placeList(game,body,close,point){
     }
     if(!list.childElementCount)list.append(el('p','',query?'No matching places.':tab==='Saved'?'Use Save here to remember a favorite spot.':'Explore a town to add it here.'))
   }
-  for(const name of ['Saved','Cities','Explored'])filters.append(button(game,name,()=>{tab=name;search.value='';draw()},''))
+  const names=['Saved','Cities','Explored']
+  if(s.continent)names.push('Routes')
+  for(const name of names)filters.append(button(game,name,()=>{
+    if(tab==='Routes')edit()
+    tab=name;search.value='';list.scrollTop=0;draw()
+  },''))
   search.oninput=draw
   filters.append(search);panel.append(form,status,filters,list);body.append(panel)
   edit(point);draw()
@@ -670,7 +716,7 @@ export function galaxyPanel(game,body,close){atlas(game,body,close,true,null,bod
 // never populate a remote area, move its enemies or mark it as explored.
 function regionAtlas(game,field,inspect,refresh,threats,rods){
   const {s}=game
-  const layers={works:false,hunts:false,caves:true,towns:true,fishing:!!rods.length,biomes:false,pins:true,quest:true,stones:true,saved:true}
+  const layers={borders:false,works:false,hunts:false,caves:true,towns:true,fishing:!!rods.length,biomes:false,pins:true,quest:true,stones:true,saved:true}
   const stage=el('div','atlasExplorer'),side=el('aside','atlasDetails')
   const bar=el('div','atlasFilters'),legend=el('div','atlasLayers'),facts=el('div','atlasRegion')
   const quick=el('div','atlasQuick'),section=el('div','atlasNotes')
@@ -698,9 +744,14 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
   function destinations(id){
     if(id==='pins')return [s.pin,...s.waypoints].filter(p=>p?.r===s.r)
     if(id==='caves')return [zone(...game.goals.cave),zone(...game.goals.dungeon)]
-    if(id==='towns')return s.realms[s.r].sites
+    if(id==='borders')return s.realms[s.r].sites
     if(id==='works')return works.filter(w=>w.open).map(w=>w.site)
     if(jumps.has(id))return jumps.get(id)
+    if(id==='towns'){
+      const towns=[...s.realms[s.r].sites,...routeCities(s).filter(z=>z.type==='outpost')]
+      jumps.set(id,towns)
+      return towns
+    }
     const spots=[],found=new Set(),limit=id==='biomes'?23:8
     const nearby=[]
     for(let i=-limit;i<=limit;i++)for(let j=-limit;j<=limit;j++){
@@ -823,6 +874,19 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     block.append(el('strong','',info.name),el('small','',info.climate+' · '+info.material))
     const tip=el('div','atlasRegionTip',info.tip)
     section.replaceChildren(block,tip)
+    const province=nearestSite(s,s.r,z.i,z.j),rule=province.v.rule
+    const owner=rule==='rival'?culture(z).rival:rule==='crown'?'Your crown':culture(z).kingdom
+    section.append(el('div','atlasCivic',province.name+' territory · '+owner))
+    const crossing=roadLandmark(z)
+    if(crossing){
+      const {i,j,x,y,water,name}=crossing
+      const link=button(game,'',()=>inspect(i,j,'crossing'),'atlasSpecies atlasNearby')
+      const note=el('div')
+      note.append(el('span','',name+(water?' · '+water:'')),
+        el('small','','Region '+i+', '+(-j)+' · Local '+(x-i*W)+', '+(j*H-y)))
+      link.append(icon('compass'),note,el('span','','›'))
+      section.append(link)
+    }
     const hunting=el('div')
     const rank=pack[0]?.veteran
     const heading=el('div','atlasHeading',lair?'Lair guards':rank?'Danger · Veteran '+ranks[rank-1].name:pack.length?'Hunting':'Nearby hunts')
@@ -861,8 +925,12 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     }
     const work=works.find(w=>w.site.i===z.i&&w.site.j===z.j)
     if(wards.includes(z.type)){
-      const order=cityOrder(z),c=culture(z),rule=work?.site.v.rule
+      const city=cityInfo(s,z),order=cityOrder(z),c=culture(z),rule=city?.p.v.rule||work?.site.v.rule
       const town=work?.site.name||areaName(z)
+      if(city)section.prepend(
+        el('div','atlasCivic',city.ruler+' · '+city.role),
+        el('div','atlasCivic',city.state+' · '+city.duty+'% tax · Favor '+city.record.favor+'/20'),
+        el('div','atlasRegionTip',city.law+' Ask a guard about '+city.shop+'. Departures in Places → Routes.'))
       section.prepend(el('div','atlasHeading',town+' · '+(rule==='rival'?c.rival:rule==='crown'?'Your realm':c.kingdom)),
         el('div','atlasCivic','Faith · '+order.faith),el('div','atlasCivic','Army · '+order.army))
     }
@@ -913,7 +981,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
   const layerOptions=[
     ['works','Public works','hammer','construction project'],['hunts','Hunts','sword','hunting region'],['caves','Caves','crystal','cave or dungeon'],
     ['towns','Towns','house','settlement'],['fishing','Fishing','fish','fishing spot'],
-    ['biomes','Biomes','flower','biome'],['pins','Pins','map','pin or saved point']
+    ['biomes','Biomes','flower','biome'],['pins','Pins','map','pin or saved point'],['borders','Borders','shield','province']
   ]
   for(const [id,name,img,word] of layerOptions){
     const row=el('div','atlasLayerRow')
@@ -948,7 +1016,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   const visited=Object.keys(s.seen).filter(key=>key.startsWith(s.r+':')&&key.endsWith(':'))
   count.textContent=visited.length+' explored'
   const [mission,target]=game.goal()
-  const icons={harbor:'warp',city:'coin',village:'mail',cave:'crystal',dungeon:'skull',outpost:'fire'}
+  const icons={harbor:'warp',city:'coin',village:'mail',cave:'crystal',dungeon:'skull',outpost:continuous?'house':'fire'}
   const pics=Object.fromEntries([...Object.values(icons),'compass','sword','house','fish','hammer'].map(name=>[name,icon(name)]))
   const center={i:focus?.i??s.i,j:focus?.j??s.j},selected={...center,spot:null}
   let zoom=continuous?(focus?125:0):1,sx=1,sy=1,background,staticLayer,dirty=true,land
@@ -991,7 +1059,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   }
   function continentControls(){
     const {i,j}=selected,z=zone(i,j),home=hasShip(i,j),stone=docked(i,j)
-    const tag=home?'Ship':z.type==='village'?'Village':z.type==='city'?'City':z.type==='cave'?'Cave':z.type==='dungeon'?'Dungeon':regionInfo(z).climate
+    const tag=home?'Ship':z.type==='village'?'Village':charterCity(z)?'Charter city':z.type==='city'?'City':z.type==='cave'?'Cave':z.type==='dungeon'?'Dungeon':regionInfo(z).climate
     const lair=lairAt(i,j)
     inspector.update(z,selected.mode,lair)
     const bookmark=s.waypoints.find(o=>o.r===s.r&&o.i===i&&o.j===j&&
@@ -1074,6 +1142,23 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   }
 
   const courtName=z=>s.realms[s.r].sites.find(p=>p.i===z.i&&p.j===z.j)?.name||areaName(z)
+  function provinceBorders(b,court){
+    // Exactly the same nearest-seat policy governs the tax and raid state.
+    const seat=(i,j)=>nearestSite(s,s.r,i,j)
+    for(const z of land.zones){
+      const {i,j}=z,p=seat(i,j)
+      const [x,y]=coord(i-.5,j-.5),[u,v]=coord(i+.5,j+.5)
+      const color=p.v.rule==='rival'?'#ff7461':p.v.rule==='crown'?mint:gold
+      if(p.v.rule!=='realm')box(b,x,y,u-x,v-y,color+'35')
+      if(seat(i+1,j)!==p)box(b,u-1,y,2,v-y,color+'be')
+      if(seat(i,j+1)!==p)box(b,x,v-1,u-x,2,color+'be')
+    }
+    for(const p of court.sites){
+      const [x,y]=coord(p.i,p.j)
+      diamond(b,x,y,6,ink)
+      diamond(b,x,y,4,p.v.rule==='rival'?'#ff7461':p.v.rule==='crown'?mint:gold)
+    }
+  }
   function mapLayers(b){
     // A loose lattice keeps the overview legible. Zoom in to reveal all
     // regional hunting grounds and individual sampled stretches of water.
@@ -1102,9 +1187,9 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     for(const z of land.zones){
       const {i,j}=z,[x,y]=coord(i,j)
-      if(layers.towns&&['borough','hamlet','outpost','garrison','abbey'].includes(z.type)&&sx>=(z.type==='borough'||z.type==='hamlet'?24:72)){
+      if(layers.towns&&['borough','hamlet','outpost','garrison','abbey'].includes(z.type)&&sx>=(z.type==='borough'||z.type==='hamlet'||charterCity(z)?24:72)){
         badge('house',x,y,z,'#ae7548')
-        if(sx>=70||z.type==='borough'||z.type==='hamlet')titleAt(b,courtName(z),x,y+22,cream,15)
+        if(sx>=70||z.type==='borough'||z.type==='hamlet'||charterCity(z))titleAt(b,courtName(z),x,y+22,cream,15)
         continue
       }
       const selectedHere=i===selected.i&&j===selected.j
@@ -1178,6 +1263,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     b.fillStyle='#160f272a';b.fillRect(0,0,c.width,c.height)
     atlasRelief(b,land,left,top,right-left,bottom-top)
     const home=s.estates?.[s.r],court=s.realms?.[s.r]
+    if(layers.borders&&court)provinceBorders(b,court)
     if(layers.towns&&home&&court){
       b.save()
       b.lineJoin='round';b.lineCap='round'
@@ -1261,6 +1347,15 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     nameLandmarks(b)
     mapLayers(b)
+    if(selected.mode==='crossing'){
+      const crossing=roadLandmark(zone(selected.i,selected.j))
+      if(crossing){
+        const [x,y]=coord(crossing.x/W,crossing.y/H)
+        diamond(b,x,y,6,ink)
+        diamond(b,x,y,4,mint)
+        titleAt(b,crossing.name,x,y-16,mint,16)
+      }
+    }
     if(layers.stones)for(const z of land.zones){
       const stone=docked(z.i,z.j)
       if(!stone||(!z.i&&!z.j))continue

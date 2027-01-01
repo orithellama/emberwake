@@ -75,6 +75,8 @@ test('moving a mana potion swaps actions and uses the displayed stack without ch
 test('eight positions can select any weapon family and return to tools without changing equipment',()=>{
   const g=new Game(newGame(10)),{s}=g
   s.level=8
+  for(const id of ['sword','staff','gun'])s.mastery[id]=skillThreshold(65)
+  s.professions.marksmanship=skillThreshold(65)
   s.armory.owned=nightWeapons.map(({id})=>({id,count:1}))
   for(const w of nightWeapons)assert.ok(equip(g,w.id))
   const kit={...s.armory.equipped}

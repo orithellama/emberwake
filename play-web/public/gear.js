@@ -91,13 +91,30 @@ const weaponStart = bodyStart + bodySlots.length * designsPerSlot
 const uniqueStart = weaponStart + newWeapons.length * designsPerSlot
 const unique = [...mythicGear, ...guildGear, ...regaliaGear, ...heirlooms]
 export const gearCount = uniqueStart + unique.length
+export const weaponSkills={sword:'swordsmanship',staff:'magic',bow:'archery',gun:'marksmanship'}
+export const weaponRanks=[1,10,25,40,60]
 export function gearSkill(item){
   if(item.skill)return {id:item.skill.toLowerCase(),name:item.skill,level:item.need}
+  const id=weaponSkills[weaponTool(item.slot)]
+  if(id){
+    const level=item.nightfire?65:weaponRanks[item.tier]+item.realm*3
+    return {id,name:id[0].toUpperCase()+id.slice(1),level}
+  }
+}
+export function equipLabel(item){
+  const req=gearSkill(item)
+  return 'Lv. '+item.level+(req?' · '+req.name+' '+req.level:'')
+}
+export function matchedSet(s,tool=drawnStyle(s)){
+  const worn=s.armory.equipped
+  if(worn.armor==null||worn.helmet==null||worn.legs==null)return
+  const id=gearInfo(worn.armor).uniform,set=regalia[id]
+  if(set&&weaponTool(set.slot)===tool&&[worn.helmet,worn.legs].every(n=>gearInfo(n).uniform===id))return set
 }
 export function gearRequirement(s,item){
-  if(s.level<item.level)return 'Requires Lv. '+item.level
   const req=gearSkill(item)
   if(req&&rank(s,req.id)<req.level)return 'Requires '+req.name+' '+req.level
+  if(s.level<item.level)return 'Requires Lv. '+item.level
   return ''
 }
 export function spaceSuit(s){
@@ -450,10 +467,13 @@ export function card(item, count = 1, equipped = false) {
   const row = el('div', 'row')
   const info = el('div', 'info', item.name + (count > 1 ? ` ×${count}` : ''))
   info.style.color = item.color||tiers[item.tier].color
-  info.append(el('div', 'desc', `${equipped ? 'Equipped · ' : ''}${item.rarity} · ${item.type} · Lv. ${item.level}`))
+  info.append(el('div', 'desc', `${equipped ? 'Equipped · ' : ''}${item.rarity} · ${item.type} · ${equipLabel(item)}`))
   info.append(el('div', 'price', bonuses(item.bonus)))
   if(item.mythic)info.append(el('div','desc',item.skill+' '+item.need+' · '+item.passive+' F · '+item.special+' · '+item.effect))
-  if(item.uniform!=null)info.append(el('div','desc',item.skill+' '+item.need+' · '+item.lore))
+  if(item.uniform!=null){
+    info.append(el('div','desc',item.lore))
+    if(regalia[item.uniform].style!=='space')info.append(el('div','desc','Match helm, torso and legs for +10% damage with '+item.skill+'.'))
+  }
   if(handNotes[item.slot])info.append(el('div','desc',handNotes[item.slot]))
   row.append(gearArt(item), info)
   return row

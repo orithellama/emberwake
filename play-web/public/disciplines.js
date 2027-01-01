@@ -1,5 +1,5 @@
 import {mythicFor} from './mythics.js'
-import {capMana,drawnStyle,drawStyle,equippedWeapon,attackInterval} from './gear.js'
+import {capMana,drawnStyle,drawStyle,equippedWeapon,attackInterval,weaponSkills} from './gear.js'
 import {gravityAt} from './orbit.js'
 import {rank} from './professions.js'
 
@@ -192,9 +192,8 @@ export const disciplines={
   ]
 }
 
-const skills={sword:'swordsmanship',staff:'magic',bow:'archery',gun:'archery'}
 export function artLevel(s,tool){
-  return Object.hasOwn(skills,tool)?rank(s,skills[tool]):0
+  return Object.hasOwn(weaponSkills,tool)?rank(s,weaponSkills[tool]):0
 }
 export const hasRangedWeapon=s=>!!s.gear?.bow||s.armory?.equipped?.crossbow!=null
 export function activeTool(s){

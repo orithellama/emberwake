@@ -91,7 +91,23 @@ export function skillDestinations(game,hunt,water){
   add('stealth',hunting,'Press V or choose Survival → Combat → Guard & stealth. Sneak behind an unaware foe and strike with a sword for 8 Stealth XP.')
   add('hunting',hunting,'Defeat local monsters for Hunting XP. Report the local hunt outdoors in '+areaName(city)+' through Field jobs.')
   add('swordsmanship',hunting,'Land sword strikes on the local patrol. Hits train Swordsmanship even before the enemy falls.')
-  add('archery',hunting,'Hit a patrol with a bow, crossbow or pistol. Each ranged hit trains Archery.')
+  add('archery',hunting,'Hit a patrol with a bow or crossbow. Each hit trains Archery.')
+  add('marksmanship',hunting,'Draw your pistol in Skills → Marksmanship → Activities. Gun hits train Marksmanship.')
+  const contract=s.lessons?.contract?.kind
+  add('slayer',hunting,contract==='quarry'?'In Skills → Slayer → Activities, spend one bait to lure the Pale Collector in the wild.':
+    contract==='night'?'Hunt night demons beyond the firelight. Collect your pay in Skills → Slayer → Activities.':
+    contract==='elite'?'Hunt five veterans, elites or guardians. Use Train → Hunts to locate veterans. Collect your pay in Skills → Slayer → Activities.':
+    'Accept Road patrol in Skills → Slayer → Activities. Defeat three monsters and collect your pay there.')
+  add('necromancy',hunting,'Defeat a monster for a soul fragment. In Skills → Necromancy → Activities, bind a shade to strike alongside you.')
+  add('agility',haven,'Travel here on foot outdoors. Every 200 pixels earns Agility XP. See Map → Places → Routes for shortcuts.')
+  const theft=rank(s,'thieving')
+  add('thieving',theft>=3?city:harbor,theft>=8?'Stand near the city bank. In Skills → Thieving → Activities, crack a vault lock for 85 XP.':
+    theft>=3?'Stand near the market. In Skills → Thieving → Activities, open a market till for 36 XP.':
+    'Stand near a villager. In Skills → Thieving → Activities, lift a purse. Wait 15 seconds of play before trying again.')
+  add('prayer',harbor,'Gather one '+bloom+'. Stand by the waystone west of the ship and light a candle in Skills → Prayer → Activities.')
+  add('fletching',harbor,'Fell a tree. Choose Skills → Fletching → Activities → Cut arrows to make a quiver for 12 XP.')
+  add('sailing',harbor,'Choose Skills → Sailing → Activities and launch a fishing boat for two timber. Return to unload your catch after 30 seconds of play.')
+  add('medicine',harbor,'Gather one '+bloom+'. While hurt, choose Skills → Medicine → Activities → Apply bandage for 12 XP.')
   add('magic',hunting,'Equip a staff or wand and hit a patrol with spells. Each Magic level raises maximum mana.')
   add('defense',hunting,'Face an incoming attack and press R to guard it. Parry just before impact for extra Defense XP.')
   add('combat',hunting,'Defeat monsters to gain Combat XP. Follow the attack warnings and dodge before they strike.')

@@ -10,7 +10,8 @@ import {byId} from '../public/catalogue.js'
 function encounter(tool,id,n=1){
   const g=new Game(newGame(10)),s=g.s
   const level=disciplines[tool].find(a=>a.id===id).level
-  s.mastery={staff:Math.max(4000,skillThreshold(level)),sword:4000,gun:4000}
+  s.mastery={staff:Math.max(4000,skillThreshold(level)),sword:Math.max(4000,skillThreshold(level)),gun:Math.max(4000,skillThreshold(level))}
+  s.professions.marksmanship=Math.max(4000,skillThreshold(level))
   s.gear.bow=true
   s.hp=10
   assert.ok(equipArt(s,tool,id))

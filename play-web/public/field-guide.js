@@ -72,10 +72,12 @@ const guides=[
     ['Outfits','G → Forge → Outfits previews 15 sets. Choose a role, set and piece. Check the green gains, red losses and skill level before forging. Wear pieces separately or combine sets.'],
     ['Storage','Salvage spare gear or drop it. To store items, find the gold coin on the map and visit Crown Bank in any city or village.'],
     ['Trade','Compare offers at striped market stalls. Specialists pay more for matching gear. Check the trader’s purse, then choose Sell → Negotiate to ask for more.'],
-    ['Skills','Press K or choose Menus → Skills and open any skill for its level 1–99 guide. Choose Unlocks only to see rewards. The 24 professions each unlock a supply recipe at level 2.']
+    ['Skills','Press K or choose Menus → Skills and open any skill for its level 1–99 guide. Choose Unlocks only to see rewards. Each profession unlocks a supply recipe at level 2.']
   ]],
   ['Map & towns','map','shrine','Find a route home','Open M to set a pin. In Places, name and save exact spots or search explored towns.',[
-    ['Teleport','Travel from safe ground to a visited region. Recall returns you to your ship. Both share a 24 minute recharge that runs while you are away.'],
+    ['Teleport','Light a waystone in person to teleport there. Saved points use that stone except in the landing harbor. Recall takes you to the ship. Both share a 24 minute recharge.'],
+    ['Routes','From a town or harbor, open M → Places → Routes. Pay for a caravan, sail between ports or train Agility for free shortcuts. Trips advance the world clock.'],
+    ['City hall','Ask a guard about local laws, specialty goods and daily relief. Aid a town to lower taxes and learn a local secret. War can shut a caravan road.'],
     ['Crossings','Wade in shallow water. Follow deep channels to a bridge.'],
     ['Building','Press L to build a camp or start a permanent settlement. Growth shows the path to a city. Press U to manage your land or choose where to respawn.'],
     ['Expeditions','Look for quarries and ruins outside the city. Defeat every foe on each of five floors. Collect the Scroll of Escape for a 100% clear and use it in J → Dungeons to return to the entrance.']

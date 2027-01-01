@@ -4,7 +4,7 @@ export const uniforms={
   mage:['Mage','Magic','magic'],
   ranger:['Ranger','Archery','bow'],
   knight:['Knight','Swordsmanship','attack'],
-  gunner:['Gunner','Archery','gun'],
+  gunner:['Gunner','Marksmanship','gun'],
   space:['Astronaut','Engineering','ore']
 }
 const sets=[

@@ -3,9 +3,11 @@ import {gearArt} from './art/gear.js'
 import {icon} from './art/icons.js'
 import {courierPortrait} from './art/courier.js'
 import {nextXP,skillThreshold} from './progression.js'
-import {groups,trades,progress,describe} from './professions.js'
+import {groups,trades,progress,describe,batchRecipe} from './professions.js'
 import {skillUnlocks} from './skill-unlocks.js'
-import {ingredientPlan,localYield} from './harvests.js'
+import {ingredientPlan} from './harvests.js'
+import {courseById} from './skill-courses.js'
+import {activities as offers,performActivity} from './specialist-skills.js'
 import {skills} from './game.js'
 
 // The other eight field and weapon skills already back a profession.
@@ -17,7 +19,7 @@ const field=[
 const symbols={cooking:'stew',hunting:'bait',smithing:'parts',tailoring:'hide',engineering:'gear',
   robotics:'pilot',summoning:'essence',astronomy:'chart',enchanting:'focus',farming:'seed',diplomacy:'mail'}
 const activities={
-  combat:'grimoire',swordsmanship:'grimoire',archery:'grimoire',magic:'grimoire',
+  combat:'grimoire',swordsmanship:'grimoire',archery:'grimoire',marksmanship:'grimoire',magic:'grimoire',
   defense:'adventure',stealth:'adventure',engineering:'upgrades',piloting:'hangar',
   cooking:'fish',fishing:'fish',smithing:'forge',construction:'council',farming:'domain',
   hunting:'companions',summoning:'companions',robotics:'companions',astronomy:'map',
@@ -111,6 +113,12 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     }
     const notes=node('skillNotes')
     notes.append(xp,node('skillDescription',t.desc))
+    if(t.quest){
+      const count=t.id==='marksmanship'?Math.min(t.need,t.xp):s.lessons.progress[t.id]
+      const reward=s.lessons.claimed[t.id]?t.tool+(s.lessons.equipped===t.id?' · Equipped':' · Unlocked'):
+        count>=t.need?'Claim '+t.tool+' in Activities':t.goal+' · '+count+' / '+t.need
+      notes.append(node('skillLabel',t.quest),node('skillRecipe',reward))
+    }
     const milestones=skillUnlocks(t,s)
     const remaining=milestones.filter(m=>m.level>t.level)
     const list=remaining.length?remaining.slice(0,3):milestones.slice(-3)
@@ -122,15 +130,19 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     }
     if(t.action){
       notes.append(node('skillLabel',t.action+' · Lv. 2'),
-        node('skillRecipe',describe(ingredientPlan(s,t.cost))+' → '+describe(localYield(s,t.gain))))
+        node('skillRecipe',describe(ingredientPlan(s,t.cost))+' → '+describe(batchRecipe(s,t,1).gain)))
     }
     const actions=node('skillActions')
+    if(t.quest)actions.append(btn('Activities',()=>{
+      if(!guide)inspect(t,true)
+      showActivities(t)
+    },'action primary'))
     if(t.id==='construction'&&t.level===1)actions.append(btn('Saw braces',()=>openPanel('guild',{recipe:'frame'}),'action primary'))
     else if(t.action)actions.append(btn('Workshop',()=>{
       game.guild=t.group
       openPanel('professions')
       document.querySelector('#panel [role="progressbar"][aria-label="'+t.name+'"]')?.closest('.row')?.scrollIntoView({block:'nearest'})
-    },'action primary'))
+    },t.quest?'action':'action primary'))
     const to=activities[t.id]
     if(to)actions.append(btn(t.id==='construction'?'Public works':links[to],()=>openPanel(to),t.action?'action':'action primary'))
     const open=btn(guide?'All skills':'View levels 1–99',()=>{
@@ -141,6 +153,41 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     open.prepend(icon(guide?'star':'book'))
     detail.replaceChildren(open,top,notes,actions)
     if(guide)showGuide(t,milestones,open)
+  }
+  function showActivities(t,message='',scroll=0){
+    stage.querySelector('.levelGuide')?.remove()
+    const book=el('section','levelGuide skillActivities'),tools=node('levelTools'),list=node('levelList')
+    const equipped=courseById[s.lessons.equipped]
+    const notice=node('activityStatus',message||'Field tool · '+(equipped?.tool||'None equipped'))
+    notice.setAttribute('role','status')
+    tools.append(node('levelHeading','Activities'),btn('Levels 1–99',()=>{
+      book.remove()
+      inspect(t,true)
+    },''))
+    for(const offer of offers(game,t.id)){
+      const row=node('levelEntry'),meta=node('levelMeta')
+      const doIt=btn(offer.name,()=>{
+        if(!book.isConnected)return
+        const error=performActivity(game,t.id,offer.key)
+        const xp=progress(s,t.id).xp-t.xp
+        game.skillGuide=t.id
+        game.skillActivity={message:error||offer.name+' ✓'+(xp?' · +'+xp+' XP':''),scroll:list.scrollTop}
+        openPanel('skills')
+      },'action')
+      doIt.disabled=!!offer.issue
+      doIt.dataset.activity=offer.key
+      meta.append(doIt,el('span','levelNumber','Lv. '+offer.min))
+      row.append(meta,node('levelInfo',offer.description))
+      if(offer.bill)row.append(node('activityCost',offer.bill))
+      if(offer.issue)row.append(node('activityIssue',offer.issue))
+      if(offer.key==='reward'&&!offer.issue)list.prepend(row)
+      else list.append(row)
+    }
+    book.append(tools,notice,list)
+    stage.append(book)
+    list.tabIndex=0
+    list.scrollTop=scroll
+    list.focus({preventScroll:true})
   }
   function showGuide(t,milestones,back){
     const book=el('section','levelGuide'),tools=node('levelTools')
@@ -251,5 +298,7 @@ export function skillPanel(game,body,{btn,el,openPanel}){
     const t=rows.find(t=>t.id===game.skillGuide)
     delete game.skillGuide
     if(t)inspect(t,true)
+    if(t?.quest&&game.skillActivity)showActivities(t,game.skillActivity.message,game.skillActivity.scroll)
+    delete game.skillActivity
   }
 }

@@ -1,3 +1,9 @@
+import {skillThreshold} from '../public/progression.js'
+function trainNightWeapons(s){
+  const xp=skillThreshold(65)
+  s.mastery={sword:xp,gun:xp,staff:xp}
+  s.professions={...s.professions,marksmanship:xp}
+}
 import {dropStack, stacks} from '../public/pack.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -162,7 +168,7 @@ test('body pieces forge, protect their own slots, and survive a save alongside t
 test('Q draws each weapon with only its own bonuses and never restores spent mana', () => {
   const g = setup(), s = g.s, a = s.armory
   s.level = 10
-  s.mastery = {sword:4000,gun:4000,staff:4000}
+  trainNightWeapons(s)
   s.arts = {sword:'saber',staff:'ice',gun:'rifle',bow:'longbow'}
   s.fighting = {spell:'air',special:'gun',skill:'jump'}
   const kit = structuredClone([s.arts,s.fighting])
@@ -223,16 +229,18 @@ test('a locked bow is skipped, then a crossbow unlocks the fourth Q slot and sha
   assert.ok(g.changeStyle())
   assert.equal(equippedWeapon(s).id,crossbow.id)
   assert.equal(selected(s).id,'crossbow')
+  s.mastery.gun=skillThreshold(65)
   assert.ok(equip(g,bow.id))
   assert.deepEqual(s.armory.equipped,{wand:wand.id,gun:gun.id,bow:bow.id})
   assert.equal(stacks(s).find(o=>o.id==='gear:'+crossbow.id).count,1)
-  assert.equal(selected(s).id,'bow')
+  assert.equal(selected(s).id,'crossbow') // Archery 65 keeps the unlocked technique
 })
 
 test('old saves with several weapons keep the active one in hand and retain every copy', () => {
   for (const {slot:active} of nightWeapons) {
     const s = newGame(413)
     s.level = 8
+    trainNightWeapons(s)
     s.style = active === 'bow' ? 'sword' : active
     s.slot = active === 'bow' ? 6 : 0
     const owned = nightWeapons.map(o => ({id:o.id,count:2}))
@@ -331,6 +339,8 @@ test('forging and wielding require the right level, resources and ownership', ()
   s.level=item.level-1
   assert.equal(equip(game, item.id), false)
   s.level++
+  assert.equal(equip(game,item.id),false)
+  s.professions.marksmanship=skillThreshold(69)
   assert.ok(equip(game, item.id))
   assert.ok(stats(s).gun > 0)
 })

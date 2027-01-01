@@ -340,6 +340,15 @@ function sideRoute(p){
       'Enter '+at(0,'dungeon')+'. Escape the roots and hit the glowing heart during Green spring to stop the Briar Stag healing.',
       'Once you have the Seed Sigil, open Backpack → Craft and build the warp drive. At Moth choose Take off, ascend and choose Warp to Cinderdeep.'
     ],'Orbital travel and the route into Act II')
+    case 'quest-investigations':return route('Four story worlds','Abbey → Garrison → village',[
+      'Open J → Quest log and pin the investigation. Read the letter at the Abbey, one region north and one east of the capital.',
+      'Go two regions west to the Garrison. Use the sign and solve the cipher. If you miss, open the letter again for another attempt.',
+      'Use the newly revealed passage to reach the village. Decide between relief and profit. You can only choose once on each planet.'
+    ],'Permanent shortcut and 120 Diplomacy or Thieving XP')
+    case 'quest-recovery':return route('Campaign planets','Outside the region where you fell, or at any bank',[
+      'Open Lost purse in J → Quest log. If you died underground, return to the surface in the same region. Track the purse and interact with its marker.',
+      'To avoid the trip, go inside a bank, open Lost purse and choose Recover. The bank keeps a fifth, rounded up. A second death moves your existing purse to the latest grave.'
+    ],'Your lost crowns, less any bank fee')
     case 'quest-letters':return route('Four story worlds','Village houses',[
       'Look for a letter on the ground by the house in the northwest of each village. Press E beside it. Read collected letters in J → Letters.',
       ...worlds.map((w,i)=>w.name+' · From the landing go '+bearing(position(i,'village'))+' to '+at(i,'village')+' for “'+w.letter.title+'”.')

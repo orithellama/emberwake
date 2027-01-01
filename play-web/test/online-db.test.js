@@ -435,7 +435,7 @@ test('official worlds on disposable PostgreSQL', { skip: !bin && 'Set PG_BIN to 
     assert.deepEqual(await store.rankedPilot('zed'), cold);
     assert.equal(mining.filter(row => row.name === 'Nia').length, 1);
     const ranked = await store.rankedPilot('NIA');
-    assert.equal(ranked.skills.length, 27);
+    assert.equal(ranked.skills.length, 36);
     assert.equal(mining.find(row => row.name === 'Nia')['skill-mining'], ranked.skills.find(s => s.id === 'mining').xp);
     assert.equal((await store.highscores('total', 2))[0].total, ranked.total);
     assert.equal(await store.rankedPilot('Alicia'), null);

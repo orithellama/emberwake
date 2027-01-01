@@ -1,3 +1,9 @@
+import {skillThreshold} from '../public/progression.js'
+function trainNightWeapons(s){
+  const xp=skillThreshold(65)
+  s.mastery={sword:xp,gun:xp,staff:xp}
+  s.professions={...s.professions,marksmanship:xp}
+}
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
@@ -17,6 +23,8 @@ function armed(slot){
   const {id}=nightWeapons.find(w=>w.slot===slot)
   s.armory.owned.push({id,count:1})
   s.level=8
+  if(slot==='gun')s.professions.marksmanship=skillThreshold(65)
+  else s.mastery[slot==='bow'?'gun':slot]=skillThreshold(65)
   assert.ok(equip(g,id))
   assert.ok(equipArt(s,slot,slot))
   return {...duel,id}
@@ -69,7 +77,8 @@ test('quick casts share attack recovery while a bound special has its own cooldo
   g.special()
   assert.equal(s.adventure.mana,96)
   advanceShots(g,.1)
-  assert.ok(s.mastery.gun>0&&s.mastery.staff>0)
+  assert.ok(s.professions.marksmanship>0&&s.mastery.staff>0)
+  assert.equal(s.mastery.gun,0)
   assert.equal(s.mastery.sword,0)
   g.tick(.4)
   g.attack(foe)
@@ -150,6 +159,8 @@ test('all four night weapons require level eight, cannot be forged and burn for 
     assert.equal(forge(g,weapon.id),false)
     assert.deepEqual(s,before)
     s.armory.owned.push({id:weapon.id,count:1})
+    assert.equal(equip(g,weapon.id),false)
+    trainNightWeapons(s)
     s.level=7
     assert.equal(equip(g,weapon.id),false)
     s.level++

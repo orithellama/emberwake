@@ -4,7 +4,7 @@ import {activeTool,artLevel,bindMove,disciplines,equipArt,initDisciplines,prepar
 import {train} from '../public/professions.js'
 import {skillThreshold} from '../public/progression.js'
 
-const fresh=()=>({r:0,inside:'',slot:0,style:'sword',mastery:{sword:0,staff:0,gun:0},gear:{}})
+const fresh=()=>({r:0,inside:'',slot:0,style:'sword',professions:{marksmanship:0},mastery:{sword:0,staff:0,gun:0},gear:{}})
 
 test('old saves keep their weapon, original timings and resource costs',()=>{
   const s=fresh()
@@ -54,7 +54,7 @@ test('all ten schools have six ascending ranks, preserving every old spell and u
 test('each combat art becomes available at its exact mastery threshold',()=>{
   const ids=new Set(),specials=new Set()
   for(const [tool,list] of Object.entries(disciplines)){
-    const skill={sword:'swordsmanship',staff:'magic',bow:'archery',gun:'archery'}[tool]
+    const skill={sword:'swordsmanship',staff:'magic',bow:'archery',gun:'marksmanship'}[tool]
     assert.equal(list.length,tool==='staff'?60:3)
     for(const entry of list){
       const {id,level,special}=entry
@@ -90,9 +90,12 @@ test('each combat art becomes available at its exact mastery threshold',()=>{
   }
 })
 
-test('archery is shared, but bows need crafting and keep their own slot',()=>{
+test('shells and arrows train separate skills, and bows need crafting and keep their own slot',()=>{
   const s=fresh()
   train(s,'archery',1200)
+  assert.equal(equipArt(s,'gun','rifle'),false)
+  assert.equal(artLevel(s,'gun'),1)
+  train(s,'marksmanship',1200)
   assert.ok(equipArt(s,'gun','rifle'))
   assert.equal(equipArt(s,'bow','crossbow'),false)
   assert.equal(selected(s).id,'rifle')

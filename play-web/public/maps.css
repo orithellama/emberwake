@@ -38,6 +38,12 @@
 .placeRow strong,.placeRow small{display:block;overflow-wrap:anywhere}
 .placeRow strong{color:var(--gold);font-size:23px;font-weight:400}
 .placeRow small{font-size:18px;color:#d4b8d5}
+.routeRow{flex-wrap:wrap}
+.routeRow .atlasCopy{min-width:60%}
+.routeTickets{flex:1 0 100%;display:flex;gap:5px;flex-wrap:wrap}
+.routeTickets button.action{display:flex;flex-direction:column;flex:1 1 auto;gap:2px;padding:5px 10px}
+.routeTickets button:disabled{opacity:1;background:#392a42;color:#cbb3c8;border-color:#624656}
+.routeTickets button:enabled small{color:var(--mint)}
 .atlasName{overflow-wrap:anywhere}
 @media(max-width:620px),(max-height:500px),(orientation:portrait) and (pointer:coarse){
   .atlasPlaces{gap:4px}

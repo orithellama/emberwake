@@ -17,11 +17,11 @@ function setup(seed=413){
 }
 const load=g=>new Game(JSON.parse(JSON.stringify(g.s)))
 
-test('24 workshop recipes unlock through field XP and never award character or skill XP',()=>{
+test('33 workshop recipes unlock through field XP and never award character or skill XP',()=>{
   const g=setup()
   g.s.skill.ore=192
   assert.equal(g.rank('mining'),3)
-  assert.equal(trades.length,24)
+  assert.equal(trades.length,33)
   for(const key in g.s.workshop)g.s.workshop[key]=1
   for(const {id,cost,gain} of trades){
     const trained=g.rank(id)>1

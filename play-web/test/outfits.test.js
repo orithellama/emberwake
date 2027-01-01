@@ -61,10 +61,10 @@ test('Robes of Death are a single legendary craft, distinct from the matching we
   assert.equal(game.maxMana,mana+8)
 })
 
-test('all 27 skill guides reach 99 and show each spell, outfit and requirement from gameplay',()=>{
+test('all 36 skill guides reach 99 and show each spell, outfit and requirement from gameplay',()=>{
   const game=new Game(newGame(413))
   const guides=Object.fromEntries(skillRows(game.s).map(t=>[t.id,skillUnlocks(t)]))
-  assert.equal(Object.keys(guides).length,27)
+  assert.equal(Object.keys(guides).length,36)
   for(const rewards of Object.values(guides)){
     assert.equal(rewards[0].level,1)
     assert.equal(rewards.at(-1).level,99)
@@ -107,6 +107,7 @@ test('level milestones affect real crafting, lining capacity, rune and combat da
   const g=new Game(newGame(21)),s=g.s
   s.skill.craft=xp(25)
   Object.assign(s.bag,{shroom:2,flower:1})
+  g.train('swordsmanship',xp(30)) // Enough weapon practice to benefit from combat and rune bonuses.
   const before=s.bag.potion,damage=g.damage('sword')
   g.craft('potion')
   assert.equal(s.bag.potion,before+3)

@@ -100,7 +100,13 @@ export function initRealms(s){
     }
     const news=Array.isArray(a?.news)?a.news.slice(0,20).filter(v=>Number.isSafeInteger(v?.at)&&typeof v.line==='string').map(v=>({at:v.at,line:v.line.slice(0,160)})):[]
     const term=Math.floor(s.minutes/termLength)
-    const realm={sites,news,memory,d:domain(a?.d,beat),name:court.kingdom,rival:court.rival,
+    // Only city halls the courier has dealt with need a save record.
+    const councils={}
+    for(const [id,p] of Object.entries(a?.councils||{})){
+      if(!/^-?\d{1,8},-?\d{1,8}$/.test(id))continue
+      councils[id]={favor:val(p?.favor,0,20),aid:val(p?.aid,-1,day(s),-1),bought:val(p?.bought,-1,day(s),-1)}
+    }
+    const realm={sites,news,memory,councils,d:domain(a?.d,beat),name:court.kingdom,rival:court.rival,
       fairChoice:['watch','feast'].includes(a?.fairChoice)?a.fairChoice:'',
       fairTerm:val(a?.fairTerm,-1,term,-1),crateTerm:val(a?.crateTerm,-1,term,-1),
       fairUntil:clamp(Number.isFinite(a?.fairUntil)?a.fairUntil:0,0,s.minutes+termLength),

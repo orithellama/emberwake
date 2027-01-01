@@ -2,7 +2,7 @@
 // Gear continues to use the legendary art base, with its own rune and rarity.
 const shapes={
   sword:['Sword','sword','Swordsmanship','attack'],staff:['Staff','staff','Magic','magic'],
-  bow:['Bow','bow','Archery','bow'],gun:['Gun','gun','Archery','gun'],
+  bow:['Bow','bow','Archery','bow'],gun:['Gun','gun','Marksmanship','gun'],
   wand:['Wand','staff','Magic','magic'],crossbow:['Crossbow','bow','Archery','bow']
 }
 const seals=[

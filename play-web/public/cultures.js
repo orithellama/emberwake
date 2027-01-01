@@ -1,3 +1,4 @@
+import {charterCity} from './city-charters.js'
 import {hash} from './world.js'
 import {shops,wards} from './districts.js'
 import {localCargo} from './cargo.js'
@@ -140,7 +141,7 @@ const orders={
 }
 export function cityOrder(z){
   const c=culture(z),local=orders[z.biome]
-  if(local&&(z.type==='borough'||z.type==='hamlet')){
+  if(local&&(z.type==='borough'||z.type==='hamlet'||charterCity(z))){
     return {army:local[0],faith:local[1],custom:local[2]}
   }
   return {army:regiments[c.id],faith:c.faith,custom:c.custom}
@@ -173,6 +174,16 @@ const errands=['Pip','Orra','Kit','Rue']
 const envoys=[null,['Forgemaster','Watch chief'],['Cantor','Scout'],['Chancellor','Warden']]
 const offices={king:'Steward',guard:'Captain',lunar:'Oona',watch:'Marshal',navigator:'Pilot',broker:'Broker'}
 
+// The sovereign has occupied the twelfth place in the original capital
+// roster. Keep that identity independent of later additions to the square.
+export function capitalRuler(z){
+  const c=culture(z)
+  if(!c.id)return 'King Orren'
+  const district=hash(z.seed,c.id,z.i,z.j,0,0,0)
+  const title=Number.isInteger(z.frontier)?offices.king:envoys[z.r][0]
+  return title+' '+c.names[(district+11)%c.names.length]
+}
+
 // Keep a distinct cast at each address without serializing generated data.
 // A room's coordinate and seed are shared with its neighbours, so the door
 // also participates in identity. Do not consume the world's random stream.
@@ -191,11 +202,11 @@ export function dressCitizens(z,door){
     if(!c.id&&!z.inside&&z.type==='harbor'&&o.resident)name=o.resident===2?'Luma':'Ivo'
     if(!Number.isInteger(z.frontier)){
       if(o.kind==='villager'&&z.type==='village'&&!z.inside&&!o.resident&&!o.smith&&!o.merchant)name=errands[z.r]
-      if(office==='king')name=z.r?envoys[z.r][0]+' '+personal:'King Orren'
       if(office==='guard')name=z.r?envoys[z.r][1]+' '+personal:'Captain Ives'
       if(office==='lunar')name='Oona'
     }
-    if(office&&offices[office]&&(Number.isInteger(z.frontier)||o.station))name=offices[office]+' '+personal
+    if(office==='king')name=capitalRuler(z)
+    else if(office&&offices[office]&&(Number.isInteger(z.frontier)||o.station))name=offices[office]+' '+personal
     o.citizen={id:c.id,variant,name}
     if(o.resident)o.citizen.trade=trades[c.id][(o.resident-1)%7]
     if(o.resident||o.kind==='angel'||o.kind==='king'||o.role==='guard')o.prompt='Talk to '+name

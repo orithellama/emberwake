@@ -182,9 +182,10 @@ J → Quest log → Planet survey · Outdoors at the original pad, out of combat
 
 ## Maps, gravity & fast travel
 
-Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Open Places and choose Save here to name an exact outdoor spot. Edit or remove it under Saved. Search Cities or Explored to teleport to visited regions, including those in other unlocked worlds.
+Use M or tap the minimap. Set a temporary pin to follow a mint arrow. Choose Places → Save here to mark an outdoor spot. Teleport requires a lit waystone. Saved spots take you to that stone, except for exact harbor arrivals. Recall returns to your parked ship. Map → Places → Routes lists paid caravans, sailing links and free Agility passes. Depart from cities, towns and harbors.
 
-- **Teleport** Outdoors and out of combat
+- **Teleport** Lit waystone · Outdoors and out of combat
+- **Supplies** Guards → City hall · Taxed daily specialty bundles and provincial aid
 - **Recharge** 24 real minutes shared by Teleport, Recall and waystones, even across reloads
 - **Recall** Return to your ship
 - **Galaxy** Take off → Ascend → Chart → Warp

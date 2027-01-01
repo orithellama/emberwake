@@ -41,7 +41,7 @@ export function combatPages(){
 
   add('techniques','Fighting book · attacks & spells',['icon','grimoire'],
     'Each row pairs a normal attack with its F special. Select one to compare reach, cost, damage and attack timing. Expand a school to see every spell rank.',
-    {Melee:'Swordsmanship',Ranging:'Archery · bow or crossbow',Shooting:'Archery · gun',
+    {Melee:'Swordsmanship',Ranging:'Archery · bow or crossbow',Shooting:'Marksmanship · gun',
       Magic:disciplines.staff.length+' spells in '+schools.length+' schools · staff or wand'},
     'Open Y and select a chapter to equip a technique. A forged crossbow grants its own technique immediately. Once you reach Archery 6 you can use it with a bow too.',
     ['guide-combat','guide-training','guide-casting','guide-reach','recipe-bow','guide-thrones'],chapters)
@@ -68,13 +68,13 @@ export function combatPages(){
     ['adventure-counter','guide-gear','guide-loadout','guide-courier','guide-refining'],outfits)
 
   add('training','Combat training & mastery XP',['icon','star'],
-    'Land direct hits to train Swordsmanship, Magic or Archery. Bows and guns share Archery. Each hit gives 3 XP, plus a bonus for whole groups of HP removed. Overkill, bleeding, poison and burns add no mastery XP.',
+    'Land direct hits to train Swordsmanship, Magic, Archery or Marksmanship. Bows and crossbows use Archery. Firearms use Marksmanship. Each hit gives 3 XP, plus a bonus for whole groups of HP removed. Overkill, bleeding, poison and burns add no mastery XP.',
     {'Elite':'+1 XP per 4 damage','Boss, lair keeper or veteran':'+1 XP per 5 damage',
       'Other native with 100+ max HP':'+1 XP per 12 damage',
       Example:'Removing 60 HP earns 18 XP on an elite, 15 on a veteran or 8 on a large native.',
       'Skill level 2':skillThreshold(2)+' XP','Combat level 10':'Open My courier → Paths while safe. Draw the matching weapon to activate its bonus.'},
     'Kills train Combat separately. A critical strike multiplies base damage by 1.5. Sword criticals also cause three seconds of bleeding. Check My courier → Stats for accuracy, critical chance and dodge.',
-    ['skill-combat','skill-sword','skill-gun','skill-staff','guide-elites','guide-skills','guide-courier','adventure-sneak','adventure-edge'],
+    ['skill-combat','skill-sword','skill-bow','skill-gun','skill-staff','guide-elites','guide-skills','guide-courier','adventure-sneak','adventure-edge'],
     {Paths:paths.slice(1).map(path=>[path.name+' · '+path.label+' · '+path.detail])})
 
   add('elites','Elite enemies & rare drops',['gear',7288],

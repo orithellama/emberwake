@@ -1,3 +1,5 @@
+import {charterCity,charterStyle} from './city-charters.js'
+
 // Districts share the same world coordinates as the wilderness. Roads are built
 // together with the lots so entrances and the footstep surface stay aligned.
 export const shops=['inn','forge','chapel','library','bakery','guild','house','tower','bank']
@@ -141,12 +143,16 @@ function ruralLots(style){
 export function settle(z,objects,rng,add,adjoins){
   const {type:t,r}=z
   const city=t==='city',farm=t==='fields'||t==='orchards'
-  const urban=['city','garrison','abbey','arts','ward','quays','fort','borough','haven'].includes(t)
+  const charter=charterCity(z),border=t==='borough'||t==='hamlet'
+  const style=charterStyle(z.biome)
+  const urban=charter||['city','garrison','abbey','arts','ward','quays','fort','borough','haven'].includes(t)
   const side=city?1:rng()<.5?1:-1
   z.portStyle=port(z)[0]
   const [monument,west,east,ix,iy,fx,fy,wy,ey,promenade]=courts[z.portStyle]
   const lots=city?[['inn',ix,iy],['forge',fx,fy],[west,-184,wy],[east,171,ey]]:
-    t==='village'?ruralLots(z.portStyle):plans[t]
+    t==='village'?ruralLots(z.portStyle):
+    charter?[plans.outpost[0],plans.outpost[1],[style.shop==='forge'?'tower':style.shop,-149,115]]:
+    border?plans[t].map(([kind,x,y],n)=>[n===(t==='hamlet'?2:0)?style.shop:kind,x,y]):plans[t]
   const eastMarket=city&&['crypt','refinery','quarry','aerie','tundra'].includes(z.portStyle)
   const gardenWalk=t==='quays'?187:city?promenade:t==='ward'?184:166
   const road=(x,y,u,v,size)=>z.roads.push([x*side,y,u*side,v,size])
@@ -162,8 +168,8 @@ export function settle(z,objects,rng,add,adjoins){
   road(-283,0,283,0,urban?40:27)
   road(0,-223,0,223,urban?37:25)
   z.plaza=[0,-4,city?83:urban?70:56,city?54:urban?46:37]
-  place(city?monument:t==='fort'||t==='arts'?'statue':urban?'fountain':'well',0,-14)
-  if(city||t==='village'||t==='haven')place('shrine',urban?-94:-68,44,r,{waystone:true})
+  place(city?monument:charter||border?style.monument:t==='fort'||t==='arts'?'statue':urban?'fountain':'well',0,-14)
+  if(city||t==='village'||t==='haven'||charter&&z.seed%3===0)place('shrine',urban?-94:-68,44,r,{waystone:true})
   else place('banner',urban?-94:-68,44,r)
   place('fire',city?-194:-94,city?48:64)
   for(const d of [-1,1]){
@@ -178,7 +184,7 @@ export function settle(z,objects,rng,add,adjoins){
     road(189,0,189,54,49)
     place('banner',99,-97);place('banner',-111,-97)
     place('gate',0,202)
-  }else if(t==='fort'||t==='haven'||t==='garrison'){
+  }else if(t==='fort'||t==='haven'||t==='garrison'||charter||border){
     place('gate',0,-157)
     for(const d of [-1,1])place('banner',d*33,-97)
   }

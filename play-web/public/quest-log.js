@@ -16,6 +16,7 @@ import {realm,incident,incidentPrize} from './realms.js'
 import {label} from './professions.js'
 import {ingredientPlan} from './harvests.js'
 import {recipes,skills} from './game.js'
+import {sideJournal,recoverPurse} from './keepsakes.js'
 import {fieldJobs,finishFieldJob} from './field-jobs.js'
 
 const node=(tag,cls='',text='')=>{
@@ -49,7 +50,7 @@ export function questEntries(game){
     main.rewards.push(['relic',worlds[e.world].sigil],[trophy.icon,trophy.name])
     main.bonus=trophy.power
   }
-  return [main,...(onFrontier(s)?localQuests(game):realmQuests(game))]
+  return [main,...(onFrontier(s)?localQuests(game):realmQuests(game)),...sideJournal(game)]
 }
 
 function realmQuests(game){
@@ -155,7 +156,7 @@ export function trackQuest(game,entry){
   const {s}=game
   if(!entry.target||s.inside&&entry.id!=='local')return ''
   const [i,j]=entry.target
-  if(s.i===i&&s.j===j&&!['dispatch','local'].includes(entry.id)){
+  if(s.i===i&&s.j===j&&!['dispatch','local','grave','case'].includes(entry.id)){
     s.pin=null;game.emit('save')
     return 'You’re already in this region'
   }
@@ -279,7 +280,11 @@ export function questLog(game,body,id,{btn,openPanel,close,toast,wiki}){
       if(entry.rewards.length)scroll.append(node('h4','',entry.done?'Rewards earned':'Rewards'),loot)
       if(entry.bonus)scroll.append(node('small','',entry.bonus))
     }
-    if(mode==='jobs'&&entry.ready&&!entry.done&&playing){
+    if(entry.id==='grave'&&s.inside==='room-bank'&&playing){
+      actions.append(btn('Recover for '+Math.ceil(s.keepsakes.purse.coin/5)+' crowns',()=>{
+        if(recoverPurse(game,true))show('journal')
+      },'action primary'))
+    }else if(mode==='jobs'&&entry.ready&&!entry.done&&playing){
       actions.append(btn(entry.action,()=>{
         if(!finishFieldJob(game,entry.id))return toast('Return outdoors and leave combat first.')
         show('jobs',index)

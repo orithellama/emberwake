@@ -86,7 +86,7 @@ function summary(s){
   return publicProgress(s)
 }
 
-// One shared read for all 27 skills and every page. Refresh only changed
+// One shared read for all skills and every page. Refresh only changed
 // saves, in batches. Keep public summaries only, never raw campaign data.
 export function postgresProfiles(pool){
   let saved=new Map(),pending,expires=0,page,byName

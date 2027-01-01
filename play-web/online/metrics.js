@@ -2,7 +2,7 @@ import {createHistogram} from 'node:perf_hooks'
 
 const minute=60000,limit=4096
 const gameplay=new Set(['join','play','sync','activity','save','queue','actionWork','syncWork',
-  'heartbeat','loopDelay','inputWait','simulation','predictionCheck','predictionMismatch','inputRejected'])
+  'heartbeat','loopDelay','inputWait','simulation','predictionCheck','predictionMismatch','inputRejected','bossActivity','bossReset','bossCorrection'])
 
 // Retain one histogram per metric for the open minute only. This includes
 // every sample, even when a busy world would wrap the live ring in seconds.

@@ -63,6 +63,9 @@ const kinds={
 }
 for(const pet of pets)kinds[pet.kind]={...pet,skill:'summoning',cost:{},flies:true,bossPet:true,
   source:'Defeat guardians or lair chiefs. Check Hunter lodge → Trophies for the planets that drop this egg.'}
+kinds.starling={title:'Comet starling',name:'Nova',trait:'Restless',skill:'summoning',cost:{},flies:true,bossPet:true,
+  work:'Restores up to 8 stamina every 12 seconds while winded.',
+  source:'One chance in 32 per personal guardian or lair victory. Guaranteed on the 32nd hunt.'}
 const species=Object.keys(kinds)
 const wild=['fox','elk','lynx']
 const traits={
@@ -91,6 +94,7 @@ const fail=(g,text)=>{g.emit('toast',text);return false}
 export function initCompanions(s){
   const old=s.companions||{}
   const c=s.companions={roster:[],active:null,riding:false,egg:null}
+  c.hunts=Number.isInteger(old.hunts)?Math.max(0,Math.min(32,old.hunts)):0
   const roster=Array.isArray(old.roster)?old.roster.slice(0,species.length+2):[]
   for(const item of roster){
     if(!item||!species.includes(item.kind))continue
@@ -169,6 +173,17 @@ export function meetCompanion(g){
   options.push(['Companions',()=>g.emit('panel','companions')],['Leave',()=>{}])
   g.dialog(spec.title,spec.name+' · '+spec.trait+'\n'+spec.work+'\n\n'+tameCost(spec)+'. Defeat foes to train Hunting. Mix bait in Companions or scout tracks with Stealth.',options,
     {speaker:{name:spec.name,role:'pet',variant:w.kind}})
+  return true
+}
+// Roll exactly once in the credited defeat, without force-selecting a pet,
+// dismounting a rider or saving an unfinished kill.
+export function rareCompanion(g){
+  const s=g.s,c=s.companions
+  if(owns(s,'starling'))return false
+  c.hunts++
+  if(c.hunts<32&&hash(s.seed,s.r,s.i,s.j,s.kills,c.hunts,807)%32)return false
+  c.roster.push({id:'starling',kind:'starling',name:'Nova',bond:10,energy:100,cooldown:0,order:'help',variant:0})
+  g.emit('toast','A comet starling joined you! Open Companions to call Nova.')
   return true
 }
 function recruit(g,kind,id=kind,name=kinds[kind].name,v=0){
@@ -335,7 +350,7 @@ function help(g,o){
     if(s.hp>=g.max)return false
     g.heal(Math.min(g.max-s.hp,6))
     o.cooldown=25
-  }else if(o.kind==='nimbusling'){
+  }else if(o.kind==='nimbusling'||o.kind==='starling'){
     if(s.adventure.stamina>=80)return false
     s.adventure.stamina=value(s.adventure.stamina+8)
     g.pop(s,'+8 stamina','#9cffe2')
@@ -464,6 +479,7 @@ export function tickCompanions(g,dt){
 const noMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)')
 const sprites=new Map()
 const tones={
+  starling:['#23307d','#664bd6','#ea73e1','#99f0ff','#fff6a8'],
   ...Object.fromEntries(pets.map(p=>[p.kind,p.colors])),
   dog:['#66313f','#a75035','#df863c','#ffbf61','#fff1c2'],
   cat:['#413267','#635b91','#9c91c7','#d1c5ee','#fff5e6'],
@@ -571,6 +587,10 @@ function sprite(kind,frame=0,left=false,variant=0,pose=''){
     }
   }else if(kinds[kind].bossPet){
     const y=asleep?7:10+up,h=asleep?0:[2,0,-2,0][f]
+    if(kind==='starling'&&!asleep)for(const [x,t] of [[4,0],[11,2],[26,3]]){
+      const a=y+((t+f)%4)*3-5
+      dot(x,a,1,3,E);dot(x-1,a+1,3,1,D)
+    }
     for(const dir of [-1,1]){
       const x=16+dir*6
       for(let i=0;i<6;i++)line(x,y-3+i,x+dir*(8-i),y+5+h-i,i===0?N:i<3?B:D)
@@ -1027,7 +1047,7 @@ export function companionPanel(g,body,show,close){
 export function companionPages(){
   return species.map(kind=>{
     const spec=kinds[kind]
-    const stats={Personality:spec.trait,Cost:spec.bossPet?'Guardian egg':describe(spec.cost),Care:kind==='beetle'?'1 part':'1 workshop ration'}
+    const stats={Personality:spec.trait,Cost:kind==='starling'?'Rare boss reward':spec.bossPet?'Guardian egg':describe(spec.cost),Care:kind==='beetle'?'1 part':'1 workshop ration'}
     if(wild.includes(kind)){
       stats.Hunting='Level '+spec.level+' · Defeat enemies or mix bait to train'
       stats.Sightings='Rare · Search separate wilderness regions for a rose heart'

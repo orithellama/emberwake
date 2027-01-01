@@ -1,3 +1,4 @@
+import {charterCity,charterName} from './city-charters.js'
 import {terrains,climateSample,originalClimate} from './geography.js'
 import {footprint} from './art/footprints.js'
 import {palace,orbitLayout} from './orbit.js'
@@ -118,6 +119,19 @@ export function borderSeats(seed,r,frontier){
   seats.set(id,towns)
   return towns
 }
+// Chart the permanent relay lots around any point on the surface. Match
+// the generation roll before computing local climate or a settlement plan.
+const relayLot=n=>n%100>=18&&n%100<23&&n%13===0
+export function charterTowns(s,radius=64){
+  const {seed,r,i,j,frontier}=s,towns=[]
+  if(!s.continent)return towns
+  for(let a=i-radius;a<=i+radius;a++)for(let b=j-radius;b<=j+radius;b++){
+    if((a-i)**2+(b-j)**2>radius**2||!relayLot(hash(seed,r,a,b,166)))continue
+    const z=region(seed,r,a,b,frontier)
+    if(charterCity(z))towns.push(z)
+  }
+  return towns
+}
 export function areaAt(seed,r,i,j,continent=false,frontier,legacy=false){
   if(!i&&!j)return 'harbor'
   const route=layout(seed,r,continent)
@@ -143,7 +157,7 @@ export function areaAt(seed,r,i,j,continent=false,frontier,legacy=false){
     }
     const local=legacy||i*i+j*j<=144
     if(p<18&&(local||n%3===0))return sites[(n>>9)&7]
-    if(p>=18&&p<23&&(legacy||n%13===0))return 'outpost'
+    if(legacy?p>=18&&p<23:relayLot(n))return 'outpost'
     if(p>=23&&p<33&&(local||n%3===0))return p<28?'ruins':'quarry'
     if(p>=33&&p<38){
       if(legacy||n%17===0&&i*i+j*j>=100)return 'waystone'
@@ -186,6 +200,7 @@ export function areaName(zone){
   if(districts[type]&&!inside)return districts[type]
   if(inside?.startsWith('deep'))return ['Underbloom','Furnace Pit','Cloud Crypt','Moonless Mine'][r]+'  ·  B'+inside.slice(4)
   if(inside) return inside==='cave'?'Echo Cavern':'The Sealed Vault'
+  if(charterCity(zone))return charterName(zone.biome?zone:{...zone,biome:biomeAt(zone.worldSeed,r,i,j,zone.frontier)})
   if(type==='village')return w.village
   if(type==='city')return w.town
   if(type==='harbor')return w.name||'Landing pad'

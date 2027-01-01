@@ -380,7 +380,7 @@ test('wiki portraits have unique labels and independent canvases across animatio
   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){draws++},drawImage(){draws++}})})}
   t.after(()=>{if(original===undefined)delete globalThis.document;else globalThis.document=original})
   const pages=companionPages()
-  assert.equal(new Set(pages.map(p=>p.name)).size,19)
+  assert.equal(new Set(pages.map(p=>p.name)).size,20)
   assert.match(pages.find(p=>p.id==='companion-horse').stats.Saddlebags,/7 stacks/)
   assert.match(pages.find(p=>p.id==='companion-donkey').stats.Saddlebags,/14 stacks/)
   assert.match(pages.find(p=>p.id==='companion-dragonfly').stats.Foraging,/7 seconds/)

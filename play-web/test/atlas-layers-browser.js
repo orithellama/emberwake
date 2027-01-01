@@ -71,7 +71,7 @@ async function check(browser,width,height,state){
   assert.match(await at('.atlasHuntCard').last().innerText(),/Rank IV.*HP · ~[0-9–]+ hits/s)
   await page.screenshot({path:'test-results/training-'+width+'-'+state+'.png'})
   const lessons=at('.atlasLesson[data-skill]')
-  assert.equal(await lessons.evaluateAll(rows=>new Set(rows.map(b=>b.dataset.skill)).size),27)
+  assert.equal(await lessons.evaluateAll(rows=>new Set(rows.map(b=>b.dataset.skill)).size),36)
   const projects=at('.atlasLesson[data-skill="construction"]')
   assert.equal(await projects.count(),8)
   await press(projects.first())
@@ -96,8 +96,8 @@ async function check(browser,width,height,state){
   assert.deepEqual(pin,{r:s.r,i:fixture.goals.cave[0],j:fixture.goals.cave[1]})
   assert.equal(seen[zoneKey(pin.r,pin.i,pin.j)],undefined)
   if(mobile)await press(button('Layers'))
-  assert.equal(await at('.atlasLayer').count(),7)
-  for(const id of ['biomes','hunts','towns','caves','pins','fishing','works']){
+  assert.equal(await at('.atlasLayer').count(),8)
+  for(const id of ['biomes','hunts','towns','caves','pins','fishing','works','borders']){
     const b=at('[data-layer="'+id+'"]'),was=await b.getAttribute('aria-pressed')
     await press(b)
     assert.notEqual(await b.getAttribute('aria-pressed'),was)

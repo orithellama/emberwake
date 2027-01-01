@@ -233,3 +233,12 @@
   .fishingLocal{padding:3px 6px;margin:4px 0}
   .fishHabitat{padding:3px}
 }
+
+.skillActivities .levelMeta{justify-content:space-between}
+.skillActivities .action{font-size:1.05em;line-height:1;padding:6px 10px;min-height:34px}
+.skillActivities .activityCost,.skillActivities .activityIssue{font-size:.88em;margin-top:4px}
+.skillActivities .activityCost{color:var(--gold)}
+.skillActivities .activityIssue{color:#ffbbac}
+.skillActivities .activityStatus{color:var(--mint);font-size:.94em}
+.skillActivities .levelEntry{padding-block:10px}
+.readingLevels .skillActions{flex-wrap:wrap}

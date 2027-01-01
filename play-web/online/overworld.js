@@ -1,10 +1,11 @@
-import {areaKey,population,setAbsent,observe} from '../public/living.js'
+import {areaKey,population,setAbsent,observe,setWorldBoss} from '../public/living.js'
+import {eventSchedule} from '../public/world-event.js'
 import {huntDelay} from '../public/respawn.js'
 import {harvestSeconds} from '../public/regrowth.js'
 
 // One authority per leased world, shared by all of its campaign simulations.
 // Never accept an object ID, damage claim or resource timer from the socket.
-export function overworld(initial,clock=Date.now){
+export function overworld(initial,clock=Date.now,announce=()=>{}){
   const rooms=new Map()
   let dirty=false,nextSweep=0
   function room(area){
@@ -26,8 +27,8 @@ export function overworld(initial,clock=Date.now){
     for(const [area,r] of rooms){
       expire(r,t)
       if(t-r.last>90000){
-        r.foes.clear()
-        if(!r.timers.size)rooms.delete(area)
+        for(const [id,f] of r.foes)if(!(f.until>t))r.foes.delete(id)
+        if(!r.timers.size&&!r.foes.size)rooms.delete(area)
       }
     }
   }
@@ -46,7 +47,10 @@ export function overworld(initial,clock=Date.now){
       const area=areaKey(g),r=room(area),t=clock()
       expire(r,t)
       r.last=t
-      g.starfall=!g.s.inside&&t%900000<300000
+      const event=eventSchedule(t)
+      g.starfall=!g.s.inside&&event.active
+      setWorldBoss(g,event.active?event.wave:undefined)
+      for(const [id,f] of r.foes)if(f.until<=t)r.foes.delete(id)
       for(const [id,spawn] of population(g)){
         const {o}=spawn
         const until=r.timers.get(id)
@@ -61,6 +65,7 @@ export function overworld(initial,clock=Date.now){
         let foe=r.foes.get(id)
         if(!foe){
           foe={x:o.x,y:o.y,hp:o.max,contributors:new Map()}
+          if(o.worldBoss)foe.until=event.until
           r.foes.set(id,foe)
         }
         // Prefer a nearby target, with hysteresis to prevent two pilots
@@ -101,10 +106,11 @@ export function overworld(initial,clock=Date.now){
         const area=areaKey(g),r=room(area),t=clock()
         if(r.timers.has(o.id))return true
         const seconds=spawn.mob?huntDelay:harvestSeconds(g.s,o)
-        r.timers.set(o.id,t+seconds*1000)
+        r.timers.set(o.id,o.worldBoss?eventSchedule(t).until:t+seconds*1000)
         dirty=true
         const foe=r.foes.get(o.id)
         if(foe){
+          if(o.worldBoss)announce(player.name+' and the hunters defeated '+o.native.name+'!',player.id)
           for(const [id,tag] of foe.contributors)if(id!==player.id&&t-tag.at<=20000)tag.assistKill(area,o.id)
           r.foes.delete(o.id)
         }
@@ -150,6 +156,7 @@ export function overworld(initial,clock=Date.now){
         foes.push(row)
       }
       const packet={area,down:[...r.timers.keys()],foes,starfall:game.starfall}
+      if(game.zone.invasion)packet.invasion=game.zone.invasion.wave
       // A late correction can be discarded by prediction. It must not
       // suppress the next ordinary update on the roster channel.
       if(forCorrection)return packet
@@ -167,5 +174,10 @@ export function overworld(initial,clock=Date.now){
       }
     }}
   }
-  return {seat,snapshot,sweep,get dirty(){return dirty}}
+  function cleared(seed,{r,i,j},wave){
+    const key=[r,i,j,''].join(':')
+    const area=[seed,'home',key].join(':')
+    return rooms.get(area)?.timers.get(key+'#starfall-'+wave)>clock()
+  }
+  return {seat,snapshot,sweep,cleared,get dirty(){return dirty}}
 }

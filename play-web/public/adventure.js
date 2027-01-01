@@ -9,7 +9,7 @@ import {icon} from './art/icons.js'
 import {hasRangedWeapon} from './disciplines.js'
 import {available,costPlan,ingredientPlan,raw} from './harvests.js'
 import {cargoArt} from './cargo.js'
-import {guardStamina,maxMana,spaceSuit} from './gear.js'
+import {guardStamina,maxMana,spaceSuit,weaponSkills} from './gear.js'
 import {manaGrowth} from './progression.js'
 
 // All bars except mana range from 0 to 100. Hunger, thirst and exhaustion measure
@@ -323,7 +323,7 @@ export function incoming(game,base,source){
 }
 export function outgoing(game,e,damage,tool,castElement){
   const a=A(game)
-  const skill=tool==='sword'?'swordsmanship':tool==='staff'?'magic':'archery'
+  const skill=weaponSkills[tool]
   let force=damage*(.65+.35*Math.min(1,(a.condition[tool]??100)/25))
   let shatter=false
   if(a.stealth&&tool==='sword'&&!e.boss&&!e.champion&&!e.native?.lair&&!(e.alert>game.time)){

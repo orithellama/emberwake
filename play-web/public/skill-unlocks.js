@@ -1,23 +1,38 @@
-import {ingredientPlan,localYield} from './harvests.js'
-import {workshopMinutes} from './professions.js'
+import {ingredientPlan} from './harvests.js'
+import {workshopMinutes,batchRecipe} from './professions.js'
+import {hunts,islands,bows} from './skill-courses.js'
+import {routeUnlocks} from './travel-routes.js'
 import {disciplines} from './disciplines.js'
 import {guildQuests,guildRecipes,guildLabel,guildIngredients,ingredientName} from './guild-data.js'
 import {heirlooms} from './heirlooms.js'
 import {mythicGear} from './mythics.js'
 import {regalia,regaliaGear} from './regalia.js'
-import {tiers,forgeSkills} from './gear.js'
+import {tiers,forgeSkills,gearInfo,gearSkill,design,slots,nightWeapons,weaponSkills,weaponTool} from './gear.js'
 import {argumentsByLevel} from './bargain.js'
 import {charters} from './charters.js'
 import {milestones,batchSizes} from './progression.js'
 import {bladeRanks,recipes,weapons} from './game.js'
 import {contracts,disciplines as studies,patterns,stories,studyRanks} from './lodge-data.js'
 
-const techniques={swordsmanship:['sword'],archery:['bow','gun'],magic:['staff']}
+const techniques={swordsmanship:['sword'],archery:['bow'],marksmanship:['gun'],magic:['staff']}
 const bill=cost=>Object.entries(cost).map(([id,n])=>n+' '+guildLabel(id)).join(' · ')
+const activities={
+  agility:[[1,'Vault forward','Jump 44 px on foot for 12 stamina.']],
+  thieving:[[1,'Lift a purse','Approach a villager.'],[3,'Open a market till','Approach a market.'],[8,'Crack a vault lock','Approach a bank.']],
+  slayer:Object.values(hunts).map(h=>[h.level,h.name,h.detail]),
+  prayer:[[1,'Light a candle','Offer a flower to protect against 2 hits.'],[4,'Temple vigil','Offer 2 flowers and an aether to protect against 8 hits.']],
+  fletching:[[1,'Cut arrows','1 timber → 1 quiver'],[3,'Tip bolts','2 timber and 1 ore → 3 quivers'],[7,'Cut barbed arrows','3 timber, 2 ore and 1 hide → 6 quivers'],
+    ...bows.map(r=>[r.level,r.name,bill(r.cost)+' · '+r.xp+' XP. Weapons also require Archery to equip.'])],
+  sailing:[[1,'Launch fishing boat','Launch from the landing or quays. Return after 30 seconds for your catch.'],
+    ...islands.map(r=>[r.level,r.name,r.seconds+'s voyage · '+bill(r.gain)+' · Double XP on first discovery.'])],
+  necromancy:[[1,'Bind a shade','1 soul fragment for 3 strikes.'],[5,'Bind a specter','3 soul fragments for 12 strikes. Curses ordinary enemies with a 1.6s slow.']],
+  medicine:[[1,'Apply bandage','1 flower to heal wounds.'],[4,'Treat deep wounds','1 flower and 1 mushroom for deeper wounds.'],
+    [6,'Drink antidote','Reduce damage from spiders, scorpions, toads and toxic climates by 30% for six hits.']]
+}
 const perks={
   tailoring:n=>'Fit up to '+(5+n)+' linings · +3 HP each',
   enchanting:n=>'Bind up to '+(4+n)+' runes · +1 attack each',
-  combat:n=>'+'+2*n+' base damage with every weapon',
+  combat:n=>'+'+2*n+' general damage, capped by weapon skill',
   fire:n=>'Rest at camp in '+(120-15*n)+' min',
   craft:n=>'Brew '+(1+n)+' tonics per batch'
 }
@@ -27,6 +42,16 @@ export function skillUnlocks(t,s){
   const add=(level,title,art=t.art,detail='',gear)=>levels.push({level,title,art,detail,gear})
   add(1,t.name+' basics',t.art,t.desc+(techniques[t.id]?' Direct damage earns 1 extra XP per 4 against elites, 5 against veterans and bosses, or 12 against ordinary foes with at least 100 HP.':''))
   add(99,t.name+' mastery cape','star','Courier → Awards · Wear this woven cape.')
+  if(t.quest){
+    add(1,t.quest,'star','Activities · '+t.goal+' to equip '+t.tool+'. '+t.effect)
+    for(const [n,title,detail] of activities[t.id]||[])add(n,title,t.art,'Activities · '+detail)
+    for(const r of routeUnlocks)if(r.skill===t.id)add(r.level,r.name,'map','Map → Places → Routes · Up to '+r.range+' regions.')
+    milestones.forEach((level,i)=>{
+      if(t.id==='agility'||t.id==='sailing')add(level,'+'+2.5*(i+1)+'% speed '+(t.id==='agility'?'on foot · Vault costs '+(11-i)+' stamina':'by skiff'))
+      if(t.id==='medicine')add(level,'+'+3*(i+1)+' HP per dressing')
+      if(t.id==='prayer')add(level,'Blessings reduce damage by '+(24+4*i)+'%')
+    })
+  }
   const study=studies[t.id]
   if(study)for(const [level,odds] of studyRanks){
     add(level,study[0]+' · '+(odds===1?'Guaranteed':'1 in '+odds),study[2],
@@ -40,7 +65,7 @@ export function skillUnlocks(t,s){
     add(r.level,r.name,t.art,'Hunter lodge → Patterns · '+needs+' · '+ingredients(r.cost)+' → '+bill(r.gain))
   }
   if(t.action){
-    add(2,t.action,t.art,'Professions · '+ingredients(t.cost)+' → '+bill(s?localYield(s,t.gain):t.gain))
+    add(2,t.action,t.art,'Professions · '+ingredients(t.cost)+' → '+bill(s?batchRecipe(s,t,1).gain:t.gain))
   }else add(2,t.reward,'compass')
   milestones.forEach((level,i)=>{
     if(perks[t.id])add(level,perks[t.id](i+1))
@@ -52,6 +77,15 @@ export function skillUnlocks(t,s){
         (a.rank?'Rank '+a.rank+' · '+a.cost+' MP · ':'')+a.detail+(a.id==='crossbow'?' An equipped crossbow also grants this technique at lower levels.':''))
     }
   }
+  // Examples use the exact requirement checked at equip time.
+  for(const [index,slot] of slots.entries()){
+    if(weaponSkills[weaponTool(slot.id)]!==t.id)continue
+    for(const tier of tiers.keys()){
+      const item=gearInfo(design(0,index,tier,0))
+      add(gearSkill(item).level,item.name,t.art,'Forge · '+item.rarity+' '+item.type+' · Courier '+item.level+'. Later realms add 3 skill levels per realm.',item)
+    }
+  }
+  for(const g of nightWeapons)if(gearSkill(g).id===t.id)add(gearSkill(g).level,g.name,g.icon,'Night crawler drop · Courier '+g.level,g)
   for(const item of regaliaGear){
     if(t.name!==item.skill||['helmet','legs'].includes(item.slot))continue
     const set=regalia[item.uniform],suit=item.slot==='armor'

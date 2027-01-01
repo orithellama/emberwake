@@ -1,13 +1,24 @@
 // Distances use world coordinates. A region is 560 × 440 world pixels,
 // independent of the camera, minimap zoom, screen size or device scale.
-import {W,H,areaName,region} from './world.js'
+import {W,H,areaName,charterTowns,region} from './world.js'
 
 export const townRadius=4500
 const radiusLabel=townRadius.toLocaleString('en-US')+' px'
 export const townRule='Build your first house at least '+radiusLabel+' from a town center.'
-// Every town is registered, including fallen towns and border markets.
-// Their lots remain protected while the town is under occupation.
-const centers=s=>s.realms[s.r].sites
+// A preview checks many plots on the same tile. Cache charter positions
+// only while the tile and surface match. Fallen provincial seats continue
+// to count, and existing estates keep their charter and upgrade rights.
+const margin=Math.ceil((townRadius+Math.hypot(W/2,H/2))/Math.min(W,H))
+const cache=new WeakMap()
+function centers(s){
+  const key=[s.seed,s.r,s.frontier,s.i,s.j].join('/')
+  let entry=cache.get(s)
+  if(entry?.key!==key){
+    entry={key,towns:charterTowns(s,margin)}
+    cache.set(s,entry)
+  }
+  return [...s.realms[s.r].sites,...entry.towns]
+}
 
 export function foundingIssue(s,x=s.x,y=s.y,limit=townRadius){
   let nearest,best=limit**2
@@ -26,7 +37,7 @@ export function foundingIssue(s,x=s.x,y=s.y,limit=townRadius){
 export function surveyLand(s,usable){
   let start=1
   for(const range of [32,64,128]){
-    const all=centers(s)
+    const all=[...s.realms[s.r].sites,...charterTowns(s,margin+Math.ceil(range*Math.SQRT2))]
     for(let n=start;n<=range;n++){
       for(let a=-n;a<=n;a++)for(const [di,dj] of [[a,n],[a,-n],[n,a],[-n,a]]){
         const i=s.i+di,j=s.j+dj

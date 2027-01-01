@@ -10,6 +10,7 @@ import {onFrontier,planetSeed} from '../public/frontier.js'
 import {overworld} from './overworld.js'
 import {exchange} from '../public/exchange-goods.js'
 import {nextXP} from '../public/progression.js'
+import {eventSite,eventSchedule} from '../public/world-event.js'
 
 function scores(state){
   // Ranked XP counts server-earned adventure XP plus group activity XP once.
@@ -85,9 +86,10 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
     const roster=new Map(records.map(p=>[p.id,p])), players=new Map()
     let pending,writing,renewing,expires=Date.now()+25000
     const people=await community(store,id,roster)
-    const official=mode==='official',living=official?overworld(state?.living):null
+    const official=mode==='official',living=official?overworld(state?.living,Date.now,people.announce):null
     let ledger=state,failed=false,prepared=false
-    const frontier=createFrontier({mode,seed,records:roster,initialState:state,exchange:official?exchange:null,hidden:people.hidden,onSave:s=>{ledger=pending=s},tickMs:32})
+    const frontier=createFrontier({mode,seed,records:roster,initialState:state,exchange:official?exchange:null,
+      online:people.online,announce:people.announce,notice:people.notice,hidden:people.hidden,onSave:s=>{ledger=pending=s},tickMs:32})
     const bind=mode==='pvp'?(await import('./open-combat.js')).createOpenCombat({players,frontier,people}):null
     const duels=duelArena({records:state?.duels,save:frontier.recordDuels,active:frontier.active,hidden:people.hidden})
     function check(){
@@ -164,6 +166,8 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
         dirty=assisted=true
       })
       const markHit=()=>{dirty=true;damaged=true}
+      player.current=()=>simulation?.game
+      player.changed=markHit
       function simulate(){
         if(!simulation){
           simulation=campaignHost(engine,structuredClone(pilot.campaign))
@@ -268,8 +272,23 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
             return reply
           }
           if(mode==='pve'&&body.op==='duel')fail(403,'Duels are disabled on PvE servers.')
+          if(body.op==='board'){
+            const t=Date.now(),site=official&&eventSite(seed)
+            const schedule=site&&{...eventSchedule(t),site}
+            if(schedule?.active)schedule.defeated=living.cleared(seed,site,schedule.wave)
+            return {...frontier.board(player.id,t,player.party),t,schedule}
+          }
+          if(body.op==='rally'&&official){
+            const site=eventSite(seed),s=simulate().state
+            if(!site||s.frontier!=null||s.r!==site.r||s.inOrbit||s.inside||s.overflight)fail(409,'Return to the Bloomreach surface first.')
+            if(s.pin?.fish!==undefined)s.fishing.track=null
+            s.pin={...site,title:'Starfall clearing'}
+            dirty=true
+            return {pin:s.pin}
+          }
           if(body.op==='duel')return duels.rpc(player,body)
-          if(body.op==='frontier'){
+          if(body.op==='frontier'||body.op==='exchange'){
+            if(body.op==='exchange'&&!official)fail(403,'Use Lantern Quay on a private world.')
             if(duels.busy(player.id)&&!body.exit)fail(409,'Finish your duel in Sunscar Pit first.')
             const exchangeRequest=official&&(body.command?.kind==='consign'||body.command?.kind==='collect')
             // Wait before touching either ledger. From the final lease
@@ -280,7 +299,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
             }
             check()
             if(left)fail(409,'Already left.')
-            const pack=official&&(body.trade===true||exchangeRequest)?simulate().state:null
+            const pack=official&&(body.trade===true||body.op==='exchange'||exchangeRequest)?simulate().state:null
             const result=frontier.handle(player,body,pack)
             const earned=credit()
             if(earned)result.earned=earned
@@ -295,14 +314,15 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
               })()
               try{await transferring}finally{transferring=null}
             }
-            return shared(result)
+            return body.op==='exchange'?result:shared(result)
           }
           if(body.op==='save'){
             if(Object.hasOwn(body,'campaign'))fail(400,'Campaign uploads are disabled.')
             await persist()
             return {ok:true}
           }
-          if(['chat','inspect','social','request','accept','block','remove','decline','unblock','rename','tradeInvite','report','partyInvite','partyJoin','partyDecline','partyLeave'].includes(body.op)){
+          if(['chat','inspect','social','request','accept','block','remove','decline','unblock','rename','tradeInvite','report','partyInvite','partyJoin','partyDecline','partyLeave','aid','visit','doors'].includes(body.op)){
+            if(body.op==='aid'&&(duels.busy(player.id)||duels.busy(body.target)))fail(409,'Finish dueling before healing.')
             const result=await people.rpc(key,player,body,frontier)
             if(body.op==='rename'){
               if(pilot.campaign.hero)pilot.campaign.hero.name=player.name

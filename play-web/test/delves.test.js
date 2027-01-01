@@ -217,6 +217,7 @@ test('unique gear obeys mastery and cannot be forged, specials and life drain wo
     assert.equal(equip(g,item.id),false)
   }
   s.mastery={sword:xpCap,staff:xpCap,gun:xpCap}
+  s.professions.marksmanship=xpCap
   for(const item of mythicGear){
     assert.ok(equip(g,item.id))
     assert.equal(specialMove(s).art.special,item.special)

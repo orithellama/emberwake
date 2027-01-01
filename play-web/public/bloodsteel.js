@@ -1,6 +1,7 @@
 import {combatPerks} from './hero.js'
 import {skillLevel} from './progression.js'
-import {drawnStyle} from './gear.js'
+import {rank} from './professions.js'
+import {drawnStyle,weaponSkills} from './gear.js'
 import {hash,monsters} from './world.js'
 import {engage} from './adventure.js'
 import {applyDamage} from './delves.js'
@@ -10,7 +11,7 @@ import {applyDamage} from './delves.js'
 export function combatOdds(s,tool=drawnStyle(s)){
   const active=tool===drawnStyle(s)
   const perks=combatPerks(active?s:{...s,hero:{...s.hero,path:0}})
-  const mastery=skillLevel(s.mastery?.[tool==='bow'?'gun':tool]||0)
+  const mastery=rank(s,weaponSkills[tool])
   const defense=skillLevel(s.professions?.defense||0)
   const equipment=s.armory?.equipped||{}
   return {
