@@ -1,5 +1,5 @@
 import {counterTraits} from './counterplay.js'
-import {heirlooms,recordDesign} from './heirlooms.js'
+import {heirlooms,hellWeapons,recordDesign} from './heirlooms.js'
 import {mythicGear} from './mythics.js'
 import {guildGear} from './guild-gear.js'
 import {regalia,regaliaGear} from './regalia.js'
@@ -247,10 +247,38 @@ export function crawlerLoot(s,roll=Math.random,drop){
   else receive(s.armory,weapon.id)
   return weapon
 }
+export function nightDemonLoot(game,enemy,drop,roll=Math.random){
+  if(enemy.kind!=='demon'||!enemy.nightborn||enemy.crawler)return
+  const beast=enemy.hellBeast,supplies=[]
+  function award(id,n){
+    drop(id,n)
+    supplies.push(n+' '+game.itemName(id))
+  }
+  if(beast||roll()<1/8)award('manaPotion',1)
+  if(beast||roll()<1/8)award('metal:5',beast?3:1)
+  if(!beast){
+    if(supplies.length)game.pop({...enemy,y:enemy.y-42},supplies.join(' · '),'#ffac72')
+    return
+  }
+  award('pearl',1)
+  game.emit('toast','Hell Beast · '+supplies.join(' · '))
+  // Two independent rolls. Even a double win goes through ground pickups
+  // so pack capacity and discovery tracking still apply.
+  const weapons=hellWeapons.filter(()=>roll()<1/1000)
+  if(!weapons.length)return
+  for(const weapon of weapons)drop('gear:'+weapon.id,1)
+  game.sound('level')
+  game.fx.push({x:enemy.x,y:enemy.y-8,nova:72,color:weapons[0].color,life:.8,ttl:.8})
+  game.dialog('Infernal · '+weapons.map(w=>w.name).join(' & '),
+    'Pick up the glowing loot beside the Hell Beast. '+weapons[0].passive+'\n\n'+
+    weapons.map(w=>w.name+' · '+equipLabel(w)).join('\n'))
+}
 export function ignites(s,tool){
   if(tool!==drawnStyle(s))return false
   const id=s.armory.equipped[tool]
-  return validId(id)&&gearInfo(id).nightfire===true&&s.level>=gearInfo(id).level
+  const item=validId(id)&&gearInfo(id)
+  if(!item||s.level<item.level)return false
+  return item.infernal?'infernal':item.nightfire===true
 }
 export function dropGear(s, source, drop) {
   if (!Object.hasOwn(sources, source)) return ''

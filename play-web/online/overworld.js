@@ -1,3 +1,4 @@
+import {W,H} from '../public/world.js'
 import {areaKey,nearbyAreas,population,activateSpawns,sharedSpawn,setAbsent,observe,setWorldBoss} from '../public/living.js'
 import {eventSchedule} from '../public/world-event.js'
 import {huntDelay} from '../public/respawn.js'
@@ -66,7 +67,7 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
     return data
   }
   function seat(player,active,assist){
-    let game,lastSent,center,neighbors
+    let game,lastSent,center,neighbors,adjacent
     const sub={full:true,keys:new Set()}
     subscribers.add(sub)
     function depletion(consume){
@@ -111,49 +112,86 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         }
         setAbsent(g,g.zone,spawn,until!==undefined)
         if(spawn.down||!spawn.mob)continue
-        let foe=r.foes.get(id)
-        if(!foe){
-          foe={x:o.x,y:o.y,hp:o.max,contributors:new Map()}
-          if(o.worldBoss)foe.until=event.until
-          r.foes.set(id,foe)
-        }
-        // Prefer a nearby target, with hysteresis to prevent two pilots
-        // stealing every other tick. Finish an attack on the same target.
-        const d=Math.hypot(g.s.x-foe.x,g.s.y-foe.y)
-        const committed=foe.action?.state==='windup'||foe.action?.state==='rush'
-        if(playing&&(!foe.owner||foe.owner===player.id||t-foe.seen>450||!committed&&d+18<foe.range)){
-          foe.owner=player.id;foe.seen=t;foe.range=d
-        }
-        observe(o,g.time,foe.owner===player.id?null:foe.action||{})
-        if(foe.hp<o.hp)o.hit=.15
-        o.hp=foe.hp;o.x=foe.x;o.y=foe.y
+        refreshFoe(g,o,r,t,playing)
       }
+      for(const o of g.pursuers||[])acquire(g,o.roam.origin,o,playing)
       return r
     }
+    function refreshFoe(g,o,r,t,playing){
+      const {id}=o,{dx=0,dy=0}=o.roam||{}
+      let foe=r.foes.get(id)
+      if(!foe){
+        foe={x:o.x-dx,y:o.y-dy,hp:o.max,contributors:new Map()}
+        if(o.worldBoss)foe.until=eventSchedule(t).until
+        r.foes.set(id,foe)
+      }
+      // Prefer a nearby target, with hysteresis to prevent two pilots
+      // stealing every other tick. Finish an attack on the same target.
+      const d=Math.hypot(g.s.x-foe.x-dx,g.s.y-foe.y-dy)
+      const committed=foe.action?.state==='windup'||foe.action?.state==='rush'
+      if(playing&&(!foe.owner||foe.owner===player.id||t-foe.seen>450||!committed&&d+18<foe.range)){
+        foe.owner=player.id;foe.seen=t;foe.range=d
+      }
+      observe(o,g.time,foe.owner===player.id?null:foe.action||{})
+      if(foe.hp<o.hp)o.hit=.15
+      o.hp=foe.hp;o.x=foe.x+dx;o.y=foe.y+dy
+      o.guarded=foe.guarded||0
+    }
+    function acquire(g,z,o,playing=true){
+      const spawn=population(g,z).get(o.id)
+      if(spawn?.o!==o)return
+      const t=clock(),r=room(areaKey(g,z))
+      r.last=t
+      if(r.timers.size)expire(r,t)
+      setAbsent(g,z,spawn,r.timers.has(o.id))
+      if(!spawn.down&&o.roam)refreshFoe(g,o,r,t,playing)
+    }
+    // Check live coordinates, since a monster may have walked out of
+    // its original cell on another pilot's simulation.
+    function locate(g,z){
+      const r=rooms.get(areaKey(g,z))
+      const spawns=population(g,z)
+      if(!r?.foes.size)return
+      for(const [id,f] of r.foes){
+        const o=spawns.get(id)?.o
+        if(o&&!o.roam&&!o.gone){o.x=f.x;o.y=f.y}
+      }
+    }
     function assistKill(area,id){
-      if(!game||!active()||game.s.hp<=0||areaKey(game)!==area)return
-      const s=population(game).get(id)
+      if(!game||!active()||game.s.hp<=0)return
+      const borrowed=areaKey(game)!==area
+      const z=borrowed?[...game.pursuers||[]].find(o=>o.id===id)?.roam.origin:game.zone
+      if(!z||areaKey(game,z)!==area)return
+      const s=population(game,z).get(id)
       if(!s?.mob||s.down||s.o.gone)return
       const f=room(area).foes.get(id)
-      if(!f||Math.hypot(f.x-game.s.x,f.y-game.s.y)>300)return
-      s.o.x=f.x;s.o.y=f.y
+      const {dx=0,dy=0}=s.o.roam||{}
+      if(!f||Math.hypot(f.x+dx-game.s.x,f.y+dy-game.s.y)>300)return
+      s.o.x=f.x+dx;s.o.y=f.y+dy
       assist(game,s.o)
-      setAbsent(game,game.zone,s,true)
+      setAbsent(game,z,s,true)
     }
     const hooks={
-      shared:sharedSpawn,preview,
+      shared:sharedSpawn,preview,acquire,locate,flush:after,
+      visiting(g,key,x,y,reach){
+        const r=rooms.get(areaKey(g,{key}))
+        if(r)for(const f of r.foes.values())if(Math.hypot(x-f.x,y-f.y)<=reach)return true
+        return false
+      },
       enter(g){activateSpawns(g);refresh(g)},
       hit(g,o){
-        if(population(g).get(o.id)?.o!==o)return
-        const f=room(areaKey(g)).foes.get(o.id)
+        const z=o.roam?.origin||g.zone
+        if(population(g,z).get(o.id)?.o!==o)return
+        const f=room(areaKey(g,z)).foes.get(o.id)
         if(!f||f.hp<=o.hp)return
         f.hp=Math.max(0,o.hp)
         f.contributors.set(player.id,{at:clock(),assistKill})
       },
-      retire(g,o){
-        const spawn=population(g).get(o.id)
+      retire(g,o,{guard=false}={}){
+        const z=o.roam?.origin||g.zone
+        const spawn=population(g,z).get(o.id)
         if(spawn?.o!==o)return false
-        const area=areaKey(g),r=room(area),t=clock()
+        const area=areaKey(g,z),r=room(area),t=clock()
         if(r.timers.has(o.id))return true
         const seconds=spawn.mob?huntDelay:harvestSeconds(g.s,o)
         const end=o.worldBoss?eventSchedule(t).until:t+seconds*1000
@@ -163,10 +201,10 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         const foe=r.foes.get(o.id)
         if(foe){
           if(o.worldBoss)announce(player.name+' and the hunters defeated '+o.native.name+'!',player.id)
-          for(const [id,tag] of foe.contributors)if(id!==player.id&&t-tag.at<=20000)tag.assistKill(area,o.id)
+          if(!guard)for(const [id,tag] of foe.contributors)if(id!==player.id&&t-tag.at<=20000)tag.assistKill(area,o.id)
           r.foes.delete(o.id)
         }
-        setAbsent(g,g.zone,spawn,true)
+        setAbsent(g,z,spawn,true)
         return true
       }
     }
@@ -176,12 +214,16 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
       g.living=hooks
       refresh(g)
     }
+    function* combatants(g){
+      for(const s of population(g).values())if(s.mob&&!s.down)yield s.o
+      for(const o of g.pursuers||[])if(!o.gone)yield o
+    }
     function after(g){
       if(game!==g)before(g)
       const r=room(areaKey(g)),t=clock()
-      for(const [id,spawn] of population(g)){
-        if(!spawn.mob||spawn.down)continue
-        const f=r.foes.get(id),o=spawn.o
+      const patrol=g.patrol
+      for(const o of combatants(g)){
+        const f=(o.roam?rooms.get(areaKey(g,o.roam.origin)):r)?.foes.get(o.id)
         if(!f)continue
         if(o.gone){hooks.retire(g,o);continue}
         // Faction fights can also take health. Only a pilot or their
@@ -189,32 +231,43 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
         if(o.hp<f.hp)f.hp=o.hp
         if(f.owner!==player.id)continue
         f.seen=t;f.range=Math.hypot(g.s.x-o.x,g.s.y-o.y)
-        f.x=o.x;f.y=o.y
+        f.x=o.x-(o.roam?.dx||0);f.y=o.y-(o.roam?.dy||0)
+        f.guarded=o.guarded
         const warning=o.state==='windup'||o.state==='rush'
         // A rush starts after the warning. Its animation clock runs only for the leap.
         const duration=o.state==='rush'?o.duration:o.state==='windup'?o.until-o.windup:0
         f.action={facing:o.facing,pose:o.pose,state:o.state,aim:warning?o.aim:undefined,
           remaining:warning?Math.max(0,o.until-g.time):0,duration}
+        if(patrol?.enemy===o)f.action.patrol=patrol.guards
       }
+    }
+    function foeRow(id,f){
+      const row=[id,f.hp,Math.round(f.x*10)/10,Math.round(f.y*10)/10]
+      if(f.owner!==player.id)row.push(f.action||{})
+      if(f.guarded)row[5]=f.guarded
+      return row
     }
     function neighborhood(area,t){
       if(area!==center){
         center=area
-        neighbors=nearbyAreas(area)
+        adjacent=nearbyAreas(area)
+        neighbors=nearbyAreas(area,2)
       }
       const nearby={}
       for(const key of neighbors){
         const r=rooms.get(key)
         if(!r?.foes.size)continue
-        // Keep wounded monsters alive while a neighbor can see them.
-        r.last=t
-        const foes=[]
+        const near=adjacent.has(key),foes=[]
         let invasion
         for(const [id,f] of r.foes){
           if(f.until<=t)continue
+          // Only roaming foes can be relevant two tiles from their spawn.
+          if(!near&&Math.abs(f.x)<W/2&&Math.abs(f.y)<H/2)continue
           if(f.until)invasion=eventSchedule(t).wave
-          foes.push([id,f.hp,Math.round(f.x*10)/10,Math.round(f.y*10)/10])
+          foes.push(foeRow(id,f))
         }
+        if(!foes.length)continue
+        r.last=t
         nearby[key]={foes,invasion}
       }
       return nearby
@@ -226,9 +279,7 @@ export function overworld(initial,clock=Date.now,announce=()=>{}){
       for(const [id,f] of r.foes){
         const s=population(game).get(id)
         if(!s||s.down)continue
-        const row=[id,f.hp,Math.round(f.x*10)/10,Math.round(f.y*10)/10]
-        if(f.owner!==player.id)row.push(f.action||{})
-        foes.push(row)
+        foes.push(foeRow(id,f))
       }
       const t=clock()
       expireWorld(t)

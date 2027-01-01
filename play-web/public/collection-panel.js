@@ -1,6 +1,6 @@
 import {gearCount,gearInfo,nightWeapons,tiers,bonuses,materials} from './gear.js'
 import {gearArt} from './art/gear.js'
-import {heirlooms} from './heirlooms.js'
+import {eliteHeirlooms,hellWeapons} from './heirlooms.js'
 import {mythicGear} from './mythics.js'
 import {eliteKinds} from './bloodsteel.js'
 import {harvestCatalogue as catalogue} from './harvests.js'
@@ -95,7 +95,8 @@ export function collectionPanel(game,body,{el,btn}){
   stage.append(shelf,detail)
   shell.append(header,tabs,stage)
   body.append(shell)
-  const groups=[['Ancient',heirlooms.slice(0,4)],['Celestial',heirlooms.slice(4)],['Thrones',mythicGear],['Night',nightWeapons],['Found',Array.from(seen).reverse().map(gearInfo)]]
+  const groups=[['Ancient',eliteHeirlooms.slice(0,4)],['Celestial',eliteHeirlooms.slice(4)],['Thrones',mythicGear],
+    ['Night',[...nightWeapons,...hellWeapons]],['Found',Array.from(seen).reverse().map(gearInfo)]]
   function inspect(g,b){
     shelf.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false')
     b.setAttribute('aria-pressed','true')
@@ -109,7 +110,7 @@ export function collectionPanel(game,body,{el,btn}){
     if(g.passive||g.lore)detail.append(el('p','',g.passive||g.lore))
     detail.append(el('p','',origin(g)))
     if(g.heirloom){
-      detail.append(el('small','','Each design has equal odds. Look for elite enemies with a glowing mark in the wilderness.'))
+      if(!g.infernal)detail.append(el('small','','Each design has equal odds. Look for elite enemies with a glowing mark in the wilderness.'))
       detail.append(el('small','','A ground drop is recorded when you take it. Selling, banking or salvaging your last copy keeps the discovery.'))
     }
     detail.scrollTop=0

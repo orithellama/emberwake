@@ -107,11 +107,11 @@ Inspect the pile before leaving. Equip a spare item or make room for a new stack
 
 Open G → Forge and choose a material, equipment type, rarity and engraving. The preview compares the design with your current gear. Green shows gains and red shows losses. Check your Courier level, required skills and total cost before forging. Epic and Legendary designs need rare components.
 
-- **Designs** 7296
+- **Designs** 7298
 - **Gear types** 16
 - **Materials** 12
 - **Engravings** 8
-- **Rarities** 8
+- **Rarities** 9
 - **Outfits** 15
 - **Gear defense cap** 45%
 

@@ -51,7 +51,7 @@ test('paws, horns and wings stay inside the pixel outline through the attack cyc
     const id=species.shape+'/'+species.form
     if(!shapes.has(id))shapes.set(id,species)
   }
-  const enemies=['slime','bat','demon','wraith','crawler','thornling','mossguard','sporecap','tuskboar','reedstalker','duskwing',...shapes.values()]
+  const enemies=['slime','bat','demon','wraith','crawler','hellBeast','thornling','mossguard','sporecap','tuskboar','reedstalker','duskwing',...shapes.values()]
   for(const enemy of enemies)for(const pose of ['patrol','windup','rush','land']){
     for(let i=0;i<12;i++){
       const image=typeof enemy==='string'?actor(enemy,0,i,1,pose):frontierSprite(enemy,i,1,pose)

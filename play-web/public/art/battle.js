@@ -164,6 +164,23 @@ function slamWarning(pixel,x,y,r,p,q){
   cross(pixel,x,y,3,'#ff6949')
 }
 
+// Night charges damage a full lane around the dotted aim line. Mark
+// both edges and the rounded ends, even at the lowest detail setting.
+function chargeWarning(pixel,x,y,a,r,p){
+  function marker(d,w){
+    const u=x+d*a.x-w*a.y,v=y+d*a.y+w*a.x
+    pixel(u-1,v-1,4,4,'#35142ec0')
+    pixel(u,v,2,2,d<=a.length*p?'#ffdc80':'#ff546b')
+  }
+  for(const side of [-1,1]){
+    for(let j=0;j<a.length;j+=5)marker(j,side*r)
+    for(let j=0;j<=12;j++){
+      const angle=j*PI/12
+      marker((side<0?0:a.length)+side*r*sin(angle),r*cos(angle))
+    }
+  }
+}
+
 export function enemyFX(pixel,item,time,q){
   const {o,footX:x,footY:y}=item
   if(o.chilledUntil>time){
@@ -202,6 +219,7 @@ export function enemyFX(pixel,item,time,q){
     }
     return
   }
+  if(o.nightborn&&o.native?.hitRadius)chargeWarning(pixel,x,y,a,o.native.hitRadius,p)
   for(let j=7;j<length;j+=5){
     const u=x+a.x*j,v=y+a.y*j
     pixel(u-1,v-1,4,3,'#421d47bc')

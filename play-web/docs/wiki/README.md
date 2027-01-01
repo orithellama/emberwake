@@ -13,11 +13,11 @@ Moth has come home seven years late. The child in its hold insists only nine day
 
 ## Find a specific item or quest
 
-Open **Wiki** on the title screen for 8,860 illustrated entries. Press **/** to search or use the dropdowns to narrow the results. Select a card for its full page. Choose **Save** to bookmark it. **Back to results** or **Esc** returns to the same spot in the list.
+Open **Wiki** on the title screen for 8,863 illustrated entries. Press **/** to search or use the dropdowns to narrow the results. Select a card for its full page. Choose **Save** to bookmark it. **Back to results** or **Esc** returns to the same spot in the list.
 
 - **Campaign** 6 acts · 82 chapters · 20 worlds
 - **Training** 36 skills · levels 1–99
 - **Guild** 40 quests · 25 workshop recipes
-- **Armory** 7,296 designs · 15 outfits
+- **Armory** 7,298 designs · 15 outfits
 
 [Controls, installation and saves](../../PLAY.md) · [Illustrated field guide](../nature.md)

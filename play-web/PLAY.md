@@ -182,6 +182,21 @@ A glowing diamond marks an elite. A **!** warns that an enemy is at least eight 
 
 Elites, lair keepers and bosses have a 1 in 240 chance to drop an Ancient piece. The chance of a Celestial weapon is 1 in 1,200 for elites, 1 in 300 for bosses or lair keepers, and 1 in 100 for the Twelve Thrones. Each group has four designs with equal odds. Inspect the drop and **Take** it to add it to Collection.
 
+### Hunt after dark
+
+From 20:00 to 05:00, night demons hunt outside settlements and firelight. Sidestep the marked charge, then move out of the blast circle. Ordinary night demons have separate 1 in 8 chances to drop a mana potion and a Pyrestone. Watch for the night crawler’s heavy slam. Each crawler kill gives you a 1 in 1,000 chance at a Fire of the Night weapon.
+
+A **Hell Beast** replaces an ordinary night demon on a 1 in 1,000 roll. After its charge, slip between the four outer circles. Below half health it can strike again at your new position. Defeat it for three Pyrestone, one mana potion and an extra Eclipse pearl. Each weapon below rolls independently on every Hell Beast kill.
+
+| Infernal weapon | Drop chance | Requires | Active bonus |
+| --- | --- | --- | --- |
+| Staff of Hell | 1 in 1,000 | Courier 35 and Magic 95 | +72 Magic and +144 maximum mana |
+| Hellgun | 1 in 1,000 | Courier 35 and Marksmanship 95 | +77 Gun |
+
+Pick up the glowing weapon to record it in **Collection → Night**. Equip it in **G → Equipped**. Hits with either weapon add 10 burn damage per second, up to 50, and refresh the burn for four seconds.
+
+Settlements stop new hunters from spawning, but a pursuer can follow you inside the gates. Guards shoot at ordinary intruders. They leave Hell Beasts alone. To banish night hunters, go indoors or stay within 72 pixels of a fire or generator.
+
 ## Learn a spell or weapon
 
 On a phone, keep your left thumb on the stick while you tap a potion, tool or combat action with your right thumb. The action button shows what you can do nearby, such as **Pick**, **Chop**, **Mine** or **Talk**. Hold to keep chopping or mining. Lift your thumb and tap the ground away from the stick to walk to a spot.
@@ -457,7 +472,7 @@ Keep your computer and sharing on to reopen a local HTTP game. Sharing closes af
 
 ## More help and multiplayer
 
-Use **B** for the backpack, **U** for town building and the campfire shortcut (default **6**) to light a fire for two wood. Stay near fire or inside a settlement between 20:00 and 05:00 to avoid night demons. Pin the capital from the journal to visit King Orren. Repair Moth to unlock the shuttle to Vesper.
+Use **B** for the backpack, **U** for town building and the campfire shortcut (default **6**) to light a fire for two wood. Stay near fire or go indoors to escape [night hunters](#hunt-after-dark). Pin the capital from the journal to visit King Orren. Repair Moth to unlock the shuttle to Vesper.
 
 Open **Journal → Wiki** for equipment, potions, special powers, monster tactics and planets. Use **Menus → Friends** on a private host to join a shared seed. To host one on this computer, run `node server.js --friends` and open the printed address. Read [the setup guide](DEPLOYMENT.md) for HTTPS on other devices.
 

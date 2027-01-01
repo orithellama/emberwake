@@ -1,7 +1,7 @@
 import {eliteKinds} from './bloodsteel.js'
 import {disciplines,schools,wandPower} from './disciplines.js'
 import {attackInterval} from './gear.js'
-import {heirlooms} from './heirlooms.js'
+import {eliteHeirlooms} from './heirlooms.js'
 import {paths,sets} from './hero.js'
 import {actions,defaults} from './hotbar.js'
 import {manaGrowth,skillThreshold} from './progression.js'
@@ -101,7 +101,7 @@ export function combatPages(){
       Ancient:'1 in 240 from elites, lair keepers or bosses',
       Celestial:'1 in 1,200 from elites, 1 in 300 from lair keepers or bosses, 1 in 100 from the Twelve Thrones'},
     'Each rarity has four equally likely designs. Inspect a drop on the ground, then pick it up to record it in My courier → Collection.',
-    ['guide-training','guide-thrones','guide-loot','guide-gear',...heirlooms.map(item=>'gear-'+item.id)])
+    ['guide-training','guide-thrones','guide-loot','guide-gear',...eliteHeirlooms.map(item=>'gear-'+item.id)])
 
   const ranged=[...disciplines.bow,...disciplines.gun,disciplines.staff[0]]
   add('reach','Training at range',['icon','bow'],

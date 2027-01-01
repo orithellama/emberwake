@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
-import {nightState,updateNight,crawlerHP} from '../public/night.js'
-import {steer,crawlerAttack} from '../public/enemies.js'
+import {nightState,updateNight,crawlerHP,hunterStats,nightRules,hellBeastSpawn} from '../public/night.js'
+import {steer,crawlerAttack,nightDemonAttack,hellBeastAttack,moves} from '../public/enemies.js'
+import {enemyFX} from '../public/art/battle.js'
+import {campaignCheckpoint,predictionCheck} from '../public/encounter.js'
+import {population} from '../public/living.js'
 import {guard} from '../public/adventure.js'
 import {W,monsterHP} from '../public/world.js'
 
@@ -58,7 +61,8 @@ test('timed hunters cap at three, disappear at dawn or by fire and never enter t
   updateNight(g,14)
   assert.equal(hunters(g).length,3)
   const e=hunters(g)[0]
-  assert.equal(e.hp,monsterHP('demon',g.s.r))
+  assert.equal(e.hp,2*monsterHP('demon',g.s.r))
+  assert.ok(e.native.damage>moves.demon.damage)
   assert.equal(e.max,e.hp)
   g.hit(e,e.hp,'sword')
   assert.equal(g.s.changes[e.id],undefined)
@@ -174,4 +178,200 @@ test('a pursuing crawler keeps its recovery time across a wilderness seam',()=>{
   assert.equal(e.ready,ready)
   g.tick(.5)
   assert.equal(e.state,'wait')
+})
+
+function nightDuel(beast=false,level=1){
+  const g=wilderness()
+  // An actual winning minute for the first hunt in this seeded region.
+  if(beast)g.s.minutes=2739
+  g.s.level=level;g.s.hp=g.max
+  updateNight(g,12)
+  const [e]=hunters(g)
+  assert.equal(e.hellBeast,beast)
+  assert.equal(e.crawler,false)
+  g.hurt=0
+  Object.assign(e,{x:80,y:0,ready:0})
+  const advance=()=>{g.time=e.until;return steer(g,e,0)}
+  return {g,e,s:g.s,advance}
+}
+
+test('the rare slot is seeded, replayable and separate from the crawler schedule',()=>{
+  assert.equal(nightRules.hellBeastOdds,1000)
+  const a=nightDuel(true),b=nightDuel(true)
+  assert.ok(hellBeastSpawn(a.s,1))
+  assert.equal(a.e.native.name,'Hell Beast')
+  assert.deepEqual(a.e,b.e)
+  for(const step of [14,14,14]){
+    updateNight(a.g,step);updateNight(b.g,step)
+    assert.deepEqual(hunters(a.g),hunters(b.g))
+  }
+  assert.equal(hunters(a.g).length,nightRules.limit)
+  assert.ok(hunters(a.g)[2].crawler)
+  assert.equal(a.s.changes[a.e.id],undefined)
+})
+
+test('all three hunters gain HP and damage at spawn without shrinking the dodge window',()=>{
+  for(const attack of [nightDemonAttack,crawlerAttack,hellBeastAttack]){
+    const novice=hunterStats(attack,0),high=hunterStats(attack,0,70)
+    assert.ok(high.hp>novice.hp*5)
+    assert.ok(high.damage>novice.damage*3)
+    assert.ok(high.pace>novice.pace)
+    assert.equal(high.delay??high.windup,novice.delay??novice.windup)
+    assert.equal(high.followUp,novice.followUp)
+    assert.ok(hunterStats(attack,3,1,true).damage+6+2<50)
+  }
+  for(const beast of [false,true]){
+    const {g,e,s}=nightDuel(beast,30),before=s.hp
+    assert.equal(e.max,hunterStats(beast?hellBeastAttack:nightDemonAttack,0,30).hp)
+    g.tick(.01)
+    assert.equal(e.state,'windup')
+    assert.equal(s.hp,before)
+    g.tick(e.native.delay+.001)
+    assert.equal(e.state,'rush')
+    g.tick(e.duration+.001)
+    assert.equal(s.hp,before-e.native.damage)
+  }
+})
+
+test('night attacks mark the lane, then lock a fresh circle that can be walked out of',()=>{
+  for(const dodge of [true,false]){
+    const {g,e,s,advance}=nightDuel()
+    assert.equal(steer(g,e,0),false)
+    const marks=[]
+    enemyFX((...args)=>marks.push(args),{o:e,footX:e.x,footY:e.y},g.time,1)
+    for(const k of [-1,1])assert.ok(marks.some(([x,y])=>x===40&&y===k*e.native.hitRadius))
+    s.y=24
+    assert.equal(advance(),false)
+    assert.equal(advance(),false)
+    assert.equal(e.aim.attack,nightDemonAttack.mark)
+    const aim=structuredClone(e.aim)
+    assert.ok(Math.hypot(s.x-e.x-aim.x*aim.length,s.y-e.y-aim.y*aim.length)<1e-6)
+    if(dodge)s.y+=aim.radius+1
+    assert.equal(advance(),!dodge)
+    assert.deepEqual(e.aim,aim)
+    assert.equal(e.state,'wait')
+  }
+})
+
+test('below half HP the Hell Beast warns twice, leaving gaps between every set of five strikes',()=>{
+  for(const danger of [false,true]){
+    const {g,e,s,advance}=nightDuel(true)
+    e.hp=Math.floor(e.max*.49)
+    steer(g,e,0)
+    s.y+=30
+    advance()
+    assert.equal(advance(),false)
+    for(const third of [false,true]){
+      assert.equal(e.state,'windup')
+      assert.equal(!!e.aim.third,third)
+      assert.equal(e.aim.flanks.length,4)
+      const pixels=[]
+      enemyFX((...a)=>pixels.push(a),{o:e,footX:e.x,footY:e.y},e.windup,1)
+      for(const f of e.aim.flanks)
+        assert.ok(pixels.some(([x,y])=>x===e.x+f.x+f.radius-2&&y===e.y+f.y-2))
+      const [left,,back]=e.aim.flanks
+      // A half-step between adjacent circles is clear of the center.
+      s.x=e.x+(danger?left.x:(left.x+back.x)/2)
+      s.y=e.y+(danger?left.y:(left.y+back.y)/2)
+      assert.equal(advance(),danger)
+    }
+    assert.equal(e.state,'wait')
+    assert.ok(e.until-e.recovery>1)
+  }
+})
+
+test('town gates block fresh hunters, while fire, dawn and interiors dispel active pursuers',()=>{
+  for(const escape of ['dawn','fire','inside']){
+    const {g,e}=nightDuel(true)
+    g.zone.type='harbor'
+    e.pursuit=true
+    updateNight(g,30)
+    assert.deepEqual(hunters(g),[e])
+    if(escape==='dawn')g.s.minutes=300
+    if(escape==='fire')g.zone.objects.push({kind:'fire',x:0,y:0})
+    if(escape==='inside')g.s.inside='room-inn'
+    updateNight(g,.1)
+    assert.equal(hunters(g).length,0)
+  }
+})
+
+test('a correction or rejoin restores the rare hunter and its marked ground without rerolling',()=>{
+  const {g,e,s,advance}=nightDuel(true,9)
+  e.hp=Math.floor(e.max*.4)
+  steer(g,e,0)
+  advance()
+  advance()
+  assert.equal(e.aim.flanks.length,4)
+  s.level++ // active hunters keep the level at which they spawned
+  const check=predictionCheck(g)
+  for(const correction of [false,true]){
+    const frame=JSON.parse(JSON.stringify(campaignCheckpoint(g,correction)))
+    const copy=Game.resume(frame),[twin]=hunters(copy)
+    assert.equal(twin.native.skin,hellBeastAttack)
+    assert.equal(twin.native.damage,e.native.damage)
+    assert.equal(twin.hp,e.hp)
+    assert.equal(twin.until,e.until)
+    assert.deepEqual(twin.aim,e.aim)
+    assert.ok(!population(copy).has(twin.id))
+    assert.equal(predictionCheck(copy),check)
+    twin.aim.length++
+    assert.notEqual(predictionCheck(copy),check)
+    twin.aim.length--
+    copy.time=twin.until
+    assert.ok(steer(copy,twin,0))
+    assert.ok(twin.aim.third)
+  }
+})
+
+test('rejoining between spawns keeps the same countdown to the next hunter',()=>{
+  const g=wilderness()
+  updateNight(g,10)
+  const copy=Game.resume(JSON.parse(JSON.stringify(campaignCheckpoint(g))))
+  assert.equal(copy.exposed,10)
+  assert.equal(copy.nextHunt,g.nextHunt)
+  assert.equal(predictionCheck(copy),predictionCheck(g))
+  updateNight(copy,2)
+  assert.equal(hunters(copy).length,1)
+})
+
+test('cover stops even a single-frame rush and a well-timed parry cancels its follow-up',()=>{
+  for(const beast of [false,true]){
+    const {g,e,advance}=nightDuel(beast)
+    g.zone.objects.push({kind:'tree',x:40,y:0})
+    steer(g,e,0)
+    advance()
+    assert.equal(advance(),false)
+    assert.equal(e.state,'wait')
+    assert.ok(e.x>40)
+    const {g:duel,e:foe,s}=nightDuel(beast)
+    duel.tick(.01)
+    duel.tick(foe.native.delay+.001)
+    duel.face=[1,0]
+    assert.ok(guard(duel))
+    duel.tick(.234)
+    assert.equal(s.hp,duel.max)
+    assert.ok(foe.stunned>0)
+  }
+})
+
+test('a Hell Beast keeps its committed attack and cooldown when crossing the seam into town',()=>{
+  const {g,e,s,advance}=nightDuel(true)
+  const next=g.at(-3,-4)
+  next.type='harbor'
+  next.objects=[]
+  s.x=W/2-1;e.x=s.x-94
+  steer(g,e,0)
+  const aim=structuredClone(e.aim),deadline=e.until,x=e.x
+  g.move(W/2+1,0)
+  assert.equal(g.zone,next)
+  assert.equal(hunters(g)[0],e)
+  assert.equal(e.x,x-W)
+  assert.equal(e.state,'windup')
+  assert.deepEqual(e.aim,aim)
+  assert.equal(e.until,deadline)
+  s.y=30
+  advance()
+  assert.equal(advance(),false)
+  assert.equal(e.aim.attack,hellBeastAttack.mark)
+  assert.equal(e.aim.flanks.length,4)
 })

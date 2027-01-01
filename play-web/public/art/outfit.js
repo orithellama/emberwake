@@ -1,11 +1,12 @@
 import {appearance} from './heraldry.js'
 import {inks} from './gear.js'
+import {infernalInk} from './infernal.js'
 import {uniformParts,uniformCoat,uniformLegs} from './regalia.js'
 
-// Forge swatches, from shadow through the bevel highlight. The last row
-// belongs to Fire of the Night weapons, independent of their base metal.
+// Forge swatches, then Fire of the Night and Infernal weapons.
 const metal=inks.map(row=>row.map(n=>'#'+n.toString(16).padStart(6,'0')))
 metal.push(['#210f2a','#542348','#952436','#ed4a2f','#ff9843','#fff19c'])
+metal.push(infernalInk.map(n=>'#'+n.toString(16)))
 const gems=['#ff665d','#ff9639','#f496ff','#79dbff','#fff15c','#b191ff','#63ffe4','#a3ff76',
   '#83ee91','#ffc696','#c5e9e8','#97edff','#ffde80','#fd5b9a','#f37631','#dafff9']
 const piping=['#b56a52','#eeb781','#b9deff','#ffb6f4','#ffca55']
@@ -245,7 +246,17 @@ export function fittings({box,line,poly},xy,weapon,type,piece,f){
     if(t===4)bar(m[5],7,-4,10,-4)
     stone(10,0)
   }
-  if(m===metal[12]){
+  if(m===metal[13]){
+    const staff=type==='staff',u=staff?13:weapon==='gun'?6:9,v=staff?0:-2
+    for(const d of [-1,1]){
+      bar(m[1],u-4,v+d,u,v+d*4)
+      bar(m[3],u,v+d*4,u+3,v+d*3)
+      bar(m[5],u+3,v+d*3,u+4,v+d*2)
+    }
+    box(m[4],...xy(u-1,v-1),3,3)
+    bar(m[0],u,v-1,u,v+1)
+    box(m[5],...xy(u+(f%4),v-2))
+  }else if(m===metal[12]){
     const u=type==='bow'?3:type==='gun'?5:8
     for(let j=0;j<3;j++){
       const [x,y]=xy(u+j*2,0)

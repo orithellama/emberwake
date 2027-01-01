@@ -92,7 +92,7 @@ const loot={
 export function plunderRaider(game,e,drop){
   if(!e.raider)return
   const {family,leader,rank}=e.raider
-  const n=hash(game.zone.seed,e.homeX,e.homeY,game.s.kills,533)
+  const n=hash((e.roam?.origin||game.zone).seed,e.homeX-(e.roam?.dx||0),e.homeY-(e.roam?.dy||0),game.s.kills,533)
   if(leader||n%3===0){
     const item=loot[family][(n>>>5)%3],qty=leader?2:1
     drop(item,qty)

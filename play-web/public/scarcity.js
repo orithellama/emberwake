@@ -2,7 +2,7 @@ import {hash} from './world.js'
 export const rares={
   resin:{name:'Amberheart resin',source:'Select timber in Backpack → Refine → Refine one. You get resin within 16 pieces of timber refined.',chance:7,limit:16,art:'wood'},
   starheart:{name:'Starheart',source:'Select ordinary ore in Backpack → Refine → Refine one. You get a Starheart within 24 pieces of ore refined or in a fifth-floor vault.',chance:4,limit:24,art:'crystal'},
-  pearl:{name:'Eclipse pearl',source:'Defeat night demons. Guaranteed within 12 kills or from a story guardian.',chance:10,limit:12,art:'moon'}
+  pearl:{name:'Eclipse pearl',source:'Defeat night demons. Guaranteed within 12 kills or from a story guardian. A Hell Beast always drops an extra pearl.',chance:10,limit:12,art:'moon'}
 }
 const integer=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,1e6):0
 export function initScarcity(s){

@@ -1,3 +1,4 @@
+import {townGuards,guardSprite,observedGuards} from './town-defense.js'
 import {bedSprite} from './art/seedbeds.js'
 import {seamSprite} from './art/guild-veins.js'
 import {mythicGear} from './mythics.js'
@@ -599,7 +600,12 @@ export class View{
         if(o.gone||o.kind==='console'||o.kind==='door'||o.kind==='display')continue
         const pos=o.observing?observedPosition(o,now):o
         const x=a+pos.x,y=b+pos.y
-        if(x< -73||x>=w+73||y< -5||y>=h+128)continue
+        if(!aerial&&o.observing&&o.patrol)for(const guard of observedGuards(o,t))
+          list.push({o:guard,x:round(x+guard.x),y:round(y+guard.y)})
+        // On a phone an enemy can start a charge outside the viewport
+        // while the landing marker is already under the player.
+        const warning=cell===z&&o.aim&&(o.state==='windup'||o.state==='rush')
+        if(!warning&&(x< -73||x>=w+73||y< -5||y>=h+128))continue
         // Short plants and stones have no tall canopy. Keep a margin for
         // directional shadows, reflections and animated harvest effects.
         if((y>=h+48||x< -55||x>=w+55)&&smallScenery.has(o.kind)&&
@@ -612,6 +618,7 @@ export class View{
     const skull=marked(s)
     const watch=skull&&!aerial&&game.cityWatch
     if(watch)for(const o of watch.guards)list.push({o,x:round(ox+o.x),y:round(oy+o.y)})
+    if(!aerial)for(const o of townGuards(game))list.push({o,x:round(ox+o.x),y:round(oy+o.y)})
     if(!game.fallen&&!aerial)list.push({o:{kind:'hero',v:s.gear.blade},x:round(ox+s.x),y:round(oy+s.y)})
     list.sort((a,b)=>a.y-b.y)
     const frame=Math.floor(t*5)%4
@@ -646,6 +653,7 @@ export class View{
         const phase=aiming?Math.max(0,Math.floor((1.15-watch.aim.until+t)*8)):Math.floor(t*4)%12
         item.image=art('hero',3,phase,s.x<o.x?3:1,s.r,stance)
       }
+      else if(o.kind==='reinforcement')item.image=guardSprite(art,o,t,s.r)
       else if(hero&&afloat(game))item.image=skiffSprite(game)
       else if(hero&&s.companions.riding&&!s.inside)item.image=ridingSprite(game,item,f,dir,pose,art)
       else if(o.bed)item.image=bedSprite(s,o,item.cell,art)
@@ -815,6 +823,7 @@ export class View{
         this.text('Guard · Lv. '+s.level,x,y-38,watch.aim?.guard===o?'#ffa28f':'#ffea9d',12)
         continue
       }
+      if(o.kind==='reinforcement'){this.text('Town guard',x,y-38,'#93ffd1',12);continue}
       if(o.kind==='relay'||o.kind==='lunar'||o.kind==='palace'){
         const lamp=o.kind==='relay'?54:o.kind==='lunar'?36:117
         glow(x,y-lamp,14+Math.sin(t*5)*3,o.kind==='palace'?'#ffcb6852':'#82faff4a')
@@ -841,7 +850,7 @@ export class View{
       if(o.stunned>0){
         for(let k=0;k<3;k++)rect(x+Math.cos(k*2+t*7)*9,y-image.height+Math.sin(k*2+t*7)*3,2,2,'#a4fcff')
       }else if(o.state==='windup'&&o.aim){
-        const danger=o.elite||o.raider||o.native?.veteran||o.native?.lair||o.guardPost
+        const danger=o.nightborn||o.elite||o.raider||o.native?.veteran||o.native?.lair||o.guardPost
         if(danger){
           // Follow the actual wind-up, including quick second strikes.
           const left=Math.max(0,Math.min(1,(o.until-t)/Math.max(.01,o.until-o.windup)))
@@ -849,7 +858,7 @@ export class View{
           rect(x-14,top-1,28,5,'#241328')
           rect(x-13,top,26,3,'#7a3141')
           rect(x-13,top,Math.ceil(26*(1-left)),3,left<.27?'#fff4c1':'#ff9444')
-          this.text(o.native?.attack||o.elite?.name||'Strike',x,top-6,'#ffdeb0',11)
+          this.text(o.aim.attack||o.native?.attack||o.elite?.name||'Strike',x,top-6,'#ffdeb0',11)
         }else this.text('!',x,y-image.height-(o.hp<o.max?13:3),'#ff836f',17)
       }
       if(o.waystone){
@@ -941,6 +950,8 @@ export class View{
       }else if(o.defeat){
         const sprite=o.profile?guardianSprite(o.profile,1,o.dir):o.native?frontierSprite(o.native,1,o.dir):art(o.defeat,o.v,1,o.dir,s.r)
         paintDefeat(g,sprite,o,x,y,f)
+      }else if(o.guardShot){
+        projectile(rect,glow,{...o,shot:o.guardShot},x,y-10,t,q)
       }else if(o.shot){
         projectile(rect,glow,o,x,y-10,t,q)
       }else if(o.bolt){

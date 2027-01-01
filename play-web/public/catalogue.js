@@ -93,8 +93,9 @@ function gearPage(id) {
     id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],description:g.passive,tint:g.color,
     stats:{Slot:g.type,Rarity:g.rarity,Level:g.level,Material:mat.name,Salvage:salvageYield(g)+' '+mat.name,...lines,
       [g.skill+' level']:g.need,Source:'Drop only'},
-    source:g.source+' Each design has equal odds. Take the glowing drop to record it in your Collection.',
-    related:['guide-elites','guide-training','guide-gear','guide-loot']
+    source:g.source+(g.infernal?'':' Each design has equal odds.')+' Take the glowing drop to record it in your Collection.',
+    related:g.infernal?['creature-hell-beast','creature-night-demon','guide-night','guide-loadout','guide-loot']:
+      ['guide-elites','guide-training','guide-gear','guide-loot']
   }
   if(g.nightfire)return {
     id:'gear-'+id,name:g.name,category:'Gear',art:['gear',id],
@@ -257,13 +258,13 @@ export function guidePages() {
   add('night','Day and night',['icon','moon'],
     'Watch the clock under the region name. After sunset, keep a fire close or head for the lights of a settlement. The first light of dawn banishes the night hunters.',
     {Sunset:time(n.dusk)+'–'+time(n.hunt),Danger:time(n.hunt)+'–'+time(n.dawn),Dawn:time(n.dawn)+'–'+time(n.sunrise),Clock:'2 game minutes per second','Full day':'12 minutes of play'},
-    'Landing sites, settlements, player towns and interiors are safe from night spawns. Ordinary monsters can still guard a cave or a chest.',
-    ['guide-shelter','place-inn','station-bunk'])
+    'Landing sites, settlements and player towns prevent new night spawns. A hunter already chasing you can follow you through the gates. Go indoors or reach firelight to end the chase.',
+    ['guide-shelter','creature-night-demon','creature-hell-beast','place-inn','station-bunk'])
   add('shelter','Campfires & night demons',['entity','fire',0,0],
-    'Tap the fire shortcut (6 by default) to light a campfire. Return to its shelter to banish night demons and crawlers and reset exposure. A nearby fire across a region boundary still counts.',
+    'Tap the fire shortcut (6 by default) to light a campfire. Return to its shelter to banish night demons, crawlers and Hell Beasts and reset exposure. A nearby fire across a region boundary still counts.',
     {Fuel:'2 pieces of any wood',Protection:n.shelter+' px','Maximum glow':n.campGlow+' px','First hunter':n.grace+' seconds','Next hunter':'Every '+n.interval+' seconds',Limit:n.limit+' at once'},
     'Rain dims a fresh campfire over 18 seconds. The coals still protect you and brighten within 12 seconds of dry weather. Rest to heal and advance two hours. A selected respawn region takes priority over the fire. Your next quick fire in this area replaces the last one.',
-    ['recipe-fire','creature-night-demon','creature-night-crawler','guide-respawn'])
+    ['recipe-fire','creature-night-demon','creature-night-crawler','creature-hell-beast','guide-respawn'])
   pages.push(...combatPages())
   add('counter','Buying and selling',['icon','coin'],
     'Select a square to inspect its price and quantity. General stores buy any spare stack. Specialists pay more for their trade. Compare a sword at the weaponsmith or a wand at the arcane shop. Each trader has a separate purse. Buying refills it, selling spends it and midnight resets it.',

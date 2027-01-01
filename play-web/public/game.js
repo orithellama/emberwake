@@ -62,7 +62,9 @@ import {placeSlayerMaster} from './slayer.js'
 import {populateEncounterSite,useSiteObject,siteKill} from './encounter-sites.js'
 import {initKeepsakes,siteMarkers,caseAction,takePassage,losePurse,recoverPurse} from './keepsakes.js'
 import {trainTravel,travelPace,wardFactor,spiritStrike} from './specialist-skills.js'
-import {initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon,weaponSkills,matchedSet} from './gear.js'
+import {advancePursuit,releasePursuers} from './pursuit.js'
+import {tickTownDefense,guardDefeat,patrolFrame} from './town-defense.js'
+import {nightDemonLoot,initGear,stats,dropGear,gearCount,crawlerLoot,gearInfo,materials,maxMana,capMana,drawStyle,drawnStyle,wieldingWand,weaponStyles,weaponStyle,equippedWeapon,weaponSkills,matchedSet} from './gear.js'
 import {initPack,settlePack,packFull,fitsPack,populateLoot,placeLoot,takeLoot} from './pack.js'
 import {talk,roam,restoreResidents} from './town.js'
 import {trophies,threatened} from './bosses.js'
@@ -311,6 +313,7 @@ export class Game{
   }
   refreshEstate(){refreshEstate(this)}
   get zone(){return this.current}
+  get patrol(){return patrolFrame(this)}
   get player(){return this.s}
   get ground(){
     const z=this.zone
@@ -396,6 +399,7 @@ export class Game{
   loadArea(announce=true){
     const s=this.s
     this.blockedUntil=0
+    releasePursuers(this)
     this.current=this.at(s.i,s.j,s.inside)
     siteMarkers(this)
     if(this.current.shop)dressCitizens(this.current,s.threshold)
@@ -1031,6 +1035,7 @@ export class Game{
   }
   defeat(enemy,assisting=false){
     if(enemy.gone)return
+    if(enemy.guarded>=enemy.max/2)return guardDefeat(this,enemy)
     if(enemy.kind==='cow')return harvestCow(this,enemy)
     siteKill(this,enemy)
     if(enemy.wildDanger||enemy.ambush!=null)expeditionKill(this,enemy)
@@ -1103,6 +1108,7 @@ export class Game{
     if(finishDelve(this)&&this.victory){
       this.victory.body=this.victory.body.replace('Clear every enemy to earn a Scroll of Escape.','')+'\n\n100% cleared · Scroll of Escape dropped. Pick it up, then open Dungeons.'
     }
+    if(enemy.nightborn)nightDemonLoot(this,enemy,groundLoot)
     this.emit('save')
     if(legendary){
       this.sound('level')
@@ -1151,27 +1157,21 @@ export class Game{
       if(!flying&&sweep&&hitsBase(z,s.x,s.y,x,y,true))return
       if(!flying&&hitsBase(next,s.x-W*dx,s.y-H*dy,x-W*dx,y-H*dy,sweep))return
       // Continuous travel should not reset a chase or grant invulnerability.
-      // Transfer the live actors, retaining their original loot IDs.
+      this.living?.flush?.(this)
+      // Night hunters belong to this encounter. Public enemies instead
+      // keep their permanent spawn and are projected into the new frame.
       const safe=next.estateName||wards.includes(next.type)||next.type==='harbor'
-      if(!safe){
-        const chase=z.objects.filter(o=>isThreat(o)&&!o.raider&&!o.native?.lair&&!o.raid&&!o.retinue&&!o.guardPost&&o.ambush==null&&o.alert>this.time&&distance(o,s)<74)
-        for(const e of chase){
-          // Never move one player's copy of a shared spawn into a second
-          // room. Its position, damage and timer belong to its home tile.
-          if(this.living?.shared?.(this,e))continue
-          z.objects.splice(z.objects.indexOf(e),1)
-          next.objects=next.objects.filter(o=>o.id!==e.id)
-          e.x-=W*dx;e.y-=H*dy
-          e.homeX=Math.min(W/2-24,Math.max(24-W/2,e.x))
-          e.homeY=Math.min(H/2-24,Math.max(24-H/2,e.y))
-          // Cancel a stale aim at the seam, but keep a crawler's rolled recovery.
-          if(!e.crawler||e.state!=='wait'){e.state=e.pose='';e.ready=this.time+.32}
-          next.objects.push(e)
-        }
+      for(const e of z.objects.filter(o=>o.nightborn&&!o.gone&&distance(o,s)<240)){
+        z.objects.splice(z.objects.indexOf(e),1)
+        e.x-=W*dx;e.y-=H*dy
+        e.homeX-=W*dx;e.homeY-=H*dy
+        e.pursuit=true
+        next.objects.push(e)
       }
       this.jump(s.i+dx,s.j+dy,x-W*dx,y-H*dy)
+      advancePursuit(this,true)
       this.wet=wet;this.hurt=hurt
-      this.fx=fx.filter(o=>!o.zones&&(!safe||!o.bolt))
+      this.fx=fx.filter(o=>!o.zones&&!o.guardShot&&(!safe||!o.bolt))
       for(const o of this.fx){
         o.x-=dx*W;o.y-=dy*H
         if(o.fromX!=null){o.fromX-=dx*W;o.fromY-=dy*H}
@@ -1269,6 +1269,7 @@ export class Game{
           dx:this.face[0],dy:this.face[1],foot:this.foot,mounted})
       }
     }
+    advancePursuit(this)
     tickChapter(this,dt)
     updateNight(this,dt)
     tickCamp(this)
@@ -1277,6 +1278,7 @@ export class Game{
     if(z.cavern&&tickCavern(this)||tickVents(this))return
     tickEcology(this,dt)
     if((s.skullUntil||this.cityWatch)&&tickWatch(this))return
+    tickTownDefense(this,dt)
     if(advanceBolts(this,dt)&&this.takeHit(this.lastBolt.damage??8,'bolt'))return
     for(const e of z.objects){
       if(e.gone)continue
@@ -1298,7 +1300,7 @@ export class Game{
         // Evading a pursuing foe still counts as fighting. A nearby duel
         // between factions does not put a bystander into combat.
         if(!e.rival&&(e.alert>this.time||e.state==='windup'||e.state==='rush'))adv.engage(this)
-        const move=e.crawler?crawlerAttack:e.native||moves[e.kind]
+        const move=e.native||(e.crawler?crawlerAttack:moves[e.kind])
         // Only slimes hurt on contact. All other attacks can be crossed
         // safely during their warning and countered during recovery.
         const damage=hit?move.damage:dist<12?move.contact:0

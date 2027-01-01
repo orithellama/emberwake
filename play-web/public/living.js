@@ -1,3 +1,4 @@
+import {releaseFoe} from './pursuit.js'
 // Only the open map and ordinary caves are public. Story encounters, farms,
 // placed objects and personal vaults belong to their original save.
 import {monsters,resources,zoneKey} from './world.js'
@@ -11,10 +12,10 @@ export const areaKey=(g,z=g.zone)=>[g.s.seed,g.s.frontier??'home',z.key].join(':
 // Visible tiles in every direction, including corners.
 // Derive this from the packet's origin, since the player may already have
 // moved by the time it arrives. Never generate terrain just to subscribe.
-export function nearbyAreas(area){
+export function nearbyAreas(area,radius=1){
   const [seed,planet,r,i,j,inside]=area.split(':')
   const cells=new Set()
-  if(!inside)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+  if(!inside)for(let dx=-radius;dx<=radius;dx++)for(let dy=-radius;dy<=radius;dy++){
     if(!dx&&!dy)continue
     const key=zoneKey(r,Number(i)+dx,Number(j)+dy)
     cells.add([seed,planet,key].join(':'))
@@ -50,7 +51,7 @@ export function population(g,z=g.zone){
   indexed.set(z,spawns)
   if(z.inside&&z.inside!=='cave'||z.depth||z.shop||z.cabin||z.moon)return spawns
   for(const o of z.objects){
-    if(!o.id||o.story||o.placed||o.incident||o.bed||o.raid||o.guardPost||o.nightborn||
+    if(o.roam||!o.id||o.story||o.placed||o.incident||o.bed||o.raid||o.guardPost||o.nightborn||
        o.ambush!=null||o.wildDanger||o.retinue||o.boss||o.profile||o.champion||o.native?.lair)continue
     // Settlement rebuilds shallow-copy the zone, including existing stumps.
     const known=byObject.get(o)
@@ -74,7 +75,7 @@ export function population(g,z=g.zone){
   return spawns
 }
 
-export const sharedSpawn=(g,o)=>population(g).get(o.id)?.o===o
+export const sharedSpawn=(g,o)=>population(g,o.roam?.origin).get(o.id)?.o===o
 
 // Render-only previews may be generated on one machine alone. Commit any
 // personal save cleanup only when both simulations enter the tile.
@@ -96,6 +97,7 @@ export function setAbsent(g,z,spawn,down){
     sightings.delete(o)
     if(down)o.gone=true
     else{
+      if(o.roam)releaseFoe(g,o)
       // Preserve object identity and ordering for server-replayed pointer targets.
       for(const key of Object.keys(o))delete o[key]
       Object.assign(o,spawn.base)
@@ -118,6 +120,7 @@ export function observe(o,t,action){
     if(o.observing){
       sightings.delete(o)
       o.observing=false
+      delete o.patrol
       o.aim=null
       o.state=o.pose=''
       o.ready=t+.2
@@ -126,6 +129,7 @@ export function observe(o,t,action){
     return
   }
   o.observing=true
+  o.patrol=action.patrol
   o.facing=action.facing
   o.pose=action.pose
   o.state=action.state
@@ -202,12 +206,16 @@ export function surfaceReplica(clock=()=>performance.now()){
         sent.set(s,{hp,x,y})
       }
     }
+    for(const o of g.pursuers||[]){
+      const spawn=population(g,o.roam.origin).get(o.id)
+      if(spawn)sent.set(spawn,{hp:o.hp,x:o.x-o.roam.dx,y:o.y-o.roam.dy})
+    }
     return {zone:g.zone,sent,retired}
   }
   function apply(g,z,packet,baseline,primary=false){
     if(!packet)return
     if(primary||z!==g.zone)setWorldBoss(g,packet.invasion,z)
-    const sent=baseline?.zone===z?baseline.sent:null
+    const sent=baseline?.zone===g.zone?baseline.sent:null
     const spawns=population(g,z)
     const now=clock()
     for(const [id,s] of spawns)setAbsent(g,z,s,packet.down.has(id))
@@ -215,12 +223,14 @@ export function surfaceReplica(clock=()=>performance.now()){
     // Never let it steer an active battle or change the player's event.
     if(z===g.zone&&!primary)return
     if(z===g.zone)g.starfall=packet.starfall
-    for(const [id,hp,x,y,action] of packet.foes){
+    for(const [id,hp,x,y,action,guarded=0] of packet.foes){
       const entry=spawns.get(id)
       if(!entry?.mob||entry.down)continue
       const o=entry.o,prior=sent?.get(entry)
-      if(z!==g.zone){
+      o.guarded=guarded
+      if(z!==g.zone&&!o.roam){
         o.hp=hp;o.x=x;o.y=y
+        observe(o,g.time,action)
         continue
       }
       if(hp!==prior?.hp){
@@ -231,7 +241,8 @@ export function surfaceReplica(clock=()=>performance.now()){
       // movement, including the first frame after a change of target.
       const predicted=!action&&!o.observing&&prior&&!prior.down&&Math.hypot(prior.x-x,prior.y-y)<=1.5
       observe(o,g.time,action)
-      if(!predicted&&Math.hypot(o.x-x,o.y-y)>1.5){o.x=x;o.y=y}
+      const u=x+(o.roam?.dx||0),v=y+(o.roam?.dy||0)
+      if(!predicted&&Math.hypot(o.x-u,o.y-v)>1.5){o.x=u;o.y=v}
       if(action)trackObserver(o,now)
     }
   }
@@ -261,9 +272,9 @@ export function surfaceReplica(clock=()=>performance.now()){
     if(nearby){
       if(center!==area){
         center=area
-        neighbors=nearbyAreas(area)
+        neighbors=nearbyAreas(area,2)
       }
-      for(const key of neighbors)remember(key,nearby[key],baseline,packet.starfall)
+      for(const key of neighbors)if(nearby[key]||records.has(key))remember(key,nearby[key],baseline,packet.starfall)
     }
     remember(area,packet,baseline,packet.starfall)
     for(const z of g.zones.values()){
@@ -275,7 +286,10 @@ export function surfaceReplica(clock=()=>performance.now()){
     }
   }
   const hooks={
-    shared:sharedSpawn,preview,
+    shared:sharedSpawn,preview,locate:population,
+    visiting(g,key,x,y,reach){
+      return records.get(areaKey(g,{key}))?.foes.some(([,hp,u,v])=>hp>0&&Math.hypot(x-u,y-v)<=reach)
+    },
     enter(g){
       activateSpawns(g)
       for(const {mob,o} of population(g).values())if(mob)sightings.delete(o)
@@ -284,12 +298,13 @@ export function surfaceReplica(clock=()=>performance.now()){
       g.starfall=!!records.get(areaKey(g))?.starfall
     },
     retire(g,o){
-      const spawn=population(g).get(o.id)
+      const z=o.roam?.origin||g.zone
+      const spawn=population(g,z).get(o.id)
       if(spawn?.o!==o)return false
-      const row=record(areaKey(g))
+      const row=record(areaKey(g,z))
       row.down.add(o.id)
       row.predicted.set(o.id,++retired)
-      setAbsent(g,g.zone,spawn,true)
+      setAbsent(g,z,spawn,true)
       return true
     }
   }

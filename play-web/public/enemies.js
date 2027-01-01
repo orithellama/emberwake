@@ -1,8 +1,8 @@
 import {hitsBase} from './obstacles.js'
 import {clearGallery} from './caverns.js'
-import {walkable} from './art/terrain.js'
-import {distance,hash,monsters,W,H} from './world.js'
+import {distance,hash,monsters} from './world.js'
 import {bloomEnemies} from './bloomreach-enemies.js'
+import {enemyStep,pursuitSight} from './pursuit.js'
 
 // Target snapshots stay fixed after a warning, so a well-timed dodge works.
 export const moves={
@@ -12,39 +12,48 @@ export const moves={
   wraith:{attack:'Phantom fan',damage:13,delay:.66,range:120,rest:1.21,bolt:132,reach:184,spread:.36,flies:true,pace:38,color:'#c88aff'},
   ...bloomEnemies
 }
+// Night hunters scale at spawn. Warning times and hit areas stay the same
+// at every level, so the same sidestep or parry still works late in a run.
+export const nightDemonAttack=Object.freeze({
+  name:'Night demon',shape:'demon',attack:'Cinder rush',mark:'Ember strike',
+  hp:164,realmHP:26,levelHP:18,levelHit:1.75,
+  damage:24,delay:.64,speed:268,range:138,rest:1.04,followUp:.8,aftershock:30,hitRadius:18,color:'#ff5772',pace:61
+})
 export const crawlerAttack=Object.freeze({
-  range:138,radius:34,damage:30,windup:1.1,minRest:2.4,maxRest:5.6
+  name:'Night crawler',shape:'crawler',attack:'Ground slam',color:'#ff7059',
+  hp:270,realmHP:55,levelHP:26,levelHit:2,
+  range:138,radius:34,damage:30,windup:1.1,minRest:1.9,maxRest:3.7,pace:53
+})
+export const hellBeastAttack=Object.freeze({
+  name:'Hell Beast',shape:'hellBeast',attack:'Hell charge',mark:'Hellfire cross',
+  hp:620,realmHP:105,levelHP:58,levelHit:2.65,
+  damage:35,delay:.76,speed:315,range:166,rest:1.45,followUp:1,aftershock:32,hitRadius:22,color:'#ff912a',pace:70,
+  cross:true,flanks:{offset:55,radius:17}
 })
 function move(game,e,x,y){
-  const z=game.zone
-  if(!walkable(x,y,z.seed,z.inside,z)){
-    // Chasing a courier across a streaming edge can start outside this
-    // window. Permit the pursuer to re-enter, but never move farther out.
-    const excess=(a,b)=>Math.max(0,Math.abs(a)-W/2+1)+Math.max(0,Math.abs(b)-H/2+1)
-    if(!z.continent||z.inside||excess(x,y)>=excess(e.x,e.y))return false
-  }
-  if(!(e.native||moves[e.kind])?.flies){
-    if(hitsBase(z,e.x,e.y,x,y,false,1))return false
-  }
-  e.x=x;e.y=y
-  return true
+  return enemyStep(game,e,x,y,(e.native||moves[e.kind])?.flies)
 }
 
-function windup(e,p,t,ux,uy,d,second=false){
+function windup(e,p,t,ux,uy,d,second=false,third=false){
   if(!d){ux=e.facing===3?-1:1;uy=0}
   e.lookX=ux;e.lookY=uy;e.facing=ux>0?1:3
   const a=e.aim={x:ux,y:uy,length:Math.min(p.range+8,d+(e.kind==='slime'?3:23)),second}
   // Wounded lair keepers close the gaps in the first pattern. Rotate
   // only when the new warning starts, never while the player dodges.
-  const turn=second&&(p.rotate||p.lair&&e.hp<e.max/2)
+  const turn=second&&(p.rotate||p.lair&&e.hp<e.max/2||e.hellBeast&&third)
   const alternate=e.swings%2===1
   if(second&&p.aftershock){
-    a.length=0
+    // A night hunter marks the courier's new position when it lands.
+    // Once the ring appears, it stays put even if the courier moves.
+    a.length=p.mark?Math.min(d,p.range):0
+    if(p.mark)a.attack=p.mark
     a.radius=p.aftershock
   }
   if(p.radius){
     a.length=e.kind==='sporecap'?0:d
     a.radius=p.radius
+  }
+  if(a.radius){
     // Keep satellite impacts relative to the attack origin, just like the
     // main circle. The renderer and hit test use this same snapshot.
     if((p.cross||alternate)&&p.flanks){
@@ -98,7 +107,7 @@ function burst(game,e,p,x,y){
 }
 
 function crawl(game,e,dt){
-  const {s,time:t}=game,p=crawlerAttack
+  const {s,time:t}=game,p=e.native||crawlerAttack
   e.alert=t+4
   if(e.state==='windup'){
     if(t<e.until)return false
@@ -125,7 +134,7 @@ function crawl(game,e,dt){
     e.state=e.pose='windup';e.windup=t;e.until=t+p.windup
     game.sound('bow')
   }else if(d>30){
-    const step=dt*(39+2*s.r)*(e.blood?1.18:1)*(e.chilledUntil>t?.52:1)
+    const step=dt*(p.pace+2*s.r)*(e.blood?1.18:1)*(e.chilledUntil>t?.52:1)
     if(!move(game,e,e.x+ux*step,e.y+uy*step))move(game,e,e.x-uy*step,e.y+ux*step)
   }
   return false
@@ -169,10 +178,8 @@ export function steer(game,e,dt,playerDistance){
   e.idleTime=0
   const toX=target.x-e.x,toY=target.y-e.y
   const ux=toX/(d||1),uy=toY/(d||1)
-  const harbor=game.zone.type==='harbor',anger=e.alert>t
-  const sneaking=s.adventure?.stealth&&!anger&&!e.nightborn
-  const rear=(e.lookX??(e.facing===3?-1:1))*ux+(e.lookY||0)*uy<-.15
-  const active=!!e.rival||d<(sneaking?(rear?11:35):harbor?56:anger?198:p.sight??(e.kind==='wraith'?133:113))
+  const harbor=game.zone.type==='harbor'&&!e.pursuit,anger=e.alert>t
+  const active=!!e.rival||d<pursuitSight(game,e,p)
   // An unaware sentry looks along its patrol, rather than tracking a
   // hidden courier behind it. The same vector is used by backstabs.
   if(active&&e.state!=='windup'&&e.state!=='rush'){
@@ -198,9 +205,9 @@ export function steer(game,e,dt,playerDistance){
       game.sound(e.kind==='thornling'?'bow':'staff')
     }else if(p.pulse||a.second&&p.aftershock){
       const hit=burst(game,e,p,e.x+a.x*a.length,e.y+a.y*a.length)
-      const third=p.lair&&p.tier===4&&e.hp<e.max/2&&a.second&&!a.third
+      const third=(e.hellBeast||p.lair&&p.tier===4)&&e.hp<e.max/2&&a.second&&!a.third
       if(p.followUp&&(!a.second||third)&&d<=p.range){
-        windup(e,p,t,ux,uy,d,true)
+        windup(e,p,t,ux,uy,d,true,third)
         e.aim.third=!!third
       }else recover(e,p,t)
       return hit
@@ -217,7 +224,11 @@ export function steer(game,e,dt,playerDistance){
     e.pose='rush'
     // Finish on the marked landing, independent of the render rate.
     const step=e.aim.length==null?(p.speed+s.r*8)*dt:Math.max(0,e.aim.length*k-(e.traveled||0))
-    const ok=move(game,e,e.x+e.aim.x*step,e.y+e.aim.y*step)
+    const {x:dx,y:dy}=e.aim,x=e.x,y=e.y
+    // Sample the charge through cover even if one frame spans the rush.
+    const parts=e.nightborn?Math.max(1,Math.ceil(step/5)):1
+    let ok=true
+    for(let i=1;i<=parts&&ok;i++)ok=move(game,e,x+dx*step*i/parts,y+dy*step*i/parts)
     e.traveled=(e.traveled||0)+step
     if(e.kind==='slime')e.lift=Math.sin(Math.PI*k)*11
     if(e.kind==='bat')e.lift=-Math.sin(Math.PI*k)*4
@@ -239,6 +250,12 @@ export function steer(game,e,dt,playerDistance){
       game.fx.push({dust:true,x:e.x,y:e.y,ttl:.26,life:.26})
       if(p.radius)return ok&&burst(game,e,p,e.x,e.y)
     }
+    if(e.nightborn&&p.hitRadius){
+      // Only the traversed part of the lane deals damage.
+      const traveled=(e.x-x)*dx+(e.y-y)*dy
+      const along=Math.max(0,Math.min(traveled,(s.x-x)*dx+(s.y-y)*dy))
+      return (ok||traveled>0)&&Math.hypot(s.x-x-dx*along,s.y-y-dy*along)<p.hitRadius
+    }
     return ok&&!p.radius&&distance(s,e)<(p.hitRadius??(e.kind==='demon'?20:16))
   }
   if(e.state==='wait'&&t>=e.until)e.state=''
@@ -247,13 +264,17 @@ export function steer(game,e,dt,playerDistance){
     e.ready=t+.15+e.phase*.06
     if(!harbor)rally(game,e,68)
   }
+  // Keep chasing for a few seconds after losing sight. This refreshes
+  // the alert without restarting the first attack or rallying every tick.
+  if(active&&!harbor&&!e.rival&&!e.story&&!e.native?.lair&&!e.boss&&!e.profile&&!e.champion)
+    e.alert=Math.max(e.alert||0,t+3.1)
   if(active&&!harbor&&!e.rival&&e.hp<e.max){
     if(!e.called&&(e.elite?.name==='Warden'||e.raider?.leader&&e.hp<e.max*.65)){
       e.called=true
       rally(game,e,176)
       game.pop(e,'Rally!','#ffc564')
     }
-    if((e.elite||e.native)&&!p.lair&&!e.story&&!e.champion&&!e.incident&&!e.fled&&e.hp<.3*e.max&&
+    if((e.elite||e.native)&&!e.nightborn&&!p.lair&&!e.story&&!e.champion&&!e.incident&&!e.fled&&e.hp<.3*e.max&&
       (!e.raider||p.family==='bandit'||p.family==='pirate')){
       e.fled=true
       e.retreatUntil=t+1.15
@@ -265,7 +286,7 @@ export function steer(game,e,dt,playerDistance){
     windup(e,p,t,ux,uy,d)
     return false
   }
-  const pace=dt*(active?(p.pace??34)+s.r*2.7:11)*(e.blood?1.18:1)*(e.chilledUntil>t?.52:1)*(e.elite?.name==='Fleetfoot'?1.35:1)
+  const pace=dt*(active?(p.pace??34)+s.r*2.7:e.returning?38:11)*(e.blood?1.18:1)*(e.chilledUntil>t?.52:1)*(e.elite?.name==='Fleetfoot'?1.35:1)
   let dx=ux,dy=uy
   if(!active){
     const a=t*.66+e.phase
@@ -285,7 +306,8 @@ export function steer(game,e,dt,playerDistance){
     dy=uy*.8+ux*.6*e.flankSide
   }
   if(dx||dy){
-    if(!move(game,e,e.x+dx*pace,e.y+dy*pace))move(game,e,e.x-dy*pace,e.y+dx*pace)
+    if(!move(game,e,e.x+dx*pace,e.y+dy*pace)&&!move(game,e,e.x-dy*pace,e.y+dx*pace))
+      move(game,e,e.x+dy*pace,e.y-dx*pace)
   }
   return false
 }

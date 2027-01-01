@@ -17,8 +17,8 @@ import { currencyNames } from './currency.js'
 import { stations } from './orbit.js'
 import { upgradePaths } from './upgrades.js'
 import { items, recipes, skills } from './game.js'
-import { nightRules, crawlerHP } from './night.js'
-import { crawlerAttack, moves } from './enemies.js'
+import { nightRules, hunterStats } from './night.js'
+import { crawlerAttack, nightDemonAttack, hellBeastAttack, moves } from './enemies.js'
 import { bloomEnemies } from './bloomreach-enemies.js'
 import { frontierPacks, seams, cavePacks } from './frontier-ecology.js'
 import {bestiary,ranges} from './wildlife.js'
@@ -167,24 +167,36 @@ function creatures(add){
       HP:String(e.hp),Realms:worlds[0].name,Attack:e.attack,Range:e.range+' px',
       Warning:e.delay+' s',Recovery:e.rest+' s',Contact:0,Hit:e.damage,...extra,Reward:'18 Combat XP and 2 crowns'})
   }
-  add('creature-night-demon','Night demon','Creatures',sprite('demon',3,3),'Exposed wilderness in every realm · '+huntingHours,
-    'A violet flash marks a hunter rising in the dark. Dodge its rush and the blast that follows, or step within '+nightRules.shelter+' pixels of a campfire to dispel the pack. Towns, landing sites, homesteads and interiors also end the hunt. A deployed generator also provides shelter. Every fourth night the blood moon calls up to five faster hunters with 16 extra HP.',
-    {Difficulty:'High',HP:health('demon'),Realms:regions,
+  const hunt='Exposed wilderness in every realm · '+huntingHours
+  const nightStats=p=>({
+    HP:worlds.map((_,r)=>hunterStats(p,r).hp).join(' / '),Realms:regions,
+    Scaling:'Per courier level above 1 at spawn · +'+p.levelHP+' HP and +'+p.levelHit+' damage, rounded',
+    Attack:p.attack,Range:p.range+' px',Warning:(p.windup??p.delay)+' s',Contact:0,Hit:p.damage,
+    ...(p.mark?{'Follow-up':p.mark,'Second warning':p.followUp+' s','Blast radius':p.aftershock+' px',Recovery:p.rest+' s'}:{})
+  })
+  add('creature-night-demon','Night demon','Creatures',sprite('demon',3,3),hunt,
+    'Sidestep the marked lane. When the demon lands, it marks your new position for a blast. Walk out of the ring and counter while it recovers. Cover stops the charge and cancels the blast. A fire or generator within '+nightRules.shelter+' pixels dispels the pack. Every fourth night the blood moon calls up to five faster hunters with 16 extra HP.',
+    {Difficulty:'High',...nightStats(nightDemonAttack),
       Dusk:clock(nightRules.dusk),Hunt:huntingHours,Sunrise:clock(nightRules.sunrise),
       'First hunter':nightRules.grace+' seconds of exposure',Interval:nightRules.interval+' seconds',Limit:nightRules.limit,
-      Attack:moves.demon.attack,Range:moves.demon.range+' px',Warning:moves.demon.delay+' s',
-      'Second warning':moves.demon.followUp+' s','Blast radius':moves.demon.aftershock+' px',Contact:0,Hit:moves.demon.damage})
+      Drops:'Mana potion and Pyrestone · 1 in 8 each'}).related=['creature-hell-beast','creature-night-crawler','guide-shelter']
   const slam=crawlerAttack
-  add('creature-night-crawler','Night crawler','Creatures',sprite('crawler'),'Exposed wilderness in every realm · '+huntingHours,
+  add('creature-night-crawler','Night crawler','Creatures',sprite('crawler'),hunt,
     'The third hunter is a crawler, or the second during a blood moon. Only one hunts at a time. Its slam marks your position and strikes once. Step outside the circle or face the crawler and parry just before impact. Watch for the next warning because the pause changes after each strike. Campfire shelter and dawn dispel it.',
-    {Difficulty:'Elite',HP:worlds.map((_,r)=>crawlerHP(r)).join(' / '),Realms:regions,
-      Scaling:'+12 HP per courier level above 1, +16 HP on a blood moon',
-      Attack:'Ground slam',Range:slam.range+' px',Radius:slam.radius+' px',Warning:slam.windup+' s',
-      Recovery:slam.minRest+'–'+slam.maxRest+' s, random',Contact:0,Hit:slam.damage,
+    {Difficulty:'Elite',...nightStats(slam),Radius:slam.radius+' px',
+      Recovery:slam.minRest+'–'+slam.maxRest+' s, random',
       Reward:'65 Combat XP, 25 Hunting XP and 2 crowns',
       Legendary:'1 in 1,000 per kill · Fire of the Night Sword, Staff, Gun or Bow'})
+  add('creature-hell-beast','Hell Beast','Creatures',sprite('hellBeast'),hunt,
+    'A horned beast with a burning heart can replace a night demon. Sidestep its charge, then leave the center ring through a gap between the four smaller circles. Below half health it marks another cross at your new position. Wait for the second blast before attacking. A perfect parry interrupts the sequence.',
+    {Difficulty:'Rare',...nightStats(hellBeastAttack),
+      Chance:'1 in '+nightRules.hellBeastOdds.toLocaleString('en-US')+' per ordinary night demon spawn',
+      'Outer rings':'4 × '+hellBeastAttack.flanks.radius+' px radius',
+      Drops:'3 Pyrestone, 1 mana potion and 1 Eclipse pearl',
+      Infernal:'Staff of Hell and Hellgun · independent 1 in 1,000 chance each'})
+    .related=['gear-7296','gear-7297','creature-night-demon','guide-shelter']
   add('creature-danger','Wilderness difficulty','Creatures',icon('skull'),'Open country and the buried roads',
-    'Use M → Train to compare the four veteran ranks and pin a hunting ground. A startled monster alerts others within 68 pixels. Pursuers can cross into the next wilderness region. Lose them by reaching a settled district. An attack targets the position you occupied when its warning began.',
+    'Use M → Train to compare the four veteran ranks and pin a hunting ground. A startled monster alerts others within 68 pixels. Pursuers can follow you into town. An attack targets the position you occupied when its warning began.',
     {'Wild HP':'+3 per four zones from landing, up to +15','Depth HP':'+5 per floor for regular monsters','Damage':'+2 per realm after Bloomreach, plus 1 per two floors',
       'Veteran ranks':ranks.map(rank=>rank.distance).join(', ')+' regions from landing',
       'Veteran HP':ranks.map(rank=>'+'+rank.hp).join(', '),'Veteran hit':ranks.map(rank=>'+'+rank.damage).join(', '),
@@ -282,7 +294,7 @@ function buildingsAndFacilities(add){
     ['still','Vacuum still','relay','Vesper · Northwest of the plaza','Draw a vial of Dark Matter from the still. Each realm has its own collection day.','1 Dark Matter per day'],
     ['spire','Vesper skyline','spire','Edges of the lunar plaza','Read the transmission reflected in the windows. The towers surround the still, relay and dock.','6 viewing points'],
     ['exchange','Lunar exchange','shrine','Vesper · Southeast plaza','Compare exchange rates, order forge stock or sign up for better prices. Your ship also has an exchange.','Regional currencies and Dark Matter'],
-    ['fire','Campfire','fire','Settlements, landing sites and expedition floors 2 and 4','Stand within '+nightRules.shelter+' pixels to dispel night demons and crawlers. Ordinary monsters still attack. Rest for two hours to restore health, stamina and mana and set your checkpoint. Bring a fresh fish to cook.','2 heartwood · Firelight reaches up to '+nightRules.campGlow+' pixels'],
+    ['fire','Campfire','fire','Settlements, landing sites and expedition floors 2 and 4','Stand within '+nightRules.shelter+' pixels to dispel night demons, crawlers and Hell Beasts. Ordinary monsters still attack. Rest for two hours to restore health, stamina and mana and set your checkpoint. Bring a fresh fish to cook.','2 heartwood · Firelight reaches up to '+nightRules.campGlow+' pixels'],
     ['waystone','Waystone','shrine','Town squares and wilderness shrines','Light a stone to set the landing point for its region. From safe ground outdoors, teleport only to lit stones or Recall to your parked ship. Both share a 24 real minute recharge. Find paid caravans, sailing links and Agility shortcuts in Map → Places → Routes.','28 XP on discovery'],
     ['seal','Survey shrine seal','shrine','Survey planets · Caves and vaults','On a survey planet, find the local survey log in the village. Solve the cave shrine first and then the vault shrine to wake the local guardian. A wrong answer reveals a hint.','25 XP per seal'],
     ['chest','Treasure chest','chest','Wilderness, dungeons and landing sites','Inspect a chest to collect supplies and gear. A ship scanner improves each future haul. The three story chests in each realm also hold keepsakes.','7 crowns, 1 tonic, 1 aether and 12 XP before bonuses'],

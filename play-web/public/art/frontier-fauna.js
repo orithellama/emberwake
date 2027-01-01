@@ -1,5 +1,5 @@
 import {roamer} from './roaming.js'
-import {surface,hitFlash} from './actors.js'
+import {actor,surface,hitFlash} from './actors.js'
 import {wildSprite} from './wild-monsters.js'
 import {raiderSprite} from './raiders.js'
 
@@ -8,6 +8,11 @@ import {raiderSprite} from './raiders.js'
 const cache=new Map(),skins=new WeakMap()
 let nextSkin=0
 const {round,sin,cos,PI}=Math
+function remember(key,image){
+  if(cache.size>=768)cache.delete(cache.keys().next().value)
+  cache.set(key,image)
+  return image
+}
 
 // Draw one family per skeleton. Native colors carry through the eyes,
 // charge flares, projectile trails and nameplates on each world.
@@ -23,6 +28,9 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
     return image
   }
   const {color:c,shade:d,shape,crest}=native
+  // Level-scaled hunters share their original animation sheets.
+  if(shape==='demon'||shape==='crawler'||shape==='hellBeast')
+    return remember(key,actor(shape,0,f,dir,action||'chase'))
   const large=shape==='giant'||shape==='mammoth'
   // Leave headroom for antlers and wing tips without moving the foot origin.
   const canvas=native.family==='dragonZombie'?surface(59,52,left,true,2,5):native.yield?surface(31,19,left):
@@ -323,9 +331,7 @@ export function frontierSprite(native,frame=0,dir=1,pose=''){
   if(action==='stun')spark(19+round(6*sin(t)),4+pulse)
   const image=native.lair?crowned(finish(),native,f,wind):finish()
   if(action==='hit')hitFlash(image,f)
-  if(cache.size>=768)cache.delete(cache.keys().next().value)
-  cache.set(key,image)
-  return image
+  return remember(key,image)
 }
 
 // A floating crown and orbiting embers distinguish the lair ruler from its

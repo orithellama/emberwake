@@ -62,8 +62,8 @@ export function prepareHunt(game,z){
   }
   if(spawns.length)cohorts.set(z,spawns)
 }
-export function retire(game,o){
-  if(game.living?.retire(game,o))return
+export function retire(game,o,options){
+  if(game.living?.retire(game,o,options))return
   if(resources.includes(o.kind)){
     trackHarvest(game.s,game.zone,o)
     invalidateStreets(game.zone)

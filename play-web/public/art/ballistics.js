@@ -47,6 +47,13 @@ export function projectile(rect,glow,f,x,y,t,q=2){
   if(reduced?.matches){q=1;t=0}
   const pulse=t*28
   const travelled=Math.max(0,(f.ttl-f.life)*(f.shot.speed||0))
+  // Keep the spell school's centre intact between two ember trails.
+  if(f.shot.burn==='infernal'){
+    for(let i=2;i<Math.min(travelled,q>1?24:10);i+=2){
+      const spread=4+Math.sin(i*.35-pulse*.25)*1.5
+      for(const d of [-1,1])dot(-i,d*spread,i<9?2:1,i<7?'#ffed9a':i<15?'#ff982d':'#f44339')
+    }
+  }
   if(tool==='gun'){
     const rail=art.id==='rifle'
     const tint=rail?'#b8faff':color

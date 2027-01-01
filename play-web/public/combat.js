@@ -59,7 +59,7 @@ export function attack(game,preferred,special=false,quickCast=false){
   game.swing.element=element
   if(tool==='staff')game.swing.art=art
   const color=weapon?.color||colors[element]||({bow:'#90f8ff',sword:'#ffe078',gun:'#ffb34e',staff:'#83f8ff'})[tool]
-  const burn=relic===4?'infernal':!gathering&&(art.burn||ignites(s,tool)||special&&(relic===3||relic===6))
+  const burn=relic===4?'infernal':!gathering&&(ignites(s,tool)||art.burn||special&&(relic===3||relic===6))
   // Keep a cast's sound with its projectile. The player can change their
   // weapon or prepared spell while the previous shot is still travelling.
   const cue={combat:gathering?grip:art.school||art.id,rank:art.rank||1,

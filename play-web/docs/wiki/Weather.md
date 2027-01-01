@@ -146,11 +146,11 @@ Watch the clock under the region name. After sunset, keep a fire close or head f
 - **Clock** 2 game minutes per second
 - **Full day** 12 minutes of play
 
-Landing sites, settlements, player towns and interiors are safe from night spawns. Ordinary monsters can still guard a cave or a chest.
+Landing sites, settlements and player towns prevent new night spawns. A hunter already chasing you can follow you through the gates. Go indoors or reach firelight to end the chase.
 
 ## Campfires & night demons
 
-Tap the fire shortcut (6 by default) to light a campfire. Return to its shelter to banish night demons and crawlers and reset exposure. A nearby fire across a region boundary still counts.
+Tap the fire shortcut (6 by default) to light a campfire. Return to its shelter to banish night demons, crawlers and Hell Beasts and reset exposure. A nearby fire across a region boundary still counts.
 
 - **Fuel** 2 pieces of any wood
 - **Protection** 72 px

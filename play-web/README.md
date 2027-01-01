@@ -19,7 +19,7 @@ Emberwake is a pixel-art RPG for desktop and mobile browsers. Follow Nell’s tr
 | Activity | How it plays |
 | --- | --- |
 | [Story and quests](PLAY.md#quests-dungeons-and-loot) | Follow 82 chapters across 20 worlds. Defend villages, sneak past patrols and influence five orders. Discover four endings, 40 guild quests and 125 order commissions. |
-| [My courier](PLAY.md#design-your-courier) | Choose a name and colors, earn titles and 36 mastery capes, and specialize at combat level 10. Track all 7,296 equipment designs. |
+| [My courier](PLAY.md#design-your-courier) | Choose a name and colors, earn titles and 36 mastery capes, and specialize at combat level 10. Track all 7,298 equipment designs. |
 | [Wild expeditions](PLAY.md#wild-expeditions) | Descend into a ruined keep, follow a shipwreck chart, hunt elite packs, solve a temple or help a stranded courier. Defend or rob a caravan. |
 | [Exploration](PLAY.md#explore-bloomreach) | Track hunts through mountain mist, explore caves and dive to sunken cities. Mark places on the map and teleport to explored destinations every 24 minutes. |
 | [Combat](PLAY.md#learn-a-spell-or-weapon) | Watch for windups, counter flanking packs, exploit weaknesses and inflict bleeding, poison, frost or burns. Mix swords, shields, guns, bows, crossbows, wands and staffs with 60 spells across ten schools. |
@@ -126,6 +126,7 @@ Open the LAN address printed in the terminal. The phone layout is landscape, wit
 - **Try a crossbow.** Forge one in **G → Forge** or find one as loot. Equip it to fire heavy bolts and pin a target for two seconds with Pinning shot. At Archery 6 you can also use the Iron crossbow technique with your Comet bow.
 - **Choose your fighting style.** Press **Y** to compare nine weapon techniques and 60 spells across ten schools. Each school has six Magic ranks. Prepare a spell for the hotbar (default **8**) and a special for **F** independently of your weapon. Lightning branches between enemies, Thunder also stuns, and higher Hell spells set foes alight.
 - **Hunt the night crawler.** Dodge its marked slam or parry just before impact. Each kill has a 1 in 1,000 chance to drop one of four legendary Fire of the Night weapons. These require courier level 8 and burn targets for four seconds.
+- **Face the Hell Beast.** Each ordinary night demon spawn has a 1 in 1,000 chance to bring a Hell Beast instead. Sidestep its charge and escape between the blast circles. A kill always yields three Pyrestone, a mana potion and an Eclipse pearl. The **Staff of Hell** and **Hellgun** each have an independent 1 in 1,000 chance to drop. Both require Courier 35 and either Magic 95 for the staff or Marksmanship 95 for the gun. Each hit adds 10 burn damage per second, up to 50, and refreshes the four-second burn.
 
 Levels take more XP, enemies have more health and tameable wildlife is rarer. Regional fruits and herbs have distinct uses. In **Survival → Needs**, drink water or mix a flask drink with one aether for Ion fizz to restore mana and hydration.
 
@@ -220,7 +221,8 @@ Each world seed places the four story landmarks at different bearings and distan
 Lower gravity lengthens dodges and increases walking speed. Crowns work across worlds. Earn regional money from chests, kills and every fourth tree or ore vein outside the guild. Ordinary monsters pay two crowns. Amberheart resin, Starhearts and Eclipse pearls are reserved for high-tier projects. Each rare component has a guaranteed drop after a dry spell. Check **Wallet** for exchange rates, trader seals and material crates. Distill Dark Matter at the Vesper still or earn it from guardian and vault rewards.
 
 - **Make a home.** Reach Construction 15 and use **My settlement → Pin land** to find open country. Buy a 500-crown deed and place your house at least 4,500 world pixels from any registered settlement or market borough. Place a house for 6 timber, 2 ore and 10 crowns in **Menus → My settlement**. Add up to ten more buildings per world. See [charter requirements](PLAY.md#from-tent-to-town).
-- **Survive the night.** Dusk starts at 18:00. From 20:00 until 05:00, twelve seconds outside shelter draws a night demon. More arrive every fourteen seconds, up to three. Stay within 72 pixels of fire, enter a settlement or reach the landing site to banish them. The campfire shortcut (default **6**) uses any two pieces of wood. Ordinary enemies remain dangerous.
+- **Survive the night.** From 20:00 until 05:00, the first hunter usually arrives after twelve seconds of exposure. More arrive every fourteen seconds, up to three. Blood moons draw up to five hunters at shorter intervals. Ordinary night demons have a 1 in 8 chance each to drop a mana potion and a Pyrestone.
+- **Find shelter.** Settlements and landing sites prevent new night spawns. Pursuers can follow you through the gates, where guards shoot at ordinary intruders. Guards leave Hell Beasts to you. Go indoors or get within 72 pixels of a fire or generator to banish night hunters. The campfire shortcut (default **6**) uses two pieces of wood.
 - **Investigate The Black Post.** Pin the capital from the journal, meet King Orren and trace a suspicious ledger to the east shuttle. Repair Moth before taking the shuttle to Vesper. Your decisions determine the ending and its daily reward.
 - **Explore the ship.** Press **E** near your repaired ship and choose **Board**. Visit the hold, exchange currency or sleep in your bunk to set a checkpoint.
 - **Intercept pirates.** Between planets, steer around comets and shoot the pirate escorts and flagship. Board the disabled ship, find both deck relays and reach the treasury. You can skip the encounter and land without the bounty.
@@ -317,7 +319,7 @@ Find hidden controls in the dropdown and choose **Show**. **Undo** reverses an e
 
 A mint pin takes priority over the story arrow and clears when you arrive. Use **M → Places → Save here** to name a favorite spot. From safe ground outdoors, teleport to an explored area, visited town or saved spot on an unlocked planet. Lit waystones set a landing point. Recall returns you to the ship. Map travel and Recall share a **24-minute cooldown** that runs even while the game is closed. The short-range movement skill on **T** recharges separately.
 
-The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,296 equipment designs, including 60 outfit pieces, guild gear, the four crawler drops and all 13 Mythics. Compare gear bonuses, spell costs and attack timings. The planetary guides cover the four story worlds, 16 survey worlds and the moon Vesper.
+The [illustrated wiki](http://127.0.0.1:4281/wiki.html) covers 7,298 equipment designs, including 60 outfit pieces, guild gear, the four crawler drops, both Infernal weapons and all 13 Mythics. Compare gear bonuses, spell costs and attack timings. The planetary guides cover the four story worlds, 16 survey worlds and the moon Vesper.
 
 | Guardian | Permanent trophy |
 | --- | --- |

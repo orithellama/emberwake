@@ -1,6 +1,7 @@
 import {mantle} from './heraldry.js'
 import {pastureCow} from './pasture.js'
 import {bloomActors} from './bloomreach.js'
+import {hellBeast} from './hell-beast.js'
 import {inks} from './gear.js'
 import {uniformHead} from './regalia.js'
 import {outfit,helmTint,crown,greaves,tunic,necklace,jewelry,weaponTint,fittings} from './outfit.js'
@@ -1438,6 +1439,7 @@ export function actor(kind,variant=0,frame=0,dir=0,pose='') {
     case 'wraith': return enemyPose(wraith(phase,dir,pose),pose,phase,dir);
     case 'demon': return enemyPose(demon(phase,dir,pose),pose,phase,dir);
     case 'crawler': return enemyPose(crawler(phase,dir,pose),pose,phase,dir);
+    case 'hellBeast': return enemyPose(hellBeast(creatureSurface,phase,dir,pose),pose,phase,dir,true);
     case 'guardian': return enemyPose(guardian(variant,phase,dir,pose),pose,phase,dir);
     default: return hero(0,f,dir);
   }

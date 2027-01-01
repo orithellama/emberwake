@@ -43,6 +43,7 @@ const aliases={
 }
 export function wikiArt(kind,variant=0,realm=0){
   const k=String(kind).toLowerCase()
+  if(k==='hellbeast')return actor('hellBeast',0,1,1)
   if(k==='culture'){
     const c=culture(variant<4?{r:variant}:{frontier:variant-4})
     const citizen={id:c.id,variant:c.id*29093,name:c.names[0]}

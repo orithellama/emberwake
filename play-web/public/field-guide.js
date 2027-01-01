@@ -51,8 +51,9 @@ const guides=[
   ['Survival','heart','fire','Stay fed, hydrated and warm','Open Survival with X. Use Needs to drink water or prepare a restorative drink.',[
     ['Recovery','After five minutes out of combat, recover 1% of max HP every 10 seconds, at least 1 HP. Enemy pursuit, attacks and damage restart the wait. Gathering is safe.'],
     ['Drink','Choose Survival → Needs → Water flask → Refill flask in town, aboard ship, in shallow water, in rain or near a generator. Water lowers thirst by 55. Ion fizz uses one drink and one aether to lower thirst by 80 and restore 35 mana.'],
-    ['Night','Hunters appear after 12 seconds outside firelight from 20:00 to 05:00. Light a campfire with two wood. Its default slot is 6.'],
-    ['Shelter','Stay near a fire or return to town to banish hunters. Rain dims campfires. Rest at one to heal and save a checkpoint.']
+    ['Night','Hunters appear from 20:00 to 05:00 after 12 seconds of exposure, or 8 under a blood moon. Sidestep a night demon’s charge, then leave the marked circle.'],
+    ['Hell Beast','A Hell Beast can replace a night demon. Escape between the blast circles. Below half health it can strike again. Look for the Staff of Hell and Hellgun in Collection → Night.'],
+    ['Shelter','Towns prevent new spawns. Guards shoot ordinary pursuers, but a Hell Beast can follow you past them. Go indoors or approach a fire or generator to banish hunters. Light a campfire with two wood (default slot 6). Rest there to heal and save a checkpoint.']
   ]],
   ['Tools & fishing','fish','villager','Gather and cook supplies','Use quick slots 1–8 to change tools, heal or make camp.',[
     ['Edit hotbar','Open Menus → Hotbar and choose a slot, or edit it directly with a right-click or long press. Pick an action. Choosing one already on the bar swaps the two shortcuts.'],

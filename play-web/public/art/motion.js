@@ -55,7 +55,8 @@ export function heroPose(s,action='idle',weapon=activeWeapon(s)){
   }
   if(visible!=='shield'&&worn[visible]!=null){
     const g=gearInfo(worn[visible])
-    if(g.slot===visible)key+='|weapon,'+(g.uniform!=null?'u'+g.uniform:(g.nightfire?12:g.material)+','+g.tier+','+g.rune)
+    const material=g.infernal?13:g.nightfire?12:g.material
+    if(g.slot===visible)key+='|weapon,'+(g.uniform!=null?'u'+g.uniform:material+','+g.tier+','+g.rune)
   }
   return key
 }

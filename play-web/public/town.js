@@ -167,6 +167,11 @@ function route(map, e, x, y) {
   return path
 }
 
+// Visiting patrols can use the same streets without becoming saved residents.
+export function streetRoute(zone,from,to){
+  return route(streets(zone),from,to.x,to.y).map(k=>({x:cellX(k),y:cellY(k)}))
+}
+
 const placeKey = o => o ? o.id ?? [o.kind,o.x,o.y].join('/') : null
 function resume(game, e, p, map) {
   const key = e.id && walkKey(game.zone,e)

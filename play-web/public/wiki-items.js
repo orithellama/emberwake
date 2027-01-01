@@ -72,7 +72,7 @@ export const supplies = {
   potion: [14,'A corked bottle of concentrated mushroom broth. A quick drink can turn a losing fight.',
     'Brew a tonic, open chests, buy one at market or defeat every seventh foe.',{Healing:'36 HP','Default slot':4}],
   manaPotion: [20,'Aether gives the blue infusion its glow. Drink from your backpack or a quick slot. At full mana you keep the bottle.',
-    'Buy at a general store or brew in Craft → Camp with one Aether and two Sunleaf or other native flowers.',{Mana:'40% of maximum MP, rounded up',Limit:'Missing mana'}],
+    'Buy at a general store or brew in Craft → Camp with one Aether and two Sunleaf or other native flowers. A night demon has a 1 in 8 chance to drop one. A Hell Beast always drops one.',{Mana:'40% of maximum MP, rounded up',Limit:'Missing mana'}],
 }
 const recipeNotes = {
   ...Object.fromEntries(brews.map(r=>[r.id,['Steep local produce with one mushroom to make a tonic without flowers. This recipe always makes one dose.',{Output:'1 tonic'}]])),
@@ -149,6 +149,7 @@ export function itemPages() {
     const node=id==='ore'?{id,index:0,node:'ore',name:items.ore}:crops.get(id)
     const links=node?harvestLinks(id,node.node):id==='crystal'?['guide-refining','item-ore','recipe-manaPotion']:
       ['recipe-'+id,'guide-potions','guide-hotbar',...(id==='potion'?brews.map(recipePage):['adventure-stamina','adventure-ionFizz'])]
+    if(id==='manaPotion')links.push('creature-night-demon','creature-hell-beast')
     add('item-'+id,items[id],'Supplies',description,{...details,...(node?wildStats(node):{}),...cropStats(id),'Base value':buy+' crowns',Market:'Varies with local stock and relations'},
       pic(id),source,links)
   }
@@ -228,9 +229,10 @@ export function itemPages() {
     const action = ['In your backpack, refine timber from','In your backpack, refine ordinary ore from','Defeat monsters and guardians in'][i%3]
     const sources=harvestCatalogue.filter(h=>refinement(h.id)?.metal==='metal:'+i)
       .map(h=>[h.name+' · '+h.origin,ingredientPage(h.id)])
+    const night=i===5?' Night demons in any realm can drop one extra Pyrestone (1 in 8). A Hell Beast always drops three.':''
     add('material-'+i,m.name,'Materials',m.lore,{Realm:region,Trait:traits[m.trait],Use:'Menus → Forge'},
-      specimen('material',i),action+' '+region+'. Also found in chests and matching forge crates.',
-      sources.length?['guide-refining']:[],sources.length?{'Refine one of':sources}:undefined)
+      specimen('material',i),action+' '+region+'. Also found in chests and matching forge crates.'+night,
+      night?['creature-night-demon','creature-hell-beast']:sources.length?['guide-refining']:[],sources.length?{'Refine one of':sources}:undefined)
   }
 
   add('fishing-line','Handline','Fishing','Tap a rod or float to reel in a waiting line. Ditch rod in Backpack → Fish → Lines permanently discards the rod and any catch from anywhere. Choose Craft replacement to regain one rod. After a bite, return and tap the rod or float or press E nearby. The catch waits until there is room in your pack.',

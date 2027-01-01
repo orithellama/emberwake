@@ -75,6 +75,7 @@ export function appraisal(id){
     const index=Number(n)
     if(!Number.isInteger(index)||index<0||index>=gearCount)return 0
     const item=gearInfo(index)
+    if(item.infernal)return 3600
     return item.heirloom?(item.rarity==='Celestial'?2400:1200):item.nightfire?560:[5,14,40,110,345][item.tier]+item.realm*2
   }
   if(kind==='metal')return [2,4,7][n%3]

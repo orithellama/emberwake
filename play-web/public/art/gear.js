@@ -1,4 +1,5 @@
 import {mythicIcon} from './mythic-icons.js'
+import {infernalIcon} from './infernal.js'
 import {regalia} from '../regalia.js'
 import {outfitIcon} from './regalia-icons.js'
 
@@ -80,6 +81,7 @@ function grid(){
 }
 
 export function gearArt(item){
+  if(item.infernal)return infernalIcon(item.slot,grid())
   if(item.mythic)return mythicIcon(item,grid(),inks)
   const {tier:t,slot,rune:id,material}=item
   const suit=regalia[item.uniform]
