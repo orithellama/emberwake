@@ -1,0 +1,98 @@
+/* Use the game's rotated safe surface, including both landscape orientations. */
+.isle,.isleScene,.isleSafe{position:absolute;inset:0}
+.isle{background:#417988;z-index:12;touch-action:none;line-height:1.06;isolation:isolate}
+.isleScene{width:100%;height:100%;cursor:crosshair}
+.isleSafe{inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);container-type:size;pointer-events:none}
+.isleSafe>*{position:absolute;font-size:clamp(20px,min(2.2cqw,4.3cqh),29px);--gap:clamp(11px,2.7cqh,32px)}
+.isleCard,.isleStick{pointer-events:auto}
+.isle button{line-height:1.04;text-shadow:0 2px #211126;gap:.34em}
+.isleSafe canvas{width:1.38em;flex:none}
+.isleChapter,.isleDock button,.isleTask,.isleCard,.isleNotice{
+  border:3px solid #23152f;border-radius:9px;box-shadow:inset 0 0 0 2px #936782,0 4px #1c102cb5;
+  background:linear-gradient(#402845f5,#271c37fa)
+}
+.isleChapter{top:var(--gap);left:var(--gap);padding:.36em .62em .49em;min-width:9.6em}
+.isleChapter>div:first-child,.isleHead,.isleNotice,.isleAwards strong,.isleItems span,.isleStops div{display:flex;gap:.42em;align-items:center}
+.isleChapter canvas,.isleHead canvas{width:1.85em}
+.isleHead strong,.isleChapter strong{display:block;font-weight:400;font-size:1.2em;text-shadow:var(--shadow)}
+.isle small{color:var(--mint);font-size:.83em;display:block}
+.isleProgress{display:flex;gap:3px;margin-top:.34em}
+.isleProgress i{flex:1;background:#6a4d72;height:5px}
+.isleProgress i.cleared{background:var(--mint)}
+.isleProgress i.current{background:var(--gold)}
+.isleDock{display:flex;gap:.4em;right:var(--gap);top:var(--gap)}
+.isleDock button{min-height:44px;padding:.3em .64em}
+.isleRoute{color:var(--gold)}
+.isleTask{bottom:var(--gap);left:50%;transform:translateX(-50%);padding:.28em .32em .4em;text-align:center;min-width:11em}
+.isleTask small{margin:.27em .34em 0;color:#f1dcee}
+.isle .isleGo,.isle .islePrimary{display:flex;width:100%;padding:.33em .8em;min-height:46px;
+  background:#ffd274;color:#341934;text-shadow:none;border-radius:5px;box-shadow:inset 0 2px #fff2b4,inset 0 -4px #d9804b}
+.isleStick{width:clamp(86px,25cqh,140px);aspect-ratio:1;bottom:var(--gap);left:var(--gap);
+  border-radius:50%;display:grid;place-items:center;background:#2a19384f;border:3px solid #2a193883;box-shadow:inset 0 0 0 3px #fff4c58c;touch-action:none}
+.isleStick span{width:51%;aspect-ratio:1;border-radius:50%;border:3px solid #472636ab;background:#ffebb7d1;box-shadow:inset 0 0 0 3px #ce906795}
+.isleCard{width:min(47cqw,19.4em);top:50%;right:var(--gap);transform:translateY(-50%);padding:.86em;
+  max-height:calc(100cqh - 2 * var(--gap));overflow:auto;touch-action:pan-y;outline:none;
+  background:linear-gradient(153deg,#4d304a,#30203e 46%,#231930);box-shadow:inset 0 0 0 2px #f4b868,inset 0 0 0 5px #784655,0 5px #20152fd1}
+.isleHead{padding-bottom:.59em;border-bottom:2px solid #875877}
+.isleHead>div{flex:1}
+.isleHead strong,.isleSub{color:var(--gold)}
+.isleClose{font-size:1.2em;width:1.45em;height:1.45em;min-width:38px;min-height:38px;background:#291830;border-radius:5px}
+.isleText,.isleTip,.isleFeedback{margin:0 0 .58em}
+.isleText{margin-top:.57em;line-height:1.12}
+.isleTip,.isleFeedback{font-size:.86em;color:#dcc8e1;line-height:1.1}
+.isleFeedback{color:var(--gold)}
+.isleChoices{display:grid;gap:.33em}
+.isleChoices button{background:#573854;border-radius:5px;min-height:46px;padding:.33em .5em;justify-content:flex-start;
+  border:1px solid #a97889;box-shadow:0 2px #170d26;text-align:left}
+.isleChoices button:hover,.isleChoices button:focus-visible{background:#784757;color:var(--gold)}
+.isleChoices kbd{font:inherit;font-size:.75em;padding:.12em .37em;border-radius:4px;background:#2c182e;margin-left:auto;color:#edccdc}
+.isleNotice{left:var(--gap);bottom:var(--gap);width:fit-content;max-width:31cqw;color:var(--mint);padding:.4em .55em}
+.isleCard:not([hidden])~.isleNotice{max-width:43cqw}
+.isleTrack{position:relative;margin:1em .72em;height:1.48em;background:#1a1026;box-shadow:0 0 0 3px #875777}
+.isleTrack b{position:absolute;top:0;height:100%;background:repeating-linear-gradient(120deg,#ffd06c 0 6px,#eda247 6px 11px)}
+.isleTrack canvas{position:absolute;top:50%;transform:translate(-50%,-50%);width:2em}
+.isleTrack.fish{background:#214675}
+.isleTrack.dodge{background:#873644}
+.isleSub{display:block;margin:.52em 0;font-weight:400}
+.isleStops,.isleItems{display:grid;grid-template-columns:1fr 1fr;gap:.3em;font-size:.83em;margin:.52em 0;color:#ceacc7}
+.isleStops .now{color:var(--gold)}
+.isleStops .done,.isleItems{color:var(--mint)}
+.isleAwards{margin:.6em 0;color:var(--mint)}
+.isleAwards strong{font-weight:400;margin:.3em 0}
+#world:has(.isle) #hud{z-index:13}
+#world:has(.isle) #hud>*:not(#updateCountdown){visibility:hidden}
+#world:has(.isle) #updateCountdown{top:auto!important;bottom:6px;left:50%!important;transform:translateX(-50%);font-size:17px}
+@container (height < 530px){
+ .isleSafe>*{font-size:clamp(17px,min(2.75cqw,5.25cqh),23px)}
+ .isleCard{width:min(49cqw,22em);padding:.69em}
+ .isleHead{padding-bottom:.35em}
+ .isleChoices{gap:.26em}
+ .isleChoices button,.isle .islePrimary{min-height:40px;padding:.18em .52em}
+ .isleText{margin:.43em 0}
+ .isleTask{bottom:var(--gap);left:auto;right:var(--gap);transform:none}
+ .isleNotice{left:50%;bottom:auto;top:var(--gap);transform:translateX(-50%);max-width:35cqw}
+ .isleCard:not([hidden])~.isleNotice{left:var(--gap);bottom:var(--gap);top:auto;transform:none}
+ .isleChapter{min-width:8em}
+}
+@media (pointer:fine){
+ .isleCard{scrollbar-color:#ad7c90 #221831;scrollbar-width:thin}
+}
+.isleBar,.isleTargets{display:grid;grid-template-columns:repeat(8,1fr);gap:.18em}
+.isleBar button{position:relative;aspect-ratio:1;background:#47334c;border-radius:5px;border:2px solid #8e6888}
+.isleBar button span{position:absolute;top:-.1em;left:0;font-size:.72em;text-shadow:var(--shadow)}
+.isleBar canvas{width:90%}
+.isleTargets{grid-template-columns:repeat(5,1fr);padding:.5em;border-radius:6px;background:#21162e;margin-bottom:.5em;gap:.4em}
+.isleTargets i{width:1.65em;aspect-ratio:1;border-radius:50%;justify-self:center;
+  background:radial-gradient(circle,#f6bc51 0 20%,#cc4a46 21% 40%,#fff2c5 41% 60%,#cf4a4a 61%);box-shadow:0 3px #873644}
+.isleTargets i.hit{box-shadow:none;background:#29223b;border:3px solid var(--mint)}
+.isleTargets i.hit:before{content:'✓';color:var(--mint);display:grid;place-content:center;height:100%}
+.isle .islePrimary{touch-action:none;-webkit-touch-callout:none}
+.isleCard.log .isleTip{margin:.55em 0 0}
+@container (height < 530px){
+ .isleCard.log{font-size:clamp(16px,4.6cqh,21px)}
+ .isleBar{grid-template-columns:repeat(4,1fr)}
+ .isleBar button{aspect-ratio:auto;min-height:40px}
+ .isleBar canvas{width:1.46em}
+ .isleTask~.isleNotice{max-width:40cqw}
+ .isleSub{margin:.3em 0}
+}

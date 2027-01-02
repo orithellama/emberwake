@@ -2,6 +2,14 @@
 
 The production client and game service share `https://emberwake.world`. The online title at `/` loads a small menu. Hosted pages use extensionless URLs. Old `.html` links redirect to their matching pages and keep query strings and fragments. **Play now** for a returning account or **Play online** for guests opens `/worlds`. The lobby checks the session, signs the player in if needed and asks new accounts to create a courier. Selecting a world loads `/?world=1` and opens `wss://emberwake.world/ws/1`. Returning players keep their campaign. The public rankings are at `/highscores`. Hosted private rooms are separate from official play. Self-hosted co-op and solo use separate installations.
 
+## Gullwake Isle
+
+For an official courier who has not graduated, the join reply also contains `island` with a station index, task index and practice bag. Render the island before starting campaign prediction. The server reserves the seat but keeps students out of shared encounters, trade, duels and mainland simulation. It accepts `leave` or an `island` operation with the current `station`, `step`, `choice` and, for drills, input offsets in milliseconds in `times`. The host checks order, elapsed time, recipe costs and drill results against its own lesson definitions.
+
+Success returns `progress` after the campaign write. A mistake returns a hint and leaves the checkpoint in place. On graduation the same write sets `island.complete`, the level floors and the starting purse. The reply includes the mainland campaign and shared area on the original connection. A lost reply is safe to recover by joining again. A graduated character cannot repeat the grant.
+
+Run `npm run online:local` for the complete route. Transport fixtures use the raw `--online-local` harness without `--tutorial` to start at the mainland. Production always enables the island for official characters. Private servers retain their own progression.
+
 ## Scheduled updates
 
 `GET /api/update` returns `phase`, server time `now`, cutoff `shutdownAt` and estimated completion `readyAt` in Unix milliseconds. Both deadlines are null while `online`. The world directory, title session status and private server directory include an `update` object during a planned release. An unsolicited WebSocket message `{"update":…}` announces each phase change and informs players joining mid-countdown. It has no RPC request ID.

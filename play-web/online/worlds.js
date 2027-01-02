@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {createFrontier} from '../frontier.js'
 import {campaignHost} from './campaign.js'
+import {islandCourse} from './island.js'
 import {appendMotion} from '../public/peer-wire.js'
 import {fail} from './auth.js'
 import {community} from './social.js'
@@ -78,7 +79,7 @@ export async function drainSaves(tasks,concurrency=1){
 
 // One exclusive writer per world. SQL never participates in movement or
 // combat ticks. The checkpoint and public rankings commit together.
-export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
+export async function hostWorlds({store,ids,onFault,engine,mode='official',tutorial=false}){
   const owner=randomUUID(), worlds=new Map()
   let updating=false,closing=false
   async function open(id){
@@ -144,20 +145,26 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
       const key=randomUUID()
       const pilot=await store.join(id,owner,key,user,name)
       const player={id:pilot.id,name:pilot.name,canRename:pilot.canRename,disconnect}
+      let course
+      function enter(campaign){
+        people.enter(player,campaign)
+        duels.enter(player)
+        return frontier.courier(player.id,campaign)
+      }
+      let prior
       try{
         if(!campaignValid(pilot.campaign,seed))fail(409,'Unable to load this campaign. Your saved data was kept.')
-        people.enter(player,pilot.campaign)
-        duels.enter(player)
+        if(official&&tutorial&&pilot.campaign.island?.complete!==true)course=islandCourse(pilot.campaign)
+        else prior=enter(pilot.campaign)
       }catch(error){
         await store.leave(key)
         throw error
       }
       if(pilot.campaign.hero)pilot.campaign.hero.name=pilot.name
-      const prior=frontier.courier(player.id,pilot.campaign)
-      if(prior.skullUntil)pilot.campaign.skullUntil=prior.skullUntil
-      let simulation,dirty=false,saving,checkpointAt=0,previousXP=prior.xp
+      if(prior?.skullUntil)pilot.campaign.skullUntil=prior.skullUntil
+      let simulation,dirty=false,saving,checkpointAt=0,previousXP=prior?.xp
       let damaged=false,assisted=false,transferring
-      const terrain=living?.seat(player,()=>players.has(key)&&!frontier.active(player.id),(game,enemy)=>{
+      const terrain=living?.seat(player,()=>!course&&players.has(key)&&!frontier.active(player.id),(game,enemy)=>{
         const {xp,level}=game.s
         game.defeat(enemy,true)
         let earned=game.s.xp-xp
@@ -206,7 +213,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
       }
       const surface=delta?rosterDelta():result=>result
       const shared=delta?rosterDelta():result=>result
-      player.saveProgress=async()=>{credit();await persist()}
+      player.saveProgress=async()=>{if(!course){credit();await persist()}}
       players.set(key,player)
       let left=false
       return {
@@ -215,18 +222,20 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
         // tools and older clients may still construct the engine lazily.
         prepare(){
           check()
+          if(course)return
           const {game}=simulate()
           if(terrain){
             terrain.before(game)
             this.welcome.area=terrain.sync()
           }
         },
-        welcome:{...pilot,world:id,seed,...(mode==='official'?{}:{mode})},
+        welcome:{...pilot,world:id,seed,...(course?{island:course.progress}:{}),...(mode==='official'?{}:{mode})},
         async leave(){
           if(left)return
           left=true
           players.delete(key)
           terrain?.leave()
+          if(course)return store.leave(key)
           duels.leave(player)
           people.leave(player)
           frontier.leave(player.id)
@@ -236,6 +245,21 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official'}){
           check()
           if(updating)fail(503,'World update in progress.')
           if(left)fail(409,'Already left.')
+          if(course){
+            if(body.op!=='island')fail(409,'Complete Gullwake Isle to enter the world.')
+            const {ready,...reply}=await course.act(body,data=>store.saveCampaign(key,data),data=>campaignHost(engine,data))
+            if(ready){
+              simulation=ready
+              pilot.campaign=ready.state
+              previousXP=enter(ready.state).xp
+              course=null
+              terrain.before(ready.game)
+              reply.area=terrain.sync()
+              reply.campaign=ready.checkpoint()
+            }
+            return reply
+          }
+          if(body.op==='island')fail(409,'This courier has already left Gullwake Isle.')
           if(body.op==='play'){
             if(frontier.active(player.id)&&Array.isArray(body.inputs)&&body.inputs.some(a=>a?.[0]==='step'||a?.[0]==='atlas'))fail(409,'Finish the current activity first.')
             const result=await simulate().play(body,n=>frontier.courier(player.id,simulation.state,n),()=>{

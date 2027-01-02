@@ -7,6 +7,8 @@ import { materials, gearInfo, tiers } from './gear.js'
 import {createFeed} from './wiki-feed.js'
 import {walkthroughFor} from './wiki-walkthroughs.js'
 import {wikiScenes} from './wiki-scenes.js'
+import {stations} from './island-lessons.js'
+import {islandScene} from './art/rookery.js'
 
 const $ = selector => document.querySelector(selector)
 const touch=matchMedia('(pointer:coarse)').matches
@@ -228,7 +230,15 @@ function walkthrough(p) {
     list.append(row)
   }
   update()
-  section.append(header,node('small','','Personal checklist · separate from game progress'),list)
+  section.append(header,node('small','','Personal checklist · separate from game progress'))
+  if(p.id==='guide-gullwake'){
+    const map=node('canvas')
+    islandScene(map,stations,{}).draw({overview:true,station:stations.length})
+    const gallery=node('div','sceneGallery')
+    gallery.append(sceneTile(p,map.toDataURL(),'Island map','Follow the numbered stops from Wreck Cove to Beacon Pier.'))
+    section.append(gallery)
+  }
+  section.append(list)
   return section
 }
 
@@ -248,9 +258,9 @@ function firstSteps(){
   const list=node('ol')
   for(const [title,body] of [
     ['Join a world','Choose Play online at emberwake.world and enter the code sent to your email. Create your courier once and select World 1. Returning couriers can choose Play now.'],
+    ['Cross Gullwake Isle','New official couriers start at the landing. Talk to each mentor in order, relight the beacon and board the ferry. If you leave early, rejoin with the same courier to pick up your last task.'],
     ['Find the mail hold','Follow the gold arrow on Bloomreach. Tap the child by Moth or stand beside her and press E. Your first choice changes who trusts you.'],
-    ['Track the next chapter','Open the journal with J or the book icon and select Story. Open the map with M or tap the minimap. Clear an old mint pin if it points away from your quest.'],
-    ['Prepare for Sporewick','Check your hotbar for healing supplies. On a phone, steer with one thumb and use an item with the other. Hold a slot to edit it.']
+    ['Track the next chapter','Open the journal with J or the book icon and select Story. Open the map with M or tap the minimap. Clear an old mint pin if it points away from your quest.']
   ]){
     const row=node('li')
     row.append(node('h3','',title),node('p','',body))
@@ -258,6 +268,18 @@ function firstSteps(){
   }
   section.append(list,link(byId.get('kingdoms-chapter-1'),'browse','Open the first quest · Nine days ›'))
   return section
+}
+function sceneTile(p,file,title,description){
+  const tile=action('',()=>{
+    const viewer=$('#viewer'),image=viewer.querySelector('img')
+    image.alt=description
+    image.src=file
+    $('#sceneTitle').textContent=title+' · '+p.name
+    viewer.showModal()
+  },'scene')
+  tile.setAttribute('aria-label','Enlarge '+title.toLowerCase()+' · '+description)
+  tile.append(photo(file,description),node('span','',title+' ⤢'))
+  return tile
 }
 function visit(p,route){
   const scene=wikiScenes[p.id]
@@ -270,17 +292,7 @@ function visit(p,route){
       [scene.src,'In the game',scene.caption],
       [scene.map,'Location map',route.world+' · '+route.location+' on the World 1 map']
     ]){
-      if(!file)continue
-      const tile=action('',()=>{
-        const viewer=$('#viewer'),image=viewer.querySelector('img')
-        image.alt=description
-        image.src=file
-        $('#sceneTitle').textContent=title+' · '+p.name
-        viewer.showModal()
-      },'scene')
-      tile.setAttribute('aria-label','Enlarge '+title.toLowerCase()+' · '+description)
-      tile.append(photo(file,description),node('span','',title+' ⤢'))
-      gallery.append(tile)
+      if(file)gallery.append(sceneTile(p,file,title,description))
     }
     section.append(gallery,node('p','caption',scene.caption))
   }

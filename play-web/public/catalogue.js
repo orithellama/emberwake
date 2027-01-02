@@ -29,6 +29,7 @@ import { nightRules } from './night.js'
 import {packUpgrades} from './pack.js'
 import {challengePages,mythicPage} from './wiki-challenges.js'
 import {guildPages,guildGearPage} from './wiki-guild.js'
+import {islandGuide} from './wiki-island.js'
 
 const notes = [
   'Moth lands in a green coastal meadow between flowering orchards and a blue sea. Follow the gold arrow to the child beside the wreck. The road north leads to your first forge.',
@@ -174,10 +175,11 @@ export function guidePages() {
   const n=nightRules
   const time=minutes=>String(minutes/60).padStart(2,'0')+':00'
   add('start','Getting started & controls',['entity','hero',0,0],
-    'Follow the gold arrow to the child at Moth’s wreck. Press J to read your orders. For supplies, walk north to town. Interact with a shop door, speak to the keeper at the back and leave through the south door.',
+    'New couriers on official worlds must finish the Gullwake Isle tutorial before sailing to Bloomreach. Start with Mina at Wreck Cove. If you leave early, rejoin with the same courier to resume your last task. The one-time graduation reward brings your balance to 100 Crowns and raises your courier and all 36 skills to level 2.',
     {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or attack button',Menus:'N or grid',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
-    'Press H for the field guide. Hold the action button by a tree to keep chopping. Gather two pieces of wood before nightfall.',
-    ['guide-kingdoms','guide-menus','guide-skills','guide-harvesting','guide-night','guide-combat','quest-letters'])
+    'On Bloomreach, follow the gold arrow to the child at Moth’s wreck. Press J for your orders and H for the field guide. The road north leads to town. Gather two pieces of wood before nightfall.',
+    ['guide-gullwake','guide-kingdoms','guide-menus','guide-skills','guide-harvesting','guide-night','guide-combat','quest-letters'])
+  pages.push(islandGuide)
   add('courier','My courier',['icon','helmet'],
     'Tap your portrait or choose K → Courier. Turn your character, change your name and colors, inspect your active weapon and kingdom standing, or open Collection to track your gear and lifetime harvests.',
     {'Combat level':'Average Combat twice, Defense once and the highest weapon skill once. Round down.',Paths:'At combat level 10, switch while safe. Only the drawn weapon activates its path.',
@@ -350,7 +352,7 @@ export function guidePages() {
 // A few illustrated entries introduce different parts of the game before
 // the full index. The order of the forge's numeric IDs stays stable.
 const featured = [
-  'guide-guilds','guide-trials','guide-thrones',
+  'guide-gullwake','guide-guilds','guide-trials','guide-thrones',
   'guide-harvesting','guide-combat','guide-travel','guide-weather','guide-hotbar',
   'guide-kingdoms','guide-five-orders','guide-skills','guide-landing-weather',
   'planet-0','guardian-0','place-palace','ship-moth','gear-1999','person-angel',

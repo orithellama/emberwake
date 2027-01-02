@@ -230,6 +230,7 @@ function connect(ws,id,world,authenticate,privateHost,metrics,store,update,clien
         result={ok:true}
       }else{
         if(op==='save')limit('save',8,30000)
+        if(op==='island')limit('lessons',10,1000)
         if(op==='chat')limit('chat',5,5000)
         if(op==='report')limit('report',3,300000)
         if(op==='partyInvite')limit('partyInvite',6)
@@ -321,7 +322,8 @@ export async function startOnline({server,origin,local,fly=false,env=process.env
   }
   if(local&&!process.argv.includes('--dist'))await (await import('../scripts/build-authority.js')).buildAuthority()
   const engine=await import('../release/engine.mjs')
-  const hosted=await hostWorlds({store,ids:worlds,onFault,engine}).catch(async error=>{await store.close();throw error})
+  const tutorial=!local||process.argv.includes('--tutorial')
+  const hosted=await hostWorlds({store,ids:worlds,onFault,engine,tutorial}).catch(async error=>{await store.close();throw error})
   const sockets=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload})
   const sessions=local?null:browserSessions(auth,store.logins)
   const metrics=latencyMonitor(undefined,local?{}:{

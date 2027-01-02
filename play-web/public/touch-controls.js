@@ -80,7 +80,7 @@ export function installTouchControls(hud){
 
 // The stick owns one pointer. Keep its lifetime independent of hotbar taps
 // and held attacks, even when the thumb leaves the circle.
-export function installWalkingStick(stick,start,setAxis){
+export function installWalkingStick(stick,start,setAxis,signal){
   const knob=stick.querySelector('span')
   const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)')
   let owner=null
@@ -133,9 +133,9 @@ export function installWalkingStick(stick,start,setAxis){
     if(owner?.id!==e.pointerId)return
     if(e.pointerType==='mouse'&&!(e.buttons&1))reset()
     else move(e)
-  },true)
+  },{capture:true,signal})
   for(const type of ['pointerup','pointercancel','lostpointercapture']){
-    window.addEventListener(type,e=>{if(owner?.id===e.pointerId)reset()},true)
+    window.addEventListener(type,e=>{if(owner?.id===e.pointerId)reset()},{capture:true,signal})
   }
   // Touch identifiers and pointer IDs are unrelated. Remember the native
   // touch that began on the stick, then check the *remaining* contacts
@@ -156,10 +156,10 @@ export function installWalkingStick(stick,start,setAxis){
         return
       }
       reset()
-    },{capture:true,passive:true})
+    },{capture:true,passive:true,signal})
   }
-  window.addEventListener('pagehide',reset)
-  window.addEventListener('resize',reset)
+  window.addEventListener('pagehide',reset,{signal})
+  window.addEventListener('resize',reset,{signal})
   return {get active(){return !!owner},reset,check}
 }
 

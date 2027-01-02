@@ -4,7 +4,7 @@
 
 ## Getting started & controls
 
-Follow the gold arrow to the child at Moth’s wreck. Press J to read your orders. For supplies, walk north to town. Interact with a shop door, speak to the keeper at the back and leave through the south door.
+New couriers on official worlds must finish the Gullwake Isle tutorial before sailing to Bloomreach. Start with Mina at Wreck Cove. If you leave early, rejoin with the same courier to resume your last task. The one-time graduation reward brings your balance to 100 Crowns and raises your courier and all 36 skills to level 2.
 
 - **Move** Click or tap ground, WASD, arrows or left stick
 - **Interact** Click a target, E or tap the prompt
@@ -20,7 +20,7 @@ Follow the gold arrow to the child at Moth’s wreck. Press J to read your order
 - **Skills** K
 - **Pause** Esc or cog
 
-Press H for the field guide. Hold the action button by a tree to keep chopping. Gather two pieces of wood before nightfall.
+On Bloomreach, follow the gold arrow to the child at Moth’s wreck. Press J for your orders and H for the field guide. The road north leads to town. Gather two pieces of wood before nightfall.
 
 ## The Kingdoms That Time Forgot
 

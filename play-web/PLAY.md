@@ -2,6 +2,20 @@
 
 At [emberwake.world](https://emberwake.world/) choose **Play now** if signed in. Otherwise choose **Play online**, sign in with your email code and select **World 1**. New players create a character once. Click a friend's world to join them.
 
+## Start on Gullwake Isle
+
+Every new official courier must finish the [Gullwake Isle tutorial](https://wiki.emberwake.world/?category=Guides#guide-gullwake) before sailing to Bloomreach. Start at **Wreck Cove** with Mina.
+
+1. Click or tap the gold marker to approach Mina. To steer yourself, use **WASD**, the **arrow keys** or the **left stick** on mobile. Press **E** or tap **Talk to Mina** beside her. Choose **Track beacon quest**.
+2. Follow the 12 stops in order. For timed tasks, press **Space** or tap the action when the icon reaches the gold band. At the archery range, select slot **7**, hold **Space** or the attack button until you hit ten targets, then release. Open **Route** between lessons to see your stops and practice supplies. The supplies stay on the island.
+3. At **Beacon Pier**, relight the beacon and choose **Sail to Bloomreach**. Your one-time graduation reward brings your balance to **100 Crowns** and raises your courier and all **36 skills** to **level 2**. Select **Enter Bloomreach** to arrive.
+
+The game saves your progress for each courier. To take a break, choose **Worlds** between lessons. Rejoin with the same courier to resume your last task.
+
+On Bloomreach, follow the gold arrow to the child beside Moth’s wreck. Open **J → Story** to see your next objective.
+
+## Play on World 1
+
 Use **M → Teleports** or interact with a lit waystone. **Trade & raids** takes you to Lantern Quay. **Duel Arena** opens ranked duels in Sunscar Pit. **Wilderness** asks before you enter PvP. Attacking another player there marks you with a skull for an hour. City guards hunt marked players. Banks are safe.
 
 Use **P** for friends and **Enter** for nearby chat. Only official online play counts toward the [highscores](https://emberwake.world/highscores).

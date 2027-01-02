@@ -89,8 +89,10 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
   const waiting=new Map()
   const rosters={sync:new Map(),frontier:new Map()}
   const loading=document.querySelector('#loading')
+  let islandController
   function stop(message){
     closed=true
+    islandController?.abort()
     clearTimeout(inputTimer)
     clearTimeout(poll)
     clearTimeout(autosave)
@@ -283,6 +285,22 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
       if(!/^([1-9]|10)$/.test(world))return lobby('Select an official world.')
       const result=await connect()
       if(closed)return
+      if(result.island){
+        loading.textContent='Sailing to Gullwake Isle…'
+        const {visitIsland}=await import('./island.js')
+        if(closed)return
+        islandController=new AbortController()
+        const {signal}=islandController
+        window.addEventListener('pageshow',e=>{if(e.persisted)location.replace(destination)},{signal})
+        window.addEventListener('pagehide',()=>socket.close(),{signal})
+        const arrival=await visitIsland({rpc,signal,leave:()=>lobby(),landing:result.island,hero:result.campaign.hero})
+        if(closed)return
+        islandController.abort()
+        islandController=null
+        result.campaign=arrival.campaign
+        result.area=arrival.area
+        delete result.island
+      }
       const {campaign,area,...info}=result
       session=info
       social=socialPanel({rpc,session,toast,el,btn,onRename:({name,canRename})=>{
