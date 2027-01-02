@@ -8,7 +8,7 @@ import {scoreSkills} from '../public/score-skills.js'
 
 const touch=process.argv.includes('--touch'),vertical=process.argv.includes('--portrait')
 const safari=process.argv.includes('--webkit')
-const port=4498,origin='http://127.0.0.1:'+port
+const port=vertical?4497:safari?4496:4498,origin='http://127.0.0.1:'+port
 const server=fork(new URL('../server.js',import.meta.url),['--online-local','--tutorial',...(process.argv.includes('--dist')?['--dist']:[])],{silent:true,env:{PORT:String(port)}})
 server.stderr.pipe(process.stderr)
 let browser
@@ -36,75 +36,122 @@ try{
   }
   const tap=loc=>touch?loc.tap():loc.click()
   await page.goto(origin+'/?world=1')
-  await page.locator('.isleGo').waitFor()
+  await page.locator('.isleMission').waitFor()
   await page.evaluate(()=>document.fonts.ready)
   await shot('landing')
   await tap(page.locator('.isleRoute'))
   await shot('route')
   await tap(page.locator('.isleClose'))
+  const mission=page.locator('.isleMission')
+  const cdp=touch&&!safari?await page.context().newCDPSession(page):null
+  const press=async(key,selector)=>touch?tap(page.locator(selector)):page.keyboard.press(key)
+  const slot=n=>press(String(n),'[data-slot="'+n+'"]')
+  async function hold(key,selector,until){
+    if(!touch){
+      await page.keyboard.down(key)
+      await until()
+      await page.keyboard.up(key)
+    }else{
+      const box=await page.locator(selector).boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2
+      if(cdp){
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+        await until()
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      }else{
+        await page.mouse.move(x,y)
+        await page.mouse.down()
+        await until()
+        await page.mouse.up()
+      }
+    }
+  }
   let count=0
-  for(const [station,site] of stations.entries()){
-    if(!station&&!touch){
-      await page.keyboard.down('d')
-      await page.waitForFunction(()=>document.querySelector('.isleGo').textContent.includes('Talk'))
-      await page.keyboard.up('d')
-      await page.keyboard.press('e')
-    }else await tap(page.locator('.isleGo'))
-    for(const [index,step] of site.steps.entries()){
-      const card=page.locator('.isleCard')
-      await page.getByText(step.text,{exact:true}).waitFor()
-      if(station===0&&index===0){
-        await shot('lesson')
-        const wrong=step.choices.find(c=>c.id!==step.answer)
-        await tap(page.locator('[data-choice="'+wrong.id+'"]'))
-        await page.locator('.isleFeedback').waitFor()
-        assert.equal(await page.locator('.isleFeedback').textContent(),wrong.hint)
-      }
-      if(station===1&&index===1){
+  try{
+    for(const [station,site] of stations.entries())for(const [index,task] of site.steps.entries()){
+      const {id}=task,step=station+'-'+index
+      const current=page.locator('.isle[data-step="'+step+'"]')
+      const done=()=>current.waitFor({state:'detached'})
+      await current.waitFor()
+      if(process.env.ISLE_VERBOSE)console.log(step,id)
+      if(id==='timber'){
         await page.reload()
-        await page.getByText(step.text,{exact:true}).waitFor()
-        assert.equal(joins.at(-1).island.step,1)
+        await current.waitFor()
+        assert.equal(joins.at(-1).island.bag.wood,1)
+        assert.equal(joins.at(-1).island.removed.length,1)
+        await shot('timber')
       }
-      const tips=await card.locator('.isleTip').allTextContents()
-      if(touch?step.touch:step.desktop)assert.ok(tips[0].includes(touch?step.touch:step.desktop))
-      if(await card.evaluate(c=>c.scrollHeight>c.clientHeight+2))console.log('Scroll needed',station,index)
-      await tap(page.locator('[data-choice="'+step.answer+'"]'))
-      if(step.answer==='volley'){
-        await page.locator('.isleTargets').waitFor()
-        await shot('range')
-        const cleared=()=>page.locator('.isleTargets .hit').nth(9).waitFor()
-        if(touch&&!safari){
-          const cdp=await page.context().newCDPSession(page)
-          const box=await page.locator('.practice .islePrimary').boundingBox()
-          const points=[{x:box.x+box.width/2,y:box.y+box.height/2}]
-          await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points})
-          await cleared()
-          await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-          await cdp.detach()
-        }else{
-          await page.keyboard.down('Space')
-          await cleared()
-          await page.keyboard.up('Space')
-        }
+      if(id==='chop'){
+        await press('e','.isleUse')
+        await page.waitForTimeout(140)
+        assert.equal(await current.count(),1)
       }
-      if(step.trial){
-        await page.locator('.isleTrack').waitFor()
-        if(step.trial==='chop')await shot('trial')
-        for(let tries=0;tries<5;tries++){
-          await page.waitForFunction(()=>{
-            const band=document.querySelector('.isleTrack b')
-            if(!band)return true
-            const delta=parseFloat(band.nextSibling.style.left)-parseFloat(band.style.left)
-            return delta>7&&delta<parseFloat(band.style.width)-7
+      if(!touch&&id==='start'){
+        await page.keyboard.down('d')
+        await page.waitForTimeout(400)
+        await page.keyboard.up('d')
+        await page.keyboard.down('w')
+        await page.waitForTimeout(180)
+        await page.keyboard.up('w')
+      }else if(task.focus||task.move||task.loot||task.fight)await tap(mission)
+      if(!task.move){
+        await page.locator('.isle[data-near="true"]').waitFor()
+        await page.waitForTimeout(245)
+        if(task.wait)await page.waitForTimeout(task.wait*1000)
+        if(id==='vault')await press('Shift','.isleSecondary button:has-text("Roll")')
+        else if(task.menu){
+          if(id==='pin'){
+            if(!touch)await page.locator('[data-slot="5"]').click({button:'right'})
+            else if(cdp)await hold(null,'[data-slot="5"]',()=>page.locator('.isleMenu').waitFor())
+            else await page.locator('[data-slot="5"]').dispatchEvent('contextmenu')
+          }else if(['Bank','Shop','Ship'].includes(task.menu))await press('e','.isleUse')
+          else await press(({Workshop:'j',Gear:'g',Skills:'k',Craft:'c',Bag:'b',Map:'m',Companions:'n',Party:'p',Settlement:'u'})[task.menu],'.isleOpen')
+          const panel=page.locator('.isleMenu')
+          await tap(panel.locator('[data-tab="'+task.tab+'"]'))
+          if(id==='bank')await tap(panel.locator('[data-all]'))
+          else if(id==='eight')await panel.locator('input').fill('8')
+          else await tap(panel.locator('[data-item="'+(task.item||id)+'"]'))
+          if(['cook','eat','mana','buckler','equip','eight','wear','pin','quay'].includes(id))await shot(id)
+          await tap(panel.locator('[data-execute="'+id+'"]'))
+        }else if(task.slot)await slot(task.slot)
+        else if(task.fight){
+          if(id==='volley')await slot(7)
+          if(id==='pistol'){
+            await press('q','[aria-label="Switch weapon"]')
+            await page.waitForTimeout(90)
+            await press('q','[aria-label="Switch weapon"]')
+          }
+          if(id==='ambush'){
+            await slot(1)
+            await page.waitForTimeout(90)
+            await press('v','[aria-label="Sneak"]')
+          }
+          if(id==='dodge'||id==='guard'){
+            await page.getByText('Now!',{exact:false}).first().waitFor()
+            await shot(id)
+            await press(id==='dodge'?'Shift':'r','.isleSecondary button:has-text("'+(id==='dodge'?'Roll':'Guard')+'")')
+          }else if(id==='air')await slot(8)
+          else await hold('Space','.isleAttack',async()=>{
+            await page.waitForTimeout(170)
+            await shot(id)
+            await done()
           })
-          if(!await page.locator('.isleTrack').count())break
-          if(touch)await page.locator('.practice .islePrimary').tap()
-          else await page.keyboard.press('Space')
-          await page.waitForTimeout(160)
+        }else if(task.hits){
+          await hold('e','.isleUse',async()=>{
+            if(id==='chop'||id==='mine'){await page.waitForTimeout(520);await shot(id)}
+            await done()
+          })
+        }else{
+          if(['reel','board','sail','fragment'].includes(id))await shot(id)
+          await press('e','.isleUse')
         }
       }
+      if(id!=='sail')await done()
       count++
     }
+  }catch(error){
+    await shot('failed')
+    console.error(count,await page.locator('.isle').innerText({timeout:500}).catch(()=>'left island'))
+    throw error
   }
   await page.locator('.graduate').waitFor()
   await shot('graduate')
@@ -121,7 +168,7 @@ try{
   assert.equal(joins.at(-1).campaign.island.complete,true)
   assert.equal(joins.at(-1).campaign.bag.coin,100)
   assert.deepEqual(errors,[])
-  console.log(count,'island tasks completed, trial controls, rejoin, reward and mainland entry verified.')
+  console.log(count,'playable island tasks, rejoin, reward and mainland entry verified.')
 }finally{
   await browser?.close()
   server.kill()

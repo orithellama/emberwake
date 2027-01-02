@@ -1,98 +1,88 @@
 /* Use the game's rotated safe surface, including both landscape orientations. */
-.isle,.isleScene,.isleSafe{position:absolute;inset:0}
+.isle,.isleScene,.isleSafe,.islePlay{position:absolute;inset:0}
 .isle{background:#417988;z-index:12;touch-action:none;line-height:1.06;isolation:isolate}
-.isleScene{width:100%;height:100%;cursor:crosshair}
+.isleScene{width:100%;height:100%;cursor:crosshair;outline:none}
 .isleSafe{inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);container-type:size;pointer-events:none}
-.isleSafe>*{position:absolute;font-size:clamp(20px,min(2.2cqw,4.3cqh),29px);--gap:clamp(11px,2.7cqh,32px)}
-.isleCard,.isleStick{pointer-events:auto}
-.isle button{line-height:1.04;text-shadow:0 2px #211126;gap:.34em}
+.isleSafe>*,.islePlay>*{position:absolute;font-size:clamp(19px,min(2.2cqw,4.3cqh),28px);--gap:clamp(12px,2.6cqh,30px)}
+.isleCard,.isle button,.isleStick{pointer-events:auto}
+.isle button{line-height:1.04;text-shadow:0 2px #211126;gap:.34em;touch-action:none;-webkit-touch-callout:none}
 .isleSafe canvas{width:1.38em;flex:none}
-.isleChapter,.isleDock button,.isleTask,.isleCard,.isleNotice{
-  border:3px solid #23152f;border-radius:9px;box-shadow:inset 0 0 0 2px #936782,0 4px #1c102cb5;
-  background:linear-gradient(#402845f5,#271c37fa)
+.isleChapter,.isleDock,.isleBar,.isle button.isleMission,.isleCard,.isleNotice,.isleActions button{
+  border:2px solid #21142d;border-radius:8px;box-shadow:inset 0 0 0 2px #825675,0 3px #21162f9e;
+  background:linear-gradient(#402845f5,#271c37f5)
 }
-.isleChapter{top:var(--gap);left:var(--gap);padding:.36em .62em .49em;min-width:9.6em}
-.isleChapter>div:first-child,.isleHead,.isleNotice,.isleAwards strong,.isleItems span,.isleStops div{display:flex;gap:.42em;align-items:center}
-.isleChapter canvas,.isleHead canvas{width:1.85em}
-.isleHead strong,.isleChapter strong{display:block;font-weight:400;font-size:1.2em;text-shadow:var(--shadow)}
-.isle small{color:var(--mint);font-size:.83em;display:block}
-.isleProgress{display:flex;gap:3px;margin-top:.34em}
-.isleProgress i{flex:1;background:#6a4d72;height:5px}
+.isleChapter{top:var(--gap);left:var(--gap);padding:.34em .56em .42em;min-width:8.8em}
+.isleChapter>div:first-child,.isleNotice,.isleAwards strong{display:flex;gap:.42em;align-items:center}
+.isleChapter canvas,.isleMission canvas{width:1.8em}
+.isleChapter strong,.isleMission strong{display:block;font-weight:400;text-shadow:var(--shadow)}
+.isle small{color:var(--mint);font-size:.78em;display:block}
+.isleProgress{display:flex;gap:3px;margin:.25em 0}
+.isleProgress i{flex:1;background:#6a4d72;height:4px}
 .isleProgress i.cleared{background:var(--mint)}
 .isleProgress i.current{background:var(--gold)}
-.isleDock{display:flex;gap:.4em;right:var(--gap);top:var(--gap)}
-.isleDock button{min-height:44px;padding:.3em .64em}
+.isleVitals{display:flex;gap:.32em;font-size:.75em;text-align:center}
+.isleVitals span{flex:1;border-radius:3px;padding:.07em .2em;text-shadow:0 2px #16132b}
+.isleHP{background:#982c52}
+.isleMP{background:#3654a2}
+.isleDock{display:flex;gap:.2em;right:var(--gap);top:var(--gap);padding:.12em .3em}
+.isleDock button{min-height:44px;padding:.2em .38em}
 .isleRoute{color:var(--gold)}
-.isleTask{bottom:var(--gap);left:50%;transform:translateX(-50%);padding:.28em .32em .4em;text-align:center;min-width:11em}
-.isleTask small{margin:.27em .34em 0;color:#f1dcee}
-.isle .isleGo,.isle .islePrimary{display:flex;width:100%;padding:.33em .8em;min-height:46px;
-  background:#ffd274;color:#341934;text-shadow:none;border-radius:5px;box-shadow:inset 0 2px #fff2b4,inset 0 -4px #d9804b}
+.isle button.isleMission{
+  bottom:calc(var(--gap) + var(--slot) + .98em);left:50%;transform:translateX(-50%);width:max-content;
+  max-width:48cqw;text-align:left;padding:.32em .68em .4em;gap:.55em;color:var(--gold)
+}
+.isleMission small{margin-top:.16em;color:#fff4d9}
+.islePlay{--slot:clamp(37px,min(6.25cqw,10.8cqh),72px)}
 .isleStick{width:clamp(86px,25cqh,140px);aspect-ratio:1;bottom:var(--gap);left:var(--gap);
   border-radius:50%;display:grid;place-items:center;background:#2a19384f;border:3px solid #2a193883;box-shadow:inset 0 0 0 3px #fff4c58c;touch-action:none}
 .isleStick span{width:51%;aspect-ratio:1;border-radius:50%;border:3px solid #472636ab;background:#ffebb7d1;box-shadow:inset 0 0 0 3px #ce906795}
-.isleCard{width:min(47cqw,19.4em);top:50%;right:var(--gap);transform:translateY(-50%);padding:.86em;
-  max-height:calc(100cqh - 2 * var(--gap));overflow:auto;touch-action:pan-y;outline:none;
+.isleCard{width:min(48cqw,21em);top:50%;right:var(--gap);transform:translateY(-50%);padding:.78em;
+  max-height:calc(100cqh - 2 * var(--gap));overflow:auto;touch-action:pan-y;outline:none;overscroll-behavior:contain;
   background:linear-gradient(153deg,#4d304a,#30203e 46%,#231930);box-shadow:inset 0 0 0 2px #f4b868,inset 0 0 0 5px #784655,0 5px #20152fd1}
-.isleHead{padding-bottom:.59em;border-bottom:2px solid #875877}
-.isleHead>div{flex:1}
-.isleHead strong,.isleSub{color:var(--gold)}
+.isleCard button{touch-action:pan-y}
+.isleSub{color:var(--gold)}
 .isleClose{font-size:1.2em;width:1.45em;height:1.45em;min-width:38px;min-height:38px;background:#291830;border-radius:5px}
-.isleText,.isleTip,.isleFeedback{margin:0 0 .58em}
-.isleText{margin-top:.57em;line-height:1.12}
-.isleTip,.isleFeedback{font-size:.86em;color:#dcc8e1;line-height:1.1}
-.isleFeedback{color:var(--gold)}
-.isleChoices{display:grid;gap:.33em}
-.isleChoices button{background:#573854;border-radius:5px;min-height:46px;padding:.33em .5em;justify-content:flex-start;
-  border:1px solid #a97889;box-shadow:0 2px #170d26;text-align:left}
-.isleChoices button:hover,.isleChoices button:focus-visible{background:#784757;color:var(--gold)}
-.isleChoices kbd{font:inherit;font-size:.75em;padding:.12em .37em;border-radius:4px;background:#2c182e;margin-left:auto;color:#edccdc}
-.isleNotice{left:var(--gap);bottom:var(--gap);width:fit-content;max-width:31cqw;color:var(--mint);padding:.4em .55em}
-.isleCard:not([hidden])~.isleNotice{max-width:43cqw}
-.isleTrack{position:relative;margin:1em .72em;height:1.48em;background:#1a1026;box-shadow:0 0 0 3px #875777}
-.isleTrack b{position:absolute;top:0;height:100%;background:repeating-linear-gradient(120deg,#ffd06c 0 6px,#eda247 6px 11px)}
-.isleTrack canvas{position:absolute;top:50%;transform:translate(-50%,-50%);width:2em}
-.isleTrack.fish{background:#214675}
-.isleTrack.dodge{background:#873644}
-.isleSub{display:block;margin:.52em 0;font-weight:400}
-.isleStops,.isleItems{display:grid;grid-template-columns:1fr 1fr;gap:.3em;font-size:.83em;margin:.52em 0;color:#ceacc7}
-.isleStops .now{color:var(--gold)}
-.isleStops .done,.isleItems{color:var(--mint)}
+.isleText{margin:.62em 0}
+.isleNotice{max-width:34cqw;top:var(--gap);left:50%;transform:translateX(-50%);color:var(--mint);padding:.32em .62em;pointer-events:none}
 .isleAwards{margin:.6em 0;color:var(--mint)}
 .isleAwards strong{font-weight:400;margin:.3em 0}
+.isle .islePrimary{display:flex;width:100%;padding:.33em .8em;min-height:46px;
+  background:#ffd274;color:#341934;text-shadow:none;border-radius:5px;box-shadow:inset 0 2px #fff2b4,inset 0 -4px #d9804b}
+.isleBar{display:flex;gap:.12em;left:50%;transform:translateX(-50%);bottom:var(--gap);padding:.16em;box-shadow:0 3px #21162f9e}
+.isleBar button{position:relative;width:var(--slot);aspect-ratio:1;background:#47334c;border-radius:5px;border:2px solid #8e6888}
+.isleBar span,.isleBar b{position:absolute;top:-.08em;left:.05em;font-size:.68em;text-shadow:var(--shadow)}
+.isleBar b{inset:auto 0 0 auto;font-weight:400}
+.isleBar canvas{width:85%}
+.isleBar button.drawn{border-color:#88ebcf;background:#42304b}
+.islePlay button.suggest{border-color:var(--gold);box-shadow:0 0 0 2px #ffdc80;background:#814446}
+.isleActions{right:var(--gap);bottom:var(--gap);display:flex;align-items:flex-end;gap:.35em}
+.isleActions button{display:flex;flex-direction:column;min-height:44px;min-width:44px;padding:.34em;gap:.08em;font-size:.86em}
+.isleActions .isleOpen{width:auto;flex-direction:row;gap:.25em;padding:.52em .8em}
+.isleActions .isleUse,.isleActions .isleAttack{min-width:3.65em;min-height:3.5em;box-shadow:inset 0 0 0 3px var(--mint),0 3px #21162f9e;background:#16343ff5;color:var(--mint)}
+.isleActions .isleAttack{border-radius:50%;width:3.85em;height:3.85em;box-shadow:inset 0 0 0 3px var(--gold),0 3px #21162f9e;background:#6d3342;color:var(--gold)}
+.isleSecondary{display:flex;gap:.2em}
+.islePlay button:active,.isleDock button:hover{filter:brightness(1.35)}
 #world:has(.isle) #hud{z-index:13}
 #world:has(.isle) #hud>*:not(#updateCountdown){visibility:hidden}
 #world:has(.isle) #updateCountdown{top:auto!important;bottom:6px;left:50%!important;transform:translateX(-50%);font-size:17px}
 @container (height < 530px){
- .isleSafe>*{font-size:clamp(17px,min(2.75cqw,5.25cqh),23px)}
- .isleCard{width:min(49cqw,22em);padding:.69em}
- .isleHead{padding-bottom:.35em}
- .isleChoices{gap:.26em}
- .isleChoices button,.isle .islePrimary{min-height:40px;padding:.18em .52em}
- .isleText{margin:.43em 0}
- .isleTask{bottom:var(--gap);left:auto;right:var(--gap);transform:none}
- .isleNotice{left:50%;bottom:auto;top:var(--gap);transform:translateX(-50%);max-width:35cqw}
- .isleCard:not([hidden])~.isleNotice{left:var(--gap);bottom:var(--gap);top:auto;transform:none}
- .isleChapter{min-width:8em}
+ .isleSafe>*,.islePlay>*{font-size:clamp(16px,min(2.62cqw,5.2cqh),22px);--gap:clamp(7px,2.2cqh,16px)}
+ .isleCard{width:min(52cqw,22em);padding:.6em}
+ .isleChapter{padding:.29em .5em}
+ .isleChapter canvas{width:1.5em}
+ .isleDock button{padding:.15em .2em;min-width:38px}
+ .isleNotice{font-size:clamp(16px,4.5cqh,20px);max-width:35cqw}
+ .isleActions{flex-direction:column}
+ .isleActions button{min-height:44px}
+ .isleActions .isleOpen{padding:.42em .5em}
+ .isle button.isleMission{bottom:calc(var(--gap) + var(--slot) + .8em);padding:.27em .48em}
+}
+@container (width < 770px){
+ .isleRoute canvas{display:none}
+ .isleDock{gap:0;padding:0 .15em}
+ .isleChapter,.isleDock{font-size:clamp(15px,2.6cqw,19px)}
+ .islePlay{--slot:5.6cqw}
 }
 @media (pointer:fine){
  .isleCard{scrollbar-color:#ad7c90 #221831;scrollbar-width:thin}
-}
-.isleBar,.isleTargets{display:grid;grid-template-columns:repeat(8,1fr);gap:.18em}
-.isleBar button{position:relative;aspect-ratio:1;background:#47334c;border-radius:5px;border:2px solid #8e6888}
-.isleBar button span{position:absolute;top:-.1em;left:0;font-size:.72em;text-shadow:var(--shadow)}
-.isleBar canvas{width:90%}
-.isleTargets{grid-template-columns:repeat(5,1fr);padding:.5em;border-radius:6px;background:#21162e;margin-bottom:.5em;gap:.4em}
-.isleTargets i{width:1.65em;aspect-ratio:1;border-radius:50%;justify-self:center;
-  background:radial-gradient(circle,#f6bc51 0 20%,#cc4a46 21% 40%,#fff2c5 41% 60%,#cf4a4a 61%);box-shadow:0 3px #873644}
-.isleTargets i.hit{box-shadow:none;background:#29223b;border:3px solid var(--mint)}
-.isleTargets i.hit:before{content:'✓';color:var(--mint);display:grid;place-content:center;height:100%}
-.isle .islePrimary{touch-action:none;-webkit-touch-callout:none}
-.isleCard.log .isleTip{margin:.55em 0 0}
-@container (height < 530px){
- .isleCard.log{font-size:clamp(16px,4.6cqh,21px)}
- .isleBar{grid-template-columns:repeat(4,1fr)}
- .isleBar button{aspect-ratio:auto;min-height:40px}
- .isleBar canvas{width:1.46em}
- .isleTask~.isleNotice{max-width:40cqw}
- .isleSub{margin:.3em 0}
 }

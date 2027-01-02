@@ -54,7 +54,9 @@ Fell trees for Woodcutting, mine veins for Mining and light fires for Firemaking
 
 Start with [your first day on Bloomreach](https://wiki.emberwake.world/?category=Guides#guide-start) or [browse story walkthroughs](https://wiki.emberwake.world/?category=Quests&series=Story). Each of the 82 chapters has a location screenshot and a matching map from World 1. Tap a picture to open it, then tap again to zoom. The wiki has step-by-step directions for all 193 quest entries. Checklists stay in your browser and are separate from in-game progress.
 
-New official couriers start on [Gullwake Isle](https://wiki.emberwake.world/?category=Guides#guide-gullwake). Visit twelve mentors, relight the beacon and sail to Bloomreach with 100 Crowns, courier level 2 and all 36 skills at level 2. Your next task is saved after each success.
+New official couriers start on [Gullwake Isle](https://wiki.emberwake.world/?category=Guides#guide-gullwake). Walk to Mina at the gold marker and press **E** or tap **Talk**. Across twelve stops you’ll chop firewood, cook your catch, forge a buckler, fight a guardian and pilot a training ship. Open **Route** to check your next objective. The game saves each completed task.
+
+Relight the beacon and sail to Bloomreach with 100 Crowns, courier level 2 and all 36 skills at level 2. [See island controls and tips](PLAY.md#start-on-gullwake-isle)
 
 On Bloomreach, follow the gold arrow to the child at Moth’s wreck. **J → Story** shows your next chapter, the choices you made and the cases offered by the five orders. The galaxy chart marks your current destination with a star.
 

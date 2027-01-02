@@ -4,15 +4,22 @@ At [emberwake.world](https://emberwake.world/) choose **Play now** if signed in.
 
 ## Start on Gullwake Isle
 
-Every new official courier must finish the [Gullwake Isle tutorial](https://wiki.emberwake.world/?category=Guides#guide-gullwake) before sailing to Bloomreach. Start at **Wreck Cove** with Mina.
+New official couriers begin at **Wreck Cove**. Use **WASD**, the **arrow keys** or the **left stick** to reach Mina. Clicking or tapping the gold marker walks you there. Once beside her, press **E** or tap **Talk**. Approach the ring, use **Shift** or **Roll** to reach the wreck and search the chest for the lens.
 
-1. Click or tap the gold marker to approach Mina. To steer yourself, use **WASD**, the **arrow keys** or the **left stick** on mobile. Press **E** or tap **Talk to Mina** beside her. Choose **Track beacon quest**.
-2. Follow the 12 stops in order. For timed tasks, press **Space** or tap the action when the icon reaches the gold band. At the archery range, select slot **7**, hold **Space** or the attack button until you hit ten targets, then release. Open **Route** between lessons to see your stops and practice supplies. The supplies stay on the island.
-3. At **Beacon Pier**, relight the beacon and choose **Sail to Bloomreach**. Your one-time graduation reward brings your balance to **100 Crowns** and raises your courier and all **36 skills** to **level 2**. Select **Enter Bloomreach** to arrive.
+Open **Route** for your objective or see the [island map and 12-stop walkthrough](https://wiki.emberwake.world/?category=Guides#guide-gullwake). On a touch screen, tap the matching action buttons and numbered hotbar slots.
 
-The game saves your progress for each courier. To take a break, choose **Worlds** between lessons. Rejoin with the same courier to resume your last task.
+| What to practice | How to do it |
+| --- | --- |
+| Gather and cook | Hold **E** or **Chop** at each of two trees. Light the campfire with **6**. Cast at the pool, wait for the bite and reel in. At the fire, open **B → Fish**, select the minnow and grill it. Eat the fillet under **Items**. |
+| Make and equip gear | Use **1** for your sword and hold **Space** or **Attack** close to a cow. Pick up each hide with **E**. During workshop tasks, **J** opens the Guild workshop. Choose **Tailoring** to tan the hides and sew the vest. Equip it in **Gear → Pack**. Hold **E** or **Mine** to work a copper vein. |
+| Practice at the range | Right-click slot **5** or hold it on mobile. Select the mana potion in **Items** and assign it. Draw the bow with **7** and hold **Space** or **Attack** to hit three targets. Press **Q** twice to switch from bow to pistol and shoot again. Roll out of the first red circle with **Shift**. Stay inside the next circle and use **R** to block. Cast Air dart with **8**, then drink the potion with **5**. |
+| Finish Road patrol | Take the contract in **Skills → Slayer**. Make the offering, draw your sword, toggle sneak with **V** and strike the first slime. Take the fragment and bind a shade in **Skills → Necromancy**. Defeat the other two, collect the sword and return to **Slayer** for payment. |
+| Bank and raid | Lift the practice purse and sell the spare sword. Deposit **36 Crowns** and later withdraw **8** for the grower. At Lantern Quay, defeat both bats to break the guardian’s shield. Defeat the guardian and pick up the pilot flame. |
+| Fly and sail | Refine fuel, take off and steer through both gates in order. Land on the pad. At **Beacon Pier**, fit the frame and lens, light the beacon and board the ferry. Steer through the channel and use **Sail** at the last marker. |
 
-On Bloomreach, follow the gold arrow to the child beside Moth’s wreck. Open **J → Story** to see your next objective.
+The game saves each completed task. Choose **Worlds** to leave and rejoin with the same courier to continue. Practice supplies stay on the island. The one-time graduation reward brings your balance to **100 Crowns** and raises your courier and all **36 skills** to **level 2**.
+
+Select **Enter Bloomreach** and follow the gold arrow to the child beside Moth’s wreck. Open **J → Story** to see your next objective.
 
 ## Play on World 1
 

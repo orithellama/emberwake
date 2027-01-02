@@ -1,6 +1,9 @@
 import {icon} from './icons.js'
-import {actor,surface} from './actors.js'
-import {heroPose} from './motion.js'
+import {actor,ship,surface} from './actors.js'
+import {heroPose,swingFrame} from './motion.js'
+import {projectile} from './ballistics.js'
+import {harvestFX} from './harvest-motion.js'
+import {companionArt} from '../companions.js'
 import {scenery} from './scenery.js'
 import {townscape} from './townscape.js'
 import {townSprite} from './town-life.js'
@@ -10,8 +13,10 @@ const {sin,cos,abs,min,max,floor,round,hypot}=Math
 const ink='#221931',cream='#fff9cf',gold='#ffcf42',amber='#ec872d',teal='#50e6be'
 const terrain=new Set(['tree','bush','ore','rock','log','flower','stump','shroom','market','house'])
 const creatures=new Set(['cow','fire','slime','shrine','ship'])
+const hostiles=new Set(['slime','bat','guardian'])
+const at=(a,b)=>a?.x===b.x&&a?.y===b.y
 const animated=new Set(['tree','banner','lantern','fountain','forge','guild','gate','house','market',
-  'mentor','cow','fire','ferry','beacon','slime','shrine','ship','bunting'])
+  'mentor','cow','fire','ferry','beacon','slime','shrine','ship','bunting','beetle','wisp','ring','chest','pilot'])
 
 // The two docks share the same packet boat. Mirror her hull at the far pier.
 function ferry(frame,east){
@@ -109,6 +114,58 @@ function bullseye(){
   s.line('D',14,14,22,5);s.line('T',20,7,20,3,24,1,23,5,20,7)
   return s.finish()
 }
+function rubble(){
+  const s=surface(24,10)
+  for(const [x,y,r] of [[5,6,3],[11,5,4],[18,5,2],[20,7,1],[15,8,1]]){
+    s.oval('P',x,y,r,r-1||1)
+    s.oval('V',x,y-1,r,1)
+    s.box('L',x-r,y-2,r)
+    s.put('Z',x-1,y-2)
+  }
+  return s.finish()
+}
+function seedbed(ripe){
+  const s=surface(39,23)
+  s.box('h',2,14,35,7);s.box('i',1,13,37,5);s.box('D',3,14,33,3)
+  for(const x of [3,32]){s.box('j',x,17,4,5);s.box('Y',x+1,18,2)}
+  for(const x of [8,19,30]){
+    const y=ripe?6:14
+    s.box('g',x,y,2,16-y)
+    for(const d of [-1,1]){
+      s.line('g',x,15,x+4*d,12)
+      s.oval('s',x+3*d,12,2,1);s.box('m',x+3*d,11,2)
+    }
+    if(ripe){
+      s.oval('O',x,y,3,4);s.oval('F',x,y,4,2)
+      s.oval('Y',x,y,2,4);s.oval('H',x,y,2,2);s.put('W',x-1,y-1)
+    }
+  }
+  return s.finish()
+}
+function landingPad(){
+  const s=surface(46,23)
+  s.oval('P',23,12,21,10);s.oval('G',23,10,21,9)
+  s.oval('Z',23,10,18,8);s.oval('K',23,10,16,7)
+  for(const x of [16,27])s.box('W',x,6,4,9)
+  s.box('W',18,9,12,3)
+  for(const x of [4,39])s.box('Y',x,8,3,5)
+  return s.finish()
+}
+function hoop(frame,airborne){
+  const cy=airborne?22:10,r=airborne?18:8
+  const s=surface(47,cy*2+1)
+  for(let i=0;i<80;i++){
+    const a=i*Math.PI/40
+    const u=23+round(20*cos(a)),v=cy+round(r*sin(a))
+    s.box('G',u-1,v-1,3,3)
+    s.box((i+frame*5)%20<5?'W':'T',u,v-1,2,2)
+  }
+  for(const d of [-1,1]){
+    s.oval('K',23+d*20,cy,2,3);s.box('Y',22+d*20,cy-1,3,3)
+    s.put('F',22+d*20,cy-1)
+  }
+  return s.finish()
+}
 function firePit(){
   const s=surface(26,14)
   s.oval('P',13,8,11,4)
@@ -183,6 +240,13 @@ function sprite(kind,v,r,f){
   switch(kind){
     case 'mentor':return townSprite(actor('villager',v,f),tutors[v],{s:{minutes:720}},f)
     case 'target':return bullseye()
+    case 'chest':return actor('chest',v,f)
+    case 'beetle':case 'wisp':return companionArt(kind,f,!!v)
+    case 'pilot':return sprite('mentor',v,r,f)
+    case 'seed':case 'crop':return seedbed(kind==='crop')
+    case 'rubble':return rubble()
+    case 'pad':return landingPad()
+    case 'ring':return hoop(f,v)
     case 'fire':return v?actor('fire',0,f):firePit()
     case 'beacon':return beacon(f,v)
     case 'wreck':return wreck(v)
@@ -278,20 +342,21 @@ function butterflies(g,time){
     g.fillStyle=x%3?'#fff3ae':'#ffada9';g.fillRect(u-w,v-1,w,2);g.fillRect(u+1,v-2,w,3)
   }
 }
-function ring(g,x,y,time,active){
+function ring(g,x,y,time,active,hx,hy){
   const size=active?16:8
-  if(active)oval(g,x,y,size,7,'#f6a32980')
-  for(let i=0;i<32;i++){
+  const front=hx!=null
+  if(active&&!front)oval(g,x,y,size,7,'#f6a32980')
+  for(const edge of [true,false])for(let i=0;i<32;i++){
     const a=i*Math.PI/16+time*.65
-    if((i&7)>5)continue
+    if((i&7)>5||front&&sin(a)<0)continue
     const u=x+round(size*cos(a)),v=y+round(size*sin(a)*.45)
-    g.fillStyle=active?'#754029':'#225068';g.fillRect(u-2,v-2,5,4)
-  }
-  for(let i=0;i<32;i++){
-    const a=i*Math.PI/16+time*.65
-    if((i&7)>5)continue
-    g.fillStyle=i%8<3?cream:active?gold:teal
-    g.fillRect(x+round(size*cos(a))-1,y+round(size*sin(a)*.45)-1,3,2)
+    // Restore only the near rim over foreground props, clear of the courier.
+    if(front&&abs(u-hx)<12&&v>hy-32&&v<hy+1)continue
+    if(edge){
+      g.fillStyle=active?'#754029':'#225068';g.fillRect(u-2,v-2,5,4)
+    }else{
+      g.fillStyle=i%8<3?cream:active?gold:teal;g.fillRect(u-1,v-1,3,2)
+    }
   }
 }
 function diamond(g,x,y,time){
@@ -335,9 +400,56 @@ function number(g,x,y,n){
   g.textAlign='center';g.textBaseline='middle';g.fillText(n,x,y+1)
 }
 
+// Wind-up and impact have the same world-space origin as the sparring foe.
+// The outside rim marks the range. The inner rim closes as the hit approaches.
+function warning(g,foe,windup){
+  const x=round(foe.x),y=round(foe.y),r=42
+  oval(g,x,y,r,r,'#e735453f')
+  for(let i=0;i<96;i++){
+    const a=i*Math.PI/48,u=cos(a),v=sin(a)
+    g.fillStyle=i%4?'#d62747':'#ff9c74'
+    g.fillRect(x+round(r*u)-1,y+round(r*v)-1,3,3)
+    g.fillStyle=windup>.25?'#ff996e':'#fff9cf'
+    g.fillRect(x+round(windup*r*u)-1,y+round(windup*r*v)-1,2,2)
+  }
+}
+function shots(g,shots,x,y,time){
+  const rect=(u,v,w,h,c)=>{g.fillStyle=c;g.fillRect(round(u),round(v),w,h)}
+  const glow=(u,v,r,c)=>oval(g,round(u),round(v),r>>1,r>>1,c)
+  for(const {kind,x:u,y:v,dx,dy} of shots){
+    const d=hypot(u-x,v-y)||1
+    const color=kind==='bow'?gold:kind==='gun'?'#ff8860':'#63e8ff'
+    const shot={tool:kind,color,speed:d,element:kind==='staff'?'air':null,art:{id:kind}}
+    projectile(rect,glow,{shot,dx:dx??(u-x)/d,dy:dy??(v-y)/d,ttl:1,life:0},u,v-12,time)
+  }
+}
+function health(g,x,y,hp,total,shielded){
+  g.fillStyle=ink;g.fillRect(x-14,y-1,29,5)
+  g.fillStyle='#713244';g.fillRect(x-13,y,27,3)
+  const size=round(27*min(1,max(0,hp/total)))
+  g.fillStyle=shielded?'#6583e2':'#f14f53';g.fillRect(x-13,y,size,3)
+  g.fillStyle=shielded?'#bdffff':'#ffb277';g.fillRect(x-13,y,size,1)
+}
+function cuts(g,x,y,count,total){
+  const start=x-total*4
+  g.fillStyle=ink;g.fillRect(start-1,y-1,total*8+1,6)
+  for(let i=0;i<total;i++){
+    g.fillStyle=i<count?gold:'#80534b';g.fillRect(start+i*8,y,7,4)
+    g.fillStyle=i<count?cream:'#c48860';g.fillRect(start+i*8,y,7,1)
+  }
+}
+function shield(g,x,y,time){
+  for(let i=0;i<64;i++){
+    const a=i*Math.PI/32+time*.45
+    const u=x+round(cos(a)*30),v=y-27+round(sin(a)*31)
+    g.fillStyle=i%4?'#58c4ff':'#ebffff';g.fillRect(u-1,v,3,2)
+    if(!(i%16))glint(g,u,v,'#87efff',3)
+  }
+}
+
 // The portrait, walking animation and actions all use the game's outfit key.
 // Only temporary gear is represented here. There is no inventory mutation.
-function pose(action,walking){
+function pose(action,walking,weapon){
   switch(action){
     case 'axe':case 'pick':case 'bow':case 'sword':case 'gun':case 'staff':return ['strike',action]
     case 'air':case 'moon':case 'charm':return ['special','staff']
@@ -347,7 +459,7 @@ function pose(action,walking){
     case 'flower':case 'seed':return ['strike','gather']
     case 'jump':return ['jump','hands']
     case 'boots':return ['roll','hands']
-    case '':return [walking?'walk':'idle','sword']
+    case '':return [walking?'walk':'idle',weapon]
     default:return ['reel','hands']
   }
 }
@@ -358,6 +470,19 @@ export function islandScene(canvas,stations,hero){
   function cached(key,paint){
     if(!cache.has(key))cache.set(key,paint())
     return cache.get(key)
+  }
+  // Cache only finite poses and variants, never the position of a moving foe.
+  function fieldImage(o,time,hx,field,attacker){
+    let {kind,v=0,icon:art,x}=o
+    if(kind==='drop')return cached('icon/'+art,()=>icon(art))
+    if(hostiles.has(kind)){
+      const pose=at(attacker,o)?'windup':'chase',dir=x>hx?3:1
+      const f=pose==='windup'?round((1-field.windup)*11):floor(time*9)%12
+      return cached([kind,v,dir,pose,f].join('/'),()=>actor(kind,v,f,dir,pose))
+    }
+    if(kind==='ring')v=Number(!!field.flying)
+    const f=animated.has(kind)?floor(time*(kind==='tree'?1.4:5))&3:0
+    return cached([kind,v,0,f].join('/'),()=>sprite(kind,v,0,f))
   }
   const rand=random(719)
   const objects=[...places,...stations.map(({x,y},i)=>['mentor',x,y-29,i])]
@@ -373,10 +498,15 @@ export function islandScene(canvas,stations,hero){
       }
       return {kind,x,y,image}
     })
-  let left=0,top=0,lastAction='',started=0,prevX,prevY,stride=0,marker
+  let left=0,top=0,lastAction='',started=0,prevX,prevY,stride=0,marker,body,facing=1
   const point=(rx,ry)=>({x:left+rx*canvas.width,y:top+ry*canvas.height})
-  const onMarker=p=>!!marker&&hypot(p.x-marker.x,p.y-marker.y)<=20
-  function draw({x=66,y=334,dir=1,walking=false,station=0,step=0,action='',time=0,target=null,inLesson=false,overview=false}){
+  function onMarker(p){
+    if(!marker)return false
+    if(hypot(p.x-marker.x,p.y-marker.y)<=20)return true
+    return !!body&&abs(p.x-body.x)<=body.radius&&p.y>=body.top&&p.y<=body.bottom
+  }
+  function draw({x=66,y=334,dir=1,walking=false,station=0,step=0,action='',time=0,target=null,
+    inLesson=false,overview=false,focus=null,field=null}){
     const width=canvas.clientWidth,height=canvas.clientHeight
     const scale=min(3,max(1.6,min(width/242,height/191)))
     // Include both packet boats and the tops of the towers in the guide.
@@ -385,8 +515,8 @@ export function islandScene(canvas,stations,hero){
       canvas.width=w;canvas.height=h
       g.imageSmoothingEnabled=false
     }
-    const focus=inLesson ? .30 : .5+(x-320)*.00024
-    left=overview?-80:round(x-w*focus)
+    const center=inLesson ? .30 : .5+(x-320)*.00024
+    left=overview?-80:round(x-w*center)
     // Reserve room above the courier for the guide, the floating diamond
     // and tall rooftops even on short landscape phones.
     top=overview?-60:round(y-max(h*.57,min(h*.66,128)))
@@ -394,25 +524,60 @@ export function islandScene(canvas,stations,hero){
     g.fillStyle=ocean;g.fillRect(left,top,w,h)
     g.drawImage(ground,-32,-32)
     water(g,ripples,left,top,w,h,time)
-    const current=stations[station]
-    const beaconLit=overview||station>11||station===11&&step>=3
-    const campLit=overview||station>2||station===2&&step>=2
-    tidePool(g,time,station===2&&step>0&&step<3)
+    const current=field?focus:focus||stations[station]
+    const beaconLit=overview||(field?!!field.lit:station>11||station===11&&step>=3)
+    const campLit=overview||(field?!!field.fire:station>2||station===2&&step>=2)
+    tidePool(g,time,field?field.line:station===2&&step>0&&step<3)
+    const hx=round(x),hy=round(y)
+    body=null
+    if(dir===1||dir===3)facing=dir
+    const live=field?.objects||[],removed=field?.removed||[]
+    const flying=field?.flying,sailing=field?.sailing
+    // A guardian can close directly underneath the courier. Preserve the
+    // player's silhouette when both fighters occupy the same screen space.
+    const playerOnTop=flying||live.some(o=>o.kind==='guardian'&&o.y>hy&&o.y-hy<52&&abs(o.x-hx)<27)
+    const shielded=live.some(o=>o.kind==='bat'&&o.hp>0)
+    const attacker=field?.alert&&current
+    if(attacker)warning(g,attacker,field.windup)
     if(!overview&&current){
-      ring(g,current.x,current.y,time,true)
+      if(flying||current.kind!=='ring')ring(g,round(current.x),round(current.y),time,true)
       if(target&&hypot(target.x-current.x,target.y-current.y)>12)ring(g,round(target.x),round(target.y),time,false)
     }
-    const cue=action&&[station,step,action].join('/')
+    const cue=action&&[station,step,action,field?.swing].join('/')
     if(cue!==lastAction){lastAction=cue;started=time}
     if(walking&&prevX!=null)stride+=min(6,hypot(x-prevX,y-prevY))
     prevX=x;prevY=y
     const wet=((x-364)/33)**2+((y-269)/16)**2<1
-    const [name,weapon]=wet&&!action?[walking?'wade':'soak','sword']:pose(action,walking)
-    const phase=action?min(11,floor((time-started)*20)):floor(walking?stride*.42:time*4)%12
-    const look=heroPose({hero},name,weapon)+(station>3?'|armor,uhide':'')
-    const hx=round(x),hy=round(y),lift=name==='jump'?round(18*sin(phase*Math.PI/11)):0
+    const gear=field?.hits&&focus?.kind==='tree'?'axe':field?.hits&&focus?.kind==='ore'?'pick':
+      field?.line?'hands':field?.weapon||'sword'
+    const [name,weapon]=wet&&!action?[walking?'wade':'soak',gear]:pose(action,walking,gear)
+    const phase=action?swingFrame({tool:weapon,ttl:field ? .36 : .6},time-started):floor(walking?stride*.42:time*4)%12
+    const stance=field?.sneak&&!action&&!wet?'sneak':name
+    const look=heroPose({hero},stance,weapon)+((field?field.vest:station>3)?'|armor,uhide':'')+
+      (field?.buckler?'|shield,0,0,0':'')
+    const lift=name==='jump'?round(18*sin(phase*Math.PI/11)):0
     let courier=!overview
     function player(){
+      courier=false
+      if(flying||sailing){
+        const f=floor(time*6)&3
+        const image=flying?cached('flight/'+f,()=>ship(f,0)):cached('boat/'+f,()=>ferry(f,0))
+        const bob=round(sin(time*4)*2)
+        oval(g,hx,hy,18,4,'#251c435f')
+        g.save()
+        g.translate(hx,hy+bob)
+        g.scale(facing===(flying?1:3)?-1:1,1)
+        if(flying)g.drawImage(image,-24,-42,48,40)
+        else{
+          g.drawImage(image,-21,-37,42,39)
+          if(walking)for(let i=0;i<4;i++){
+            const d=floor(stride+i*6)%24
+            g.fillStyle=i%2?'#bffff2':'#40c8d7';g.fillRect(-12-floor(d/2),i*2-3,-10+floor(d/4),1)
+          }
+        }
+        g.restore()
+        return
+      }
       const image=cached([look,phase,dir].join('/'),()=>actor('hero',0,phase,dir,look))
       oval(g,hx,hy-1,10,3,'#351c3870')
       if(walking&&!wet){
@@ -428,25 +593,72 @@ export function islandScene(canvas,stations,hero){
         g.fillStyle='#1fa8bd9c';g.fillRect(hx-10,hy-4,21,5)
         g.fillStyle='#e9ffdf';g.fillRect(hx-6,hy-3,12,1)
       }
-      courier=false
     }
-    for(const {kind,x:u,y:v,image} of objects){
+    // Keep completed harvests visible. A moving foe or growing seedbed can
+    // also take the place of a prop in the illustrated guide at the same feet.
+    const visible=[]
+    for(const o of objects){
+      const {kind,x:u,y:v}=o
       if(u<left-50||u>left+w+50||v<top-3||v>top+h+99)continue
-      const img=image(time,beaconLit,campLit)
+      if(field){
+        if(kind==='slime'||flying&&kind==='ship'||sailing&&kind==='ferry'&&u>0)continue
+        if(removed.some(p=>at(p,o)))continue
+        if(live.some(p=>p.kind!=='drop'&&at(p,o)))continue
+      }
+      visible.push(o)
+    }
+    if(field){
+      for(const p of removed){
+        const kind=p.kind||objects.find(o=>at(p,o))?.kind
+        if(kind==='tree'||kind==='ore')visible.push({kind:kind==='tree'?'stump':'rubble',x:p.x,y:p.y})
+      }
+      if(field.companion&&!flying&&!sailing){
+        const side=facing===3?1:-1
+        visible.push({kind:field.companion==='beetle'?'beetle':'wisp',v:Number(side>0),x:hx+side*24,y:hy+3})
+      }
+      // The airborne gates and trainer pass above the rooftops.
+      if(!flying)visible.push(...live)
+      visible.sort((a,b)=>a.y-b.y)
+      if(flying)visible.push(...live)
+    }
+    let clearance=focus?29:72
+    const progress=(time-started)/.36
+    for(const o of visible){
+      const {kind,image}=o,u=round(o.x),v=round(o.y)
+      const img=image?image(time,beaconLit,campLit):fieldImage(o,time,hx,field,attacker)
+      const selected=at(focus,o)
+      const working=action&&at(field?.working,o)&&progress<1
+      const shake=working?round(2*sin((progress-.18)*29)*(1-progress)):0
       const open=kind==='ferry'||kind==='bunting'||kind==='wreck'
-      if(!open){
+      if(!open&&kind!=='ring'){
         const shade=round(img.width*.39)
         oval(g,u+2,v-2,shade,min(7,round(shade*.32)),'#251c4339')
       }
-      if(courier&&v>hy)player()
-      const fade=!overview&&!open&&v>hy&&v-hy<img.height-2&&abs(hx-u)<img.width*.43+5
+      if(courier&&v>hy&&!playerOnTop)player()
+      const obscures=(x,y)=>v>y&&v-y<img.height-2&&abs(x-u)<img.width*.43+5
+      const fade=!overview&&!open&&!flying&&image&&(obscures(hx,hy)||focus&&obscures(focus.x,focus.y))
       if(fade)g.globalAlpha=.41
-      const bob=kind==='ferry'?round(1.6*sin(time*2)):0
-      g.drawImage(img,u-(img.width>>1),v-img.height+bob)
+      const bob=kind==='ferry'?round(1.6*sin(time*2)):
+        kind==='drop'||kind==='wisp'?-4+round(2*sin(time*5)):0
+      const base=v-img.height+bob+(kind==='ring'&&!flying?11:0)
+      g.drawImage(img,u-(img.width>>1)+shake,base)
       if(kind==='beacon'&&beaconLit&&!overview)beam(g,u,v-77,time)
       if(fade)g.globalAlpha=1
+      if(kind==='drop')glint(g,u+8,base+5,cream,1+(floor(time*4)&1))
+      if(kind==='guardian'&&shielded)shield(g,u,v,time)
+      if(o.max>0)health(g,u,base-5,o.hp,o.max,kind==='guardian'&&shielded)
+      if(selected){
+        clearance=img.height+16+(o.max>0||field?.hits?8:0)
+        body={x:u,radius:max(16,img.width>>1),top:base-4,bottom:v+10}
+      }
     }
     if(courier)player()
+    if(action&&field?.working&&(action==='axe'||action==='pick')){
+      const {x:u,y:v}=field.working
+      harvestFX(g,u,v-9,{tree:action==='axe'?{r:0}:null,breaking:removed.some(p=>at(p,field.working)),
+        side:hx>u?-1:1},progress,2)
+    }
+    if(field?.shots?.length)shots(g,field.shots,hx,hy,time)
     gulls(g,time)
     butterflies(g,time)
     for(const [i,s] of stations.entries()){
@@ -456,12 +668,21 @@ export function islandScene(canvas,stations,hero){
     marker=null
     if(overview)return
     if(current&&!inLesson){
-      const tx=current.x,ty=current.y-72
+      const tx=round(current.x),foot=round(current.y)
+      // A pool or a boarding point on the dock has no separate sprite.
+      if(focus&&!body)body={x:tx,radius:18,top:foot-18,bottom:foot+10}
+      if(focus&&focus.kind!=='ring')ring(g,tx,foot,time,true,hx,hy)
+      // A tree can be taller than the space above a nearby player on a
+      // landscape phone. Keep its diamond on the crown, never off the map.
+      if(focus?.kind==='tree')clearance=max(clearance,77)
+      let ty=foot-clearance
+      if(abs(tx-hx)<22&&ty>hy-44&&ty<hy+15)ty=hy-46
       const atLeft=tx<left+w*.32,atRight=tx>left+w*.68
       const safe=top+round((atLeft ? .23 : atRight ? .15 : 0)*min(h,204))+15
-      if(tx>left+12&&tx<left+w-12&&ty>=safe-6&&ty<top+h-14){
+      if(tx>left+12&&tx<left+w-12&&foot>safe+12&&foot<top+h){
         marker={x:tx,y:max(ty,safe)}
         diamond(g,marker.x,marker.y,time)
+        if(field?.hits)cuts(g,tx,marker.y+16,field.cuts||0,field.hits)
       }
       else{
         // Keep navigation away from top objectives and bottom touch controls.
@@ -474,7 +695,15 @@ export function islandScene(canvas,stations,hero){
         }
       }
     }
-    if(action){
+    if(attacker&&hypot(hx-attacker.x,hy-attacker.y)<=42){
+      const art=field.alert==='dodge'?'boots':'shield'
+      const warning=cached('icon/'+art,()=>icon(art))
+      const u=hx+(attacker.x<hx?20:-20),v=hy-29
+      oval(g,u,v,11,11,ink)
+      oval(g,u,v,10,10,field.windup>.25?'#cf3247':'#ff9933')
+      g.drawImage(warning,u-9,v-9,18,18)
+    }
+    if(action&&!flying&&!sailing&&(!field||name==='reel')){
       const t=(time-started)/.6
       if(t>=0&&t<1){
         const shine=cached('icon/'+action,()=>icon(action))

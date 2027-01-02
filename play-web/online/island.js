@@ -2,18 +2,25 @@ import {scoreSkills} from '../public/score-skills.js'
 import {points,train} from '../public/professions.js'
 import {maxMana} from '../public/gear.js'
 import {skillThreshold} from '../public/progression.js'
-import {firstLanding,resolveLesson} from '../public/island-rules.js'
+import {resumeIsland,resolveLesson,tickMs} from '../public/island-rules.js'
 
 // One server-owned campaign checkpoint contains both the graduation flag
 // and the grant. Retrying a failed write starts from the previous task.
 export function islandCourse(campaign,clock=()=>performance.now()){
-  let progress=campaign.island??firstLanding(),since=clock()
+  let progress=resumeIsland(campaign.island),since=clock()
   return {
     get progress(){return progress},
     async act(command,save,prepare){
       if(progress.complete)return {ok:false,message:'Already on the mainland.'}
-      const answer=resolveLesson(progress,command,clock()-since)
-      if(!answer.ok)return answer
+      const now=clock(),elapsed=Math.min(5500,now-since)
+      const answer=resolveLesson(progress,command,elapsed)
+      if(!answer.ok)return {...answer,progress}
+      const consumed=command.frames.length*tickMs
+      if(!answer.checkpoint){
+        progress=answer.progress
+        since=now-elapsed+consumed
+        return answer
+      }
       const next={...campaign,island:answer.progress}
       let ready
       if(next.island.complete){
@@ -30,7 +37,7 @@ export function islandCourse(campaign,clock=()=>performance.now()){
       }
       await save(ready?structuredClone(ready.checkpoint()):next)
       progress=next.island
-      since=clock()
+      since=now-elapsed+consumed
       return {...answer,ready}
     }
   }

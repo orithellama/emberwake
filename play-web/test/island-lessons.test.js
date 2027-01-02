@@ -1,102 +1,110 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {stations,supplies,lessonResult} from '../public/island-lessons.js'
+import {stations,supplies,currentTask} from '../public/island-lessons.js'
 import {scoreSkills} from '../public/score-skills.js'
 import {recipes} from '../public/game.js'
 import {guildRecipes} from '../public/guild-data.js'
+import {bits,firstLanding,islandField,resumeIsland,tickIsland,objective} from '../public/island-rules.js'
 
 const route=stations.flatMap(site=>site.steps)
-const action=id=>route.find(step=>step.answer===id)
+const task=id=>route.find(step=>step.id===id)
+const use=(s,buttons=bits.use,op='')=>tickIsland(s,[0,0,buttons,op,1])
 
-test('Gullwake visits twelve mentors and teaches every skill on the path to Bloomreach',()=>{
-  assert.deepEqual(stations.map(({x,y})=>[x,y]),[
-    [106,322],[254,322],[396,322],[534,322],
-    [534,200],[396,200],[254,200],[106,200],
-    [106,84],[254,84],[396,84],[534,84]
-  ])
+test('Gullwake teaches every skill through movement, combat, supplies, controls and services',()=>{
+  assert.equal(stations.length,12)
   assert.equal(new Set(stations.map(site=>site.mentor)).size,12)
   assert.deepEqual(stations.flatMap(site=>site.skills).sort(),[...scoreSkills].sort())
-  assert.deepEqual(route.flatMap(s=>s.trial?[s.trial]:[]),['chop','fish','forge','dodge','land'])
-  const final=route.at(-1)
-  assert.equal(final.choices.find(c=>c.id===final.answer).label,'Sail to Bloomreach')
-})
-
-test('prompts fit the lesson panel and use existing inventory artwork',()=>{
-  // icon() falls back to a relic for unknown keys, so check the original designs.
   const source=readFileSync(new URL('../public/art/icons.js',import.meta.url),'utf8')
   const icons=new Set(Array.from(source.matchAll(/^\s+(\w+):\s*\[/gm),m=>m[1]))
-  const checkIcon=key=>assert.ok(icons.has(key),'Missing icon '+key)
-  for(const item of Object.values(supplies))checkIcon(item.icon)
-  for(const site of stations){
-    checkIcon(site.icon)
-    assert.ok(site.steps.length>=3&&site.steps.length<=6,site.title)
-    for(const step of site.steps){
-      assert.ok(step.text.length<=96,step.text)
-      assert.ok(step.choices.length>=2&&step.choices.length<=4,step.text)
-      assert.equal(new Set(step.choices.map(c=>c.id)).size,step.choices.length)
-      assert.ok(step.choices.some(c=>c.id===step.answer))
-      if(step.desktop||step.touch){
-        assert.ok(step.desktop?.length<=65,step.text)
-        assert.ok(step.touch?.length<=65,step.text)
-      }
-      for(const option of step.choices){
-        checkIcon(option.icon)
-        assert.ok(option.label.length<=21,option.label)
-        if(option.id!==step.answer)assert.ok(option.hint?.trim(),option.label)
-      }
-      for(const items of [step.cost,step.gain]){
-        for(const [key,n] of Object.entries(items||{})){
-          assert.ok(Object.hasOwn(supplies,key),key)
-          assert.ok(Number.isSafeInteger(n)&&n>0,key)
-        }
-      }
-    }
-  }
-})
-
-test('a player can try every wrong answer, reshuffle and finish with an empty satchel',()=>{
-  let bag={}
+  for(const {icon} of [...Object.values(supplies),...stations,...route])
+    assert.ok(icons.has(icon),'Missing icon '+icon)
   for(const step of route){
-    Object.freeze(bag)
-    const shuffled={...step,choices:[...step.choices].reverse()}
-    for(const option of shuffled.choices){
-      if(option.id===step.answer)continue
-      assert.deepEqual(lessonResult(shuffled,bag,option.id),{ok:false,message:option.hint})
-    }
-    assert.equal(lessonResult(shuffled,bag,'unknown').ok,false)
-    const result=lessonResult(shuffled,bag,step.answer)
-    assert.ok(result.ok,step.text+' '+result.message)
-    assert.notEqual(result.bag,bag)
-    assert.equal(result.message,step.success)
-    bag=result.bag
-    assert.ok(Object.keys(bag).length<=8,step.text)
-    assert.ok(Object.values(bag).every(n=>Number.isSafeInteger(n)&&n>0))
-    if(step.answer==='light')assert.deepEqual(bag,{beacon:1})
-  }
-  assert.deepEqual(bag,{})
-})
-
-test('missing any ingredient rejects the entire exchange without changing earlier stacks',()=>{
-  for(const step of route){
-    for(const item of Object.keys(step.cost||{})){
-      const partial=Object.freeze({...step.cost,[item]:step.cost[item]-1})
-      const result=lessonResult(step,partial,step.answer)
-      assert.equal(result.ok,false,step.text)
-      assert.ok(result.message.includes(supplies[item].label))
-      assert.equal(result.bag,undefined)
+    assert.ok(step.focus||step.loot||step.menu||step.fight||step.slot,step.title)
+    assert.ok(!('choices' in step||'answer' in step))
+    for(const items of [step.cost,step.gain])for(const [key,n] of Object.entries(items||{})){
+      assert.ok(Object.hasOwn(supplies,key),key)
+      assert.ok(Number.isSafeInteger(n)&&n>0,key)
     }
   }
 })
 
-test('island practice follows live camp, equipment and guild recipes',()=>{
+test('Gullwake uses mainland quantities for wood, cooking supplies, smithing, tailoring, alchemy and bows',()=>{
   for(const id of ['fire','bow','manaPotion']){
-    const answer=id==='manaPotion'?'mana':id
-    assert.deepEqual(action(answer).cost,recipes.find(r=>r.id===id).cost)
+    assert.deepEqual(task(id==='manaPotion'?'mana':id).cost,recipes.find(r=>r.id===id).cost)
   }
-  for(const [answer,recipe] of [['parts','gearwork'],['braces','frame'],['vest','vest']]){
+  for(const [id,recipe,n=1] of [['parts','gearwork'],['braces','frame'],['vest','vest'],['tan','tan',2],['buckler','buckler'],['smelt','copper',2]]){
     const reference=guildRecipes.find(r=>r.id===recipe)
-    assert.deepEqual(action(answer).cost,reference.cost)
-    if(answer!=='vest')assert.deepEqual(action(answer).gain,reference.gain)
+    const scaled=recipe=>Object.fromEntries(Object.entries(recipe).map(([k,v])=>[k,v*n]))
+    assert.deepEqual(task(id).cost,scaled(reference.cost))
+    if(!['vest','buckler'].includes(id))assert.deepEqual(task(id).gain,scaled(reference.gain))
   }
+})
+
+test('E works only in reach, takes actual swings on either tree, and leaves two stumps',()=>{
+  const s=resumeIsland({station:1})
+  for(let i=0;i<50;i++)use(s)
+  assert.equal(s.bag.wood,undefined)
+  assert.equal(s.cutsByNode,undefined)
+  s.x=236;s.y=300
+  assert.equal(use(s).action,'axe')
+  assert.equal(use(s).action,undefined)
+  for(let i=0;i<25;i++)use(s,0)
+  assert.equal(islandField(s).cuts,1)
+  s.x=208;s.y=290
+  assert.equal(islandField(s).cuts,0)
+  for(let i=0;i<25;i++)use(s)
+  assert.equal(s.bag.wood,1)
+  assert.deepEqual(objective(s),task('timber').focus)
+  for(let i=0;i<40;i++)use(s)
+  assert.equal(s.bag.wood,1)
+  s.x=236;s.y=300
+  assert.equal(islandField(s).cuts,1)
+  for(let i=0;i<17;i++)use(s)
+  assert.equal(s.bag.wood,2)
+  assert.equal(islandField(s).removed.filter(o=>o.kind==='tree').length,2)
+  assert.equal(currentTask(s).id,'fire')
+})
+
+test('campfire consumes two logs, wait for a bite, cook at the fire, eat once to restore HP',()=>{
+  const s=resumeIsland({station:2})
+  s.x=363;s.y=303
+  s.bag.wood=1
+  assert.ok(use(s,0,'6').hint)
+  assert.equal(s.bag.wood,1)
+  s.bag.wood=2
+  use(s,0,'6')
+  assert.ok(islandField(s).fire)
+  assert.equal(s.bag.wood,undefined)
+  s.y=269
+  use(s)
+  assert.ok(islandField(s).line)
+  assert.ok(use(s).hint)
+  assert.equal(s.bag.fish,undefined)
+  for(let i=0;i<40;i++)use(s,0)
+  use(s)
+  assert.equal(s.bag.fish,1)
+  assert.ok(use(s,0,'menu:cook').hint)
+  assert.equal(s.bag.fish,1)
+  s.y=300
+  use(s,0,'menu:cook')
+  assert.equal(s.bag.fish,undefined)
+  assert.equal(s.bag.fillet,1)
+  const hp=s.hp
+  use(s,0,'menu:eat')
+  assert.equal(s.hp,hp+18)
+  assert.equal(s.bag.fillet,undefined)
+  assert.equal(currentTask(s).id,'pick')
+})
+
+test('retired quiz checkpoints keep their stop with playable supplies and graduates remain complete',()=>{
+  for(let i=0;i<stations.length;i++){
+    const s=resumeIsland({station:i,step:3,bag:{bogus:1}})
+    assert.equal(s.step,0)
+    assert.equal(s.station,i)
+    assert.ok(!s.bag.bogus)
+    assert.equal(resumeIsland(s),s)
+  }
+  assert.deepEqual(resumeIsland({complete:true}),{complete:true})
+  assert.equal(firstLanding().bank,0)
 })

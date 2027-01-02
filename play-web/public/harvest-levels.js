@@ -33,3 +33,12 @@ export function timberOffer(s,id,site){
   const demand=Math.max(.75,Math.min(1.4,1+(24-site.stock.wood)/80))
   return Math.max(1,Math.round(timberValue(id)*demand*(imported?1.35:1)))
 }
+
+// Holding interact advances one cut per tool swing, on both Gullwake and
+// the mainland. Releasing or moving away never awards the remaining cuts.
+export function strikeNode(actor,node){
+  if(actor.cd>0)return false
+  actor.cd=.39
+  node.cuts++
+  return true
+}

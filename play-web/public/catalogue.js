@@ -175,9 +175,9 @@ export function guidePages() {
   const n=nightRules
   const time=minutes=>String(minutes/60).padStart(2,'0')+':00'
   add('start','Getting started & controls',['entity','hero',0,0],
-    'New couriers on official worlds must finish the Gullwake Isle tutorial before sailing to Bloomreach. Start with Mina at Wreck Cove. If you leave early, rejoin with the same courier to resume your last task. The one-time graduation reward brings your balance to 100 Crowns and raises your courier and all 36 skills to level 2.',
-    {Move:'Click or tap ground, WASD, arrows or left stick',Interact:'Click a target, E or tap the prompt',Attack:'Click an enemy, Space or attack button',Menus:'N or grid',Realm:'L',Construction:'Z',Survival:'X',Guard:'R',Sneak:'V',Backpack:'B',Journal:'J',Skills:'K',Pause:'Esc or cog'},
-    'On Bloomreach, follow the gold arrow to the child at Moth’s wreck. Press J for your orders and H for the field guide. The road north leads to town. Gather two pieces of wood before nightfall.',
+    'New official couriers start on Gullwake Isle. Walk to Mina at Wreck Cove and press E or tap Talk. Follow the gold markers to recover the lens, build its frame and light the beacon. Rejoin with the same courier to resume your last task. The one-time graduation reward brings your balance to 100 Crowns and raises your courier and all 36 skills to level 2.',
+    {Move:'WASD, arrows or left stick. Click or tap the gold marker on Gullwake to walk there.',Interact:'E or tap the prompt. Hold to chop or mine.',Attack:'Space or Attack',Roll:'Shift',Guard:'R',Sneak:'V',Weapons:'Q to cycle',Backpack:'B',Journal:'J · opens the Guild workshop during island workshop tasks',Skills:'K',Menus:'N or grid',Realm:'L',Construction:'Z',Survival:'X',Pause:'Esc or cog'},
+    'On Bloomreach, click or tap the ground to walk or a target to approach and act. Follow the gold arrow to the child at Moth’s wreck. Press J for your orders and H for the field guide. The road north leads to town. Gather two pieces of wood before nightfall.',
     ['guide-gullwake','guide-kingdoms','guide-menus','guide-skills','guide-harvesting','guide-night','guide-combat','quest-letters'])
   pages.push(islandGuide)
   add('courier','My courier',['icon','helmet'],

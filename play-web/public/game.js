@@ -1,4 +1,4 @@
-import {cuttingBonus,woodBlock} from './harvest-levels.js'
+import {cuttingBonus,woodBlock,strikeNode} from './harvest-levels.js'
 import {initNurseries,populateNursery,inspectBed,treeHabitat} from './nursery.js'
 import {restoreEncounter} from './encounter.js'
 import {guildGrounds,harvestSeam,harvestCow} from './guild-grounds.js'
@@ -640,8 +640,7 @@ export class Game{
     if(blocked)return this.emit('toast',this.itemName(id)+' · '+blocked)
     if(!fitsPack(s,{[id]:1}))return this.emit('toast',packFull)
     if(type==='tree'||type==='ore'){
-      if(this.cd>0)return
-      this.cd=.39
+      if(!strikeNode(this,o))return
       this.gesture(type==='tree'?'axe':'pick',o,.36)
       const side=s.x<o.x?1:-1
       o.shake=this.time+.23
@@ -650,8 +649,8 @@ export class Game{
       if(type==='tree')o.chopSide=side
       const tree=type==='tree'?{kind:type,v:o.v,habitat:o.habitat||this.zone.biome,r:s.r,frontier:s.frontier}:null
       const ore=tree?null:{r:s.r,frontier:s.frontier,color:o.native?.color||this.zone.cavern?.style.glass}
-      this.fx.push({x:o.x,y:o.y-9,chips:true,tree,ore,side,breaking:o.cuts+1>=o.hardness,life:.36,ttl:.36})
-      s.chops[o.id]=++o.cuts
+      this.fx.push({x:o.x,y:o.y-9,chips:true,tree,ore,side,breaking:o.cuts>=o.hardness,life:.36,ttl:.36})
+      s.chops[o.id]=o.cuts
       if(o.cuts<o.hardness){
         this.sound(type==='tree'?'chop':'mine');this.emit('save');return
       }

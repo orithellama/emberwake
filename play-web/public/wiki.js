@@ -258,7 +258,7 @@ function firstSteps(){
   const list=node('ol')
   for(const [title,body] of [
     ['Join a world','Choose Play online at emberwake.world and enter the code sent to your email. Create your courier once and select World 1. Returning couriers can choose Play now.'],
-    ['Cross Gullwake Isle','New official couriers start at the landing. Talk to each mentor in order, relight the beacon and board the ferry. If you leave early, rejoin with the same courier to pick up your last task.'],
+    ['Cross Gullwake Isle','Walk to Mina at the gold marker. Press E or tap Talk, then roll to the wreck and search the chest. Follow the markers to gather supplies, practice combat and relight the beacon. Use Route to check your next objective.'],
     ['Find the mail hold','Follow the gold arrow on Bloomreach. Tap the child by Moth or stand beside her and press E. Your first choice changes who trusts you.'],
     ['Track the next chapter','Open the journal with J or the book icon and select Story. Open the map with M or tap the minimap. Clear an old mint pin if it points away from your quest.']
   ]){

@@ -3,8 +3,9 @@ import {islandScene} from './art/rookery.js'
 import {gameKey} from './game-keys.js'
 import {installWalkingStick} from './touch-controls.js'
 import {scoreSkills} from './score-skills.js'
-import {atStart,speed,reach,hit,trials,sweep} from './island-rules.js'
-import {stations,supplies} from './island-lessons.js'
+import {near,speed,tickMs,bits,objective,tickIsland,islandField,cutsAt} from './island-rules.js'
+import {stations,supplies,currentTask} from './island-lessons.js'
+import {renderMenu} from './island-menus.js'
 import {play,unlock} from './sound.js'
 
 function el(tag,cls='',text=''){
@@ -25,40 +26,52 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const portrait=()=>matchMedia('(pointer:coarse) and (orientation:portrait)').matches
 const touchDevice=()=>matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
 const directions={a:[-1,0],d:[1,0],s:[0,1],w:[0,-1],arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}
-const artFor=step=>step.choices.find(c=>c.id===step.answer).icon
-const practiceSlots={fire:6,pin:5,volley:7,drink:5}
+
+const menus={b:'Bag',i:'Bag',k:'Skills',g:'Gear',j:'Journal',c:'Craft',u:'Settlement',m:'Map',n:'Companions',p:'Party'}
+const menuKey={Bag:'B',Skills:'K',Gear:'G',Workshop:'J',Craft:'C',Settlement:'U',Map:'M',Companions:'N',Party:'P'}
+const contextual=new Set(['Bank','Shop','Ship'])
+const labels={Bag:'Backpack',Ship:'Ship',Shop:'Shop',Bank:'Bank'}
+const holdKeys={' ':bits.attack,e:bits.use,shift:bits.dodge,r:bits.guard}
+const actionNames={axe:'chop',pick:'mine',bow:'bow',staff:'magic',sword:'swing',shield:'block'}
+const tools=['sword','axe','pick','potion','shroom','fire','bow','book']
 
 export function visitIsland({rpc,hero,landing,leave,signal}){
   let finish
   const graduation=new Promise(resolve=>{finish=resolve})
-  let state=landing,station=stations[state.station],step=station.steps[state.step]
-  let {x,y}=atStart(state)
-  let dir=0,frame,last,walking=false,target,axis=[0,0],mode='walk',busy=false
-  let action='',actionUntil=0,noticeTimer,trial,choices=[],savingTimer,canTalk,arrived,shortcut
-  const keys=new Set()
+  const touch=touchDevice(),keys=new Set(),held=new Map()
+  let state=structuredClone(landing),task=currentTask(state),confirmed=landing
+  let frame,last,accumulator=0,axis=[0,0],walking=false,target,control='',quantity=1,pressed=0
+  let action='',actionUntil=0,working,swing=0,noticeTimer,saveTimer,slotTimer,arrived
+  let frames=[],pending=false,committing=false
   const root=el('section','isle')
   root.setAttribute('aria-label','Gullwake Isle tutorial')
   const canvas=el('canvas','isleScene'),hud=el('div','isleSafe')
-  canvas.setAttribute('aria-label','Gullwake Isle. Select the gold marker to walk to your next guide.')
+  canvas.setAttribute('aria-label','Gullwake Isle. Select the gold marker to approach the next objective.')
   const chapter=el('div','isleChapter'),progress=el('div','isleProgress'),heading=el('div')
-  const route=button('Route','map',showLog,'isleRoute')
-  const quit=button('Worlds',null,leave,'isleExit')
+  const hp=el('span','isleHP'),mp=el('span','isleMP'),vitals=el('div','isleVitals')
+  vitals.append(hp,mp)
+  chapter.append(heading,progress,vitals)
   const dock=el('div','isleDock')
-  dock.append(route,quit)
-  chapter.append(heading,progress)
-  const task=el('div','isleTask'),walkHint=el('small')
-  const go=button('','compass',approach,'isleGo')
-  const caption=el('span')
-  go.append(caption)
-  task.append(go,walkHint)
+  const route=button('Route','book',()=>open('Journal'),'isleRoute')
+  dock.append(button('','bag',()=>open('Bag')),button('','map',()=>open('Map')),route,button('Worlds',null,leave))
+  dock.children[0].ariaLabel='Backpack'
+  dock.children[1].ariaLabel='Map'
+  const mission=button('','',approach,'isleMission'),description=el('div'),title=el('strong'),hint=el('small')
+  description.append(title,hint)
+  mission.setAttribute('aria-live','polite')
   const stick=el('div','isleStick')
   stick.append(el('span'))
   const card=el('section','isleCard'),notice=el('div','isleNotice')
   notice.setAttribute('role','status')
-  card.setAttribute('aria-label','Guide')
   card.tabIndex=-1
   card.hidden=notice.hidden=true
-  hud.append(chapter,dock,stick,task,card,notice)
+  const bar=el('div','isleBar'),actions=el('div','isleActions')
+  const use=button('','',null,'isleUse'),attack=button('','',null,'isleAttack')
+  const secondary=el('div','isleSecondary')
+  actions.append(secondary,use,attack)
+  const playHUD=el('div','islePlay')
+  playHUD.append(mission,bar,actions,stick)
+  hud.append(chapter,dock,playHUD,card,notice)
   root.append(canvas,hud)
   document.querySelector('#world').append(root)
   const scene=islandScene(canvas,stations,hero)
@@ -67,358 +80,353 @@ export function visitIsland({rpc,hero,landing,leave,signal}){
   function activate(){if(!muted)unlock()}
   root.addEventListener('pointerdown',activate,true)
   const controls=installWalkingStick(stick,()=>{target=null},(u,v)=>{axis=[u,v]},signal)
+  stick.hidden=!touch
   function stop(){
     target=null
     keys.clear()
+    held.clear()
+    clearTimeout(slotTimer)
     controls.reset()
     walking=false
+    pressed=0
+    control=''
+    quantity=1
   }
-  function toast(text,art){
+  function toast(text,art='compass'){
     clearTimeout(noticeTimer)
     notice.replaceChildren(icon(art),el('span','',text))
     notice.hidden=false
-    noticeTimer=setTimeout(()=>notice.hidden=true,2600)
+    noticeTimer=setTimeout(()=>notice.hidden=true,1850)
   }
-  function updateHeading(){
-    const total=stations.length
-    const copy=el('div')
-    copy.append(el('small','','Gullwake Isle  ·  Tutorial '+(state.station+1)+' / '+total),el('strong','',station.title))
-    heading.replaceChildren(icon(station.icon),copy)
-    progress.replaceChildren(...stations.map((_,i)=>el('i',i<state.station?'cleared':i===state.station?'current':'')))
-    canTalk=undefined
-  }
-  function updateDistance(){
-    const close=Math.hypot(x-station.x,y-station.y)<=reach
-    if(close===canTalk)return
-    canTalk=close
-    caption.textContent=(close?'Talk to ':'Find ')+station.mentor
-    walkHint.textContent=touchDevice()?(close?'Tap to talk':'Drag the stick or tap the marker'):(close?'E to talk':'WASD to move or click the marker')
-  }
-  function walk(){
-    stop()
-    mode='walk'
+  function close(){
+    if(arrived)return
     card.hidden=true
-    dock.hidden=task.hidden=false
-    stick.hidden=!touchDevice()
-    trial=null
-    canTalk=undefined
-    updateDistance()
     card.replaceChildren()
+    dock.hidden=playHUD.hidden=false
+    canvas.focus({preventScroll:true})
   }
-  function approach(){
-    if(mode!=='walk')return
-    if(canTalk)return lesson()
-    target=station
-  }
-  function openCard(kind,title,art,subtitle,back=walk){
+  function open(menu){
+    if(committing||arrived)return
+    if(task.menu===menu&&!near(state,objective(state)))return toast('Stand beside the gold marker first.')
     stop()
-    mode=kind
-    dock.hidden=stick.hidden=task.hidden=true
-    card.className='isleCard '+kind
+    notice.hidden=dock.hidden=playHUD.hidden=true
     card.hidden=false
-    const header=el('div','isleHead'),copy=el('div')
-    copy.append(el('small','',subtitle),el('strong','',title))
-    header.append(icon(art),copy)
-    if(back){
-      const close=button('×',null,()=>{if(!busy)back()},'isleClose')
-      close.setAttribute('aria-label','Back to island')
-      header.append(close)
-    }
-    card.replaceChildren(header)
+    card.ariaLabel=menu
+    renderMenu(card,state,task,menu,(op,n)=>{
+      close()
+      control='menu:'+op
+      quantity=n
+    },close)
     card.focus({preventScroll:true})
   }
-  function showLog(){
-    if(mode!=='walk')return
-    openCard('log','Your route','book','Gullwake Isle')
-    const list=el('div','isleStops')
-    for(const [i,place] of stations.entries()){
-      const row=el('div',i<state.station?'done':i===state.station?'now':'')
-      row.append(icon(place.icon),el('span','',(i<state.station?'✓ ':i+1+' · ')+place.title))
-      list.append(row)
-    }
-    card.append(list)
-    const contents=el('div','isleItems')
-    for(const [key,count] of Object.entries(state.bag)){
-      const {icon:art,label}=supplies[key]
-      const row=el('span')
-      row.append(icon(art),label+' ×'+count)
-      contents.append(row)
-    }
-    card.append(button('Guide me to '+station.mentor,'compass',()=>{walk();approach()},'islePrimary'))
-    if(contents.childElementCount)card.append(el('strong','isleSub','Practice satchel'),contents)
-    card.append(el('p','isleTip','Supplies stay here. Finish the beacon to start in Bloomreach with 100 Crowns and level 2 in every skill.'))
+  function approach(){
+    if(committing||!card.hidden)return
+    const o=objective(state)
+    if(!o)return
+    const beside=['tree','ore','fire','cow','slime','target','fish','guardian'].includes(o.kind)
+    const side=o.x>550||o.x===208?-1:o.x===236||o.x===492?1:state.x<o.x?-1:1
+    const offset=beside?side*20:0
+    target={x:clamp(o.x+offset,62,state.sailing?728:578),
+      y:clamp(o.y+(task.move||task.id==='vault'?0:beside?7:16),66,state.sailing?175:350)}
   }
-  function lesson(){
-    openCard('lesson',station.mentor,station.icon,station.title+'  ·  '+(state.step+1)+' / '+station.steps.length)
-    trial=null
-    const taskText=el('p','isleText',step.text)
-    const tip=el('p','isleTip',touchDevice()?step.touch:step.desktop)
-    const feedback=el('p','isleFeedback')
-    feedback.setAttribute('role','status')
-    feedback.hidden=true
-    const options=el('div','isleChoices')
-    shortcut=practiceSlots[step.answer]
-    choices=shortcut?[]:[...step.choices]
-    for(let i=choices.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1))
-      ;[choices[i],choices[j]]=[choices[j],choices[i]]
-    }
-    for(const [i,c] of choices.entries()){
-      const b=button(c.label,c.icon,()=>choose(c))
-      b.dataset.choice=c.id
-      if(!touchDevice())b.append(el('kbd','',String(i+1)))
-      options.append(b)
-    }
-    card.append(taskText)
-    if(tip.textContent){tip.prepend('In Bloomreach · ');card.append(tip)}
-    card.append(feedback,options)
-    if(shortcut){
-      const bar=el('div','isleBar')
-      const practice=step.answer==='pin'?'Select slot 5 to replace its mushroom.':'Choose a shortcut on the practice bar.'
-      const tools=['sword','axe','pick','potion',state.station>=6?'manaPotion':'shroom','fire','bow','book']
-      for(const [i,tool] of tools.entries()){
-        const b=button(String(i+1),tool,()=>useSlot(i+1))
-        b.oncontextmenu=e=>{e.preventDefault();useSlot(i+1)}
-        b.setAttribute('aria-label','Slot '+(i+1)+' · '+(tool==='manaPotion'?'Mana potion':tool))
-        b.dataset.slot=i+1
-        if(i+1===shortcut)b.dataset.choice=step.answer
-        bar.append(b)
-      }
-      card.append(el('p','isleSub',practice),bar)
-    }
-    card.scrollTop=0
-  }
-  function useSlot(n){
-    if(busy||mode!=='lesson'||!shortcut)return
-    if(n!==shortcut)return feedback('Look for slot '+shortcut+'.')
-    choose(step.choices.find(c=>c.id===step.answer))
-  }
-  function feedback(message){
-    const status=card.querySelector('.isleFeedback')
-    status.hidden=false
-    status.textContent=message
-  }
-  function practice(){
-    const drill=trials[step.trial]
-    openCard('practice',drill.verb,drill.icon,'Practice with '+station.mentor,lesson)
-    const bar=el('div','isleTrack '+step.trial),zone=el('b'),marker=icon(drill.icon)
-    bar.append(zone,marker)
-    const hint=el('p','isleText',drill.hint)
-    const status=el('p','isleFeedback')
-    status.setAttribute('role','status')
-    status.hidden=true
-    trial={drill,zone,marker,times:[],start:performance.now()}
-    moveZone()
-    card.append(hint,bar,el('p','isleTip',touchDevice()?'Tap when the icon reaches the gold band.':'Press Space when the icon reaches the gold band.'),
-      status,button(drill.verb,drill.icon,strike,'islePrimary'))
-    card.scrollTop=0
-  }
-  function archery(){
-    openCard('practice','Archery','bow','Sparring Yard',lesson)
-    const targets=el('div','isleTargets')
-    for(let i=0;i<10;i++)targets.append(el('i'))
-    const counter=el('p','isleTip','0 / 10 targets')
-    const shoot=button('Hold to shoot','bow',()=>{},'islePrimary')
-    shoot.onpointerdown=e=>{
-      if(e.button!==0)return
-      e.preventDefault()
-      shoot.setPointerCapture(e.pointerId)
-      startArrows()
-    }
-    shoot.onlostpointercapture=stopArrows
-    shoot.oncontextmenu=e=>e.preventDefault()
-    const status=el('p','isleFeedback')
-    status.hidden=true
-    trial={targets,counter,start:performance.now(),times:[],held:false}
-    card.append(el('p','isleText',touchDevice()?'Hold the attack button to shoot all ten targets.':'Hold Space to shoot all ten targets.'),
-      targets,counter,status,shoot)
-  }
-  function startArrows(){
-    if(!busy&&trial?.targets)trial.held=true
-  }
-  function stopArrows(){
-    if(!trial?.targets)return
-    trial.held=false
-    // A finger held through the last shot still owns the attack button.
-    // Replacing it before release can tap the next lesson underneath.
-    if(!busy&&trial.times.length===10)void submit(step.answer,trial.times)
-  }
-  function shootArrow(now){
-    const {targets,times,start,counter}=trial
-    const t=Math.round(now-start)
-    if(!trial.held||t<0||t-(times.at(-1)??-220)<220)return
-    targets.children[times.length].className='hit'
-    times.push(t)
-    counter.textContent=times.length+' / 10 targets'
-    action='bow'
-    actionUntil=now+260
-    sound('bow')
-    if(times.length===10){
-      trial.held=false
-      counter.textContent='10 / 10 targets · Release to continue'
-    }
-  }
-  function moveZone(){
-    const {zone,drill,times}=trial
-    zone.style.left=(drill.beats[times.length]-drill.width)*100+'%'
-    zone.style.width=drill.width*200+'%'
-  }
-  function strike(){
-    if(!trial||busy)return
-    if(trial.targets)return startArrows()
-    const {drill,times,start}=trial,t=Math.round(performance.now()-start)
-    if(!hit(drill,times.length,t)||times.length&&t-times.at(-1)<120){
-      feedback('Just missed. Try on the next pass.')
-      return
-    }
-    times.push(t)
-    sound('loot')
-    if(times.length<drill.beats.length){
-      moveZone()
-      feedback('Good hit! One more.')
-    }else submit(step.answer,times)
-  }
-  function choose(c){
-    if(!c||busy||mode!=='lesson')return
-    if(c.id==='volley')return archery()
-    if(c.id===step.answer&&step.trial)return practice()
-    void submit(c.id)
-  }
-  async function submit(choice,times){
-    busy=true
-    const unlockPanel=()=>card.querySelectorAll('button').forEach(b=>b.disabled=false)
-    card.querySelectorAll('button').forEach(b=>b.disabled=true)
-    savingTimer=setTimeout(()=>feedback('Checking with the world…'),450)
-    let reply
-    try{reply=await rpc({op:'island',station:state.station,step:state.step,choice,times})}
-    catch(error){
-      if(signal.aborted)return
-      if(times)lesson()
-      feedback(error.message||'Connection interrupted. Rejoin to resume.')
-      return
-    }finally{
-      clearTimeout(savingTimer)
-      busy=false
-      unlockPanel()
-    }
-    if(signal.aborted)return
-    if(!reply.ok){
-      if(times)lesson()
-      feedback(reply.message)
-      return
-    }
-    trial=null
-    action=artFor(step)
-    actionUntil=performance.now()+650
-    if(reply.progress.complete){
-      sound('level')
-      notice.hidden=true
-      arrived=reply
-      openCard('graduate','Beacon lit!', 'sun','Gullwake Isle  ·  Complete',null)
-      const rewards=el('div','isleAwards')
-      for(const [art,text] of [['star','Courier level 2'],['book','All '+scoreSkills.length+' skills at level 2'],['coin','100 Crowns in Bloomreach']]){
-        const line=el('strong')
-        line.append(icon(art),text)
-        rewards.append(line)
-      }
-      card.append(el('p','isleText','The ferry can sail again. Your mainland supplies are ready.'),rewards,
-        button('Enter Bloomreach','compass',()=>finish(arrived),'islePrimary'))
-      return
-    }
-    const moved=reply.progress.station!==state.station
-    state=reply.progress
-    station=stations[state.station]
-    step=station.steps[state.step]
-    sound(moved?'level':'loot')
-    if(moved){
-      updateHeading()
-      walk()
-    }else lesson()
-    toast(reply.message,action)
+  function interact(){
+    if(task.menu&&contextual.has(task.menu))return open(task.menu)
+    pressed|=bits.use
   }
   function keydown(e){
     if(e.altKey||e.ctrlKey||e.metaKey)return
     const key=gameKey(e).toLowerCase()
     if(!key||key==='tab')return
-    if(e.target.closest?.('button')&&(key==='enter'||key===' '))return
-    if(e.repeat)return
-    activate()
-    if(key==='escape'&&!busy){
-      if(mode==='walk')showLog()
-      else if(mode==='practice')lesson()
-      else if(!arrived)walk()
-    }else if(mode==='walk'){
-      if(Object.hasOwn(directions,key)){target=null;keys.add(key)}
-      else if(key==='e'||key==='enter')approach()
-      else if(key==='j'||key==='b'||key==='m')showLog()
-    }else if(mode==='lesson'&&shortcut&&/^[1-8]$/.test(key))useSlot(Number(key))
-    else if(mode==='lesson')choose(choices[Number(key)-1])
-    else if(mode==='practice'&&key===' ')strike()
-    else if(arrived&&key==='enter')finish(arrived)
+    if(arrived){
+      if(key==='enter')finish(arrived)
+      return
+    }
+    if(!card.hidden){
+      if(key==='escape')close()
+      return
+    }
     if(key===' '||key.startsWith('arrow'))e.preventDefault()
+    if(e.repeat||committing)return
+    activate()
+    if(Object.hasOwn(directions,key)){target=null;keys.add(key)}
+    else if(key==='escape')open('Journal')
+    else if(Object.hasOwn(menus,key))open(key==='j'&&task.menu==='Workshop'?'Workshop':menus[key])
+    else if(Object.hasOwn(holdKeys,key)){
+      if(key==='e')interact()
+      else pressed|=holdKeys[key]
+      if(card.hidden)keys.add(key)
+    }else if(/^[1-8qv]$/.test(key))control=key
+  }
+  // A mobile browser can synthesize a click on the next control when a
+  // held tool disappears before the finger lifts. These buttons act on
+  // pointerdown and never need a compatibility click.
+  hud.addEventListener('touchstart',e=>{
+    if(e.cancelable&&e.target.closest('button[data-hold],.isleStick,[data-slot="5"]')&&
+      (!e.target.closest('[data-slot]')||task.id==='pin'))e.preventDefault()
+  },{passive:false})
+  function hold(b,bit,whenDown){
+    b.dataset.hold=''
+    b.oncontextmenu=e=>e.preventDefault()
+    b.onpointerdown=e=>{
+      if(e.button!==0||committing)return
+      e.preventDefault()
+      b.setPointerCapture(e.pointerId)
+      if(whenDown)whenDown()
+      else pressed|=bit
+      if(card.hidden)held.set(e.pointerId,bit)
+    }
+    b.onpointercancel=b.onpointerup=b.onlostpointercapture=e=>held.delete(e.pointerId)
+    b.onclick=e=>{if(!e.detail&&!committing)whenDown?whenDown():pressed|=bit}
+  }
+  hold(attack,bits.attack)
+  hold(use,bits.use,interact)
+  function slot(n){
+    const b=button('','',()=>{control=String(n)})
+    b.dataset.slot=n
+    if(n===5){
+      b.oncontextmenu=e=>{
+        e.preventDefault()
+        if(task.id==='pin')open('Hotbar')
+      }
+      b.onpointerdown=e=>{
+        if(e.pointerType!=='touch'||task.id!=='pin')return
+        b.setPointerCapture(e.pointerId)
+        slotTimer=setTimeout(()=>open('Hotbar'),510)
+      }
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>clearTimeout(slotTimer)
+    }
+    return b
+  }
+  const slots=tools.map((_,i)=>slot(i+1))
+  bar.append(...slots)
+  const cycle=button('Q','grimoire',()=>control='q')
+  cycle.ariaLabel='Switch weapon'
+  const sneak=button('V','boots',()=>control='v')
+  sneak.ariaLabel='Sneak'
+  const dodge=button(touch?'Roll':'Shift','boots')
+  const guard=button(touch?'Guard':'R','shield')
+  hold(dodge,bits.dodge)
+  hold(guard,bits.guard)
+  const menu=button('','',()=>open(task.menu),'isleOpen')
+  secondary.append(menu,sneak,cycle,dodge,guard)
+  function paintTask(){
+    task=currentTask(state)
+    const site=stations[state.station]
+    const copy=el('div')
+    copy.append(el('small','','Gullwake Isle  ·  '+(state.station+1)+' / '+stations.length),el('strong','',site.title))
+    heading.replaceChildren(icon(site.icon),copy)
+    progress.replaceChildren(...stations.map((_,i)=>el('i',i<state.station?'cleared':i===state.station?'current':'')))
+    mission.replaceChildren(icon(task.icon),description)
+    title.textContent=task.title
+    root.dataset.task=task.id
+    root.dataset.step=state.station+'-'+state.step
+    const context=contextual.has(task.menu)
+    use.hidden=!!(task.fight||task.move||task.slot||task.menu&&!context||task.id==='vault')
+    if(!use.hidden)use.replaceChildren(icon(task.icon),el('span','',(touch?'':'E · ')+(task.verb||task.menu)))
+    attack.hidden=!task.fight||['dodge','guard'].includes(task.id)
+    dodge.hidden=!['vault','dodge','counter','sentries'].includes(task.id)
+    guard.hidden=!['guard','counter','sentries'].includes(task.id)
+    sneak.hidden=task.id!=='ambush'
+    cycle.hidden=!['volley','pistol','air','ambush','counter','sentries'].includes(task.id)
+    menu.hidden=!task.menu||context||task.menu==='Hotbar'
+    if(!menu.hidden){
+      menu.dataset.menu=task.menu
+      menu.replaceChildren(icon(task.icon),el('span','',(touch?'':menuKey[task.menu]+' · ')+(labels[task.menu]||task.menu)))
+    }
+    for(const [i,b] of slots.entries()){
+      const art=i===4&&state.pinned?'manaPotion':tools[i]
+      b.replaceChildren(icon(art),el('span','',String(i+1)))
+      b.ariaLabel='Slot '+(i+1)+' · '+art
+      const count=i===4&&state.pinned?state.bag.manaPotion:i===5?Math.floor((state.bag.wood||0)/2):0
+      if(count)b.append(el('b','',String(count)))
+      b.classList.toggle('suggest',task.slot===i+1||task.id==='pin'&&i===4||task.id==='volley'&&i===6||task.id==='air'&&i===7)
+      b.disabled=i===3||i===4&&!state.pinned&&task.id!=='pin'||i===6&&!state.bag.bow
+    }
+    refresh()
+  }
+  function guide(o,close){
+    const id=task.id
+    if(id==='vault'&&near(state,o,54))return touch?'Tap Roll to reach the wreck':'Press Shift to roll to the wreck'
+    if(id==='dodge'||id==='guard'){
+      const key=id==='guard'?touch?'Guard':'R':touch?'Roll':'Shift'
+      if(near(state,o,90))return state.combat?.windup?'Now! '+key:'Use '+key+' during the red warning'
+    }
+    if(!close||task.move)return task.move?(touch?'Steer with the stick':'Steer with WASD')+' or tap the ring':
+      touch?'Use the stick or tap the gold marker':'Walk with WASD or click the gold marker'
+    if(task.wait&&state.age<task.wait)return id==='reel'?'Watch the float…':'Growing…'
+    if(task.hits)return 'Hold '+(touch?task.verb:'E')+'  ·  '+cutsAt(state,o)+' / '+task.hits+' swings'
+    if(task.slot)return (touch?'Tap slot ':'Press ')+task.slot+(id==='fire'?' · 2 Heartwood':' · Mana potion')
+    if(id==='pin')return touch?'Hold slot 5 to edit':'Right-click slot 5 to edit'
+    if(task.menu)return (contextual.has(task.menu)?touch?task.menu:'E':(touch?'':menuKey[task.menu]+' · ')+(labels[task.menu]||task.menu))+' → '+task.tab
+    if(task.fight){
+      if(id==='ambush'&&!state.sneak)return touch?'Tap the boots to sneak':'Press V to sneak'
+      if(id==='volley'&&state.weapon!=='bow')return touch?'Tap the bow in slot 7':'Draw your bow with 7'
+      if(id==='air')return touch?'Tap slot 8 to cast':'Press 8 to cast'
+      if((id==='pistol'&&state.weapon!=='gun')||(['hunt','ambush'].includes(id)&&state.weapon!=='sword'))
+        return 'Q · Switch to '+(id==='pistol'?'gun':'sword')
+      if(id==='sentries'&&o?.kind==='bat')return 'Defeat both bats to break the shield'
+      return touch?'Hold Attack':'Hold Space to attack'
+    }
+    return (touch?'Tap '+task.verb:'Press E to '+task.verb.toLowerCase())+(id==='reel'?' · Bite!':'')
+  }
+  function refresh(){
+    const o=objective(state)
+    const distance=task.fight?['hunt','ambush'].includes(task.id)?30:100:undefined
+    const close=near(state,o,distance)
+    const selected=state.tool==='axe'?2:state.tool==='pick'?3:state.weapon==='bow'?7:1
+    if(bar.dataset.active!==String(selected)){
+      bar.dataset.active=selected
+      slots.forEach((button,i)=>button.classList.toggle('drawn',selected===i+1))
+    }
+    if(task.id==='counter'||task.id==='volley'){
+      const defeated=state.combat?.objects.filter(o=>o.hp===0).length||0
+      const count=task.id==='volley'?'Shoot targets · '+defeated+'/3':'Defeat the patrol · '+(defeated+1)+'/3'
+      if(title.textContent!==count)title.textContent=count
+    }
+    const text=guide(o,close)
+    if(text!==hint.textContent)hint.textContent=text
+    if(root.dataset.near!==String(close))root.dataset.near=String(close)
+    if(!attack.hidden&&attack.dataset.weapon!==state.weapon){
+      attack.dataset.weapon=state.weapon
+      attack.replaceChildren(icon(state.weapon),el('span','',touch?'Attack':'Space'))
+    }
+    if(!sneak.hidden)sneak.classList.toggle('suggest',!!state.sneak)
+    const health=state.hp+' HP',mana=state.mp+' MP'
+    if(hp.textContent!==health)hp.textContent=health
+    if(mp.textContent!==mana)mp.textContent=mana
+  }
+  function graduate(reply){
+    arrived=reply
+    notice.hidden=playHUD.hidden=dock.hidden=true
+    card.className='isleCard graduate'
+    card.hidden=false
+    const rewards=el('div','isleAwards')
+    for(const [art,text] of [['star','Courier level 2'],['book','All '+scoreSkills.length+' skills at level 2'],['coin','100 Crowns in Bloomreach']]){
+      const line=el('strong')
+      line.append(icon(art),text)
+      rewards.append(line)
+    }
+    card.append(el('strong','isleSub','Beacon lit!'),rewards,el('p','isleText','The ferry is ready for Bloomreach.'),
+      button('Enter Bloomreach','compass',()=>finish(arrived),'islePrimary'))
+    card.focus({preventScroll:true})
+    sound('level')
+  }
+
+  // Periodic batches keep long walks and fights bounded. Local input keeps
+  // running during their round trip. At an objective boundary wait for the
+  // durable checkpoint before arming the next set of controls.
+  async function send(){
+    if(pending||!frames.length)return
+    pending=true
+    const batch=frames,completed=committing
+    frames=[]
+    let reply
+    try{
+      reply=await rpc({op:'island',station:confirmed.station,step:confirmed.step,seq:(confirmed.seq||0)+1,frames:batch})
+    }catch{
+      if(!signal.aborted)leave()
+      return
+    }
+    if(signal.aborted)return
+    pending=false
+    if(reply.ok&&!completed&&!reply.checkpoint){
+      confirmed=reply.progress
+      if(committing||frames.length>=80)void send()
+      return
+    }
+    clearTimeout(saveTimer)
+    committing=false
+    frames=[]
+    stop()
+    if(reply.progress.complete)return graduate(reply)
+    const prev=task
+    confirmed=reply.progress
+    state=structuredClone(confirmed)
+    if(reply.ok){
+      const item=Object.keys(prev.gain||{})[0]
+      if(prev.note)toast(prev.note,prev.icon)
+      else if(item)toast('+'+prev.gain[item]+' '+supplies[item].label,supplies[item].icon)
+      if(state.step===0)sound('level')
+    }else toast(reply.message)
+    paintTask()
+  }
+  function step(now){
+    if(committing||!card.hidden||frames.length>=100)return
+    controls.check()
+    let [u,v]=axis
+    for(const k of keys)if(Object.hasOwn(directions,k)){u+=directions[k][0];v+=directions[k][1]}
+    if(target){
+      u=target.x-state.x;v=target.y-state.y
+      const d=Math.hypot(u,v)
+      if(d<2){target=null;u=v=0}
+    }
+    const factor=100/Math.max(Math.hypot(u,v),target?speed(state)*tickMs/1000:1)
+    let mask=pressed
+    for(const key of keys)mask|=holdKeys[key]||0
+    for(const bit of held.values())mask|=bit
+    pressed=0
+    const input=[Math.round(u*factor),Math.round(v*factor),mask,control,quantity]
+    control='';quantity=1
+    walking=!!(input[0]||input[1])
+    if(!walking&&!mask&&!input[3]&&!task.fight&&!state.cd&&!(task.wait&&state.age<task.wait))return
+    const o=objective(state)
+    const event=tickIsland(state,input)
+    frames.push(input)
+    if(event.action){
+      action=event.action
+      actionUntil=now+360
+      working=task.hits?o:null
+      swing++
+      sound(actionNames[action]||'loot')
+    }
+    if(event.hint&&notice.hidden)toast(event.hint)
+    if(event.done){
+      committing=true
+      stop()
+      saveTimer=setTimeout(()=>toast('Saving progress…','book'),550)
+    }else refresh()
+    if(committing||frames.length>=80)void send()
+  }
+  function draw(now){
+    accumulator+=Math.min(150,now-last||0)
+    last=now
+    while(accumulator>=tickMs){
+      accumulator-=tickMs
+      step(now)
+    }
+    if(!arrived&&!state.complete){
+      const field=islandField(state)
+      field.swing=swing
+      if(now<actionUntil)field.working=working
+      scene.draw({...state,walking,action:now<actionUntil?action:'',time:now/1000,target,
+        focus:objective(state),field,inLesson:!card.hidden})
+    }
+    frame=requestAnimationFrame(draw)
   }
   function pointTo(e){
-    if(mode!=='walk'||e.button!==0||controls.active)return
+    if(e.button!==0||controls.active||committing||!card.hidden)return
     const box=canvas.getBoundingClientRect()
     const u=(e.clientX-box.left)/box.width,v=(e.clientY-box.top)/box.height
     const p=portrait()?scene.point(v,1-u):scene.point(u,v)
-    target=scene.onMarker(p)||Math.hypot(p.x-station.x,p.y-station.y+14)<43?station:
-      {x:clamp(p.x,62,578),y:clamp(p.y,66,350)}
+    const o=objective(state)
+    if(o&&(scene.onMarker(p)||Math.hypot(p.x-o.x,p.y-o.y+12)<28))approach()
+    else target={x:clamp(p.x,62,state.sailing?728:578),y:clamp(p.y,66,350)}
   }
-  function move(dt){
-    let [u,v]=axis
-    for(const k of keys){u+=directions[k][0];v+=directions[k][1]}
-    if(target){u=target.x-x;v=target.y-y}
-    const length=Math.hypot(u,v)
-    const d=target?Math.min(dt*speed,length):dt*speed
-    walking=length>.01
-    if(walking){
-      dir=Math.abs(u)>Math.abs(v)?u>0?1:3:v>0?0:2
-      x=clamp(x+u/length*d,62,578)
-      y=clamp(y+v/length*d,66,350)
-    }
-    updateDistance()
-    if(target&&length<=d+.1){
-      const talk=target===station
-      target=null
-      if(talk)lesson()
-    }
-  }
-  function draw(now){
-    if(mode==='walk'){
-      controls.check()
-      move(Math.min(.05,(now-last)/1000||0))
-    }
-    last=now
-    if(trial?.targets)shootArrow(now)
-    else if(trial&&!busy)trial.marker.style.left=100*sweep(now-trial.start)+'%'
-    scene.draw({x,y,dir,walking,station:state.station,step:state.step,action:now<actionUntil?action:'',
-      time:now/1000,target,inLesson:mode!=='walk'})
-    frame=requestAnimationFrame(draw)
-  }
+  canvas.tabIndex=-1
+  canvas.addEventListener('pointerdown',pointTo)
   window.addEventListener('keydown',keydown,{signal})
-  window.addEventListener('keyup',e=>{
-    const key=gameKey(e).toLowerCase()
-    keys.delete(key)
-    if(key===' ')stopArrows()
-  },{signal})
-  window.addEventListener('blur',stopArrows,{signal})
-  document.addEventListener('visibilitychange',stopArrows,{signal})
+  window.addEventListener('keyup',e=>keys.delete(gameKey(e).toLowerCase()),{signal})
   window.addEventListener('blur',stop,{signal})
   document.addEventListener('visibilitychange',stop,{signal})
-  window.addEventListener('resize',()=>{if(mode==='walk')walk()},{signal})
-  canvas.addEventListener('pointerdown',pointTo)
   signal.addEventListener('abort',()=>{
     cancelAnimationFrame(frame)
     clearTimeout(noticeTimer)
-    clearTimeout(savingTimer)
+    clearTimeout(saveTimer)
     stop()
     root.remove()
   },{once:true})
   document.getElementById('loading').hidden=true
-  updateHeading()
-  walk()
-  if(state.step)lesson()
+  paintTask()
   draw(performance.now())
   return graduation
 }
