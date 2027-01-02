@@ -4,7 +4,7 @@ At [emberwake.world](https://emberwake.world/) choose **Play now** if signed in.
 
 ## Start on Gullwake Isle
 
-New official couriers begin at **Wreck Cove**. Use **WASD**, the **arrow keys** or the **left stick** to reach Mina. Clicking or tapping the gold marker walks you there. Once beside her, press **E** or tap **Talk**. Approach the ring, use **Shift** or **Roll** to reach the wreck and search the chest for the lens.
+Choose **Begin journey** for the flight through the galaxy to Bloomreach, or **Skip intro** to land immediately. New official couriers begin at **Wreck Cove**. Use **WASD**, the **arrow keys** or the **left stick** to reach Mina. Clicking or tapping the gold marker walks you there. Once beside her, press **E** or tap **Talk**. Approach the ring, use **Shift** or **Roll** to reach the wreck and search the chest for the lens.
 
 Open **Route** for your objective or see the [island map and 12-stop walkthrough](https://wiki.emberwake.world/?category=Guides#guide-gullwake). On a touch screen, tap the matching action buttons and numbered hotbar slots.
 
@@ -20,6 +20,19 @@ Open **Route** for your objective or see the [island map and 12-stop walkthrough
 The game saves each completed task. Choose **Worlds** to leave and rejoin with the same courier to continue. Practice supplies stay on the island. The one-time graduation reward brings your balance to **100 Crowns** and raises your courier and all **36 skills** to **level 2**.
 
 Select **Enter Bloomreach** and follow the gold arrow to the child beside Moth’s wreck. Open **J → Story** to see your next objective.
+
+## Explore the coast
+
+After graduation you can see Gullwake off Bloomreach’s south coast on **Map → Planet**. The ferry is one way. All 20 planets have a finite chart with a mainland, beaches and 12 named island destinations. Walk into the outer sea to launch the skiff. Steer onto dry sand to go ashore. At Sailing 12 you can pay for an **Island packet** from a harbor under **Map → Places → Routes**. A repaired ship can also fly out to the islands.
+
+| Bloomreach port | People | Work for a resident | Crowns |
+| --- | --- | --- | --- |
+| Rivetwick | Goblins | Defeat two shore crabs and deliver two local ore | 120 |
+| Silverbough | Elves | Gather from four wild plants | 65 |
+| Boulderby | Trolls | Defeat three shore hunters | 150 |
+| Conchwater | Tidekin | Land two fish | 80 |
+
+Talk to a resident before starting. Check **Field jobs** for progress, then return to that city for payment. Each planet has its own four commissions. Each pays once.
 
 ## Play on World 1
 

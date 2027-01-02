@@ -1,3 +1,4 @@
+import {islandTowns} from './island-towns.js'
 import {charterCity} from './city-charters.js'
 import {hash} from './world.js'
 import {shops,wards} from './districts.js'
@@ -140,6 +141,10 @@ const orders={
   elfwood:['Night Watch','The Veiled Moon','We leave night flowers at the gate for lost children.']
 }
 export function cityOrder(z){
+  if(z.folk){
+    const {army,faith,custom}=islandTowns[z.folk]
+    return {army,faith,custom}
+  }
   const c=culture(z),local=orders[z.biome]
   if(local&&(z.type==='borough'||z.type==='hamlet'||charterCity(z))){
     return {army:local[0],faith:local[1],custom:local[2]}
@@ -188,6 +193,7 @@ export function capitalRuler(z){
 // A room's coordinate and seed are shared with its neighbours, so the door
 // also participates in identity. Do not consume the world's random stream.
 export function dressCitizens(z,door){
+  const community=islandTowns[z.folk]
   const c=culture(z)
   const district=hash(z.seed,c.id,z.i,z.j,1+shops.indexOf(z.shop),door?.x||0,door?.y||0)
   let slot=0
@@ -209,6 +215,13 @@ export function dressCitizens(z,door){
     else if(office&&offices[office]&&(Number.isInteger(z.frontier)||o.station))name=offices[office]+' '+personal
     o.citizen={id:c.id,variant,name}
     if(o.resident)o.citizen.trade=trades[c.id][(o.resident-1)%7]
+    if(community){
+      const {names,houses,work}=community
+      name=names[(district+slot)%names.length]+' '+houses[variant%houses.length]
+      o.folk=z.folk
+      Object.assign(o.citizen,{name,folk:z.folk})
+      if(o.resident)o.citizen.trade=work[(o.resident-1)%work.length]
+    }
     if(o.resident||o.kind==='angel'||o.kind==='king'||o.role==='guard')o.prompt='Talk to '+name
     if(o.sentry){
       o.citizen.trade=cityOrder(z).army

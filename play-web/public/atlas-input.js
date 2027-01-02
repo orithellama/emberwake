@@ -5,6 +5,7 @@ import {hasCouncil} from './city-hall.js'
 import {worlds} from './lore.js'
 import {W,H,zoneKey,region} from './world.js'
 import {lairAt,lairState} from './lairs.js'
+import {insidePlanet,isGullwake} from './planet-bounds.js'
 
 // The atlas is zoomable. Replay a selection, never the screen position
 // of a pin or the index of a button in the changing results list.
@@ -31,6 +32,13 @@ export function validAtlasCommand(a){
 
 export function applyAtlasCommand(game,[,action,ref,name]){
   const {s}=game
+  // Chart input can be replayed without ever opening the map. Validate the
+  // world position here too, including the partial cells along the rim.
+  if(s.continent&&ref.length&&action!=='remove'&&action!=='rename'){
+    const [r,i,j,x=0,y=0]=ref
+    if(isGullwake(s.seed,r,s.frontier,i,j)||
+      !insidePlanet(s.seed,r,s.frontier,i*W+x,j*H+y))return false
+  }
   if(action==='pin'||action==='unpin'){
     const [r,i,j]=ref
     if(action==='pin'){

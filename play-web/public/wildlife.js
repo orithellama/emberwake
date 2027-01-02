@@ -1,4 +1,5 @@
 import {roaming} from './roaming-species.js'
+import {shoreSpecies} from './shore-life.js'
 import {moves} from './enemies.js'
 
 // Species IDs survive new additions and reordering. 'kind' deliberately
@@ -173,6 +174,7 @@ export function localPack(z){
 }
 
 export function ranges(r,e){
+  if(e.shore)return 'Beaches and offshore islands'
   if(e.biome)return e.biome+' patrols'
   if(e.shape==='roamer')return ['3–5','5–8','8–12','12+'][e.tier]+' regions from landing'
   return Object.keys(packs[r]).filter(k=>packs[r][k].includes(e)).join(', ')
@@ -223,6 +225,7 @@ export const surveySpecies=residents.map((zones,i)=>Object.fromEntries(Object.en
 })))
 // Existing indices still address the original illustrations.
 export const bestiary=wildlife.concat(roaming.slice(4).map((pack,i)=>[...pack,...Object.values(surveySpecies[i])]))
+  .map((pack,i)=>[...pack,...shoreSpecies[i]])
 
 // The shield only closes during the visible attack warning. Counterattacks,
 // attacks during recovery and spells pass it without a permanent damage tax.

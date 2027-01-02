@@ -1,3 +1,4 @@
+import {islandTowns} from './island-towns.js'
 import {charterCity,charterStyle} from './city-charters.js'
 
 // Districts share the same world coordinates as the wilderness. Roads are built
@@ -145,6 +146,7 @@ export function settle(z,objects,rng,add,adjoins){
   const city=t==='city',farm=t==='fields'||t==='orchards'
   const charter=charterCity(z),border=t==='borough'||t==='hamlet'
   const style=charterStyle(z.biome)
+  if(z.folk)style.shop=islandTowns[z.folk].store
   const urban=charter||['city','garrison','abbey','arts','ward','quays','fort','borough','haven'].includes(t)
   const side=city?1:rng()<.5?1:-1
   z.portStyle=port(z)[0]

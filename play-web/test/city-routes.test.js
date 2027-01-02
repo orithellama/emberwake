@@ -31,7 +31,7 @@ test('charter cities fill historic lots, preserve home terrain and extend the ch
     }
   }
   const far=charterTowns({...g.s,i:100003,j:-158349})
-  assert.ok(far.length>=8)
+  assert.deepEqual(far,[],'the public directory stops at the ocean rim')
   const seen=wire(g.s.seen),cities=routeCities(g.s).filter(z=>z.type==='outpost')
   assert.deepEqual(g.s.seen,seen)
   assert.equal(g.s.realms[0].sites.length,7)

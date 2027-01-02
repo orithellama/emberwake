@@ -1,26 +1,8 @@
-import {region,legacyRegion,hash} from './world.js'
+import {region} from './world.js'
 import {wildlife} from './wildlife.js'
 
-// Four anchors per realm. Each guardian uses its own species palette,
-// independent of its combat role, the other inhabitants and the seed.
-const nests=[
-  [['Gallows Wood','Murk the Unburied','troll','forest','#b8f77f','#35696b'],
-   ['Court of Broken Glass','The Widow Queen','spider','elfwood','#ff99cf','#80235c'],
-   ['The Velvet Maw','Thornwing','dragon','rainforest','#d0ff88','#258563'],
-   ['White Hollow','Aldren the Pale','deer','tundra','#bbffff','#536baa']],
-  [['Cinderwatch','Rivetjaw','goblin','badlands','#ffe081','#b9572e'],
-   ['Kiln of Offerings','Soot Titan','troll','sulfur','#ff9d45','#863536'],
-   ['The Copper Vault','Crown of Embers','fiend','desert','#ff945e','#7a2951'],
-   ['Blackglass Throne','The Furnace King','dragon','obsidian','#ffa273','#982c58']],
-  [['Moonlit Ravine','Winter Fang','wolf','forest','#97eeff','#456692'],
-   ['Pale Stair','Sol the Farrier','knight','meadow','#ffed84','#5959ab'],
-   ['Spire of Echoes','The Astral Bell','ghost','highlands','#dd9fff','#3a61c5'],
-   ['The Last Snow','Cloudbreaker','mammoth','tundra','#c6fbff','#716bc5']],
-  [['Deadwater','The Mourning Duke','ghost','wetlands','#bcfff1','#4971ab'],
-   ['The Sunken Choir','Griefspinner','spider','forest','#ff8fe1','#82298d'],
-   ['Bitter Hollow','The Dream Eater','dragon','highlands','#c298ff','#603496'],
-   ['The Quiet Rift','Final Silence','fiend','badlands','#ff876d','#792568']]
-]
+import {nests,lairSites} from './lair-sites.js'
+
 const [b,c,h,n]=wildlife
 const guards=[
   [[b[13],b[16]],[b[3],b[4],b[11]],[b[18],b[2]],[b[5],b[6],b[14]]],
@@ -67,24 +49,12 @@ export function strengthen(pack,z){
 }
 
 const cache=new Map()
-const distances=[16,26,38,52]
 export function lairs(worldSeed,r,frontier){
   if(Number.isInteger(frontier)||!champions[r]||!Number.isInteger(worldSeed))return []
   const id=worldSeed+'/'+r
   if(cache.has(id))return cache.get(id)
   const result=champions[r].map((boss,tier)=>{
-    const radius=distances[tier],start=hash(worldSeed,r,tier,2027)/4294967296*Math.PI*2
-    let location
-    // Keep the original coordinates, including permanent kill IDs and
-    // saved pins, even as the terrain and settlement distribution evolve.
-    for(let k=0;k<240;k++){
-      const a=start+k*2.399963,t=radius+k%5-2
-      const i=Math.round(Math.cos(a)*t),j=Math.round(Math.sin(a)*t)
-      const z=legacyRegion(worldSeed,r,i,j)
-      if(z.type!==z.biome)continue
-      location??=z
-      if(z.biome===boss.biome){location=z;break}
-    }
+    const location=lairSites(worldSeed,r)[tier]
     const site=region(worldSeed,r,location.i,location.j)
     return {...site,id:site.key+'#lair',name:boss.home,boss,pack:[boss,...strengthen(guards[r][tier],site)]}
   })

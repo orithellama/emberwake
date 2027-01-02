@@ -1,4 +1,5 @@
 import {citizenSprite,livery} from './citizens.js'
+import {folkStyle} from './island-folk.js'
 
 // Compose props once per actor frame. The completed sprite goes through the
 // regular depth, picking and batching paths, including on the low preset.
@@ -34,7 +35,7 @@ function task(o, game, m) {
 }
 
 export function townSprite(image, o, game, f) {
-  if (o.citizen) image=citizenSprite(image,o,f)
+  if (o.citizen||o.folk) image=citizenSprite(image,o,f)
   const prop = task(o, game, game.s.minutes % 1440)
   if (!prop) return image
   let frames = composites.get(image)
@@ -52,7 +53,7 @@ export function townSprite(image, o, game, f) {
   const g = out.getContext('2d')
   const reverse = o.facing === 3
   const wave = [0, -1, 0, 1][f & 3]
-  const local=o.citizen?livery(o.citizen):null
+  const local=folkStyle(o.folk||o.citizen?.folk)||(o.citizen?livery(o.citizen):null)
   const teal=local?.glass||'#298e91',mint=local?.glow||'#81f5d3',gold=local?.trim||'#ffa53b'
   const box = (x, y, w, h, color) => {
     g.fillStyle = color

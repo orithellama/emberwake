@@ -1,4 +1,5 @@
 import {surface} from './actors.js'
+import {folkFace,folkFigure,folkStyle} from './island-folk.js'
 import {surfaceStyle} from './surface-style.js'
 
 const ink='#181329'
@@ -309,6 +310,8 @@ function dress(g,o,s,f,dir){
 // Direction and motion frames are independent of their held work prop.
 const wardrobe=new WeakMap()
 export function citizenSprite(image,o,f){
+  const folk=folkStyle(o.folk||o.citizen?.folk)
+  if(folk&&o.kind==='villager')return folkFigure(folk,o,f)
   if(!o.citizen||!['villager','guard','king','angel','lunar'].includes(o.kind))return image
   const dir=o.facing||0
   const key=(f&3)+4*dir+(o.walking?16:0)
@@ -328,7 +331,8 @@ export function citizenSprite(image,o,f){
       const angel=o.kind==='angel',lift=[0,1,2,1][f&3]
       const eye=angel?16-lift:18-lift
       const draw=(c,u,v,w,h)=>b(c,x+u,eye-13+v,w,h)
-      features(s,draw,lift-1,o.citizen.variant)
+      if(folk)folkFace(g,folk,o.citizen.variant&3,x,eye,1,0,lift-1)
+      else features(s,draw,lift-1,o.citizen.variant)
       for(const d of [-1,1]){
         l(s.fabric,x+5*d,eye+5,x+3*d,eye+8,x+4*d,eye+12)
         if(angel)l(s.sash,x+15*d,eye,x+8*d,eye+5)

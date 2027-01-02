@@ -1,3 +1,4 @@
+import {insidePlanet,isGullwake} from './planet-bounds.js'
 import {cuttingBonus,woodBlock,strikeNode} from './harvest-levels.js'
 import {initNurseries,populateNursery,inspectBed,treeHabitat} from './nursery.js'
 import {restoreEncounter} from './encounter.js'
@@ -227,6 +228,10 @@ export class Game{
     initScarcity(state);initBook(state);initGuild(state);initRealms(state)
     state.continent=state.continent===true
     state.waystones??={}
+    if(state.continent&&!insidePlanet(state.seed,state.r,state.frontier,state.i*W+state.x,state.j*H+state.y)){
+      Object.assign(state,{i:0,j:0,x:0,y:-42,inside:''})
+      delete state.threshold
+    }
     if(state.continent)migrateEstates(state)
     initWaypoints(state)
     if(state.revival&&!revivalSurface(state,state.revival))delete state.revival
@@ -324,6 +329,10 @@ export class Game{
     const s=this.s,key=zoneKey(s.r,i,j,inside)
     if(!this.zones.has(key)){
       const z=generate(s.seed,s.r,i,j,inside,s.continent,landscape,s.chops,s.frontier)
+      if(z.type==='sea'||z.type==='gullwake'){
+        this.zones.set(key,z)
+        return z
+      }
       if(onFrontier(s)){
         z.frontier=s.frontier
         z.placeName=!inside&&({harbor:this.w.name,village:this.w.village,city:this.w.town})[z.type]
@@ -466,6 +475,7 @@ export class Game{
     this.jump(camp.i,camp.j,camp.x,camp.y,camp.inside)
   }
   jump(i,j,x=0,y=0,inside='',r=this.s.r){
+        if(this.s.continent&&!insidePlanet(this.s.seed,r,this.s.frontier,i*W+x,j*H+y))return false
     this.lastBiome=this.zone.biome
     Object.assign(this.s,{r,i,j,x,y,inside})
     this.loadArea()
@@ -1067,6 +1077,7 @@ export class Game{
     const gain=enemy.boss||major?earnMoney(this,'guardian'):s.kills%4===0?earnMoney(this,'monster'):''
     if(gain)this.pop({...enemy,y:enemy.y-14},gain,'#aaf4dc')
     const groundLoot=(item,count)=>placeLoot(this,item,count,enemy)
+    if(enemy.native?.shore)groundLoot(enemy.native.drop,1)
     plunderRaider(this,enemy,groundLoot)
     const rare=findRare(this,enemy.boss||enemy.profile?'guardian':enemy.nightborn?'night':'',groundLoot)
     if(rare)this.pop({...enemy,y:enemy.y-28},rare,'#fff291')
@@ -1136,6 +1147,10 @@ export class Game{
   move(x,y,sweep=false){
     const s=this.s,z=this.zone
     if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>W||Math.abs(y)>H)return
+    if(z.continent&&!z.inside&&!insidePlanet(s.seed,s.r,s.frontier,s.i*W+x,s.j*H+y)){
+      const tutorial=isGullwake(s.seed,s.r,s.frontier,s.i+Math.floor(x/W+.5),s.j+Math.floor(y/H+.5))
+      return this.showBarrier(tutorial?'gullwake':'edge')
+    }
     const flying=mates.flying(this)
     if(z.continent&&!z.inside&&!flying){
       // Check even the narrow ends of a ledge when dodging at low FPS.

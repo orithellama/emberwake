@@ -1,3 +1,4 @@
+import {insidePlanet} from './planet-bounds.js'
 import {W,H,isThreat,distance} from './world.js'
 import {terrainBlock,landscape} from './art/continents.js'
 import {walkable} from './art/terrain.js'
@@ -11,7 +12,8 @@ export const fieldShip=o=>!o.gone&&o.kind==='ship'&&!o.encounter
 export function pad(s){
   const p=s.parking
   if(p?.r===s.r&&Number.isInteger(p.i)&&Number.isInteger(p.j)&&Math.abs(p.i)<1e7&&Math.abs(p.j)<1e7&&
-    Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<W/2-30&&Math.abs(p.y)<H/2-30)return p
+    Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<W/2-30&&Math.abs(p.y)<H/2-30&&
+    (!s.continent||insidePlanet(s.seed,s.r,s.frontier,p.i*W+p.x,p.j*H+p.y+24)))return p
   return {r:s.r,i:0,j:0,x:-94,y:-62}
 }
 export function besideShip(game){
@@ -39,6 +41,7 @@ export function placeShip(s,z){
 }
 export function park(game,p){
   const {s}=game
+  if(s.continent&&!insidePlanet(s.seed,s.r,s.frontier,p.i*W+p.x,p.j*H+p.y+24))return false
   s.parking={r:s.r,i:p.i,j:p.j,x:p.x,y:p.y}
   for(const z of game.zones.values())placeShip(s,z)
   game.jump(p.i,p.j,p.x,p.y+24)
@@ -48,6 +51,8 @@ export function coordinate(x,y){
   return {i,j,x:Math.round(x-i*W),y:Math.round(y-j*H)}
 }
 export function touchdown(game,x,y){
+  const {s}=game
+  if(s?.continent&&!insidePlanet(s.seed,s.r,s.frontier,x,y))return false
   const p=coordinate(x,y),z=game.at(p.i,p.j),berth=z.objects.find(fieldShip)
   if(Math.abs(p.x)>=W/2-32||Math.abs(p.y)>=H/2-36)return false
   const dry=(u,v)=>walkable(u,v,z.seed,'',z)&&!terrainBlock(z,u,v)&&

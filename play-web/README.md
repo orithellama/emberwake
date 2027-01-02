@@ -58,6 +58,8 @@ New official couriers start on [Gullwake Isle](https://wiki.emberwake.world/?cat
 
 Relight the beacon and sail to Bloomreach with 100 Crowns, courier level 2 and all 36 skills at level 2. [See island controls and tips](PLAY.md#start-on-gullwake-isle)
 
+Open **Map → Planet** to chart the whole coast. Bloomreach spans 86,240 × 86,240 game pixels. All 20 planets have 12 named island destinations, including goblin, elven, troll and Tidekin ports. [Sail out and take a port job](PLAY.md#explore-the-coast). Gullwake is visible off the southern coast after the one-way voyage.
+
 On Bloomreach, follow the gold arrow to the child at Moth’s wreck. **J → Story** shows your next chapter, the choices you made and the cases offered by the five orders. The galaxy chart marks your current destination with a star.
 
 Online, solo and private co-op use the same six acts and unlock requirements. Each pilot chooses whom to trust and how the last bell will ring.

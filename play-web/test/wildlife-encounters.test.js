@@ -36,7 +36,8 @@ test('all campaign species have real homes in streamed regions, safe town routes
         assert.equal(guide.name,e.name)
         assert.equal(guide.stats.Hit,(e.skin??e).damage)
         assert.equal(guide.stats.Attack,e.attack)
-        ids.add(e.id)
+        // A coastal region can also host the separate shoreline pack.
+        if(!e.shore)ids.add(e.id)
       }
     }
   }

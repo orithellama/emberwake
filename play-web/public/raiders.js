@@ -64,7 +64,7 @@ export function populateRaiders(game,z){
   const roster=raiderGroup(z,site)
   if(!roster)return
   if(site)z.objects=z.objects.filter(o=>!monsters.includes(o.kind)||o.kind==='cow'||o.story||o.raid||
-    o.incident||o.boss||o.champion||o.profile||o.native?.lair||o.wildDanger||o.ambush!=null)
+    o.incident||o.boss||o.champion||o.profile||o.native?.lair||o.native?.shore||o.wildDanger||o.ambush!=null)
   // Do not let previously collected nodes or moved patrols change a pack's
   // formation. These positions also seed personal cooldowns and elite rolls.
   const surface={...z,objects:z.objects.filter(o=>!o.placed&&!o.camp&&!o.incident&&!o.bed)

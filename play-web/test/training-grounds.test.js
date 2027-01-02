@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,newGame} from '../public/game.js'
-import {monsters} from '../public/world.js'
-import {trainingGrounds} from '../public/frontier-ecology.js'
+import {monsters,region} from '../public/world.js'
+import {habitat,trainingGrounds} from '../public/frontier-ecology.js'
+import {planetBounds,coastAt} from '../public/planet-bounds.js'
 import {raiderGroup} from '../public/raiders.js'
 import {planetSeed} from '../public/frontier.js'
 import {surveys} from '../public/starfields.js'
@@ -27,6 +28,33 @@ test('training previews match the ordinary spawns on all 20 worlds and leave the
       for(const e of enemies){
         assert.equal(e.native.veteran,index+1)
         assert.ok(!e.boss&&!e.native.lair&&e.max>=low&&e.max<=high)
+      }
+    }
+  }
+})
+
+test('offshore hunts still offer all four ranks without directing players to sea or town',()=>{
+  for(const frontier of [undefined,0,14]){
+    const seed=frontier==null?413:planetSeed(413,frontier)
+    const r=surveys[frontier]?.palette??0
+    const {maxI,maxJ,islands}=planetBounds(seed,r,frontier)
+    const i=maxI-1,j=maxJ-1
+    const sea=region(seed,r,i,j,frontier)
+    assert.equal(sea.type,'sea')
+    assert.deepEqual(habitat(sea),[])
+    const city=islands.find(p=>p.folk)
+    const town=region(seed,r,city.i,city.j,frontier)
+    assert.equal(town.type,'borough')
+    assert.deepEqual(habitat(town),[])
+    const game=new Game({...newGame(seed),r,frontier})
+    for(const origin of [sea,town]){
+      const sites=trainingGrounds({...game.s,i:origin.i,j:origin.j})
+      assert.deepEqual(sites.map(o=>o.name),['I','II','III','IV'])
+      for(const [index,{z}] of sites.entries()){
+        assert.ok(z.type===z.biome&&coastAt(z)>0)
+        const enemies=pack(game.at(z.i,z.j))
+        assert.ok(enemies.length>=2)
+        assert.ok(enemies.every(e=>e.native.veteran===index+1))
       }
     }
   }

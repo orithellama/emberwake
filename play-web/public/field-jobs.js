@@ -1,3 +1,4 @@
+import {portJobs,portWork} from './port-jobs.js'
 import {contactAction} from './first-contact.js'
 import {guildAction} from './guild.js'
 import {fieldLedger} from './lodge.js'
@@ -74,6 +75,7 @@ export function letterOption(game,speaker,back){
 export function fieldAction(game,kind,value){
   charge(game,kind,value)
   fieldStudy(game,kind,value)
+  portWork(game,kind,value)
   guildAction(game,kind,value)
   fieldLedger(game,kind,value)
   if(onFrontier(game.s))contactAction(game,kind,value)
@@ -190,7 +192,7 @@ export function fieldJobs(game){
       target:huntDone?null:huntReady?goals.city:goals.cave,
       steps:[['Defeat native enemies · '+kills+'/'+huntLimit,kills===huntLimit],['Report in '+w.town,huntDone]],
       rewards:reward(false),action:'Report hunt',ready:huntReady&&at(goals.city),coin:pay(false)},
-    commission(game,book),letter(game,book)
+    commission(game,book),letter(game,book),...portJobs(game)
   ]
 }
 

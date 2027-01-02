@@ -1,4 +1,5 @@
 import {features,headdress,livery} from './citizens.js'
+import {folkBust,folkStyle} from './island-folk.js'
 
 // Character busts use the same dark faces, glowing eyes and cloth colors
 // as the field sprites. Draw at native resolution in whole pixels.
@@ -16,7 +17,9 @@ const uniforms = {market:jade, bakery:ochre, inn:ochre, library:jade, forge:jade
   chapel:iris, tower:rose, guild:jade, king:rose, angel:linen, guard:steel,
   watch:steel, lunar:steel, navigator:steel}
 
-function bust({name = '', role = 'villager', variant, citizen}) {
+function bust({name = '', role = 'villager', variant, citizen,folk}) {
+  const localFolk=folkStyle(folk||citizen?.folk)
+  if(localFolk)return folkBust(localFolk,citizen?.variant??variant,size)
   let seed = 0
   for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0
   const pixels = new Uint32Array(size * size)

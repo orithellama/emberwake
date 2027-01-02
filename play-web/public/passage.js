@@ -1,3 +1,4 @@
+import {planetBounds} from './planet-bounds.js'
 import {charterTowns,region,areaName} from './world.js'
 import {landing} from './waypoints.js'
 import {cityInfo,hasCouncil} from './city-hall.js'
@@ -6,12 +7,15 @@ import {funds,spend} from './currency.js'
 import {marked} from './city-watch.js'
 
 export const travelModes=['caravan','agility','sailing']
-const dock=z=>['harbor','quays','city'].includes(z.type)||['wetlands','coast','rainforest'].includes(z.biome)
+const dock=z=>!!z.folk||['harbor','quays','city'].includes(z.type)||['wetlands','coast','rainforest'].includes(z.biome)
 const stop=z=>z.type==='harbor'||hasCouncil(z)
 const leg=(s,z)=>Math.ceil(Math.hypot(z.i-s.i,z.j-s.j))
 export function routeCities(s){
   if(!s.continent)return []
   const areas=[{i:0,j:0},...s.realms[s.r].sites].map(({i,j})=>region(s.seed,s.r,i,j,s.frontier))
+  for(const p of planetBounds(s.seed,s.r,s.frontier).islands){
+    if(p.folk)areas.push(region(s.seed,s.r,p.i,p.j,s.frontier))
+  }
   return [...areas,...charterTowns(s)].sort((a,b)=>leg(s,a)-leg(s,b))
 }
 export function departureIssue(game){
@@ -33,6 +37,11 @@ export function departures(game,z){
     const issue=lock||((price>funds(s,'coin'))?'Need '+price+' crowns':'')
     trips.push({mode,name,price,time,issue})
   }
+  if(zone.folk||z.folk){
+    if(dock(zone)&&dock(z))add('sailing','Island packet',8+distance,20+distance*3,
+      game.rank('sailing')<12?'Sailing 12':'')
+    return trips
+  }
   if(distance<=32)add('caravan','Caravan',3+distance,15+distance*6,
     c?.ruined?'City in ruins':c?.occupied?'Road under occupation':c?.state==='Under attack'?'Road under siege':'')
   for(const skill of ['agility','sailing']){
@@ -51,7 +60,7 @@ export function takePassage(game,p,mode){
   const fail=reason=>{game.emit('toast',reason);return false}
   const error=departureIssue(game)
   if(error)return fail(error)
-  if(p.r!==s.r||![p.i,p.j].every(v=>Number.isInteger(v)&&Math.abs(v)<=1e7)||leg(s,p)>64)return false
+  if(p.r!==s.r||![p.i,p.j].every(v=>Number.isInteger(v)&&Math.abs(v)<=1e7)||leg(s,p)>300)return false
   const z=region(s.seed,s.r,p.i,p.j,s.frontier)
   const trip=departures(game,z).find(t=>t.mode===mode)
   if(!trip||trip.issue)return fail(trip?.issue||'No route here')

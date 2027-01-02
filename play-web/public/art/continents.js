@@ -1,3 +1,4 @@
+import {planetBounds,coastDistance} from '../planet-bounds.js'
 import {climateSample} from '../geography.js'
 import {encounterSite} from '../encounter-land.js'
 import {onStreet} from './footprints.js'
@@ -158,6 +159,7 @@ function field(z){
   const saved=fields.get(z)
   if(saved)return saved
   const seed=hash(z.worldSeed,z.r,15),realm=z.r
+  const chart=planetBounds(z.worldSeed,z.r,z.frontier)
   const archipelago=z.frontier===0||z.frontier===14
   const raid=encounterSite(z)
   const zones=new Map(),sites=new Map(),nodes=new Map()
@@ -324,6 +326,24 @@ function field(z){
       light:patch*.71+grain*.52+detail*.29,
       feature:noise(seed+15,x,y,32,28)
     }
+    // The new saltwater shelf is continuous across region seams. Keep
+    // the original inland channels, then flatten a strip of walkable sand
+    // and grade it into deep water. Outlying islands rise above the shelf.
+    if(x*x+y*y>(chart.half*.38)**2){
+      const gap=coastDistance(chart,x,y)
+      if(gap<850||x*x+y*y>(chart.half*.72)**2){
+        const edge=gap*.19+patch*1.6+grain
+        const island=x*x+y*y>(chart.half*.72)**2
+        const weight=island?1:smooth(Math.min(1,Math.max(0,(850-gap)/530)))
+        n.shore=n.legacyShore=lerp(open,edge,weight)
+        n.shelf=gap<320||island
+        if(n.shelf){
+          n.salt=1;n.bed=0;n.hollow=n.creek=1
+          n.height=n.legacyHeight=Math.min(n.height,-.22)
+          n.oldPath=99;n.lawn=0
+        }
+      }
+    }
     nodes.set(key,n)
     return n
   }
@@ -349,7 +369,7 @@ function field(z){
   function node(x,y){
     const n=raw(x,y)
     if(n.path===undefined){
-      const gap=path(x,y)
+      const gap=n.shelf?99:path(x,y)
       // Keep the original clamp for the trail mask at sharp bends.
       n.path=Math.min(11,gap)
       if(n.height>-.24){
@@ -388,7 +408,7 @@ function classify(f,x,y,a,b,c,d,e,l,g,k,u,v,legacy=false,paint=false,underDeck=f
   const shade=sample(a.light,b.light,c.light,d.light,u,v)+jitter*.34+rough*.13
   const climate=u+jitter*.33>.5?(v+rough*.18>.5?d:b):(v+rough*.18>.5?c:a)
   const band=climate.biome,kind=baseKinds[band]
-  if(!legacy&&!underDeck){
+  if(!legacy&&!underDeck&&!(a.shelf||b.shelf||c.shelf||d.shelf)){
     // Each lattice square only checks decks that can affect this square.
     if(a.decks===undefined){
       const sites=f.plan(x,y)
@@ -589,7 +609,7 @@ landscape.clearBase=(z,x,y,radius,box,kind)=>{
 
 landscape.placement=(z,x,y)=>{
   const f=field(z)
-  if(f.archipelago)return landscape(z,x,y)
+  if(f.archipelago||f.raw(f.X+Math.floor(x/8)*8,f.Y+Math.floor(y/8)*8).shelf)return landscape(z,x,y)
   return materials[point(f,f.X+Math.floor(x),f.Y+Math.floor(y),true)>>8&15]
 }
 

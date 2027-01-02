@@ -27,13 +27,13 @@ function stop({title,mentor,x,y},i){
 export const islandGuide={
   id:'guide-gullwake',name:'Gullwake Isle',category:'Guides',art:['icon','compass'],
   caption:'First steps · Tutorial',
-  description:'Fog has grounded the ferry to Bloomreach. New couriers on official worlds begin at Wreck Cove. Follow the '+stations.length+' numbered stops to recover the lens, build its frame and bring the pilot flame to Beacon Pier.',
+  description:'Gullwake lies off the south coast of Bloomreach. Begin journey follows your descent from the stars. Skip intro takes you straight to the dock. New couriers on official worlds begin at Wreck Cove. Follow the '+stations.length+' numbered stops to recover the lens, build its frame and bring the pilot flame to Beacon Pier.',
   stats:{
     Move:'Use WASD, the arrow keys or the left stick. Clicking or tapping the gold marker walks you to the objective. You still need to perform the action there.',
     Interact:'Press E or tap the named action beside the target. Hold to chop, mine or build. After a hunt, step up to the drop and pick it up.',
     Menus:'Press B for Backpack, K for Skills, C for Crafting or G for Gear. J opens the Guild workshop during workshop tasks and the journal otherwise. Select a tab, then an item or recipe to see its action. Press E beside a bank, shop or ship to open it.',
     Combat:'Hold Space or Attack. Q cycles through sword, pistol, staff and bow once crafted. V toggles sneaking. Use Shift to roll and R to guard during the red warning. On a touch screen, tap the matching buttons and hotbar slots.',
-    Route:'Tap Route to check your objective and the list of stops. Open the map with M. Practice gear and supplies stay on Gullwake.',
+    Route:'Tap Route to check your objective and the list of stops. Open the map with M. Practice gear and supplies stay on Gullwake. You can see the island on Map → Planet after graduation. The ferry is one way.',
     Resume:'Each courier has their own progress. Choose Worlds to leave and rejoin with the same courier to resume your last task.',
     Graduation:'This one-time reward brings your balance to 100 Crowns and raises your courier and all '+scoreSkills.length+' skills to level 2.'
   },

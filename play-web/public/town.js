@@ -1,3 +1,5 @@
+import {portJob} from './port-jobs.js'
+import {islandTowns} from './island-towns.js'
 import {hasCouncil,councilDialog} from './city-hall.js'
 import {localIngredient,raw} from './harvests.js'
 import {letterOption} from './field-jobs.js'
@@ -559,6 +561,8 @@ export function talk(game, e) {
     const festival=s.realms&&fair(s)
     const detail=festival?.festive?'Today is '+festival.name+'! '+court.custom:after
     say(`${time}, Courier. ${hello} ${detail}`, [
+      ...portJob(game,e,menu),
+      ...(e.folk?[['About '+game.zone.placeName,()=>answer(islandTowns[e.folk].story)]]:[]),
       ['Your story', () => answer(e.citizen ? recollection(court,e,person) : person.line)],
       ['Any advice?', () => advice(tip)],
       Number.isInteger(s.frontier)?['About this world', () => answer(game.w.tip)]:['About Nell', () => answer(note)],

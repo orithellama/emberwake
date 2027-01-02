@@ -14,7 +14,7 @@ const {round,sin,cos}=Math
 
 function habitats(z){
   if(habitat.has(z))return habitat.get(z)
-  const rng=random(hash(z.seed,709)),insects=[],pools=[]
+  const rng=random(hash(z.seed,709)),insects=[],pools=[],birds=[]
   const hosts=z.inside?['shroom','ore']:['flower','shroom','bush','cactus']
   for(const kind of hosts)for(const o of z.objects){
     if(o.kind===kind&&insects.length<5)insects.push({o,phase:rng()*28})
@@ -28,10 +28,42 @@ function habitats(z){
     }
     if(z.type==='harbor')anchor(62,56)
     for(let i=0;i<64&&pools.length<8;i++)anchor(round((rng()-.5)*(W-16)),round((rng()-.5)*(H-8)))
+    // Cache short runs of actual sand near the tide pools. Birds remain
+    // scenery, so they never get in the way of an attack or a pickup.
+    for(const o of z.objects){
+      if(!o.native?.shore||o.roam)continue
+      for(let k=0;k<24;k++){
+        const x=o.homeX+round(40*cos(k*2.4)),y=o.homeY+round(30*sin(k*2.4))
+        if(Math.abs(x)>W/2-14||Math.abs(y)>H/2-4)continue
+        if(![-13,0,13].every(u=>surfaceAt(x+u,y,z.seed,z.r,'',false,z)==='sand'))continue
+        birds.push({x,y,phase:rng()*10,trim:o.native.trim,shade:o.native.shade})
+        break
+      }
+    }
   }
-  const sites={insects,pools}
+  const sites={insects,pools,birds}
   habitat.set(z,sites)
   return sites
+}
+
+function sandpiper(g,x,y,t,trim,shade,flee){
+  const side=cos(t)>0?1:-1,peck=sin(3*t)>.67&&!flee
+  const h=y-6-round(flee*27),head=h+(peck?3:-3)
+  const u=x+side*(peck?6:4),step=round(sin(t*12))
+  g.fillStyle=plum
+  g.fillRect(x-2-step,h+2,1,5);g.fillRect(x+1+step,h+2,1,5)
+  g.fillRect(x-5,h-2,10,5);g.fillRect(u-2,head-2,5,5)
+  g.fillRect(u+side*4-2,head+1,5,1)
+  g.fillStyle='#fff9dc';g.fillRect(x-4,h,8,2);g.fillRect(u-1,head-1,3,3)
+  g.fillStyle=shade;g.fillRect(x-4,h-2,7,3);g.fillRect(u+side,head-1,1,2)
+  g.fillStyle=trim;g.fillRect(x-side*4-1,h-2,4,1)
+  if(flee){
+    const lift=round(sin(21*t)*5)
+    for(let i=0;i<4;i++){
+      g.fillStyle=plum;g.fillRect(x-i*side*2-2,h-3-round(lift*i/3),4,4)
+      g.fillStyle=trim;g.fillRect(x-i*side*2-1,h-2-round(lift*i/3),3,2)
+    }
+  }
 }
 
 function flight(g,w,h,t,s,quality){
@@ -121,7 +153,13 @@ export function wildlife(g,game,w,h,ox,oy,quality=2){
     if(z.r!==r||z.inside!==s.inside||(s.inside&&z!==game.zone))continue
     const a=ox+(z.i-s.i)*W,b=oy+(z.j-s.j)*H
     if(a+W/2<0||a-W/2>w||b+H/2<0||b-H/2>h)continue
-    const {insects,pools}=habitats(z)
+    const {insects,pools,birds}=habitats(z)
+    if(!night)for(const bird of birds){
+      const k=t+bird.phase,x=round(a+bird.x+12*sin(k)),y=round(b+bird.y)
+      if(x< -14||x>w+14||y<0||y>h+42)continue
+      const flee=Math.max(0,1-Math.hypot(x-px,y-py)/48)
+      sandpiper(g,x,y,k,bird.trim,bird.shade,flee)
+    }
     for(let i=0;i<Math.min(pools.length,quality*3);i++){
       const p=pools[i],x=round(a+p.x),y=round(b+p.y)
       if(x< -8||x>w+8||y< -4||y>h+4)continue

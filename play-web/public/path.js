@@ -1,3 +1,4 @@
+import {insidePlanet} from './planet-bounds.js'
 import {basesOf,baseDistance} from './obstacles.js'
 import {clearGallery} from './caverns.js'
 import {attackRange} from './combat.js'
@@ -129,6 +130,7 @@ function geometry(game,path){
     return index
   }
   function free(x,y){
+    if(s.continent&&!s.inside&&!insidePlanet(s.seed,s.r,s.frontier,x,y))return false
     if(airborne)return true
     const i=tile(x,W),j=tile(y,H)
     if(s.inside&&(i!==s.i||j!==s.j))return false

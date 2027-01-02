@@ -1,3 +1,5 @@
+import {planetBounds,coastDistance,shoreZone,isGullwake,islandTown} from './planet-bounds.js'
+import {shoreEnemy} from './shore-life.js'
 import {charterCity,charterName} from './city-charters.js'
 import {encounterSite} from './encounter-land.js'
 import {terrains,climateSample,originalClimate} from './geography.js'
@@ -9,18 +11,10 @@ import {biomes} from './frontier.js'
 import {bloomEnemies,bloomPack} from './bloomreach-enemies.js'
 import {realmBosses,guardianStats} from './boss-roster.js'
 
-export const W=560, H=440
+import {hash,W,H,relayLot} from './world-grid.js'
+export {hash,W,H}
 export const cardinal=[[0,-1],[1,0],[0,1],[-1,0]]
 export const kinds=['village','city','cave','dungeon']
-export function hash(seed,...keys){
-  let n=seed|0
-  for(const k of keys){
-    n=Math.imul(n^(k|0),0x45d9f3b)
-    n=Math.imul(n^(n>>>16),0x45d9f3b)
-    n^=n>>>16
-  }
-  return n>>>0
-}
 export function random(seed){
   return ()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296 }
 }
@@ -122,7 +116,6 @@ export function borderSeats(seed,r,frontier){
 }
 // Chart the permanent relay lots around any point on the surface. Match
 // the generation roll before computing local climate or a settlement plan.
-const relayLot=n=>n%100>=18&&n%100<23&&n%13===0
 export function charterTowns(s,radius=64){
   const {seed,r,i,j,frontier}=s,towns=[]
   if(!s.continent)return towns
@@ -147,6 +140,15 @@ export function areaAt(seed,r,i,j,continent=false,frontier,legacy=false){
     if(j===vy&&i===vx+1)return 'fields'
     if(j===vy&&i===vx-1)return 'orchards'
     if(!legacy&&j===cy-1&&Math.abs(i-cx)===1)return i<cx?'garrison':'abbey'
+    if(!legacy&&(Math.abs(i)>24||Math.abs(j)>30)){
+      const chart=planetBounds(seed,r,frontier)
+      if(islandTown(seed,r,frontier,i,j))return 'borough'
+      if(isGullwake(seed,r,frontier,i,j))return 'gullwake'
+      const gap=coastDistance(chart,i*W,j*H)
+      if(gap< -840)return 'sea'
+      if(gap<840)return 'coast'
+      if(Math.hypot(i*W,j*H)>chart.half*.72&&!chart.outcrops.some(p=>p.relay&&p.x===i*W&&p.y===j*H))return biomeAt(seed,r,i,j,frontier)
+    }
     const n=hash(seed,r,i,j,166),p=n%100
     if(legacy&&Math.hypot(i,j)>8){
       if(p>97)return 'borough'
@@ -175,7 +177,8 @@ export function legacyRegion(seed,r,i,j){
   return {i,j,r,type:areaAt(seed,r,i,j,true,undefined,true),biome:terrains[originalClimate(seed,r,i,j)&15]}
 }
 export function region(seed,r,i,j,frontier){
-  return {r,i,j,frontier,worldSeed:seed,seed:hash(seed,r,i,j,30),key:zoneKey(r,i,j),inside:'',depth:0,
+  const port=islandTown(seed,r,frontier,i,j)
+  return {...(port&&{folk:port.folk,placeName:port.name}),r,i,j,frontier,worldSeed:seed,seed:hash(seed,r,i,j,30),key:zoneKey(r,i,j),inside:'',depth:0,
     biome:biomeAt(seed,r,i,j,frontier),type:areaAt(seed,r,i,j,true,frontier),continent:true}
 }
 const neonDistricts={
@@ -192,6 +195,14 @@ const countryNames=[
 export function areaName(zone){
   const {type,r,i,j,inside}=zone, w=biomes[zone.frontier]??worlds[r]
   if(zone.placeName)return zone.placeName
+  if(!inside&&type==='gullwake')return 'Gullwake Isle'
+  if(!inside&&type==='sea')return 'Outer Sea'
+  if(!inside&&zone.continent&&(Math.abs(i)>24||Math.abs(j)>30)){
+    const chart=planetBounds(zone.worldSeed,r,zone.frontier)
+    const isle=chart.islands.find(p=>Math.hypot((i*W-p.x)/p.rx,(j*H-p.y)/p.ry)<1.28)
+    if(isle)return isle.name
+    if(type==='coast'&&coastDistance(chart,i*W,j*H)<840)return 'Saltwind Beach'
+  }
   if(inside==='moon')return 'Vesper · Moon City'
   if(inside==='cabin')return 'Crew deck'
   if(zone.estateName&&!inside)return zone.estateName
@@ -279,7 +290,9 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,f
   if(roomKind(inside)){
     const shop=roomKind(inside)
     makeRoom(shop,add,r)
-    return {r,i,j,inside,depth:0,type,key,seed:n,objects,shop,worldSeed:seed,continent:true}
+    const port=continent&&islandTown(seed,r,frontier,i,j)
+    if(port)for(const o of objects)o.folk=port.folk
+    return {r,i,j,inside,depth:0,type,key,seed:n,objects,shop,worldSeed:seed,continent:true,...(port&&{folk:port.folk})}
   }
   if(depth){
     add('cave',0,120,0,{exit:true})
@@ -308,13 +321,17 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,f
     scatter(['rock','ore','shroom'],9,23)
   }else if(continent && type!=='harbor'){
     const z=region(seed,r,i,j,frontier)
+    if(type==='sea'||type==='gullwake')return {...z,objects}
     if(wards.includes(type)){
       settle(z,objects,rng,add,dx=>wards.includes(areaAt(seed,r,i+dx,j,true,frontier)))
+      if(z.folk)for(const o of objects)o.folk=z.folk
       if(type==='city')palace({...z,objects},add)
       fitGardens(z,objects,ground)
     }else{
       placeRegion(z,objects,rng,add,ground)
       clearScenery(z,objects,ground,chops)
+      const raid=encounterSite(z)
+      if(ground&&(raid?.kind==='island'||shoreZone(z)))placeShoreLife(z,objects,ground,raid)
       if(r===1&&!Number.isInteger(frontier)&&type===z.biome){
         const vents=objects.filter(o=>!o.gone&&o.kind==='rock').slice(0,z.biome==='sulfur'?4:2)
         for(const o of vents)o.vent=true
@@ -406,6 +423,28 @@ export function generate(seed,r,i=0,j=0,inside='',continent=false,ground,chops,f
 // Trail planning can reserve a camp before its objects are streamed in.
 export const encounterPosition=rng=>[Math.round(rng()*210-105),Math.round(rng()*140-70)]
 
+// The coast has its own random stream so a new animal never shifts a
+// chest, harvested tree or resident in existing saves. Prefer the tideline.
+function placeShoreLife(z,objects,ground,raid){
+  const rng=random(hash(z.seed,18202))
+  const chart=planetBounds(z.worldSeed,z.r,z.frontier)
+  const spots=[]
+  for(let k=0;k<114;k++){
+    const x=Math.round((rng()-.5)*(W-2*enemyInset)),y=Math.round((rng()-.5)*(H-2*enemyInset))
+    const gap=raid?144-Math.hypot(.79*x,y):coastDistance(chart,z.i*W+x,z.j*H+y)
+    if(gap<5||gap>310)continue
+    spots.push({x,y,score:Math.abs(gap-29)})
+  }
+  let slot=0
+  for(const {x,y} of spots.sort((a,b)=>a.score-b.score)){
+    if(objects.some(o=>!o.gone&&Math.hypot(o.x-x,o.y-y)<(o.native?.shore?65:15)+(solid[o.kind]||7)))continue
+    if(['water','wood','stone'].includes(ground(z,x,y)))continue
+    if(ground.clearBase&&!ground.clearBase(z,x,y,7))continue
+    objects.push(shoreEnemy(z,x,y,slot++))
+    if(slot===2)break
+  }
+}
+
 function placeRegion(z,objects,rng,add,ground){
   const {r,type}=z
   const range=(a,b)=>Math.round(a+(b-a)*rng())
@@ -479,6 +518,7 @@ function scatterWild(z,objects,rng,add,ground,outer){
   const pick=pool=>pool[Math.floor(rng()*pool.length)]
   const town=['outpost','village','city','fair','caravan','sanctuary','waystone','campsite','oasis'].includes(type)
   const danger=Math.min(5,Math.floor(Math.hypot(z.i,z.j)/4))
+  const tidal=type==='coast'&&shoreZone(z)
   const crowd=outer?0:town?0:3+Math.floor(rng()*4)+danger
   const count=outer?36:town?38:['rainforest','forest','elfwood'].includes(biome)?99:biome==='meadow'?42:58
   const clusters=Array.from({length:6},()=>[rng()*460-230,rng()*340-170])
@@ -497,6 +537,7 @@ function scatterWild(z,objects,rng,add,ground,outer){
     if(Math.abs(x)<20&&Math.abs(y)<42)continue
     if(placement){
       const land=placement(z,x,y)
+      if(enemy&&tidal&&land==='water')continue
       if(!enemy&&(land==='water'||land==='wood'||land==='dirt'&&size>6))continue
     }
     const gap=enemy?41:kind==='peak'?38:size+4

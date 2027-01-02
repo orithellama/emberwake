@@ -272,7 +272,7 @@ function hud(){
   const buff=onFrontier(s)&&biomes[s.frontier].theme==='Gas'&&!s.inside?'Gas mask · Sealed':game.blessing?game.blessing.name+' · '+Math.ceil(game.blessing.until-s.minutes)+'m':''
   const warning=night.safe?(night.hunt&&night.fire===1?'Firelight':''):
     game.exposed>=nightRules.grace?'Night hunt · Seek fire':'Demons in '+Math.ceil(nightRules.grace-(game.exposed||0))+'s · Fire costs 2 wood'
-  const barrier=game.blockedUntil>game.time?(game.barrier==='cliff'?'Cliff · Find steps or go around':'Deep water · Find a bridge'):''
+  const barrier=game.blockedUntil>game.time?(game.barrier==='edge'?'Edge of the chart · Turn back':game.barrier==='gullwake'?'Gullwake Isle · Closed to returning couriers':game.barrier==='cliff'?'Cliff · Find steps or go around':'Deep water · Find a bridge'):''
   const alarm=game.zone.alarm
   const fighting=alarm&&game.zone.objects.filter(o=>o.raid&&!o.gone).length
   const sky=conditions(s)

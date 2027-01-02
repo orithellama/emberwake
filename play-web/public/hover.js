@@ -1,3 +1,4 @@
+import {planetBounds,insidePlanet} from './planet-bounds.js'
 import {flightLoop,pilotInput} from './flight-input.js'
 import {gameKey} from './game-keys.js'
 import {dissolve} from './art/transition.js'
@@ -27,7 +28,9 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done,pilot}
   const {s}=game
   if(!ready(s))return false
   const home=point(pad(s)),start=point(s)
-  const origin=descending&&s.overflight?.r===s.r?point(s.overflight):home
+  const {half}=planetBounds(s.seed,s.r,s.frontier)
+  const saved=descending&&s.overflight?.r===s.r&&point(s.overflight)
+  const origin=saved&&insidePlanet(s.seed,s.r,s.frontier,saved.x,saved.y)?saved:home
   const camera=Object.create(game)
   camera.s={...s,inside:''}
   camera.zones=new Map(game.zones)
@@ -150,7 +153,14 @@ export function surfaceFlight(game,view,{descending=false,auto=false,done,pilot}
     vx+=(dx*factor-vx)*blend;vy+=(dy*factor-vy)*blend
     if(dx||dy)heading=Math.atan2(dy,dx)
     x+=vx*dt;y+=vy*dt
-    if(!s.continent){
+    if(s.continent){
+      if(x< -half||x>=half||y< -half||y>=half){
+        x=min(half-1,max(-half,x));y=min(half-1,max(-half,y))
+        aim=null
+        if(clock>until)message('Edge of the chart · Turn back or enter orbit')
+      }
+      if(!insidePlanet(s.seed,s.r,s.frontier,x,y)&&clock>until)message('Gullwake Isle · Landing closed')
+    }else{
       x=min(W/2-2,max(-W/2+2,x))
       y=min(H/2-2,max(-H/2+2,y))
     }

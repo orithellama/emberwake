@@ -33,11 +33,12 @@ import {fishSprite} from './art/fish.js'
 import {waterKind} from './art/continents.js'
 import {areaName,areaAt,zoneKey,hash,random,distance,isThreat,W,H,region} from './world.js'
 import {walkable,surfaceAt} from './art/terrain.js'
-import {previewColor,sampleRows,bloomreach,meadowGreen,biomeInk} from './map-terrain.js'
+import {previewColor,sampleRows,bloomreach,meadowGreen,biomeInk,planetView} from './map-terrain.js'
 import {wards} from './districts.js'
 import {icon} from './art/icons.js'
 import {revivalHere,discovered,location,exploredPlaces,secondsLeft,travelBlock,unlit} from './waypoints.js'
 import {atlasCommand,applyAtlasCommand} from './atlas-input.js'
+import {planetBounds,insidePlanet,isGullwake,shoreZone} from './planet-bounds.js'
 
 const ink='#1a122c',cream='#fff5cf',gold='#ffd25d',mint='#7df4e7'
 const el=(tag,cls='',text='')=>{
@@ -73,6 +74,13 @@ function diamond(ctx,x,y,r,color){
 }
 function star(ctx,x,y,c){
   box(ctx,x-2,y,5,1,c);box(ctx,x,y-2,1,5,c);box(ctx,x,y,1,1,cream)
+}
+function beacon(ctx,x,y){
+  box(ctx,x-5,y-4,11,11,ink);box(ctx,x-4,y-5,9,10,cream)
+  box(ctx,x-4,y-1,9,3,'#d44844')
+  box(ctx,x-5,y-10,11,7,ink);box(ctx,x-3,y-8,7,4,gold)
+  diamond(ctx,x,y-10,4,ink);diamond(ctx,x,y-10,3,'#ff7151')
+  box(ctx,x-6,y-10,13,2,ink);box(ctx,x-1,y-7,3,3,'#fffacc')
 }
 function stars(ctx,w,h,seed){
   const rng=random(seed)
@@ -152,7 +160,7 @@ function flag(ctx,x,y){
 // zone (and therefore the terrain sampler's elevation lattice) in this cache.
 const samples=new Map()
 let bytes=0,worker,busy=false
-const tileKey=(s,i,j,n)=>[s.seed,s.r,s.frontier,i,j,n].join(':')
+const tileKey=(s,i,j,n,span=1)=>[s.seed,s.r,s.frontier,i,j,n,span].join(':')
 const tileSize=sx=>sx<20?7:sx<39?13:sx<80?22:sx<148?36:62
 const active={mini:null,chart:null,warm:null}
 
@@ -212,8 +220,8 @@ function pump(){
     }
     return
   }
-  const {worldSeed,r,n,m}=view
-  const relief=view!==active.mini
+  const {worldSeed,r,n,m,span=1}=view
+  const relief=view!==active.mini&&span===1
   const jobs=[]
   for(const item of view.pending){
     jobs.push(item)
@@ -236,7 +244,7 @@ function pump(){
     pump()
   }
   try{
-    worker.postMessage({worldSeed,r,frontier:view.frontier,n,m,relief,points:jobs.map(([,p])=>[p.i,p.j])})
+    worker.postMessage({worldSeed,r,frontier:view.frontier,n,m,span,relief,points:jobs.map(([,p])=>[p.i,p.j])})
   }catch{failed()}
 }
 function workSlice(){
@@ -251,7 +259,7 @@ function workSlice(){
       job.pixels=new Uint8ClampedArray(n*m*(view.marks?5:4))
       job.row=0
     }
-    sampleRows(job.zone,n,m,job.pixels,job.row,job.row+1)
+    sampleRows(job.zone,n,m,job.pixels,job.row,job.row+1,view.span)
     if(++job.row===m)complete(key,job.pixels)
   }while(performance.now()<deadline)
   busy=false
@@ -261,9 +269,9 @@ function workSlice(){
 // A coarse lattice bridges the few frames before the terrain worker finishes.
 // Sampling both edges keeps the interpolation continuous across region seams.
 function previewTile(view,z,left,top){
-  const {n,m,img}=view
+  const {n,m,img,span}=view
   const colors=[]
-  for(let v=0;v<4;v++)for(let u=0;u<4;u++)colors.push(previewColor(z,u/3-.5,v/3-.5))
+  for(let v=0;v<4;v++)for(let u=0;u<4;u++)colors.push(previewColor(z,span*u/3-.5,span*v/3-.5))
   for(let y=0;y<m;y++){
     const v=3*(y+.5)/m,j=Math.floor(v),t=v-j
     let p=((top+y)*img.width+left)*4
@@ -279,17 +287,20 @@ function previewTile(view,z,left,top){
   }
 }
 
-function landSheet(s,i0,j0,i1,j1,n,owner){
-  const m=Math.round(n*H/W),w=(i1-i0+1)*n,h=(j1-j0+1)*m
+function landSheet(s,i0,j0,i1,j1,n,owner,span=1){
+  // Keep coarse tiles on a fixed lattice so adjacent views reuse samples.
+  i0=Math.floor(i0/span)*span;j0=Math.floor(j0/span)*span
+  i1=Math.ceil((i1+1)/span)*span-1;j1=Math.ceil((j1+1)/span)*span-1
+  const m=Math.round(n*H/W),w=(i1-i0+1)*n/span,h=(j1-j0+1)*m/span
   const sheet=canvas(w,h),img=sheet.getContext('2d').createImageData(w,h)
-  const view={sheet,img,owner,n,m,i0,j0,i1,j1,worldSeed:s.seed,r:s.r,frontier:s.frontier,zones:[],changed:true}
-  if(owner)view.marks=new Uint8Array(w*h)
+  const view={sheet,img,owner,n,m,span,i0,j0,i1,j1,worldSeed:s.seed,r:s.r,frontier:s.frontier,zones:[],changed:true}
+  if(owner&&span===1)view.marks=new Uint8Array(w*h)
   const jobs=[]
-  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
-    const z=region(s.seed,s.r,i,j,s.frontier)
-    view.zones.push(z)
-    const key=tileKey(s,i,j,n),tile=samples.get(key)
-    const x=(i-i0)*n,y=(j-j0)*m
+  for(let j=j0;j<=j1;j+=span)for(let i=i0;i<=i1;i+=span){
+    const z=span===1?region(s.seed,s.r,i,j,s.frontier):{worldSeed:s.seed,r:s.r,frontier:s.frontier,i,j}
+    if(span===1)view.zones.push(z)
+    const key=tileKey(s,i,j,n,span),tile=samples.get(key)
+    const x=(i-i0)*n/span,y=(j-j0)*m/span
     if(tile){
       samples.delete(key);samples.set(key,tile)
       install(view,x,y,tile)
@@ -326,7 +337,7 @@ function framing(s,landmarks,target,c){
 // The actual panel always replaces this low-priority request on open.
 let warmed=''
 function warmMap(game){
-  const {s}=game,key=s.seed+':'+s.r
+  const {s}=game,key=[s.seed,s.r,s.frontier].join(':')
   if(warmed===key||worker===null)return
   warmed=key
   const root=document.getElementById('world')
@@ -336,7 +347,9 @@ function warmMap(game){
   const n=tileSize(zoom),m=Math.round(n*H/W)
   const dx=width/(2*zoom)+1.5,dy=height/(2*zoom)*W/H+1.5
   const pending=new Map()
+  const bounds=planetBounds(s.seed,s.r,s.frontier)
   for(let a=Math.floor(i-dx);a<=i+dx;a++)for(let b=Math.floor(j-dy);b<=j+dy;b++){
+    if(a<bounds.minI||a>bounds.maxI||b<bounds.minJ||b>bounds.maxJ)continue
     const id=tileKey(s,a,b,n)
     if(!samples.has(id))pending.set(id,{i:a,j:b})
   }
@@ -417,11 +430,15 @@ function localMap(ctx,game){
   ctx.save()
   ctx.beginPath();ctx.arc(mid+.5,mid+.5,52,0,Math.PI*2);ctx.clip()
   flush(miniSheet)
-  const {sheet,zones}=miniSheet
+  const {sheet,zones,i0,j0,i1,j1}=miniSheet
   const scale=.2
-  const x=s.x/W,y=s.y/H
-  ctx.drawImage(sheet,Math.round(mid-(x+1.5)*W*scale),Math.round(mid-(y+1.5)*H*scale),
-    3*W*scale,3*H*scale)
+  const x=s.i*W+s.x,y=s.j*H+s.y
+  const {size,half}=planetBounds(s.seed,s.r,s.frontier)
+  ctx.beginPath()
+  ctx.rect(mid-(x+half)*scale,mid-(y+half)*scale,size*scale,size*scale)
+  ctx.clip()
+  ctx.drawImage(sheet,Math.round(mid+((i0-.5)*W-x)*scale),Math.round(mid+((j0-.5)*H-y)*scale),
+    (i1-i0+1)*W*scale,(j1-j0+1)*H*scale)
   for(const z of zones){
     const cx=mid+((z.i-s.i)*W-s.x)*scale,cy=mid+((z.j-s.j)*H-s.y)*scale
     if(Math.abs(cx-mid)>W*scale/2+57||Math.abs(cy-mid)>H*scale/2+57)continue
@@ -451,8 +468,8 @@ function localMap(ctx,game){
     if(target.pin)flag(ctx,u,v+3)
     else goalPin(ctx,u,v,game.time%1<.5)
   }
-  player(ctx,mid,mid,s.dir)
   ctx.restore()
+  player(ctx,mid,mid,s.dir)
 }
 export function updateMini(game){
   const b=document.getElementById('minimap')
@@ -465,7 +482,11 @@ export function updateMini(game){
   const z=game.zone,s=game.s
   if(miniZone!==z){
     miniZone=z;miniBase=miniGround(z)
-    miniSheet=z.continent&&!z.inside?landSheet(s,s.i-1,s.j-1,s.i+1,s.j+1,70):null
+    miniSheet=null
+    if(z.continent&&!z.inside){
+      const p=planetBounds(s.seed,s.r,s.frontier)
+      miniSheet=landSheet(s,Math.max(s.i-1,p.minI),Math.max(s.j-1,p.minJ),Math.min(s.i+1,p.maxI),Math.min(s.j+1,p.maxJ),70)
+    }
     if(miniSheet)warmMap(game)
     else active.mini=null
     const label='Open world map · '+areaName(z)
@@ -837,6 +858,7 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
       if(i||j)nearby.push({i:s.i+i,j:s.j+j,d:i*i*W*W+j*j*H*H})
     }
     for(const {i,j} of nearby.sort((a,b)=>a.d-b.d)){
+      if(!insidePlanet(s.seed,s.r,s.frontier,i*W,j*H))continue
       const z=zone(i,j)
       if(id==='hunts'){
         const pack=habitat(z)
@@ -942,18 +964,41 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
     }
     return card
   }
-  function update(z,focus,lair){
+  function showPlanet(bounds,isles){
+    switchView()
+    quick.hidden=bar.hidden=legend.hidden=true
+    section.replaceChildren(el('div','atlasRegionTip','Islands · '+isles.length))
+    for(const p of isles){
+      const find=button(game,'',()=>inspect(p.i,p.j,'island'),'atlasSpecies atlasNearby atlasIsle')
+      const text=el('div')
+      const detail=p===bounds.gullwake?'Tutorial Island · One way':(p.people?p.people+' · ':'')+p.i+', '+(-p.j)
+      text.append(el('span','',p.name),el('small','',detail))
+      find.append(icon(p===bounds.gullwake?'sun':p.people?'house':'compass'),text,el('span','','›'))
+      section.append(find)
+    }
+  }
+  function update(z,focus,lair,isle,locked){
+    bar.hidden=false
+    quick.hidden=locked
     for(const [id,b] of Object.entries(buttons)){
       b.setAttribute('aria-pressed',String(layers[id]))
       if(id==='pins'||id==='works')b.nextSibling.disabled=!destinations(id).length
+    }
+    if(locked){
+      section.replaceChildren(el('div','atlasHeading','Gullwake Isle · Tutorial Island'),
+        el('div','atlasRegionTip','The ferry takes new couriers to Bloomreach. Once you leave Gullwake, you cannot return.'))
+      switchView()
+      return
     }
     const raid=encounterSite(z)
     const wild=raid?[]:habitat(z).filter(o=>o!==lair?.boss)
     const info=regionInfo(z),pack=[...(raiderGroup(z,raid)||[]),...wild],water=shore(z)
     const block=el('div','atlasBiome')
-    block.style.setProperty('--biome',biomeInk(z,info))
-    block.append(el('strong','',info.name),el('small','',info.climate+' · '+info.material))
-    const tip=el('div','atlasRegionTip',info.tip)
+    const sea=z.type==='sea',beach=z.type==='coast'&&shoreZone(z)
+    block.style.setProperty('--biome',sea?'#84dcff':beach?'#ffe19c':biomeInk(z,info))
+    block.append(el('strong','',isle?.name||(sea||beach?areaName(z):info.name)),
+      el('small','',isle?.people||(sea?'Deep water':beach?'Sandy coast':info.climate+' · '+info.material)))
+    const tip=el('div','atlasRegionTip',sea?'Sail across the sea to reach the outer islands.':info.tip)
     section.replaceChildren(block,tip)
     const province=nearestSite(s,s.r,z.i,z.j),rule=province.v.rule
     const owner=rule==='rival'?culture(z).rival:rule==='crown'?'Your crown':culture(z).kingdom
@@ -1094,12 +1139,18 @@ function regionAtlas(game,field,inspect,refresh,threats,rods){
   field.before(stage);stage.append(field,side)
   side.append(bar,legend,facts,roster,training)
   switchView()
-  return {layers,shore,update,works}
+  return {layers,shore,update,showPlanet,works}
 }
 
 function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   const {s}=game,ctx=c.getContext('2d')
   const continuous=!!s.continent
+  const bounds=continuous&&planetBounds(s.seed,s.r,s.frontier)
+  const isles=continuous?[bounds.gullwake,...bounds.islands].filter(Boolean):[]
+  const locked=(i,j)=>isGullwake(s.seed,s.r,s.frontier,i,j)
+  const legal=(i,j)=>insidePlanet(s.seed,s.r,s.frontier,i*W,j*H)
+  if(continuous&&focus&&!legal(focus.i,focus.j)&&!locked(focus.i,focus.j))focus=null
+  let whole=false
   if(continuous)field.classList.add('atlasLand')
   const visited=Object.keys(s.seen).filter(key=>key.startsWith(s.r+':')&&key.endsWith(':'))
   count.textContent=visited.length+' explored'
@@ -1147,16 +1198,28 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     select(i,j,true,null,mode)
   }
   function continentControls(){
+    field.querySelector('.atlasPinFind').hidden=!pinHere()
+    if(whole){
+      const title=(s.planetName||game.w.name)+' · '+bounds.size.toLocaleString('en-US')+' × '+bounds.size.toLocaleString('en-US')+' px'
+      const detail='Select a location to zoom in.'
+      inspector.showPlanet(bounds,isles)
+      footer.replaceChildren(infoRow(title,detail,[]))
+      c.setAttribute('aria-label',title+'. '+detail)
+      return
+    }
     const {i,j}=selected,z=zone(i,j),home=hasShip(i,j),stone=docked(i,j)
-    const tag=home?'Ship':z.type==='village'?'Village':charterCity(z)?'Charter city':z.type==='city'?'City':z.type==='cave'?'Cave':z.type==='dungeon'?'Dungeon':regionInfo(z).climate
+    const tag=home?'Ship':z.type==='village'?'Village':charterCity(z)?'Charter city':z.type==='city'?'City':z.type==='cave'?'Cave':z.type==='dungeon'?'Dungeon':
+      z.type==='sea'?'Deep water':z.type==='coast'&&shoreZone(z)?'Sandy coast':regionInfo(z).climate
     const lair=lairAt(i,j)
-    inspector.update(z,selected.mode,lair)
+    const reserved=locked(i,j)
+    const isle=reserved?bounds.gullwake:isles.find(p=>p.i===i&&p.j===j)
+    inspector.update(z,selected.mode,lair,isle,reserved)
     const bookmark=s.waypoints.find(o=>o.r===s.r&&o.i===i&&o.j===j&&
       (!selected.spot||distance(o,selected.spot)*sx/W<9))
-    const title=(lair?.name||bookmark?.name||stone?.name||courtName(z))+'  ·  '+i+', '+(-j)
+    const title=(isle?.name||lair?.name||bookmark?.name||stone?.name||courtName(z))+'  ·  '+i+', '+(-j)
     const buttons=[]
     const held=pinned(i,j)
-    let detail=quest(i,j)?mission:[tag,active()?'Here':stone?'Waystone':seen(i,j)?'Visited':'Unexplored'].join(' · ')
+    let detail=quest(i,j)?mission:[isle?.people||tag,active()?'Here':stone?'Waystone':seen(i,j)?'Visited':'Unexplored'].join(' · ')
     if(lair)detail=lair.boss.name+' · '+(lair.status||'World boss')
     const raid=encounterSite(z)
     if(raid)detail=raidQuests[raid.kind].type+' · '+raidQuests[raid.kind].title
@@ -1169,12 +1232,13 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       controls();refresh()
     },clear?'action':'action primary')
     setPin.dataset.localControl=''
-    setPin.disabled=!clear&&(!!lair?.status||active()&&!lair)
-    buttons.push(setPin)
-    if(s.inside)buttons.push(button(game,game.zone.cabin?'Disembark':game.zone.moon?'Return shuttle':game.zone.shop?'Step outside':'Leave chamber',()=>{close();game.leaveRoom()}))
+    setPin.disabled=!clear&&(!legal(i,j)||!!lair?.status||active()&&!lair)
+    if(!reserved)buttons.push(setPin)
+    if(reserved)detail='Tutorial Island · One-way ferry'
+    else if(s.inside)buttons.push(button(game,game.zone.cabin?'Disembark':game.zone.moon?'Return shuttle':game.zone.shop?'Step outside':'Leave chamber',()=>{close();game.leaveRoom()}))
     else {
       const point=selected.spot||(home?hatch:{r:s.r,i,j})
-      if(discovered(s,point)){
+      if(discovered(s,point)&&insidePlanet(s.seed,s.r,s.frontier,i*W+(point.x||0),j*H+(point.y||0))){
         const here=active()&&!selected.spot
         if(!bookmark||here)buttons.push(button(game,here?'Save here':'Save point',()=>openPlaces(here?undefined:{...location(s,point),...point})))
         if(!here||bookmark&&distance(s,bookmark)>=2)buttons.push(teleportButton(game,close,bookmark||point))
@@ -1198,7 +1262,6 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     legend.append(el('span','atlasTip','Drag to pan · Tap to select'))
     footer.append(legend)
-    field.querySelector('.atlasPinFind').hidden=!pinHere()
     c.setAttribute('aria-label',title+'. '+detail+'. Arrow keys select a region. Plus and minus zoom.')
   }
   function controls(){
@@ -1278,6 +1341,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     for(const z of land.zones){
       const {i,j}=z,[x,y]=coord(i,j)
+      if(z.type==='gullwake'||z.folk)continue
       if(layers.towns&&['borough','hamlet','outpost','garrison','abbey'].includes(z.type)&&sx>=(z.type==='borough'||z.type==='hamlet'||charterCity(z)?24:72)){
         badge('house',x,y,z,'#ae7548')
         if(sx>=70||z.type==='borough'||z.type==='hamlet'||charterCity(z))titleAt(b,courtName(z),x,y+22,cream,15)
@@ -1292,7 +1356,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
           badge('fish',u,v,z,'#15758b','fishing')
         }
       }
-      if(layers.biomes&&!blocked(x,y-19)){
+      if(layers.biomes&&z.type!=='sea'&&!blocked(x,y-19)){
         const info=regionInfo(z)
         if(!labels.some(m=>Math.abs(x-m.x)<100&&Math.abs(y-m.y)<28||m.id===info.id&&Math.hypot(x-m.x,y-m.y)<159)){
           labels.push({id:info.id,x,y})
@@ -1312,7 +1376,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     b.font=size+'px Jersey,monospace'
     const free=(x,y,r)=>x>r+3&&x<c.width-r-3&&y>10&&y<c.height-10&&
       !(x+r>c.width-50&&y<138)&&!(x-r<36&&y<39)&&
-      !(x-r<Math.min(262,c.width-35)&&y>c.height-47)&&
+      !(x-r<Math.min(262,c.width-35)&&y>c.height-47&&!whole)&&
       !markers.some(m=>Math.abs(x-m.x)<r+m.half&&Math.abs(y-m.y)<10+m.half)&&
       !captions.some(l=>Math.abs(x-l.x)<l.r+r+5&&Math.abs(y-l.y)<size+3)
     for(const m of markers){
@@ -1331,14 +1395,30 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       }
     }
   }
+  function islandMarks(b){
+    for(const p of isles){
+      const [x,y]=coord(p.i,p.j)
+      if(x<0||y<0||x>=c.width||y>=c.height)continue
+      const tutorial=p===bounds.gullwake
+      markers.push({x,y,i:p.i,j:p.j,name:p.name,short:tutorial?'Gullwake':'',
+        tint:tutorial?gold:cream,half:tutorial?10:p.people?8:4,mode:'island'})
+      if(tutorial)beacon(b,x,y)
+      else if(p.people)b.drawImage(pics.house,x-9,y-9,18,18)
+      else{diamond(b,x,y,4,ink);diamond(b,x,y,2,mint)}
+    }
+  }
   function continentChart(){
-    const i0=Math.floor(center.i+.5-c.width/(2*sx))
-    const j0=Math.floor(center.j+.5-c.height/(2*sy))
-    const i1=Math.floor(center.i+.5+c.width/(2*sx))
-    const j1=Math.floor(center.j+.5+c.height/(2*sy))
-    const n=tileSize(sx)
-    if(!land||land.n!==n||i0<land.i0||j0<land.j0||i1>land.i1||j1>land.j1){
-      land=landSheet(s,i0-1,j0-1,i1+1,j1+1,n,c)
+    const i0=Math.max(bounds.minI,Math.floor(center.i+.5-c.width/(2*sx)))
+    const j0=Math.max(bounds.minJ,Math.floor(center.j+.5-c.height/(2*sy)))
+    const i1=Math.min(bounds.maxI,Math.floor(center.i+.5+c.width/(2*sx)))
+    const j1=Math.min(bounds.maxJ,Math.floor(center.j+.5+c.height/(2*sy)))
+    // At continental scales increase the area per tile, keeping the worker
+    // queue proportional to the display instead of the size of the planet.
+    const span=2**Math.max(0,Math.ceil(Math.log2(boundsScale(c)/sx)))
+    const n=span===1?tileSize(sx):24
+    if(!land||land.n!==n||land.span!==span||i0<land.i0||j0<land.j0||i1>land.i1||j1>land.j1){
+      land=landSheet(s,Math.max(bounds.minI,i0-1),Math.max(bounds.minJ,j0-1),
+        Math.min(bounds.maxI,i1+1),Math.min(bounds.maxJ,j1+1),n,c,span)
     }
     flush(land)
     c.setAttribute('aria-busy',String(land.pending.size>0))
@@ -1347,12 +1427,29 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     const b=staticLayer.getContext('2d')
     const [left,top]=coord(land.i0-.5,land.j0-.5)
     const [right,bottom]=coord(land.i1+.5,land.j1+.5)
+    const [west,north]=coord(-bounds.half/W,-bounds.half/H)
+    const [east,south]=coord(bounds.half/W,bounds.half/H)
+    if(west>0||north>0||east<c.width||south<c.height){
+      if(!background||background.width!==c.width||background.height!==c.height)background=space(c.width,c.height,s.seed)
+      b.drawImage(background,0,0)
+      b.strokeStyle='#9d7c8f';b.lineWidth=2;b.strokeRect(west,north,east-west,south-north)
+    }
+    b.save()
+    b.beginPath();b.rect(west,north,east-west,south-north);b.clip()
     // Interpolate only the geographic samples. Keep markers and labels sharp.
     b.imageSmoothingEnabled=true
     b.drawImage(land.sheet,left,top,right-left,bottom-top)
     b.imageSmoothingEnabled=false
     b.fillStyle='#160f272a';b.fillRect(0,0,c.width,c.height)
-    atlasRelief(b,land,left,top,right-left,bottom-top)
+    if(span===1)atlasRelief(b,land,left,top,right-left,bottom-top)
+    b.restore()
+    markers.length=0;captions.length=0
+    islandMarks(b)
+    if(whole){
+      nameLandmarks(b)
+      dirty=false
+      return
+    }
     const home=s.estates?.[s.r],court=s.realms?.[s.r]
     if(layers.borders&&court)provinceBorders(b,court)
     if(layers.towns&&home&&court){
@@ -1372,14 +1469,14 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       }
       b.restore()
     }
-    markers.length=0;captions.length=0
     for(const z of land.zones){
       const {i,j}=z
       const [x,y]=coord(i,j)
       if(seen(i,j)){
         disk(b,x,y,2,'#20183299');disk(b,x,y,1,'#ffecb6')
       }
-      if(sx>=148&&!icons[z.type]&&!layers.biomes&&!wards.includes(z.type)&&!lairAt(i,j)&&!encounterSite(z))titleAt(b,areaName(z),x,y+sy*.30,'#f9dfbe',15)
+      if(sx>=148&&!icons[z.type]&&!layers.biomes&&!wards.includes(z.type)&&!lairAt(i,j)&&!encounterSite(z)&&
+          !['sea','gullwake'].includes(z.type)&&Math.hypot(i*W,j*H)<bounds.half*.72)titleAt(b,areaName(z),x,y+sy*.30,'#f9dfbe',15)
     }
     const follow=pinHere()?(layers.pins?[s.pin.i,s.pin.j]:null):layers.quest&&target
     if(follow){
@@ -1406,6 +1503,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     for(const [i,j] of landmarks){
       const home=hasShip(i,j),z=zone(i,j)
+      if(!home&&sx<8)continue
       if(!home&&(wards.includes(z.type)&&!layers.towns||['cave','dungeon'].includes(z.type)&&!layers.caves))continue
       if(!home&&z.type==='haven'&&sx<78)continue
       const [x,y]=coord(i,j)
@@ -1418,7 +1516,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       disk(b,px,py,Math.ceil(size*.54)-2,home?'#425784':'#584067')
       b.drawImage(pics[home?'warp':icons[z.type]||'compass'],px-size/2,py-size/2,size,size)
     }
-    if(layers.raids)for(const p of raids){
+    if(layers.raids&&sx>=8)for(const p of raids){
       const {i,j,name,kind}=p,[x,y]=coord(i,j),size=sx<27?14:22
       const q=raidQuests[kind],tint=raidComplete(s,p)?mint:'#ffae7b'
       const image={bandits:'sword',pirates:'house',island:'compass',graveyard:'skull'}[kind]
@@ -1430,6 +1528,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     // Boss markers stay visible even when regular hunting grounds are hidden.
     for(const site of threats){
+      if(sx<8)break
       const {i,j,boss,status}=site,[x,y]=coord(i,j)
       const defeated=!!status
       if(x< -sx||y< -sy||x>c.width+sx||y>c.height+sy)continue
@@ -1506,11 +1605,23 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     }
     dirty=false
   }
+  function constrain(resized=false){
+    const view=planetView(bounds,c.width,c.height,resized&&whole?0:zoom,center.i,center.j)
+    center.i=view.i;center.j=view.j
+    zoom=sx=view.zoom
+    sy=zoom*H/W
+    if(whole!==view.whole){
+      whole=view.whole
+      field.classList.toggle('atlasWhole',whole)
+      field.querySelector('.atlasPlanetFit').setAttribute('aria-pressed',String(whole))
+      controls()
+    }
+  }
   function draw(resized,now){
     if(continuous){
       if(!zoom)overview()
       if(resized)dirty=true
-      sx=zoom;sy=sx*H/W
+      constrain(resized)
       if(dirty||land?.changed)continentChart()
       ctx.drawImage(staticLayer,0,0)
       const project=o=>coord(s.i+o.x/W,s.j+o.y/H)
@@ -1557,7 +1668,7 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   // Pinch and drag can produce several pointer events in one frame.
   // Render the last position once, keeping the live zoom for hit testing.
   function refresh(){
-    if(continuous){sx=zoom;sy=zoom*H/W}
+    if(continuous)constrain()
     if(dirty)return
     dirty=true
     if(continuous)c.setAttribute('aria-busy','true')
@@ -1566,12 +1677,14 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     })
   }
   function select(i,j,follow=false,spot=null,mode=''){
+    if(continuous&&(i<bounds.minI||i>bounds.maxI||j<bounds.minJ||j>bounds.maxJ))return
+    if(continuous&&spot&&!insidePlanet(s.seed,s.r,s.frontier,i*W+spot.x,j*H+spot.y))spot=null
     selected.i=i;selected.j=j;selected.spot=spot;selected.mode=mode
     if(follow){center.i=i;center.j=j}
     controls();refresh()
   }
   function changeZoom(next){
-    zoom=continuous?Math.max(boundsScale(c),Math.min(420,next)):Math.min(3.4,Math.max(.58,next));refresh()
+    zoom=continuous?next:Math.min(3.4,Math.max(.58,next));refresh()
   }
   const dock=el('div','atlasDock')
   for(const [text,label,handler] of [
@@ -1587,7 +1700,10 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
     const pin=button(game,'Pin',()=>{layers.pins=true;if(pinHere())inspect(s.pin.i,s.pin.j)},'atlasTool atlasPinFind')
     const home=button(game,'Ship',()=>inspect(berth.i,berth.j),'atlasTool')
     const all=button(game,'Overview',()=>{overview();select(s.i,s.j)},'atlasTool')
-    home.prepend(icon('warp'));find.append(all,home)
+    const planet=button(game,'Planet',()=>changeZoom(0),'atlasTool atlasPlanetFit')
+    planet.title='Show the whole planet and island directory'
+    planet.setAttribute('aria-pressed','false')
+    home.prepend(icon('warp'));find.append(all,planet,home)
     if(rods.length){
       let next=0
       const rodsKey=button(game,'Rods',()=>{
@@ -1620,9 +1736,10 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
   c.tabIndex=0
   c.onkeydown=e=>{
     const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
-    if(d)select(selected.i+d[0],selected.j+d[1],true)
+    if(d&&whole)inspect(selected.i+d[0],selected.j+d[1])
+    else if(d)select(selected.i+d[0],selected.j+d[1],true)
     else if(['+','=','-'].includes(e.key))changeZoom(zoom*(e.key==='-'?1/1.33:1.33))
-    else if(e.key==='Home')select(s.i,s.j,true)
+    else if(e.key==='Home')whole?inspect(s.i,s.j):select(s.i,s.j,true)
     else return
     e.preventDefault();e.stopPropagation()
   }
@@ -1666,8 +1783,12 @@ function worldChart(game,close,c,field,footer,count,openPlaces,focus){
       const u=center.i+(drag.x-c.width/2)/sx,v=center.j+(drag.y-c.height/2)/sy
       const mark=continuous&&markers.find(m=>Math.hypot(m.x-drag.x,m.y-drag.y)<11)
       const i=mark?.i??Math.round(u),j=mark?.j??Math.round(v)
-      const spot=continuous&&sx>=100&&seen(i,j)?{r:s.r,i,j,x:Math.round((u-i)*W),y:Math.round((v-j)*H)}:null
-      select(i,j,false,spot,mark?.mode)
+      const spot=continuous&&sx>=100&&seen(i,j)&&Math.abs(u-i)<=.5&&Math.abs(v-j)<=.5?
+        {r:s.r,i,j,x:Math.round((u-i)*W),y:Math.round((v-j)*H)}:null
+      if(!continuous||mark||Math.abs(u*W)<bounds.half&&Math.abs(v*H)<bounds.half){
+        if(whole)inspect(i,j,mark?.mode)
+        else select(i,j,false,spot,mark?.mode)
+      }
     }
     if(!pointers.size)drag=null
   }

@@ -4,6 +4,8 @@ import {distance,hash,monsters,region,W,H} from './world.js'
 import {moves} from './enemies.js'
 import {wards} from './districts.js'
 import {localPack,surveySpecies} from './wildlife.js'
+import {shorePack,shoreHP} from './shore-life.js'
+import {coastAt,shoreZone} from './planet-bounds.js'
 import {lairAt,strengthen,ranks} from './lairs.js'
 import {landscape} from './art/continents.js'
 import {occupiedBase} from './obstacles.js'
@@ -137,17 +139,26 @@ export function richVein(s,z,o){
   o.cuts=Math.min(3,Math.max(0,Number(s.chops[o.id])||0))
 }
 
-export function habitat(z){
+function inlandPack(z){
   if(!Number.isInteger(z.frontier)&&z.inside==='dungeon')return []
   if(z.cabin||z.moon||z.shop||!z.inside&&(z.type==='harbor'||wards.includes(z.type)||z.estateName||
-    ['fair','caravan','sanctuary','waystone','campsite','oasis'].includes(z.type)))return []
+    ['sea','gullwake','fair','caravan','sanctuary','waystone','campsite','oasis'].includes(z.type)))return []
   const lair=lairAt(z)
   if(lair)return lair.pack
   const base=Number.isInteger(z.frontier)?surveyPack(z):localPack(z)
   return strengthen(roamingPack(z,base),z)
 }
 
+// The map shows both packs. Shore residents have dedicated placement slots,
+// so they must never displace a survey faction, a lair boss or a roamer.
+export function habitat(z){
+  const inland=inlandPack(z)
+  if(z.estateName||z.estateSize||wards.includes(z.type)||!shoreZone(z))return inland
+  return [...inland,...shorePack(z)]
+}
+
 export function speciesHP(z,native){
+  if(native.shore)return shoreHP(z,native)
   // Roamers already scale by distance through species replacement and
   // veteran bonuses. Their posted HP is independent of the terrain palette.
   if(native.lair||native.shape==='roamer')return native.hp
@@ -162,8 +173,7 @@ export function speciesHP(z,native){
 // or revealing unexplored regions. Favour the near side of each belt.
 export function trainingGrounds(s){
   const angle=Math.atan2(s.j,s.i),radiusHere=Math.hypot(s.i,s.j),estate=s.estates?.[s.r]
-  return ranks.map(({name,distance:start},tier)=>{
-    const radius=Math.max(start+1,Math.min(radiusHere,(ranks[tier+1]?.distance??Infinity)-1))
+  function nearest(name,tier,radius){
     let best
     for(let k=0;k<48;k++){
       const a=angle+Math.ceil(k/2)*(k%2?1:-1)*Math.PI/24
@@ -172,13 +182,19 @@ export function trainingGrounds(s){
       const d=Math.hypot((s.i-i)*W,(s.j-j)*H)
       if(best&&d>=best.d)continue
       const z=region(s.seed,s.r,i,j,s.frontier)
-      if(z.biome!==z.type||raiderGroup(z))continue
+      if(z.biome!==z.type||raiderGroup(z)||z.type==='coast'&&coastAt(z)<0)continue
       const pack=habitat(z)
-      if(pack[0]?.veteran!==tier+1)continue
+      if(!pack.length||pack.some(e=>e.veteran!==tier+1))continue
       const hp=pack.map(e=>speciesHP(z,e))
       best={name,z,d,pack,low:Math.min(...hp),high:Math.max(...hp)}
     }
     return best
+  }
+  return ranks.map(({name,distance:start},tier)=>{
+    const radius=Math.max(start+1,Math.min(radiusHere,(ranks[tier+1]?.distance??Infinity)-1))
+    // Far offshore the player's entire search ring can be open water.
+    // Try the same rank's inner belt before omitting a training route.
+    return nearest(name,tier,radius)??(radius>start+1?nearest(name,tier,start+1):null)
   }).filter(Boolean)
 }
 
@@ -187,7 +203,7 @@ function lairSpawn(z,lair){
   // crowded or flooded scatter can leave no usable patrol in this cell.
   let chief
   for(const o of z.objects){
-    if(!monsters.includes(o.kind)||o.incident||o.boss||o.champion||o.story||o.nightborn)continue
+    if(!monsters.includes(o.kind)||o.incident||o.boss||o.champion||o.story||o.nightborn||o.native?.shore)continue
     if(occupiedBase(z,o.x,o.y,4,o)||!landscape.clearBase(z,o.x,o.y,6))continue
     if(!chief||Math.hypot(o.x,o.y)<Math.hypot(chief.x,chief.y))chief=o
   }
@@ -205,7 +221,7 @@ function lairSpawn(z,lair){
 export function populateEcology(game,z){
   const survey=Number.isInteger(game.s.frontier)
   if(z.cabin||z.moon||z.shop)return
-  const residents=habitat(z)
+  const residents=inlandPack(z)
   const lair=residents[0]?.lair&&lairAt(z)
   const pack=lair?residents.slice(1):residents
   if(!lair&&pack[0]?.veteran)z.veteran=ranks[pack[0].veteran-1].name
@@ -228,7 +244,7 @@ export function populateEcology(game,z){
   }
   let index=0
   for(const o of z.objects){
-    if(o.incident||o.boss||o.champion||o.story||o.nightborn)continue
+    if(o.incident||o.boss||o.champion||o.story||o.nightborn||o.native?.shore)continue
     if(!monsters.includes(o.kind))continue
     if(specialist&&!index){
       index++

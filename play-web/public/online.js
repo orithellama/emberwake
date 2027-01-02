@@ -293,13 +293,14 @@ export function officialWorld({world,current,correct,show,activity,back,toast,el
         const {signal}=islandController
         window.addEventListener('pageshow',e=>{if(e.persisted)location.replace(destination)},{signal})
         window.addEventListener('pagehide',()=>socket.close(),{signal})
-        const arrival=await visitIsland({rpc,signal,leave:()=>lobby(),landing:result.island,hero:result.campaign.hero})
+        const arrival=await visitIsland({rpc,signal,leave:()=>lobby(),landing:result.island,firstVisit:result.firstVisit,hero:result.campaign.hero})
         if(closed)return
         islandController.abort()
         islandController=null
         result.campaign=arrival.campaign
         result.area=arrival.area
         delete result.island
+        delete result.firstVisit
       }
       const {campaign,area,...info}=result
       session=info

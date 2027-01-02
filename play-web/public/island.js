@@ -1,3 +1,4 @@
+import {islandArrival} from './island-arrival.js'
 import {icon} from './art/icons.js'
 import {islandScene} from './art/rookery.js'
 import {gameKey} from './game-keys.js'
@@ -35,7 +36,8 @@ const holdKeys={' ':bits.attack,e:bits.use,shift:bits.dodge,r:bits.guard}
 const actionNames={axe:'chop',pick:'mine',bow:'bow',staff:'magic',sword:'swing',shield:'block'}
 const tools=['sword','axe','pick','potion','shroom','fire','bow','book']
 
-export function visitIsland({rpc,hero,landing,leave,signal}){
+export async function visitIsland({rpc,hero,landing,firstVisit,leave,signal}){
+  let entering=firstVisit
   let finish
   const graduation=new Promise(resolve=>{finish=resolve})
   const touch=touchDevice(),keys=new Set(),held=new Map()
@@ -134,6 +136,7 @@ export function visitIsland({rpc,hero,landing,leave,signal}){
     pressed|=bits.use
   }
   function keydown(e){
+    if(entering)return
     if(e.altKey||e.ctrlKey||e.metaKey)return
     const key=gameKey(e).toLowerCase()
     if(!key||key==='tab')return
@@ -351,8 +354,16 @@ export function visitIsland({rpc,hero,landing,leave,signal}){
     paintTask()
   }
   function step(now){
+    if(entering)return
     if(committing||!card.hidden||frames.length>=100)return
     controls.check()
+    let mask=pressed
+    for(const key of keys)mask|=holdKeys[key]||0
+    for(const bit of held.values())mask|=bit
+    pressed=0
+    // An automatic approach must never steer a roll back into the attack.
+    // Keep the stick and movement keys available for directional dodges.
+    if(mask&(bits.dodge|bits.guard))target=null
     let [u,v]=axis
     for(const k of keys)if(Object.hasOwn(directions,k)){u+=directions[k][0];v+=directions[k][1]}
     if(target){
@@ -361,10 +372,6 @@ export function visitIsland({rpc,hero,landing,leave,signal}){
       if(d<2){target=null;u=v=0}
     }
     const factor=100/Math.max(Math.hypot(u,v),target?speed(state)*tickMs/1000:1)
-    let mask=pressed
-    for(const key of keys)mask|=holdKeys[key]||0
-    for(const bit of held.values())mask|=bit
-    pressed=0
     const input=[Math.round(u*factor),Math.round(v*factor),mask,control,quantity]
     control='';quantity=1
     walking=!!(input[0]||input[1])
@@ -404,7 +411,7 @@ export function visitIsland({rpc,hero,landing,leave,signal}){
     frame=requestAnimationFrame(draw)
   }
   function pointTo(e){
-    if(e.button!==0||controls.active||committing||!card.hidden)return
+    if(entering||e.button!==0||controls.active||committing||!card.hidden)return
     const box=canvas.getBoundingClientRect()
     const u=(e.clientX-box.left)/box.width,v=(e.clientY-box.top)/box.height
     const p=portrait()?scene.point(v,1-u):scene.point(u,v)
@@ -426,7 +433,19 @@ export function visitIsland({rpc,hero,landing,leave,signal}){
     root.remove()
   },{once:true})
   document.getElementById('loading').hidden=true
+  hud.hidden=!!entering
   paintTask()
   draw(performance.now())
+  if(entering){
+    await islandArrival({root,canvas,signal,scene,hero})
+    if(signal.aborted)return
+    // The socket serializes this acknowledgement ahead of the first
+    // input batch. Give control back immediately, even on a slow link.
+    void rpc({op:'island',arrival:true}).catch(()=>{if(!signal.aborted)leave()})
+    entering=false
+    hud.hidden=false
+    stop()
+    canvas.focus({preventScroll:true})
+  }
   return graduation
 }

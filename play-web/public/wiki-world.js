@@ -1,3 +1,5 @@
+import {islandTowns} from './island-towns.js'
+import {planetBounds} from './planet-bounds.js'
 import {rares} from './scarcity.js'
 import {refinement} from './refining.js'
 import {townPlans} from './homestead.js'
@@ -22,6 +24,8 @@ import { crawlerAttack, nightDemonAttack, hellBeastAttack, moves } from './enemi
 import { bloomEnemies } from './bloomreach-enemies.js'
 import { frontierPacks, seams, cavePacks } from './frontier-ecology.js'
 import {bestiary,ranges} from './wildlife.js'
+import {raw} from './harvests.js'
+import {fishGuide} from './fish-species.js'
 import {raiders} from './raider-roster.js'
 import {champions,ranks} from './lairs.js'
 import {huntDelay} from './respawn.js'
@@ -108,7 +112,13 @@ function creatures(add){
     const stats={Difficulty:e.hp>=250?'Elite':'High','Base HP':e.hp,Hit:e.damage,Attack:e.attack,
       Range:e.range+' px',Warning:e.delay+' s',Recovery:e.rest+' s',Scaling:'+'+(r*100)+' HP for this world, +9 every four regions (max +72), +45 per expedition floor'}
     if(e.biome)stats.Scaling='+64 HP in the field, +16 every four regions (max +112)'
-    if(e.shape==='roamer'){
+    if(e.shore){
+      stats.Difficulty='Shore hunter'
+      stats.Scaling='+20 HP every four regions from landing (max +600)'
+      stats.Drop=e.shape==='crab'?(raw[e.drop]?.name||items[e.drop]):fishGuide[Number(e.drop.slice(5))][0]
+      stats.Respawn=huntDelay/60+' minutes'
+      if(e.brace)stats.Guard=Math.round(e.brace*100)+'% physical reduction during windup'
+    }else if(e.shape==='roamer'){
       stats.Habitat='Open ground gives more sight. Forest hunters close faster.'
       const floor=e.tier<2?null:ranks[e.tier-2]
       const palette=r<4?r:surveys[r-4].palette
@@ -124,7 +134,7 @@ function creatures(add){
     if(e.flanks)stats['Side bursts']=e.cross?'4 per cast':'2 on even attacks'
     if(e.bolt){
       stats.Projectiles=e.radial?e.radial+' in a ring':e.wideFan?'3 or 5 darts':e.spread?'3 darts':'1 dart'
-      if(e.followUp)stats.Projectiles+=' then '+(e.followSpread?3:1)
+      if(e.followUp)stats.Projectiles+=' then '+(e.radial||(e.followSpread?3:1))
       stats['Base speed']=e.bolt+' px/s'
     }
     if(e.element)stats.Weakness={frost:'Spark',fire:'Frost',spark:'Fire'}[e.element]
@@ -345,6 +355,18 @@ function geography(add){
   place('charter','Charter cities','city','Map → Places → Routes',
     'Some old relay sites now have a council, regional guard and local trade. Talk to a guard to learn the ruler, law and daily request. Bring relief supplies and ask for directions to a landmark. Shortages and occupation can change your plans.',
     {Travel:'Caravan, Agility or Sailing',Construction:'Build at least 4,500 pixels from cities and outside boss lairs. Check town news for any moved home',Trade:'Check local duties before buying'})
+  const chart=planetBounds(413,0)
+  place('planet-chart','Seas and islands','compass','Map → Planet',
+    'Select Planet to see the whole coast and the island directory. Pin a destination to find its bearing. Step into the outer sea to launch your skiff, or buy a ticket under Places → Routes at a harbor. Fly over the water once your ship is repaired.',
+    {Bloomreach:chart.size.toLocaleString('en-US')+' × '+chart.size.toLocaleString('en-US')+' pixels',
+      Islands:'12 named destinations on each planet, plus one-way Gullwake on Bloomreach',Ticket:'Sailing 12 and a fare in crowns',Fishing:'Use the skiff menu in open water',Edge:'Turn back at the chart edge or enter orbit in your ship'})
+  const requests={goblin:'Defeat two shore crabs and bring two local ore.',elf:'Forage four wild plants.',troll:'Defeat three shore hunters.',tidekin:'Land two fish.'}
+  for(const p of chart.islands.filter(p=>p.folk)){
+    const town=islandTowns[p.folk]
+    place('port-'+p.folk,p.name,town.store,'Bloomreach · '+p.people,
+      town.story+' Speak to a resident and take the port job. '+requests[p.folk]+' Check Field jobs and return to a resident to collect your reward. Each sister city on another planet keeps its own job.',
+      {Coordinates:p.i+', '+(-p.j),Ruler:town.ruler,Watch:town.army,Faith:town.faith,Trade:town.shop,Custom:town.custom},0)
+  }
   place('harbor','Landing site','ship','Center of each chart',
     'Moth starts northwest of the crossing. Look northeast for the keepsake chest and south for the inn and bakery. After landing elsewhere, use the Ship marker on your map to find your berth.',{Coordinates:'0, 0',Waystone:'Already lit'})
   worlds.forEach((world,r)=>{

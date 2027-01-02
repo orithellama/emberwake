@@ -9,7 +9,7 @@ import {campaign} from '../public/kingdoms.js'
 import {Expedition} from '../public/space.js'
 import {enterPlanet} from '../public/frontier.js'
 
-const build=()=>new Game(newGame(413))
+const build=(seed=413)=>new Game(newGame(seed))
 const core=rows=>rows.filter(p=>p.group==='public').map(({r,i,j,name,kind})=>[r,i,j,name,kind])
 function light(game){
   const stone=game.zone.objects.find(o=>o.waystone)
@@ -19,7 +19,9 @@ function light(game){
 }
 
 test('the harbor directory is stable across characters, with extra nearby towns on distant ground',()=>{
-  const a=build(),b=build()
+  // Clear Pepperview lies on dry land just beyond the harbor's 64-cell
+  // directory radius on this planet.
+  const a=build(2183),b=build(2183)
   const before=structuredClone(a.s)
   const list=settlementDirectory(a.s)
   assert.deepEqual(a.s,before)
@@ -28,10 +30,10 @@ test('the harbor directory is stable across characters, with extra nearby towns 
   b.jump(...b.goals.city)
   light(b)
   savePoint(b,'Private note')
-  b.jump(100003,-158349)
+  b.jump(11,64)
   const far=settlementDirectory(b.s)
   assert.deepEqual(core(far),core(list))
-  assert.ok(far.some(p=>p.group==='nearby'))
+  assert.ok(far.some(p=>p.group==='nearby'&&p.i===11&&p.j===64))
   assert.equal(far.length,new Set(far.map(p=>zoneKey(p.r,p.i,p.j))).size)
   assert.ok(far.find(p=>p.name==='Petalport').lit)
   assert.ok(!list.find(p=>p.name==='Petalport').lit)
@@ -73,11 +75,11 @@ test('city pins use server labels without granting a discovery, unlocking a tele
 
 test('lit trail stones appear in Teleports without becoming cities',()=>{
   const g=build(),{s}=g
-  let i=10
-  while(i<10000&&areaAt(s.seed,s.r,i,0,true)!=='waystone')i++
-  g.jump(i,0)
+  const i=13,j=-11
+  assert.equal(areaAt(s.seed,s.r,i,j,true),'waystone')
+  g.jump(i,j)
   light(g)
-  const at=p=>p.i===i&&!p.j
+  const at=p=>p.i===i&&p.j===j
   const list=settlementDirectory(s,undefined,true)
   assert.ok(list.find(at).lit)
   assert.equal(list.find(at).route,null)

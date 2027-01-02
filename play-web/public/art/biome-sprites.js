@@ -8,6 +8,7 @@ import {grove,groundcover} from './planet-groves.js'
 import {wildTimber} from './wild-timber.js'
 import {harvest} from './planet-harvests.js'
 import {surfaceStyle,treeColors} from './surface-style.js'
+import {folkStyle} from './island-folk.js'
 
 // All replacements keep the size and bottom-centred contact point of the
 // original art. They can reuse the same occupancy, wind and shadow passes.
@@ -18,12 +19,16 @@ const factories=['house','forge','inn','bank','bakery','guild','library','chapel
 const regionalTrees=Object.keys(groves)
 export function biomeSprite(src,o,z,frame=0){
   if(!z||z.inside||o.camp||o.native)return src
-  const profile=surfaceStyle(z)
+  const folk=folkStyle(o.folk||z.folk)
+  if(folk&&portProps.has(o.kind))return portSprite(src,o.kind,folk.port,folk,frame)
+  const local=folk&&(factories.includes(o.kind)||o.kind==='market'||o.kind==='palace')
+  const profile=local?folk:surfaceStyle(z)
   if(z.portStyle&&portProps.has(o.kind))return portSprite(src,o.kind,z.portStyle,profile,frame)
   const cinder=profile.id===1
   const biome=o.habitat||z.biome
   let style
-  if(o.kind==='tree'){
+  if(local)style='canopy'
+  else if(o.kind==='tree'){
     style=canopy(profile.id,biome)
   }else if(o.kind==='stump'&&(profile.id||regionalTrees.includes(biome))){
     style='stump'

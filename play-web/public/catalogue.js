@@ -30,6 +30,7 @@ import {packUpgrades} from './pack.js'
 import {challengePages,mythicPage} from './wiki-challenges.js'
 import {guildPages,guildGearPage} from './wiki-guild.js'
 import {islandGuide} from './wiki-island.js'
+import {shoreSpecies} from './shore-life.js'
 
 const notes = [
   'Moth lands in a green coastal meadow between flowering orchards and a blue sea. Follow the gold arrow to the child beside the wreck. The road north leads to your first forge.',
@@ -59,6 +60,7 @@ export function planetPages() {
     description:notes[r],
     stats:{Type:'Planet',Capital:world.town,Village:world.village,Guardian:world.boss,Currency:currencyNames[['bloom','hellfire','halo','darkGold'][r]],...flightStats({r})},
     source:realmRoute(r),
+    refs:{'Shore wildlife':shoreSpecies[r].map(e=>[e.name,'creature-'+e.id])},
     related:['kingdoms-chapter-'+(firstVisit(r)+1),'place-capital-'+r,'place-village-'+r,'guardian-'+r,'weather-'+r,'guide-travel'],
   }))
   pages.push({

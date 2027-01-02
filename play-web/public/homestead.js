@@ -1,3 +1,4 @@
+import {insidePlanet,coastAt} from './planet-bounds.js'
 import {revivalOptions,revivalHere,setRevival} from './waypoints.js'
 import {available,costPlan,ingredientPlan,localYield,raw} from './harvests.js'
 import {footprint,onStreet} from './art/footprints.js'
@@ -76,6 +77,7 @@ function fits(z,plots,p,clear=dry) {
 // layout (e.g. on a chain of small islands), try three rows of dry lots.
 function newLot(s,origin,plots){
   const {r,frontier}=origin
+  const searchFrom=insidePlanet(origin.seed,r,frontier,origin.i*W,origin.j*H)?origin:{...origin,i:0,j:0}
   const crops=s.nurseries?.[frontier==null?r:4+frontier]||[]
   const keep=[...expeditionSites(origin),...crops]
   const camps=Array.isArray(s.outposts)?s.outposts.slice(0,256):[]
@@ -87,7 +89,7 @@ function newLot(s,origin,plots){
   let layout
   function search(compact,ranges){
     layout=plots
-    return surveyLand(origin,z=>usable(z,compact),compact?slots[0]:plots[0],ranges)
+    return surveyLand(searchFrom,z=>usable(z,compact),compact?slots[0]:plots[0],ranges)
   }
   function usable(z,compact){
     if(!wilderness(z)||s.camps?.[z.key]||s.pack?.floor?.[z.key]||s.waystones[z.key]||keep.some(p=>atTown(z,p)))return false
@@ -175,7 +177,10 @@ export function migrateEstates(s){
     const origin={...z,seed:s.seed,realms:s.realms}
     const first=t.plots[0]
     if(first?.kind!=='house'||!fits(z,[],first,()=>true))continue
-    const protectedLot=s.continent&&foundingIssue(origin,first.x,first.y)
+    // Recover an established estate if the new chart puts any of its
+    // foundations under the sea. Reuse the existing whole-town relocation.
+    const flooded=coastAt(z)<850&&t.plots.some(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&!dry(z,p.x,p.y))
+    const protectedLot=s.continent&&(foundingIssue(origin,first.x,first.y)||flooded)
     // Today's town or landmark may have replaced genuine wilderness.
     // Never import a fabricated settlement in a permanent harbor.
     if(!wilderness(z)){

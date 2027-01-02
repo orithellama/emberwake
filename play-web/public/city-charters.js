@@ -1,3 +1,4 @@
+import {islandTowns} from './island-towns.js'
 // Charters occupy existing outpost lots. The climate determines the
 // architecture, trade and civic customs even on a far survey planet.
 // Keep three quarters of historic relay lots as small outposts so that
@@ -38,6 +39,10 @@ export function charterStyle(biome){
   return {shop,monument}
 }
 export function charter(z,name,c){
+  if(z.folk){
+    const {ruler,role,shop,goods,price,law}=islandTowns[z.folk]
+    return {name,ruler,role,shop,goods,price,law,tax:3+(z.seed>>>12)%11}
+  }
   const [,role,title,shop,law,goods,price]=codes[z.biome]||codes.meadow
   const [king,office,stall,items,cost,edict]=historic[name]||[]
   const personal=c.names[(z.seed>>>9)%c.names.length]+' '+c.houses[(z.seed>>>16)%c.houses.length]

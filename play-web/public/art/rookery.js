@@ -506,25 +506,26 @@ export function islandScene(canvas,stations,hero){
     return !!body&&abs(p.x-body.x)<=body.radius&&p.y>=body.top&&p.y<=body.bottom
   }
   function draw({x=66,y=334,dir=1,walking=false,station=0,step=0,action='',time=0,target=null,
-    inLesson=false,overview=false,focus=null,field=null}){
+    inLesson=false,overview=false,flyover=false,focus=null,field=null}){
     const width=canvas.clientWidth,height=canvas.clientHeight
     const scale=min(3,max(1.6,min(width/242,height/191)))
-    // Include both packet boats and the tops of the towers in the guide.
-    const w=overview?800:max(1,round(width/scale)),h=overview?520:max(1,round(height/scale))
+    // Leave open sea around the unnumbered island for the arrival camera.
+    const w=flyover?2048:overview?800:max(1,round(width/scale))
+    const h=flyover?1024:overview?520:max(1,round(height/scale))
     if(canvas.width!==w||canvas.height!==h){
       canvas.width=w;canvas.height=h
       g.imageSmoothingEnabled=false
     }
     const center=inLesson ? .30 : .5+(x-320)*.00024
-    left=overview?-80:round(x-w*center)
+    left=flyover?320-w/2:overview?-80:round(x-w*center)
     // Reserve room above the courier for the guide, the floating diamond
     // and tall rooftops even on short landscape phones.
-    top=overview?-60:round(y-max(h*.57,min(h*.66,128)))
+    top=flyover?208-h/2:overview?-60:round(y-max(h*.57,min(h*.66,128)))
     g.setTransform(1,0,0,1,-left,-top)
     g.fillStyle=ocean;g.fillRect(left,top,w,h)
     g.drawImage(ground,-32,-32)
     water(g,ripples,left,top,w,h,time)
-    const current=field?focus:focus||stations[station]
+    const current=flyover?null:field?focus:focus||stations[station]
     const beaconLit=overview||(field?!!field.lit:station>11||station===11&&step>=3)
     const campLit=overview||(field?!!field.fire:station>2||station===2&&step>=2)
     tidePool(g,time,field?field.line:station===2&&step>0&&step<3)
@@ -662,8 +663,8 @@ export function islandScene(canvas,stations,hero){
     gulls(g,time)
     butterflies(g,time)
     for(const [i,s] of stations.entries()){
-      if(overview)number(g,s.x,s.y,i+1)
-      else if(i<station)pennant(g,s.x+15,s.y-12)
+      if(overview&&!flyover)number(g,s.x,s.y,i+1)
+      else if(!overview&&i<station)pennant(g,s.x+15,s.y-12)
     }
     marker=null
     if(overview)return

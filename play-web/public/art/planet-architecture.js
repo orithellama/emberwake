@@ -112,7 +112,86 @@ export function architecture(src,kind,style,frame){
   for(let x=m-r+5;x<m+r-6;x+=6){
     b(ink,x,y-6,4,5);b(glass,x+1,y-5,2,4);b(glow,x+1,y-5,1,3)
   }
-  if(roof==='spire'||roof==='obelisks'||roof==='prism'){
+  if(style.folk==='goblin'){
+    // Riveted copper boiler houses with two turning glass gauges.
+    dome(m,y-4,r-2,y-7,wall)
+    for(const d of sides){
+      const x=m+d*(r-5),top=d<0?5:10
+      pipe(x,top,y-1);cap(x,top+5,4)
+      b(glass,x-1,top+2,3,2);b(glow,x+1,top+2)
+      const u=m+d*floor(r*.44),v=y-12
+      for(const [color,size] of [[ink,8],[trim,7],[shade,6],[glass,5]])a(color,u,v,size,size)
+      l(glow,u-4,v,u-3,v-3,u,v-4)
+      l(ink,u,v+2,u+d*(frame-2),v-3)
+      a(ink,u,v+1,2,2);b(trim,u-1,v,2,2)
+    }
+    cap(m,5,6);b(trim,m-1,1,3,4);jewel(m,4)
+  }else if(style.folk==='elf'){
+    // Folded leaves, fine ribs and hanging buds above the gables.
+    for(const d of sides)for(let i=2;i>=0;i--){
+      const x=m+d*(i?i*floor(r*.45):2),v=3+i*4
+      const u=m+d*floor(r*(i+1)/3)
+      p(ink,m,y,x,v,u,v+9,u,y-5,m,y)
+      p(i%2?shade:wall,m,y-2,x,v+1,u-d,v+8,u-d,y-5)
+      l(glass,m,y-4,x,v+1,u,v+8);l(trim,m,y-3,u,y-6)
+      l(glass,m+d*4,y-4,x,v+6)
+      if(i===2){l(trim,u,v+7,u+sway,y);jewel(u+sway,y,glass)}
+    }
+    for(const d of sides){
+      for(let i=1;i<=3;i++){
+        const x=m+d*floor(r*(i+.7)/4),v=4+i*4
+        l(glass,x,v+5,x-d*3,v+10,x-d*3,y-5)
+        if(y-v>13)l(wall,x-d*3,v+12,x+d*2,v+7)
+      }
+      const x=m+d*floor(r*.53)
+      if(y>=29){
+        b(ink,x-3,y-14,7,9);b(trim,x-2,y-15,5,9)
+        b(glow,x-1,y-14,3,8);b(shade,x,y-12,1,7)
+        jewel(x,y-16)
+      }
+    }
+    turret(m,y-5,y-8,6,glass)
+  }else if(style.folk==='troll'){
+    // Split basalt terraces and a pair of swept ivory horns.
+    for(let i=2;i>=0;i--){
+      const dx=r-i*5,v=y-7-i*5
+      b(ink,m-dx,v,2*dx+1,7);b(wall,m-dx+1,v+1,2*dx-1,4)
+      b(trim,m-dx+1,v+1,2*dx-1)
+      for(let j=3;j<2*dx-3;j+=8){b(shade,m-dx+j,v+1,1,4);b(ink,m-dx+j+3,v+2,2,3)}
+    }
+    for(const d of sides){
+      const u=m+d*(r-5)
+      const base=Math.max(7,y-20)
+      p(ink,m+d*3,base+7,u,13,u+d*3,2,u-d*6,10,m+d*6,base)
+      p(trim,m+d*6,base+5,u-d,12,u+d*2,4,u-d*5,11,m+d*4,base+2)
+      l(glow,m+d*5,base+2,u-d*5,11,u+d*2,4)
+    }
+    b(shade,m-5,6,11,y-12);cap(m,5,6);jewel(m,11)
+    for(const d of sides)b(trim,m+d*4,9,1,y-18)
+    for(let v=16;v<y-12;v+=5){
+      l(wall,m-4,v,m,v+3,m+4,v)
+      b(v===16+frame*5?glow:glass,m-1,v,3)
+    }
+  }else if(style.folk==='tidekin'){
+    // A sailcloth canopy raised between two coral shell gables.
+    b(ink,m-1,2,3,y-2);b(trim,m,2,1,y-3)
+    for(const d of sides){
+      const x=m+d*(r-5),top=d<0?5:8,mid=m+d*floor(r*.52)
+      p(ink,m+d,top,x,top+7,x,y-5,m+d,y-2)
+      p(d<0?glow:glass,m+d*2,top+2,x-d,top+8,x-d,y-7,m+d*2,y-4)
+      l(trim,m+d*2,top+4,mid,top+10,mid,y-5)
+      if(y>27){
+        const color=d<0?glass:glow
+        p(color,x-d,top+10,mid+d*2,top+9,mid+d*2,y-10,x-d,y-7)
+        const h=y-14
+        l(trim,m+d*4,h,m+d*8,h-3,m+d*12,h,m+d*16,h-3,mid,h)
+        l(wall,m+d*4,h+2,m+d*8,h-1,m+d*12,h+2,m+d*16,h-1,mid,h+2)
+      }
+      p(wall,m+d*2,y-7,x,y-11,x,y-6,m+d*2,y-3)
+      spiral(m+d*(r-8),y-8,6)
+    }
+    p(trim,m,2,m+13,4+sway,m,8);b(glow,m+2,3,3)
+  }else if(roof==='spire'||roof==='obelisks'||roof==='prism'){
     for(const k of [-2,2,-1,1,0]){
       const u=Math.abs(k),x=m+k*floor(r*.35)
       const height=y-4-floor(u*y*.2)

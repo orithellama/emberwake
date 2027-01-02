@@ -45,14 +45,17 @@ test('bridges, banks and packed streets reproduce the seeded harbors, capitals, 
   const uploads=canvas(t)
   // Reviewed native renders include the orchard crest and approach bars,
   // Cinderdeep's foundry plaza and new northern districts, and Highmere's paving.
-  // Hush's distant shorelines are now highlands. Also cover the wetland paths
+  // Cross the outer highlands into a beach and open sea. Also cover wetland paths
   // on dry ground and at a bridge where a lake meets the river.
   const cases=[
     [0,0,0,'harbor',351888216],
     [1,6,2,'city',-514986942],
     [2,2,-4,'village',1661938613],
-    [3,13112,-4515,'highlands',-323946915],
-    [3,13112,-4508,'highlands',-1865194094],
+    [3,35,0,'highlands',321540689],
+    [3,41,0,'highlands',1223972455],
+    [3,44,0,'coast',-1110309523],
+    [3,45,0,'coast',2021675237],
+    [3,47,0,'sea',1704774094],
     [3,-30,41,'wetlands',1997867055],
     [3,-25,26,'wetlands',1574604663]
   ]

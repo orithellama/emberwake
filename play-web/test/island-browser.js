@@ -36,7 +36,17 @@ try{
   }
   const tap=loc=>touch?loc.tap():loc.click()
   await page.goto(origin+'/?world=1')
-  await page.locator('.isleMission').waitFor()
+  await page.locator('.isleBegin').waitFor()
+  assert.equal(joins.at(-1).firstVisit,true)
+  await shot('welcome')
+  await page.keyboard.press('e')
+  assert.equal(await page.locator('.isleMission').isVisible(),false)
+  if(vertical)await tap(page.locator('.isleSkip'))
+  else{
+    await tap(page.locator('.isleBegin'))
+    if(safari)await tap(page.locator('.isleSkip'))
+  }
+  await page.locator('.isleMission').waitFor({timeout:18000})
   await page.evaluate(()=>document.fonts.ready)
   await shot('landing')
   await tap(page.locator('.isleRoute'))
@@ -127,8 +137,9 @@ try{
           }
           if(id==='dodge'||id==='guard'){
             await page.getByText('Now!',{exact:false}).first().waitFor()
-            await shot(id)
+            // Capturing a WebKit frame can consume the remaining warning window.
             await press(id==='dodge'?'Shift':'r','.isleSecondary button:has-text("'+(id==='dodge'?'Roll':'Guard')+'")')
+            await shot(id)
           }else if(id==='air')await slot(8)
           else await hold('Space','.isleAttack',async()=>{
             await page.waitForTimeout(170)

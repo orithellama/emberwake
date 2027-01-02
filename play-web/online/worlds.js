@@ -145,7 +145,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official',tutor
       const key=randomUUID()
       const pilot=await store.join(id,owner,key,user,name)
       const player={id:pilot.id,name:pilot.name,canRename:pilot.canRename,disconnect}
-      let course
+      let course,firstVisit=false
       function enter(campaign){
         people.enter(player,campaign)
         duels.enter(player)
@@ -154,7 +154,10 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official',tutor
       let prior
       try{
         if(!campaignValid(pilot.campaign,seed))fail(409,'Unable to load this campaign. Your saved data was kept.')
-        if(official&&tutorial&&pilot.campaign.island?.complete!==true)course=islandCourse(pilot.campaign)
+        if(official&&tutorial&&pilot.campaign.island?.complete!==true){
+          firstVisit=!pilot.campaign.island
+          course=islandCourse(pilot.campaign)
+        }
         else prior=enter(pilot.campaign)
       }catch(error){
         await store.leave(key)
@@ -229,7 +232,7 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official',tutor
             this.welcome.area=terrain.sync()
           }
         },
-        welcome:{...pilot,world:id,seed,...(course?{island:course.progress}:{}),...(mode==='official'?{}:{mode})},
+        welcome:{...pilot,world:id,seed,...(course?{island:course.progress,firstVisit}:{}),...(mode==='official'?{}:{mode})},
         async leave(){
           if(left)return
           left=true
@@ -247,6 +250,14 @@ export async function hostWorlds({store,ids,onFault,engine,mode='official',tutor
           if(left)fail(409,'Already left.')
           if(course){
             if(body.op!=='island')fail(409,'Complete Gullwake Isle to enter the world.')
+            // Only acknowledge the opening scene. No player-supplied
+            // inventory, position or lesson progress enters the checkpoint.
+            if(body.arrival===true&&firstVisit){
+              await store.saveCampaign(key,{...pilot.campaign,island:course.progress})
+              firstVisit=false
+              return {ok:true}
+            }
+            firstVisit=false
             const {ready,...reply}=await course.act(body,data=>store.saveCampaign(key,data),data=>campaignHost(engine,data))
             if(ready){
               simulation=ready

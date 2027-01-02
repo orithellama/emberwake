@@ -1,3 +1,4 @@
+import {planetBounds} from './planet-bounds.js'
 import {townGuards,guardSprite,observedGuards} from './town-defense.js'
 import {bedSprite} from './art/seedbeds.js'
 import {seamSprite} from './art/guild-veins.js'
@@ -612,6 +613,12 @@ export class View{
           !o.vent&&!o.story&&!o.shake&&!o.trail&&!o.lift&&!o.echo&&!o.incident&&!o.guildOre)continue
         list.push({o,x:round(x),y:round(y),cell})
       }
+    }
+    if(z.type==='gullwake'&&!s.inside){
+      const p=planetBounds(s.seed,s.r,s.frontier).gullwake
+      if(!this.islandLoad)this.islandLoad=import('./art/gullwake-view.js')
+        .then(m=>{this.island=m.distantIsland()}).catch(()=>{})
+      if(this.island)stage.draw(this.island,ox+p.x-s.i*W-352,oy+p.y-s.j*H-240)
     }
     this.list=list
     nearbyPilots(game,list,ox,oy,w,h,now)
